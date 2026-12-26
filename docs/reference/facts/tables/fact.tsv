@@ -2269,6 +2269,7 @@ lv1.dispatch.external_interrupt_handler.6	4.93	lv1	0x1a5c	disasm	current	none	Th
 lv1.dispatch.external_interrupt_handler.7	4.93	lv1	0x1a84-0x1ad4	disasm	current	none	The handler tests the status shadow against the mask, and skips the vector entry when they share no bit.
 lv1.dispatch.external_interrupt_handler.8	4.93	lv1	0x187c	disasm	current	none	With a shared bit and `MSR[EE]` = 0, the handler sets LPCR\[MER\].
 lv1.dispatch.external_interrupt_handler.9	4.93	lv1	0x188c-0x18a8	disasm	current	none	The vector entry compares SRR0 with the trampoline slot, and enters no vector for `MEDIATED_UNDELIVERED_PC`.
+lv1.dispatch.external_interrupt_handler.pause_flag	4.93	lv1	0x1a70-0x1a80	disasm	current	none	With the byte at +1825 set and the byte at +1826 clear, the handler goes to its wait code before the shadow test.
 lv1.dispatch.external_interrupt_raise.1	4.93	lv1	0xfc4-0x101c	disasm	current	none	The `hrfid` return ANDs the caller's status shadow with its mask, and raises the caller's external interrupt for a nonzero result.
 lv1.dispatch.external_interrupt_raise.2	4.93	lv1	0x18e0-0x18ec	disasm	current	none	With a saved `MSR[EE]` of 0, the raise sets LPCR\[MER\] and changes no saved register.
 lv1.dispatch.external_interrupt_raise.3	4.93	lv1	0x18e0-0x1918	disasm	current	none	With a saved `MSR[EE]` of 1, the raise enters the thread's external interrupt vector.
@@ -2293,6 +2294,14 @@ lv1.dispatch.lr_of_the_hrfid_return.2	none	lv1	none	disasm	current	none	The 3.15
 lv1.dispatch.lr_of_the_hrfid_return.3	none	none	none	capture	current	none	The reference console shows `HRFID_LR` in LR after each call that returns through `hrfid`.
 lv1.dispatch.lr_of_the_hrfid_return.4	none	lv1	none	disasm	current	none	Each image of `HRFID_EARLY_LR_FIRMWARE` holds the `bnel` at 0x0A98 and the `hrfid` at 0x0AC4, and no instruction between them writes LR.
 lv1.dispatch.lr_of_the_hrfid_return.5	2.20	lv1	0x1050	disasm	current	none	From 2.20 on, the return's last `bnel` is at 0x1050.
+lv1.dispatch.own_kernel_context_byte.clear_caller	4.93	lv1	0x304fac	disasm	current	none	The bracket's opening function is the only caller of the function that clears the byte at +1832.
+lv1.dispatch.own_kernel_context_byte.decrementer_slot	4.93	lv1	0x28b8	disasm	current	none	The trampoline slot at 0x28B8 branches to the entry of interrupt cause 10 in the kernel of lv1's own partition.
+lv1.dispatch.own_kernel_context_byte.external_slot	4.93	lv1	0x28b4	disasm	current	none	The trampoline slot at 0x28B4 branches to the entry of interrupt cause 6 in the kernel of lv1's own partition.
+lv1.dispatch.own_kernel_context_byte.no_descriptor_reference	4.93	lv1	none	image_search	current	none	No doubleword of the image holds the descriptor address of the bracket's opening or closing function, of a direct caller of the two, or of a function that writes the byte at +1832.
+lv1.dispatch.own_kernel_context_byte.no_handler_path	4.93	lv1	none	image_search	current	none	No path of direct branches leads from a hypercall handler, a service of the service thunk or the external interrupt handler to a function that writes the byte at +1832.
+lv1.dispatch.own_kernel_context_byte.service_enables_interrupts	4.93	lv1	0x2c8a78-0x2c8aac	disasm	current	none	The service thunk sets `MSR[EE]` and then calls the service, with no bracket open in the caller's context.
+lv1.dispatch.own_kernel_context_byte.set_callers	4.93	lv1	0x304ed0	disasm	current	none	The function that sets the byte at +1832 has two callers, the bracket's closing function and the start function of the kernel in lv1's own partition.
+lv1.dispatch.own_kernel_context_byte.start_function	4.93	lv1	0x203d38-0x203d50	disasm	current	none	The start function at 0x375218 has one caller, the entry code at 0x203D38 of the kernel in lv1's own partition.
 lv1.dispatch.partition_id_ctr.captured_partition_id_return_ctr	4.93	none	none	capture	current	none	The reference console leaves 0x2EBD38 in CTR after `get_logical_partition_id`.
 lv1.dispatch.past_the_table_status.1	4.93	lv1	0xc24	disasm	current	none	The `sc` vector reads the table's entry count and base from HSPRG0.
 lv1.dispatch.past_the_table_status.2	4.93	lv1	0xc34	disasm	current	none	The vector compares the number in r11 with the entry count (`cmpld r11, r0`).

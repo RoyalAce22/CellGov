@@ -1,10 +1,9 @@
 use super::*;
 use crate::group::interrupt::bitmap::StatusShadowWrite;
 use crate::group::interrupt::InterruptChange;
-use crate::return_path::{ExternalDelivery, SavedMsrs};
+use crate::return_path::{ExternalDelivery, ExternalRaise, SavedMsrs};
 use crate::{
     HypercallAnswer, HypercallDisposition, HypercallRefusal, HypercallRequest, Hypervisor,
-    ThreadInterrupt,
 };
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -188,6 +187,7 @@ fn a_send_on_a_running_thread_s_unmasked_plug_signals_it_and_its_handler_sets_me
         vec![ThreadInterrupt {
             thread: 1,
             external: Some(ExternalRaise::Mediated),
+            clears_decrementer: false,
         }]
     );
     assert_eq!(
@@ -208,6 +208,7 @@ fn a_send_on_a_running_thread_with_ee_set_enters_its_vector() {
         vec![ThreadInterrupt {
             thread: 1,
             external: Some(DELIVERY),
+            clears_decrementer: false,
         }]
     );
 }
@@ -224,6 +225,7 @@ fn a_send_on_a_running_thread_s_masked_plug_signals_it_and_its_handler_raises_no
         vec![ThreadInterrupt {
             thread: 1,
             external: None,
+            clears_decrementer: false,
         }]
     );
     assert_eq!(
@@ -289,7 +291,8 @@ fn a_send_raises_from_the_registers_of_the_signalled_thread_or_is_a_refusal() {
                 answered(disposition).interrupted,
                 vec![ThreadInterrupt {
                     thread: 1,
-                    external
+                    external,
+                    clears_decrementer: false,
                 }],
                 "{row}"
             ),
@@ -325,8 +328,14 @@ fn signalled_state(storage: &GuestMemory) -> InterruptGroupState {
     hv.groups().interrupt().clone()
 }
 
-fn handler(msr: u64, pc: u64, decrementer: u32) -> Result<Option<ExternalRaise>, UnmodelledError> {
-    let storage = storage(PLUG_BIT);
+/// What the handler does for thread 1 with `mask` in its mask doubleword.
+fn handler(
+    mask: u64,
+    msr: u64,
+    pc: u64,
+    decrementer: u32,
+) -> Result<ThreadInterrupt, UnmodelledError> {
+    let storage = storage(mask);
     let after = signalled_state(&storage);
     let running = RunningThread {
         pc,
@@ -342,7 +351,7 @@ fn the_handler_refuses_a_thread_in_hypervisor_state() {
     // with no shadow test [OFW-4.93 lv1 a:0x1A48-0x1A60].
     let hv_msr = EE_SET_MSR | MSR_HV;
     assert_eq!(
-        handler(hv_msr, TARGET_PC, DEC),
+        handler(PLUG_BIT, hv_msr, TARGET_PC, DEC),
         Err(UnmodelledError::new(
             "an interprocessor interrupt to a thread in hypervisor state, for which lv1's \
              handler makes no shadow test",
@@ -351,33 +360,34 @@ fn the_handler_refuses_a_thread_in_hypervisor_state() {
 }
 
 #[test]
-fn the_handler_refuses_a_thread_whose_decrementer_is_negative() {
+fn the_handler_clears_dec_only_where_it_is_negative_and_whatever_it_raises() {
     // lv1's handler tests the decrementer with a signed word compare
-    // [OFW-4.93 lv1 a:0x2C632C-0x2C6334], and resets a negative one to
-    // 0x7FFFFFFF [OFW-4.93 lv1 a:0x2C636C-0x2C637C].
-    let error = Err(UnmodelledError::new(
-        "an interprocessor interrupt to a thread whose decrementer is negative, which lv1's \
-         handler resets",
-    ));
-    for decrementer in [0x8000_0000, 0xFFFF_FFFF] {
-        assert_eq!(
-            handler(EE_SET_MSR, TARGET_PC, decrementer),
-            error,
-            "decrementer {decrementer:#x}"
-        );
-    }
-}
-
-#[test]
-fn the_handler_enters_the_vector_of_a_thread_whose_decrementer_is_0_or_0x7fffffff() {
-    // The compare branches only on less than zero, so a decrementer of 0 is
-    // not negative [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
-    for decrementer in [0, 0x7FFF_FFFF] {
-        assert_eq!(
-            handler(EE_SET_MSR, TARGET_PC, decrementer),
-            Ok(Some(DELIVERY)),
-            "decrementer {decrementer:#x}"
-        );
+    // [OFW-4.93 lv1 a:0x2C632C-0x2C6334], and writes DEC = 0 for a negative
+    // one [OFW-4.93 lv1 a:0x1B88-0x1BA0]. It does so before its shadow test
+    // [OFW-4.93 lv1 a:0x1A68] [OFW-4.93 lv1 a:0x1A84-0x1AD4].
+    let decrementers = [
+        (0, false),
+        (0x7FFF_FFFF, false),
+        (0x8000_0000, true),
+        (0xFFFF_FFFF, true),
+    ];
+    let raises = [
+        (0, EE_SET_MSR, None),
+        (PLUG_BIT, EE_CLEAR_MSR, Some(ExternalRaise::Mediated)),
+        (PLUG_BIT, EE_SET_MSR, Some(DELIVERY)),
+    ];
+    for (decrementer, clears_decrementer) in decrementers {
+        for (mask, msr, external) in raises {
+            assert_eq!(
+                handler(mask, msr, TARGET_PC, decrementer),
+                Ok(ThreadInterrupt {
+                    thread: 1,
+                    external,
+                    clears_decrementer,
+                }),
+                "decrementer {decrementer:#x} mask {mask:#x} msr {msr:#x}"
+            );
+        }
     }
 }
 
@@ -387,15 +397,19 @@ fn the_handler_refuses_a_thread_with_ee_set_at_lv1_s_trampoline_slot() {
     // [OFW-4.93 lv1 a:0x188C-0x18A8]. With EE clear, it sets LPCR\[MER\]
     // first [OFW-4.93 lv1 a:0x187C].
     assert_eq!(
-        handler(EE_SET_MSR, MEDIATED_UNDELIVERED_PC, DEC),
+        handler(PLUG_BIT, EE_SET_MSR, MEDIATED_UNDELIVERED_PC, DEC),
         Err(UnmodelledError::new(
             "an interprocessor interrupt to a thread at lv1's trampoline slot 0x28B8, for which \
              lv1's handler enters no vector",
         ))
     );
     assert_eq!(
-        handler(EE_CLEAR_MSR, MEDIATED_UNDELIVERED_PC, DEC),
-        Ok(Some(ExternalRaise::Mediated))
+        handler(PLUG_BIT, EE_CLEAR_MSR, MEDIATED_UNDELIVERED_PC, DEC),
+        Ok(ThreadInterrupt {
+            thread: 1,
+            external: Some(ExternalRaise::Mediated),
+            clears_decrementer: false,
+        })
     );
 }
 
@@ -431,6 +445,7 @@ fn two_signals_of_one_thread_in_one_call_give_it_one_interrupt() {
         vec![ThreadInterrupt {
             thread: 1,
             external: Some(ExternalRaise::Mediated),
+            clears_decrementer: false,
         }]
     );
 }

@@ -343,6 +343,7 @@ topic:lv1.dispatch.hrfid_return	The hrfid return
 topic:lv1.dispatch.hypercall_table_sites	The hypercall table sites
 topic:lv1.dispatch.interprocessor_interrupt	The interprocessor interrupt
 topic:lv1.dispatch.lr_of_the_hrfid_return	The LR of the hrfid return
+topic:lv1.dispatch.own_kernel_context_byte	The context byte of lv1's own kernel
 topic:lv1.dispatch.past_the_table_status	The past-the-table status
 topic:lv1.dispatch.problem_state_refusal	The problem-state refusal
 topic:lv1.dispatch.rfid_return	The rfid return

@@ -128,7 +128,9 @@ fn a_take_whose_shadow_and_mask_share_a_bit_is_answered() {
     let mut hv = requested();
     assert_eq!(
         hv.take_mediated_external(&take(TAKE_PC, TAKE_MSR), &storage(PLUG_BIT)),
-        Ok(MediatedEntry::Vector)
+        Ok(MediatedEntry::Vector {
+            clears_decrementer: false
+        })
     );
     assert_eq!(hv.refusal(), None);
 }

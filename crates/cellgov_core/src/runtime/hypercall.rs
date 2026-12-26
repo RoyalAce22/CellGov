@@ -194,7 +194,8 @@ impl Runtime {
     /// direct exception for delivery at an instruction boundary.
     ///
     /// The thread loses its reservation, also when the handler raises
-    /// nothing.
+    /// nothing. An interrupt that clears DEC writes zero at the clock and
+    /// time base at which [`running_threads`] read DEC.
     ///
     /// Facts: `lv1.interrupt.reservation_loss.1`, `lv1.interrupt.raise_function.6`, `lv1.interrupt.mediated_external_interrupt_take.2`, `lv1.interrupt.mediated_external_interrupt_take.4`, `lv1.interrupt.mediated_external_interrupt_take.5`.
     pub(in crate::runtime) fn interrupt_running_thread(&mut self, interrupt: &ThreadInterrupt) {
@@ -206,6 +207,9 @@ impl Runtime {
             return;
         };
         self.drop_reservation(unit);
+        if interrupt.clears_decrementer {
+            self.clear_decrementer(unit, self.time.max(self.registry.clock(unit)));
+        }
         if let Some(registered) = self.registry.get_mut(unit) {
             // A unit with no supervisor registers holds no exception.
             let _ = registered.clear_mediated_external_exception();
@@ -227,7 +231,7 @@ impl Runtime {
         };
         self.timer_wakes.cancel(unit);
         if resume.clears_decrementer {
-            self.clear_resumed_decrementer(unit);
+            self.clear_decrementer(unit, self.time);
         }
         self.registry.clear_status_override(unit);
         // The wake makes another unit runnable, which the scheduler's
@@ -240,16 +244,16 @@ impl Runtime {
         self.set_external_exception(unit, resume.external);
     }
 
-    /// Writes DEC = 0 to `unit` at the runtime's time and time base.
+    /// Writes DEC = 0 to `unit` at `tick` and the runtime's time base.
     ///
     /// If the unit takes no write, the runtime logs an invariant break and
     /// the thread keeps its decrementer.
-    fn clear_resumed_decrementer(&mut self, unit: UnitId) {
-        let (time, time_base) = (self.time, self.time_base);
+    fn clear_decrementer(&mut self, unit: UnitId, tick: GuestTicks) {
+        let time_base = self.time_base;
         let written = self
             .registry
             .get_mut(unit)
-            .is_some_and(|registered| registered.write_decrementer(0, time, time_base));
+            .is_some_and(|registered| registered.write_decrementer(0, tick, time_base));
         if !written {
             self.lv2_host.log_invariant_break(
                 "dispatch.hypervisor_decrementer_write_refused",
@@ -318,7 +322,8 @@ impl Runtime {
     ///
     /// For a mediated interrupt, the hypervisor reads DEC at the unit's
     /// boundary time base for its current clock. It then selects the external
-    /// vector or resumes at the interrupted instruction. A refusal
+    /// vector or resumes at the interrupted instruction. For an accepted take
+    /// with a negative DEC, this method writes DEC = 0 at that time base. A refusal
     /// selects the vector and stops the next step. The thread loses its
     /// reservation on each of these paths.
     ///
@@ -361,12 +366,25 @@ impl Runtime {
         // The hypervisor keeps a refusal, and the next step stops the run
         // with it.
         let entry = self.hypervisor.take_mediated_external(&take, storage);
+        if let Ok(
+            MediatedEntry::Resume {
+                clears_decrementer: true,
+            }
+            | MediatedEntry::Vector {
+                clears_decrementer: true,
+            },
+        ) = entry
+        {
+            self.clear_decrementer(source, at);
+        }
         let Some(registered) = self.registry.get_mut(source) else {
             return;
         };
         let moved = match entry {
-            Ok(MediatedEntry::Resume) => registered.resume_from_mediated_take(),
-            Ok(MediatedEntry::Vector) | Err(_) => registered.enter_mediated_external_vector(),
+            Ok(MediatedEntry::Resume { .. }) => registered.resume_from_mediated_take(),
+            Ok(MediatedEntry::Vector { .. }) | Err(_) => {
+                registered.enter_mediated_external_vector()
+            }
         };
         if !moved {
             // A unit that took the interrupt holds supervisor registers.

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
-use cellgov_lv1::{HypercallRefusal, RunningThreads};
+use cellgov_lv1::RunningThreads;
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT,
     SEND_EVENT_LOCALLY,
@@ -14,10 +14,9 @@ use cellgov_ps3_abi::lv1::call::{
 use cellgov_time::{Budget, GuestTicks, InstructionCost};
 
 use super::{
-    call, registers_at, registry, running_threads, runtime, Log, Shared, Step, Thread, BITMAP,
-    EE_CLEAR_MSR, EE_SET_MSR, PLUG, PORT, RECORD_SC, SEND_SC, STEP_CAP,
+    call, registers_at, registry, run, running_threads, runtime, Log, Shared, Step, Thread, BITMAP,
+    EE_CLEAR_MSR, EE_SET_MSR, PLUG, PORT, RECORD_SC, SEND_SC,
 };
-use crate::runtime::types::StepError;
 
 /// The tick of the signalling call.
 const CALL_TICK: u64 = 0x10;
@@ -81,8 +80,8 @@ impl ExecutionUnit for Reader {
 fn a_send_after_another_unit_read_a_later_time_base_reads_the_target_s_decrementer_there() {
     // The runtime hands the signalling hypercall the run's time base. The
     // reader's read puts that time base past the target's decrementer, so
-    // the target's next read finds the decrementer negative and lv1's
-    // handler resets it [OFW-4.93 lv1 a:0x2C636C-0x2C637C].
+    // the target's next read finds the decrementer negative, and lv1's
+    // handler writes DEC = 0 there [OFW-4.93 lv1 a:0x1B88-0x1BA0].
     let mut rt = runtime();
     rt.register_unit_with(|id| Reader { id, stepped: false });
     let thread_1 = Shared::default();
@@ -104,36 +103,20 @@ fn a_send_after_another_unit_read_a_later_time_base_reads_the_target_s_decrement
         log: Log::default(),
         msr: EE_CLEAR_MSR,
     });
-    let sender = rt.register_unit_with(move |id| Thread {
+    let other = Rc::clone(&thread_1);
+    rt.register_unit_with(move |id| Thread {
         id,
         thread: 0,
         script: vec![Step::AwaitReady, call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT])],
         next: 0,
         seen: Shared::default(),
-        other: Some(thread_1),
+        other: Some(other),
         log: Log::default(),
         msr: EE_SET_MSR,
     });
-    let mut error = None;
-    for _ in 0..=STEP_CAP {
-        let mut step = match rt.step() {
-            Ok(step) => step,
-            Err(e) => {
-                error = Some(e);
-                break;
-            }
-        };
-        rt.commit_step(&mut step).expect("commit");
-    }
-    assert_eq!(error, Some(StepError::HypercallRefused));
-    assert_eq!(
-        rt.hypervisor().refusal(),
-        Some(HypercallRefusal::UnmodelledInput {
-            number: SEND_EVENT_LOCALLY,
-            unit: sender,
-            pc: SEND_SC,
-            what: "an interprocessor interrupt to a thread whose decrementer is negative, which \
-                   lv1's handler resets",
-        })
-    );
+    run(&mut rt);
+    assert_eq!(rt.hypervisor().refusal(), None);
+    let thread_1 = thread_1.borrow();
+    assert_eq!(thread_1.decrementer_writes, vec![(0, READER_TIME_BASE)]);
+    assert!(thread_1.mediated, "the handler sets LPCR[MER]");
 }

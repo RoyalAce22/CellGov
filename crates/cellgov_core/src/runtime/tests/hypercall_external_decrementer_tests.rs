@@ -1,28 +1,33 @@
-//! The runtime hands the hypervisor the decrementer that the taking unit
-//! gives at its clock.
+//! The DEC = 0 write of a mediated take on a unit whose decrementer is
+//! negative.
 
-use cellgov_lv1::HypercallRefusal;
-use cellgov_ps3_abi::lv1::call::SEND_EVENT_LOCALLY;
-
-use super::{call, run_to_error, runtime, setup, spawn, EE_OFF_MSR, PLUG_BIT, PORT, SEND_SC};
-use crate::runtime::types::StepError;
+use super::resume::sent_then_masked;
+use super::{run, PLUG_BIT};
 
 #[test]
-fn a_mediated_take_on_a_unit_whose_decrementer_is_negative_stops_the_run() {
-    let mut rt = runtime(PLUG_BIT);
-    let mut script = setup();
-    script.push(call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT]));
-    let (unit, seen) = spawn(&mut rt, 1, script, None, EE_OFF_MSR, SEND_SC + 4);
-    seen.borrow_mut().decrementer = 0x8000_0000;
-    assert_eq!(run_to_error(&mut rt), StepError::HypercallRefused);
-    assert_eq!(
-        rt.hypervisor().refusal(),
-        Some(HypercallRefusal::MediatedExternal {
-            unit,
-            pc: SEND_SC + 4,
-            what: "a take whose decrementer is negative, which lv1's handler resets and can \
-                   send to its trampoline slot 0x28B8",
-        })
-    );
-    assert_eq!(seen.borrow().mediated_takes, 1);
+fn a_mediated_take_writes_dec_0_only_where_the_unit_s_decrementer_is_negative() {
+    // lv1's handler writes DEC = 0 for a negative decrementer
+    // [OFW-4.93 lv1 a:0x1B88-0x1BA0], and then makes its shadow test
+    // [OFW-4.93 lv1 a:0x1A84-0x1AD4]. The take is the unit's fifth step, and
+    // each step costs one tick.
+    // Each row gives the mask at the take, the decrementer, the writes, and
+    // the counts of resumes and vector entries.
+    let cleared = vec![(0, 5)];
+    let rows = [
+        (0, 0x7FFF_FFFF, vec![], (1, 0)),
+        (0, 0x8000_0000, cleared.clone(), (1, 0)),
+        (PLUG_BIT, 0x7FFF_FFFF, vec![], (0, 1)),
+        (PLUG_BIT, 0x8000_0000, cleared, (0, 1)),
+    ];
+    for (mask, decrementer, writes, moves) in rows {
+        let row = format!("mask {mask:#x} decrementer {decrementer:#x}");
+        let (mut rt, seen) = sent_then_masked(mask);
+        seen.borrow_mut().decrementer = decrementer;
+        run(&mut rt);
+        assert_eq!(rt.hypervisor().refusal(), None, "{row}");
+        let seen = seen.borrow();
+        assert_eq!(seen.mediated_takes, 1, "{row}");
+        assert_eq!(seen.decrementer_writes, writes, "{row}");
+        assert_eq!((seen.resumes, seen.vector_entries), moves, "{row}");
+    }
 }

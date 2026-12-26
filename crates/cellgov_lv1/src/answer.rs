@@ -90,6 +90,9 @@ pub struct ThreadInterrupt {
     /// The external interrupt that the handler raises, or `None` when its
     /// shadow test finds no bit.
     pub external: Option<ExternalRaise>,
+    /// Whether the handler writes DEC = 0, as it does for a negative
+    /// decrementer.
+    pub clears_decrementer: bool,
 }
 
 /// A paused thread that a wake ended, and what its return from `pause`

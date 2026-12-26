@@ -228,8 +228,8 @@ impl ReturnTest<'_> {
     /// of each thread in `woken`.
     ///
     /// A raise that wakes a thread sets no byte at +1830, so its resume
-    /// writes no DEC. CellGov does not model the byte's setter in lv1's
-    /// common interrupt work [OFW-4.93 lv1 a:0x2C6374].
+    /// writes no DEC. For a paused thread, CellGov does not model the byte's
+    /// setter in lv1's common interrupt work [OFW-4.93 lv1 a:0x2C6374].
     fn deliveries(
         &self,
         caller: Option<u8>,
@@ -262,9 +262,7 @@ impl ReturnTest<'_> {
                     ppe_id: self.ppe_id,
                     thread,
                 };
-                let running = self.running.of(thread);
-                let external = handler_raise(&self.after, key, self.storage, running)?;
-                Ok(ThreadInterrupt { thread, external })
+                handler_raise(&self.after, key, self.storage, self.running.of(thread))
             })
             .collect()
     }

@@ -25,6 +25,9 @@ use crate::registry::UnitRegistry;
 use crate::runtime::types::{RuntimeMode, StepError};
 use crate::runtime::Runtime;
 
+#[path = "hypercall_signal_decrementer_tests.rs"]
+mod decrementer;
+
 #[path = "hypercall_signal_return_pc_tests.rs"]
 mod return_pc;
 
@@ -95,6 +98,9 @@ struct Seen {
     /// Whether the thread finished a step with no hypercall.
     ready: bool,
     interrupts: u32,
+    /// Each decrementer write, as the value and the time at which the
+    /// thread reads its decrementer.
+    decrementer_writes: Vec<(u32, u64)>,
 }
 
 type Shared = Rc<RefCell<Seen>>;
@@ -145,6 +151,11 @@ impl ExecutionUnit for Thread {
             msr: self.msr,
             dec: DEC_AT_ZERO.wrapping_sub(elapsed),
         })
+    }
+    fn write_decrementer(&mut self, value: u32, tick: GuestTicks, time_base: u64) -> bool {
+        let at = tick.raw().max(time_base);
+        self.seen.borrow_mut().decrementer_writes.push((value, at));
+        true
     }
     fn raise_external_exception(&mut self, _raiser: ExternalRaiser) -> bool {
         self.seen.borrow_mut().external = true;
@@ -413,6 +424,7 @@ fn a_send_that_raises_nothing_clears_the_mediated_exception_and_keeps_an_untaken
     rt.interrupt_running_thread(&ThreadInterrupt {
         thread: 1,
         external: None,
+        clears_decrementer: false,
     });
     let held = thread_1.borrow();
     assert!(held.external, "the untaken external exception was lost");

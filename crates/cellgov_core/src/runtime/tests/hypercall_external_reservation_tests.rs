@@ -54,6 +54,7 @@ fn held_after_signal(external: Option<ExternalRaise>) -> bool {
         rt.interrupt_running_thread(&ThreadInterrupt {
             thread: 1,
             external,
+            clears_decrementer: false,
         });
     })
 }

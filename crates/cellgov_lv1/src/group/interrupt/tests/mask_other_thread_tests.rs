@@ -205,7 +205,11 @@ fn an_update_for_a_running_thread_signals_it_and_its_handler_tests_the_new_mask(
                 answered(
                     Some(InterruptChange::ThreadSignalled(thread)),
                     Vec::new(),
-                    vec![ThreadInterrupt { thread, external }],
+                    vec![ThreadInterrupt {
+                        thread,
+                        external,
+                        clears_decrementer: false,
+                    }],
                 ),
                 "thread {thread} shadow {shadow:#x} mask {mask:#x} msr {msr:#x}"
             );

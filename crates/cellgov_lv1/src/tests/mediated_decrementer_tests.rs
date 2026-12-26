@@ -1,8 +1,5 @@
 use super::*;
 
-const NEGATIVE_REFUSAL: &str = "a take whose decrementer is negative, which lv1's handler resets \
-                                and can send to its trampoline slot 0x28B8";
-
 fn take_with(decrementer: Option<u32>) -> MediatedTake {
     MediatedTake {
         decrementer,
@@ -11,30 +8,31 @@ fn take_with(decrementer: Option<u32>) -> MediatedTake {
 }
 
 #[test]
-fn a_take_whose_decrementer_is_negative_is_a_refusal() {
+fn a_take_clears_dec_only_where_it_is_negative_and_whatever_the_mask() {
     // lv1's handler tests the decrementer with a signed word compare
-    // [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
-    for decrementer in [0x8000_0000, 0xFFFF_FFFF] {
-        let mut hv = requested();
-        assert_eq!(
-            hv.take_mediated_external(&take_with(Some(decrementer)), &storage(PLUG_BIT)),
-            Err(refusal(TAKE_PC, NEGATIVE_REFUSAL)),
-            "decrementer {decrementer:#x}"
-        );
-    }
-}
-
-#[test]
-fn a_take_whose_decrementer_is_0_or_0x7fffffff_is_answered() {
-    // The compare branches only on less than zero, so a decrementer of 0 is
-    // not negative [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
-    for decrementer in [0, 0x7FFF_FFFF] {
-        let mut hv = requested();
-        assert_eq!(
-            hv.take_mediated_external(&take_with(Some(decrementer)), &storage(PLUG_BIT)),
-            Ok(MediatedEntry::Vector),
-            "decrementer {decrementer:#x}"
-        );
+    // [OFW-4.93 lv1 a:0x2C632C-0x2C6334], and writes DEC = 0 for a negative
+    // one [OFW-4.93 lv1 a:0x1B88-0x1BA0]. It does so before its shadow test
+    // [OFW-4.93 lv1 a:0x1A68] [OFW-4.93 lv1 a:0x1A84-0x1AD4].
+    let rows = [
+        (0, false),
+        (0x7FFF_FFFF, false),
+        (0x8000_0000, true),
+        (0xFFFF_FFFF, true),
+    ];
+    for (decrementer, clears_decrementer) in rows {
+        let entries = [
+            (0, MediatedEntry::Resume { clears_decrementer }),
+            (PLUG_BIT, MediatedEntry::Vector { clears_decrementer }),
+        ];
+        for (mask, entry) in entries {
+            let mut hv = requested();
+            assert_eq!(
+                hv.take_mediated_external(&take_with(Some(decrementer)), &storage(mask)),
+                Ok(entry),
+                "decrementer {decrementer:#x} mask {mask:#x}"
+            );
+            assert_eq!(hv.refusal(), None);
+        }
     }
 }
 

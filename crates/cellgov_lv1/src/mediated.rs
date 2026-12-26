@@ -7,18 +7,22 @@
 //! status shadow and the mask again; see
 //! [`cellgov_ps3_abi::lv1::interrupt_mask`].
 //!
-//! The handler also reads three bytes of the thread's lv1 context. While
+//! The handler also reads these bytes of the thread's lv1 context. While
 //! the thread runs guest code, they hold these values:
+//! - +1825, the pause flag, is clear. A `pause` sets it, and the wake
+//!   clears it.
 //! - +1833 is clear. lv1 sets it only inside a bracket of its own code,
 //!   and no image read shows a return to guest code inside an open
 //!   bracket; see [`cellgov_ps3_abi::lv1::interrupt_mask`].
-//! - +1832 can be set. With +1833 clear, it changes the take only on the
-//!   path of a negative decrementer.
+//! - +1832 is clear. No image read shows a path from a hypercall handler or
+//!   the external interrupt handler to a write of this byte.
 //! - +1826 is clear. It asks the thread to switch to another lv1
 //!   context. CellGov's hypervisor runs one context on each hardware
 //!   thread, so it makes no such request.
 //!
-//! Facts: `topic:lv1.dispatch.external_interrupt_handler`.
+//! Facts: `topic:lv1.dispatch.external_interrupt_handler`,
+//! `topic:lv1.dispatch.own_kernel_context_byte`, `lv1.interrupt.pause_step.5`,
+//! `lv1.interrupt.raise_function.5`.
 
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
@@ -33,6 +37,7 @@ use crate::answer::{HypercallRefusal, UnmodelledError};
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
 use crate::group::interrupt::raise::unmasked;
 use crate::group::interrupt::InterruptGroupState;
+use crate::interprocessor::clears_decrementer;
 
 /// A thread's take of a mediated external interrupt, from the interrupt
 /// record of its unit.
@@ -57,6 +62,9 @@ pub struct MediatedTake {
 /// Both outcomes then leave through one `hrfid` tail, which restores
 /// HSRR0, HSRR1, SRR0 and SRR1 unless the vector entry changed them.
 ///
+/// In each outcome, `clears_decrementer` is true when the handler writes
+/// DEC = 0, as it does for a negative decrementer.
+///
 /// Facts: `topic:lv1.dispatch.external_interrupt_handler`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediatedEntry {
@@ -64,12 +72,18 @@ pub enum MediatedEntry {
     /// external interrupt vector with SRR0 = the interrupted address and
     /// SRR1 = the saved HSRR1 [OFW-4.93 lv1 a:0x1AD4]
     /// [OFW-4.93 lv1 a:0x188C-0x18C0].
-    Vector,
+    Vector {
+        /// Whether the handler writes DEC = 0.
+        clears_decrementer: bool,
+    },
     /// The shadow test finds no bit, so the handler skips the vector
     /// entry [OFW-4.93 lv1 a:0x1A84-0x1AD4]. The thread resumes at the
     /// interrupted address with the MSR that `hrfid` takes from the saved
     /// HSRR1. SRR0 and SRR1 keep their values from before the take.
-    Resume,
+    Resume {
+        /// Whether the handler writes DEC = 0.
+        clears_decrementer: bool,
+    },
 }
 
 /// Where lv1's handler sends the thread of `take`.
@@ -108,8 +122,6 @@ pub(crate) fn take_entry(
 /// - The take's unit runs no PPE hardware thread.
 /// - The MSR holds HV. CellGov's partition never enters hypervisor state.
 /// - The take's unit gives no decrementer.
-/// - The decrementer is negative. lv1's handler then resets it, and with
-///   +1832 set it gives the take the saved pc 0x28B8.
 /// - The shadow test finds a bit, and SRR0 is [`MEDIATED_UNDELIVERED_PC`].
 ///   The handler enters no vector.
 /// - The shadow test finds a bit, and the MSR holds a bit of 48 to 63 that
@@ -139,15 +151,10 @@ fn check(
     let decrementer = take.decrementer.ok_or(UnmodelledError::new(
         "a take on a unit that gives no decrementer",
     ))?;
-    if (decrementer as i32) < 0 {
-        return Err(UnmodelledError::new(
-            "a take whose decrementer is negative, which lv1's handler resets and can send to \
-             its trampoline slot 0x28B8",
-        ));
-    }
+    let clears_decrementer = clears_decrementer(decrementer);
     let key = IrqStateBitmapKey { ppe_id, thread };
     if !unmasked(interrupt.bitmaps(), key, storage)? {
-        return Ok(MediatedEntry::Resume);
+        return Ok(MediatedEntry::Resume { clears_decrementer });
     }
     if take.srr0 == MEDIATED_UNDELIVERED_PC {
         return Err(UnmodelledError::new(
@@ -160,7 +167,7 @@ fn check(
              entry keeps",
         ));
     }
-    Ok(MediatedEntry::Vector)
+    Ok(MediatedEntry::Vector { clears_decrementer })
 }
 
 #[cfg(test)]

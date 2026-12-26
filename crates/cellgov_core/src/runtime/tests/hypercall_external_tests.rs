@@ -212,12 +212,11 @@ impl ExecutionUnit for Thread {
         &mut self,
         value: u32,
         tick: cellgov_time::GuestTicks,
-        _time_base: u64,
+        time_base: u64,
     ) -> bool {
-        self.seen
-            .borrow_mut()
-            .decrementer_writes
-            .push((value, tick.raw()));
+        let mut seen = self.seen.borrow_mut();
+        seen.decrementer_writes.push((value, tick.raw()));
+        seen.decrementer = value.wrapping_add(time_base as u32);
         true
     }
     fn system_call_save_restore(&self) -> Option<SaveRestore> {

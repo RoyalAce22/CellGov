@@ -87,6 +87,7 @@ fn a_high_line_signals_a_running_plug_thread_which_takes_the_interrupt() {
         interrupted: vec![ThreadInterrupt {
             thread: 1,
             external: Some(DELIVERY),
+            clears_decrementer: false,
         }],
     };
     let changes = vec![

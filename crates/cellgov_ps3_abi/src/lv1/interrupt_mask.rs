@@ -65,8 +65,11 @@ pub const LPCR_MER: u64 = 0x800;
 ///
 /// lv1 compares the saved pc with the doubleword at r2 - 9856
 /// [OFW-4.93 lv1 a:0x188C-0x18A8], which holds 0x28B8
-/// [OFW-4.93 lv1 a:0x3579B8]. lv1 sends its own interrupted wait to
-/// that slot [OFW-4.93 lv1 a:0x1840-0x1860].
+/// [OFW-4.93 lv1 a:0x3579B8]. The slot is the decrementer vector of the
+/// kernel in lv1's own partition, and lv1's handler sends a thread of that
+/// kernel there [OFW-4.93 lv1 a:0x1840-0x1860].
+///
+/// Facts: `lv1.dispatch.own_kernel_context_byte.decrementer_slot`.
 pub const MEDIATED_UNDELIVERED_PC: u64 = 0x28B8;
 
 /// The MSR bits 48 to 63, which lv1's raise clears in the saved MSR

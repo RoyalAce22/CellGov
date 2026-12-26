@@ -7,14 +7,10 @@ use cellgov_exec::{
     BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, ExternalRaiser,
     SaveRestore, UnitStatus,
 };
-use cellgov_lv1::HypercallRefusal;
 use cellgov_ps3_abi::lv1::call::SEND_EVENT_LOCALLY;
 use cellgov_time::{ticks_to_tb, Budget, GuestTicks, InstructionCost, TICKS_PER_TB_TICK};
 
-use super::{
-    call, run, run_to_error, runtime, setup, Shared, Thread, EE_OFF_MSR, PLUG_BIT, PORT, SEND_SC,
-};
-use crate::runtime::types::StepError;
+use super::{call, run, runtime, setup, Shared, Thread, EE_OFF_MSR, PLUG_BIT, PORT, SEND_SC};
 use crate::runtime::Runtime;
 
 const STEP_TB: u64 = 0x10;
@@ -50,6 +46,10 @@ impl ExecutionUnit for Clocked {
         let dec = self.0.seen.borrow().decrementer.wrapping_sub(elapsed);
         let regs = self.0.boundary_registers(tick, 0)?;
         Some(BoundaryRegisters { dec, ..regs })
+    }
+    fn write_decrementer(&mut self, value: u32, tick: GuestTicks, time_base: u64) -> bool {
+        let tb = ticks_to_tb(tick.raw()).max(time_base);
+        self.0.write_decrementer(value, tick, tb)
     }
     fn system_call_save_restore(&self) -> Option<SaveRestore> {
         self.0.system_call_save_restore()
@@ -90,13 +90,13 @@ impl ExecutionUnit for Clocked {
 /// Registers PPE thread 1 as a [`Clocked`] thread that sends on its own
 /// plug with EE = 0, so it takes the mediated interrupt at its fifth
 /// step. Its decrementer at time base 0 is `dec_at_zero`.
-fn spawn_sender(rt: &mut Runtime, dec_at_zero: u32) -> (UnitId, Shared) {
+fn spawn_sender(rt: &mut Runtime, dec_at_zero: u32) -> Shared {
     let mut script = setup();
     script.push(call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT]));
     let seen = Shared::default();
     seen.borrow_mut().decrementer = dec_at_zero;
     let mine = std::rc::Rc::clone(&seen);
-    let unit = rt.register_unit_with(move |id| {
+    rt.register_unit_with(move |id| {
         Clocked(Thread {
             id,
             thread: 1,
@@ -108,48 +108,37 @@ fn spawn_sender(rt: &mut Runtime, dec_at_zero: u32) -> (UnitId, Shared) {
             take_srr0: SEND_SC + 4,
         })
     });
-    (unit, seen)
+    seen
 }
 
 #[test]
-fn a_take_whose_decrementer_goes_negative_at_the_unit_s_clock_stops_the_run() {
-    // The decrementer is positive at every clock before the take's step
-    // ends, and negative at the end of the take. lv1's handler tests it with
-    // a signed compare [OFW-4.93 lv1 a:0x2C632C-0x2C6334], so the hypervisor
-    // refuses the take.
-    let mut rt = runtime(PLUG_BIT);
-    let dec_at_zero = u32::try_from(TAKE_TB - STEP_TB / 2).expect("a decrementer");
-    let (unit, seen) = spawn_sender(&mut rt, dec_at_zero);
-    assert_eq!(run_to_error(&mut rt), StepError::HypercallRefused);
-    assert_eq!(
-        rt.hypervisor().refusal(),
-        Some(HypercallRefusal::MediatedExternal {
-            unit,
-            pc: SEND_SC + 4,
-            what: "a take whose decrementer is negative, which lv1's handler resets and can \
-                   send to its trampoline slot 0x28B8",
-        })
-    );
-    let seen = seen.borrow();
-    assert_eq!(seen.mediated_takes, 1);
-    assert_eq!(
-        seen.writes.len(),
-        usize::try_from(STEPS_TO_TAKE).expect("a count")
-    );
-}
-
-#[test]
-fn a_take_whose_decrementer_reaches_zero_at_the_unit_s_clock_is_accepted() {
-    // The decrementer reaches 0 at the end of the take. lv1's signed compare
-    // [OFW-4.93 lv1 a:0x2C632C-0x2C6334] finds it not negative, so the take
-    // enters the vector and the thread finishes: four calls, the take, and
+fn a_take_reads_and_clears_the_decrementer_at_the_unit_s_clock() {
+    // The first decrementer is positive at every clock before the take's
+    // step ends, and negative at the end of the take. The second one reaches
+    // 0 there. lv1's signed compare [OFW-4.93 lv1 a:0x2C632C-0x2C6334] finds
+    // only the first one negative, and the runtime makes the DEC = 0 write
+    // [OFW-4.93 lv1 a:0x1B88-0x1BA0] for it at the end of the take. Each take
+    // enters the vector, and the thread finishes: four calls, the take, and
     // the finish.
-    let mut rt = runtime(PLUG_BIT);
-    let dec_at_zero = u32::try_from(TAKE_TB).expect("a decrementer");
-    let (_, seen) = spawn_sender(&mut rt, dec_at_zero);
-    run(&mut rt);
-    assert_eq!(rt.hypervisor().refusal(), None);
-    let seen = seen.borrow();
-    assert_eq!(seen.mediated_takes, 1);
-    assert_eq!(seen.writes.len(), 6);
+    let take_tick = TAKE_TB * TICKS_PER_TB_TICK;
+    let rows = [
+        (TAKE_TB - STEP_TB / 2, vec![(0, take_tick)]),
+        (TAKE_TB, vec![]),
+    ];
+    for (dec_at_zero, writes) in rows {
+        let mut rt = runtime(PLUG_BIT);
+        let seen = spawn_sender(&mut rt, u32::try_from(dec_at_zero).expect("a decrementer"));
+        run(&mut rt);
+        assert_eq!(rt.hypervisor().refusal(), None, "{dec_at_zero:#x}");
+        let seen = seen.borrow();
+        assert_eq!(seen.mediated_takes, 1, "{dec_at_zero:#x}");
+        assert_eq!(
+            (seen.resumes, seen.vector_entries),
+            (0, 1),
+            "{dec_at_zero:#x}"
+        );
+        assert_eq!(seen.decrementer_writes, writes, "{dec_at_zero:#x}");
+        assert_eq!(u64::from(seen.decrementer), TAKE_TB, "{dec_at_zero:#x}");
+        assert_eq!(seen.writes.len(), 6, "{dec_at_zero:#x}");
+    }
 }

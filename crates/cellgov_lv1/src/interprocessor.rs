@@ -17,11 +17,11 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_HV};
 use cellgov_ps3_abi::lv1::interrupt::THREADS_PER_LOGICAL_PPE;
 use cellgov_ps3_abi::lv1::interrupt_mask::MEDIATED_UNDELIVERED_PC;
 
-use crate::answer::UnmodelledError;
+use crate::answer::{ThreadInterrupt, UnmodelledError};
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
 use crate::group::interrupt::raise::unmasked;
 use crate::group::interrupt::InterruptGroupState;
-use crate::return_path::{external_raise, ExternalRaise};
+use crate::return_path::external_raise;
 
 /// The registers that lv1's external interrupt handler reads of a
 /// running PPE hardware thread.
@@ -49,18 +49,32 @@ impl RunningThreads {
     }
 }
 
-/// Resolves the external interrupt that lv1 raises for the running thread `key`.
+/// Whether lv1's external interrupt handler writes DEC = 0 for a partition
+/// thread whose decrementer reads `decrementer`.
+///
+/// The handler writes DEC only for a value that is negative as a signed
+/// word. The write comes before the shadow test, so it does not depend on
+/// the mask.
+///
+/// Facts: `lv1.dispatch.external_interrupt_handler.2`,
+/// `lv1.dispatch.external_interrupt_handler.3`, `lv1.dispatch.external_interrupt_handler.4`.
+pub(crate) fn clears_decrementer(decrementer: u32) -> bool {
+    (decrementer as i32) < 0
+}
+
+/// Resolves what lv1's external interrupt handler does for the running
+/// thread `key`.
 ///
 /// Pass the interrupt state `after` with the plug raise already included.
-/// If the status shadow and mask share no bit, returns `None`.
-/// See [`external_raise`] for the result when they share a bit.
+/// If the status shadow and mask share no bit, the handler raises no
+/// external interrupt. See [`external_raise`] for the result when they
+/// share a bit.
 ///
 /// # Errors
 ///
 /// Returns the refusal text in these cases:
 /// - `running` is `None`.
 /// - The thread is in hypervisor state.
-/// - The decrementer is negative.
 /// - The shadow test refuses. See [`unmasked`].
 /// - `MSR[EE]` is set and the PC is [`MEDIATED_UNDELIVERED_PC`].
 /// - [`external_raise`] refuses the MSR.
@@ -72,7 +86,7 @@ pub(crate) fn handler_raise(
     key: IrqStateBitmapKey,
     storage: &GuestMemory,
     running: Option<RunningThread>,
-) -> Result<Option<ExternalRaise>, UnmodelledError> {
+) -> Result<ThreadInterrupt, UnmodelledError> {
     let running = running.ok_or(UnmodelledError::new(
         "an interprocessor interrupt to a thread whose unit gives no running registers",
     ))?;
@@ -82,14 +96,13 @@ pub(crate) fn handler_raise(
              handler makes no shadow test",
         ));
     }
-    if (running.decrementer as i32) < 0 {
-        return Err(UnmodelledError::new(
-            "an interprocessor interrupt to a thread whose decrementer is negative, which lv1's \
-             handler resets",
-        ));
-    }
+    let interrupt = |external| ThreadInterrupt {
+        thread: key.thread,
+        external,
+        clears_decrementer: clears_decrementer(running.decrementer),
+    };
     if !unmasked(after.bitmaps(), key, storage)? {
-        return Ok(None);
+        return Ok(interrupt(None));
     }
     if running.msr & MSR_EE != 0 && running.pc == MEDIATED_UNDELIVERED_PC {
         return Err(UnmodelledError::new(
@@ -97,7 +110,8 @@ pub(crate) fn handler_raise(
              lv1's handler enters no vector",
         ));
     }
-    external_raise(running.msr).map(Some)
+    let external = external_raise(running.msr)?;
+    Ok(interrupt(Some(external)))
 }
 
 #[cfg(test)]

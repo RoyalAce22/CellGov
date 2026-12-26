@@ -1,3 +1,4 @@
+use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_DECREMENTER;
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT,
     DID_UPDATE_INTERRUPT_MASK, SEND_EVENT_LOCALLY,
@@ -31,6 +32,12 @@ const MFMSR_R3: u32 = 0x7C60_00A6;
 const MTMSRD_R3: u32 = 0x7C60_0164;
 /// `mtspr 22, r3`: `mtdec r3`.
 const MTDEC_R3: u32 = 0x7C76_03A6;
+/// `mfspr r3, 22`: `mfdec r3`.
+const MFDEC_R3: u32 = 0x7C76_02A6;
+/// `cmpwi r3, -0x1000`.
+const CMPWI_R3_MINUS_0X1000: u32 = 0x2C03_F000;
+/// `blt` to the address 8 past it.
+const BLT_PLUS_8: u32 = 0x4180_0008;
 /// `ori r0, r0, 0`.
 const NOP: u32 = 0x6000_0000;
 /// `mfspr r4, 26`: `mfsrr0 r4`.
@@ -50,6 +57,10 @@ const CMPDI_R0_0: u32 = 0x2C20_0000;
 /// The next word faults for another SRR0, and the word after it for an
 /// SRR1 without bits 33 and 42.
 const HANDLER_PASS: u64 = EXTERNAL_INTERRUPT_VECTOR + 4 * 15;
+
+/// The word of the decrementer vector's code that faults when DEC counted
+/// down from 0. The next word faults for a lower DEC.
+const DEC_FROM_0: u64 = VECTOR_DECREMENTER + 4 * 3;
 
 /// The `construct_event_receive_port` call of thread 0 whose port id is
 /// [`PORT`] (`GAME_OS_PORT_CALLS`).
@@ -110,7 +121,9 @@ enum After {
     ClearMaskAndTell,
     /// A branch to lv1's slot 0x28B8 less 12, whose words set EE.
     AtSlot,
-    /// A store of -1 in the decrementer, then the move that sets EE.
+    /// A store of 0xC000_0000 in the decrementer, then the move that sets
+    /// EE. The decrementer vector's code faults at [`DEC_FROM_0`] when DEC
+    /// is not below -0x1000.
     NegativeDecrementer,
 }
 
@@ -128,7 +141,9 @@ enum After {
 ///
 /// The handler at the vector sets EE again, then faults at
 /// [`HANDLER_PASS`] when SRR0 is that address and SRR1 holds bits 33 and
-/// 42. A request that the take left would interrupt the handler.
+/// 42. A request that the take left would interrupt the handler. With
+/// [`After::NegativeDecrementer`], the word at [`HANDLER_PASS`] branches to
+/// itself instead of a fault.
 fn requesting_kernel(after: After) -> (Vec<u8>, u64) {
     let vector = index(EXTERNAL_INTERRUPT_VECTOR);
     let construct_sc = index(port_sc() - BASE);
@@ -187,8 +202,17 @@ fn requesting_kernel(after: After) -> (Vec<u8>, u64) {
             MEDIATED_UNDELIVERED_PC
         }
         After::NegativeDecrementer => {
-            raise.extend([li(3, 0xFFFF), MTDEC_R3]);
+            raise.extend([lis(3, 0xC000), MTDEC_R3]);
             raise.extend(set_msr(0));
+            let test = [
+                MFDEC_R3,
+                CMPWI_R3_MINUS_0X1000,
+                BLT_PLUS_8,
+                MFSPR_R0_PVR,
+                MFSPR_R0_PVR,
+            ];
+            let decrementer = index(VECTOR_DECREMENTER);
+            words[decrementer..decrementer + test.len()].copy_from_slice(&test);
             address(start + raise.len())
         }
     };
@@ -215,6 +239,10 @@ fn requesting_kernel(after: After) -> (Vec<u8>, u64) {
         MFSPR_R0_PVR,
     ]);
     words[vector..vector + handler.len()].copy_from_slice(&handler);
+    if matches!(after, After::NegativeDecrementer) {
+        // The handler waits for the decrementer interrupt.
+        words[index(HANDLER_PASS)] = B_SELF;
+    }
     // The setup, the handler, lv1's slot and the raise hold disjoint words.
     let slot = index(MEDIATED_UNDELIVERED_PC);
     assert!(
