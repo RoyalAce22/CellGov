@@ -100,3 +100,14 @@ pub const SET_SPE_INTERRUPT_MASK: u64 = 61;
 /// four inputs to its worker [OFW-4.93 lv1 a:0x2FE2B0] and writes no
 /// output; see [`crate::lv1::spe`].
 pub const CLEAR_SPE_INTERRUPT_STATUS: u64 = 66;
+
+/// `get_spe_interrupt_status`: two inputs and one output.
+///
+/// The inputs are the spe id in r3 and the interrupt class in r4. The
+/// output in r4 is the interrupt status of that class.
+///
+/// Linux `arch/powerpc/platforms/ps3/spu.c`, `int_stat_get`, makes the
+/// call in this form. The lv1 handler [OFW-4.93 lv1 a:0x2FEBA4] reads the
+/// inputs and writes the output in this form; see
+/// [`crate::lv1::spe::interrupt_status`].
+pub const GET_SPE_INTERRUPT_STATUS: u64 = 67;

@@ -6,6 +6,7 @@ pub(crate) mod construct;
 mod destruct;
 mod enable;
 mod interrupt_mask;
+mod interrupt_status;
 mod irq_outlet;
 mod registration;
 mod run_timeout;

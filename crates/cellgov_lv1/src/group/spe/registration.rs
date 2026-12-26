@@ -8,6 +8,7 @@ use super::construct::{self, LogicalSpe, LogicalSpeState};
 use super::destruct;
 use super::enable::{self, EnabledSpe, EnabledSpeState};
 use super::interrupt_mask::{self, InterruptMask, InterruptMaskState};
+use super::interrupt_status;
 use super::irq_outlet;
 use super::run_timeout::{self, RunTimeout, RunTimeoutState};
 use super::transition_notifier::{self, TransitionNotifier, TransitionNotifierState};
@@ -30,6 +31,7 @@ pub(crate) const GROUP: Group = Group {
         enable::HYPERCALLS,
         destruct::HYPERCALLS,
         clear_status::HYPERCALLS,
+        interrupt_status::HYPERCALLS,
     ],
     lanes: &[192..=207],
     hashed_surfaces: &[

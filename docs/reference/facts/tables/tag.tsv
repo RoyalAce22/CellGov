@@ -29,6 +29,7 @@ hcall:free_device_dma_region	The free_device_dma_region hypercall.
 hcall:get_logical_partition_id	The get_logical_partition_id hypercall.
 hcall:get_logical_ppe_id	The get_logical_ppe_id hypercall.
 hcall:get_rtc	The get_rtc hypercall.
+hcall:get_spe_interrupt_status	The get_spe_interrupt_status hypercall.
 hcall:get_spe_irq_outlet	The get_spe_irq_outlet hypercall.
 hcall:get_virtual_uart_param	The get_virtual_uart_param hypercall.
 hcall:gpu_context_allocate	The gpu_context_allocate hypercall.

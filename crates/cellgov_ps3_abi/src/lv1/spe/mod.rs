@@ -24,6 +24,7 @@
 //! Facts: `topic:lv1.spe`.
 
 pub mod area;
+pub mod interrupt_status;
 
 use crate::lv1::status::{zero_extended, LV1_ACCESS_VIOLATION};
 
@@ -719,7 +720,9 @@ pub const CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
 /// The bit of the doubleword at +184 of an SPE without which the method
 /// of `clear_spe_interrupt_status` changes nothing
-/// [OFW-4.93 lv1 a:0x2FA2C0-0x2FA2D8].
+/// [OFW-4.93 lv1 a:0x2FA2C0-0x2FA2D8], and the method of
+/// `get_spe_interrupt_status` gives the status 0
+/// [OFW-4.93 lv1 a:0x2FA46C-0x2FA48C] [OFW-4.93 lv1 a:0x2FA4E0-0x2FA4E4].
 pub const CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT: u64 = 0x0000_0001_0000_0000;
 
 /// The doubleword at +184 of a type 1 SPE after `construct_logical_spe`.
