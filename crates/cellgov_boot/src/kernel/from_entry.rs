@@ -143,8 +143,8 @@ pub struct KernelRun {
     /// Why the run stopped.
     pub stop: KernelRunStop,
     /// The storage region whose sectors CellGov could not give, and why,
-    /// when [`Self::stop`] is the refusal of a storage read's completion for
-    /// that reason.
+    /// when [`Self::stop`] is the refusal of the completion of a storage read
+    /// or write for that reason.
     pub missing_sectors: Option<MissingSectors>,
     /// The sources of the run's storage sectors, from
     /// [`SectorSources::identities`](cellgov_lv1::SectorSources::identities).

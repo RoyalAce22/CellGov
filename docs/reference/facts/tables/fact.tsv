@@ -5157,8 +5157,13 @@ lv1.storage.device_request.7	4.93	lv1	0x26e85c-0x26ea90	disasm	current	none	For 
 lv1.storage.device_request.8	4.93	lv1	0x26e8b0-0x26eae8	disasm	current	none	The slot 47 method of storage device 3 starts the request at once when the ring and the controller are idle, and keeps it in a ring of 16 entries otherwise.
 lv1.storage.device_request.9	4.93	lv1	0x2573c4-0x2573e8	disasm	current	none	When slot 47 returns 0, the slot 40 method of storage device 3 clears the top bit of the tag in the return slot of r4.
 lv1.storage.device_write.access_check	4.93	lv1	0x254d10-0x254ea0	disasm	current	none	With flag bits 1 and 32 clear, the write method first makes the region access check for a partition other than 0 when slot 42 of the device answers true, and returns a nonzero status of the check.
+lv1.storage.device_write.access_node	4.93	lv1	0x25b630-0x25b684	disasm	current	none	The region access check returns 0 before its search of the region list when the repository of partition 1 holds the node `ios.ata.region0.access`.
+lv1.storage.device_write.access_node_absent	none	none	none	capture	current	none	The captured walk of the whole repository of partition 1 holds no node `ios.ata.region0.access`.
 lv1.storage.device_write.access_region	4.93	lv1	0x25b694-0x25b6ec	disasm	current	none	The access check returns `LV1_NO_ENTRY` when the region id is past the regions for which the function at 0x25B14C answers 1.
 lv1.storage.device_write.access_rights	4.93	lv1	0x254e90-0x254e94	disasm	current	none	The write method asks the access check for the rights of the flags with bit 1 set.
+lv1.storage.device_write.access_skip_byte	4.93	lv1	0x25b5cc-0x25b5ec	disasm	current	none	The region access check returns 0 when the byte at +2368 of the region manager is not 0.
+lv1.storage.device_write.access_skip_default	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	No line of the default text of the settings table names `sys.ac.misc`.
+lv1.storage.device_write.access_skip_setting	4.93	lv1	0x25c498-0x25c560	disasm	current	none	The constructor of a region manager stores 1 in the byte at +2368 when the value of `sys.ac.misc` has bit 0 set, and stores 0 for another value or a name that the settings table does not hold.
 lv1.storage.device_write.alignment_authority	4.93	lv1	0x254d4c-0x254ed0	disasm	current	none	The write method makes the flash alignment check only for a partition whose `ss.laid` value has bit 55 set.
 lv1.storage.device_write.authority_failure	4.93	lv1	0x254d34-0x254d48	disasm	current	none	The write method returns -4 when the read of the `ss.laid` node of the partition fails.
 lv1.storage.device_write.disk_slot	4.93	lv1	0x35e310-0x35e314	disasm	current	none	Slot 41 of storage device 3 holds the descriptor 0x334DD0, whose method is at 0x256F6C.
@@ -5168,10 +5173,14 @@ lv1.storage.device_write.flash_slot	4.93	lv1	0x35e140-0x35e144	disasm	current	no
 lv1.storage.device_write.flash_to_disk	4.93	lv1	0x25e4a4-0x25e4e4	disasm	current	none	The slot 41 method of storage device 4 calls slot 33 of the device at +3552, the disk, with the region id at +3560 and with flag bit 32 set.
 lv1.storage.device_write.partition_flag	4.93	lv1	0x254f4c-0x254fa0	disasm	current	none	With flag bit 33 set, the write method passes the partition 0 to slot 41 as the partition of the request.
 lv1.storage.device_write.range	4.93	lv1	0x254f34-0x254f48	disasm	current	none	A write whose sector count is above the size at +72 of the region, or whose start sector is above that size less the count, gets `LV1_ILLEGAL_PARAMETER_VALUE`.
-lv1.storage.device_write.region_index	4.93	lv1	0x254e08-0x254e4c	disasm	current	none	With flag bit 32 clear, the region id of the write is an index among the regions for which the function at 0x25B14C answers 1.
+lv1.storage.device_write.region_index	4.93	lv1	0x254e08-0x254e4c	disasm	withdrawn	lv1.storage.device_write.region_index_visible	With flag bit 32 clear, the region id of the write is an index among the regions for which the function at 0x25B14C answers 1.
+lv1.storage.device_write.region_index_all	4.93	lv1	0x254d7c-0x254e04	disasm	current	none	With flag bit 1 or 32 set, the region id of the write is an index among all the regions of the list of the device.
+lv1.storage.device_write.region_index_visible	4.93	lv1	0x254e04-0x254e4c	disasm	current	none	With flag bits 1 and 32 clear, the region id of the write is an index among the regions for which the function at 0x25B14C answers 1.
 lv1.storage.device_write.request	4.93	lv1	0x257010-0x257044	disasm	current	none	The slot 41 method of storage device 3 calls the request function with the buffer, the block size times the sector count and the flags, and returns a nonzero status of that function.
 lv1.storage.device_write.reserved_flags	4.93	lv1	0x254d60-0x254d78	disasm	current	none	The write method refuses the flag bits of `STORAGE_WRITE_RESERVED_FLAGS` after the access check and before its own search of the region list.
 lv1.storage.device_write.start	4.93	lv1	0x254f60-0x254f94	disasm	current	none	The write method adds the start at +64 of the region to the start sector, and calls slot 41 of the device.
+lv1.storage.device_write.tag_mark	4.93	lv1	0x2570cc-0x2570e4	disasm	current	none	When slot 47 returns 0, the slot 41 method of storage device 3 clears the top bit of the tag in the return slot of r4.
+lv1.storage.device_write.type_check	4.93	lv1	0x256fdc-0x256fe0	disasm	current	none	The slot 41 method of storage device 3 makes a check of the start sector of its own only when slot 37 of the device gives the type 14.
 lv1.storage.device_write.write_bit	4.93	lv1	0x25708c-0x2570a4	disasm	current	none	The slot 41 method of storage device 3 sets flag bit 3 in the flags that it passes to slot 47, whatever the caller gave.
 lv1.storage.device_write.write_bit_use	4.93	lv1	0x26e4dc-0x26e520	disasm	current	none	The start function of storage device 3 tests flag bit 4 and the word at +7740 of the device only for a request with flag bit 3 set.
 lv1.storage.event_counter_init	4.93	lv1	0x2592c8-0x2592d0	disasm	stated	none	The bus constructor zeroes the event counts at +3784 and +3792.
@@ -5413,7 +5422,7 @@ lv1.storage.storage_write.2	4.93	lv1	0x308ab4-0x308af0	disasm	current	none	The h
 lv1.storage.storage_write.3	4.93	lv1	0x251340	disasm	current	none	The storage write core starts at 0x251340.
 lv1.storage.storage_write.4	4.93	lv1	0x251470	disasm	current	none	The core checks the device id and the device's state, then calls slot 33 of the device's virtual table, the write method, and returns its status.
 lv1.storage.storage_write.5	4.93	lv1	0x254cb4	disasm	current	none	Seven storage device classes share the write method at 0x254CB4.
-lv1.storage.storage_write.6	4.93	lv1	0x25b5ac	disasm	current	none	The shared write method checks the flags, the flash alignment and the region, then calls the region access check at 0x25B5AC.
+lv1.storage.storage_write.6	4.93	lv1	0x25b5ac	disasm	withdrawn	lv1.storage.device_write.access_check	The shared write method checks the flags, the flash alignment and the region, then calls the region access check at 0x25B5AC.
 lv1.storage.storage_write.7	4.93	lv1	0x2514c0	disasm	current	none	For device id -1, the core uses the storage bus object as the device.
 lv1.storage.storage_write.8	4.93	lv1	0x35dd30	disasm	current	none	The storage bus object's class has the virtual table at 0x35DD30.
 lv1.storage.storage_write.9	4.93	lv1	0x25a664	disasm	current	none	Slot 33 of the virtual table at 0x35DD30 is the notification write method at 0x25A664.

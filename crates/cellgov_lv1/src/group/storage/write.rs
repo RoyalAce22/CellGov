@@ -1,6 +1,8 @@
-//! This module completes notification-device `storage_write` requests for
-//! storage bus events. If the partition connected a port, the module
-//! sends [`raise::event`] on that port.
+//! Hypercall 246, `storage_write`.
+//!
+//! The module completes a write to the notification device. If the partition
+//! connected a port, the module sends [`raise::event`] on that port.
+//! [`super::device_write`] holds the write to a storage device.
 //!
 //! Facts: `hcall:storage_write`, `topic:lv1.storage.notification_write`.
 
@@ -16,6 +18,8 @@ use cellgov_ps3_abi::lv1::storage::{
     STORAGE_WRITE_NO_DEVICE_STATUS,
 };
 
+use super::device_read::device_transfer;
+use super::device_write::WRITE;
 use super::registration::{NotifyRequest, StorageChange, StorageState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::device_bus::DeviceBusState;
@@ -67,15 +71,6 @@ pub(crate) struct NotifyState<'a> {
 /// The call at a firmware whose lv1 handler no image read shows.
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a storage_write at a firmware whose lv1 handler is not read");
-
-/// The call for a device from 0 to 6.
-///
-/// lv1 calls the write method of the device's object
-/// [OFW-4.93 lv1 a:0x2513A4-0x251484]. CellGov models no storage
-/// device object.
-const DEVICE_OBJECT: UnmodelledError = UnmodelledError::new(
-    "a storage_write to a device from 0 to 6, whose device object CellGov does not model",
-);
 
 /// The notification write whose buffer CellGov holds no storage for.
 ///
@@ -180,6 +175,10 @@ fn read_buffer(memory: &GuestMemory, address: u64) -> Option<(u64, u64)> {
 
 /// Hypercall 246: a write to the storage device r3.
 ///
+/// lv1 calls the write method of the device's object for a device from 0 to
+/// 6 [OFW-4.93 lv1 a:0x2513A4-0x251484]. [`device_transfer`] answers such a
+/// call. The rest of this comment describes a call for another device.
+///
 /// A write to device -1 is a notification write. The answer clears r4
 /// to r10, except the tag. A call that fails one of lv1's checks gets
 /// lv1's own r3, zero-extended, in lv1's order:
@@ -219,7 +218,6 @@ fn read_buffer(memory: &GuestMemory, address: u64) -> Option<(u64, u64)> {
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - r3 names a device from 0 to 6;
 /// - CellGov holds no storage for the buffer;
 /// - the event is a refusal of [`raise::event`].
 pub(crate) fn storage_write(
@@ -232,7 +230,7 @@ pub(crate) fn storage_write(
     }
     let device = request.r(3);
     if device <= STORAGE_DEVICE_ID_MAX {
-        return DEVICE_OBJECT.refusal(request);
+        return device_transfer(&WRITE, request, firmware, state);
     }
     if device != STORAGE_NOTIFICATION_DEVICE_ID {
         return lv1_answer(STORAGE_WRITE_NO_DEVICE_STATUS);

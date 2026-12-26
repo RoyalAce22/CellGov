@@ -116,7 +116,7 @@ pub use group::spe::{
 };
 pub use group::state::{GroupStates, StateChange};
 pub use group::storage::{
-    DeviceCommand, NotifyRequest, StorageChange, StorageCompletion, StorageRequest,
+    DeviceCommand, NotifyRequest, SectorPlace, StorageChange, StorageCompletion, StorageRequest,
     StorageRequestKind, StorageState, WaitingRead,
 };
 pub use group::uart::{

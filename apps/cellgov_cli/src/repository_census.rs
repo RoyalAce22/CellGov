@@ -294,7 +294,7 @@ fn write_line(mut out: impl std::io::Write, text: &str) -> Result<(), Repository
         .map_err(|source| RepositoryCensusError::Stdout { source })
 }
 
-/// Where `boot` stopped, with the storage region of a refused storage read.
+/// Where `boot` stopped, with the storage region of a refused storage read or write.
 fn end_text(boot: &KernelRun) -> String {
     let stop = stop_text(&boot.stop);
     match &boot.missing_sectors {

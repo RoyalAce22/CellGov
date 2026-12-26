@@ -14,18 +14,20 @@ fn device(id: u64) -> (&'static StorageDevice, &'static DeviceAccess) {
 
 #[test]
 fn a_read_runs_the_read_methods_checks_in_lv1s_order() {
-    const NO_REGION: DeviceReadCheck = DeviceReadCheck::Refused(-6);
-    const BAD: DeviceReadCheck = DeviceReadCheck::Refused(-17);
-    const OK: DeviceReadCheck = DeviceReadCheck::Accepted;
+    const NO_REGION: DeviceTransferCheck = DeviceTransferCheck::Refused(-6);
+    const DENIED: DeviceTransferCheck = DeviceTransferCheck::Refused(-4);
+    const BAD: DeviceTransferCheck = DeviceTransferCheck::Refused(-17);
+    const OK: DeviceTransferCheck = DeviceTransferCheck::Accepted;
     // The registration capture gives region 2 of the flash device 0x63E00
     // sectors, and region 2 of the disk 0x3FFFF8 sectors.
     // Each row: the device, then the region, the start, the count, the
     // flags and the answer.
-    let rows: &[(u64, [u64; 4], DeviceReadCheck)] = &[
+    let rows: &[(u64, [u64; 4], DeviceTransferCheck)] = &[
         // Region 2 of the disk is the region at index 3 of lv1's list.
         (DISK_DEVICE_ID, [2, 0x3F_FFF7, 1, 0], OK),
         (DISK_DEVICE_ID, [3, 0, 1, 0], NO_REGION),
-        (FLASH_DEVICE_ID, [0, 0, 1, 0], DeviceReadCheck::NoReadRight),
+        (FLASH_DEVICE_ID, [0, 0, 1, 0], DENIED),
+        (FLASH_DEVICE_ID, [6, 0, 1, 4], DENIED),
         (FLASH_DEVICE_ID, [0, 0, 1, 2], OK),
         (FLASH_DEVICE_ID, [2, 0, 0, 0], OK),
         (FLASH_DEVICE_ID, [2, 0, 1, 0], OK),
@@ -43,11 +45,7 @@ fn a_read_runs_the_read_methods_checks_in_lv1s_order() {
         (FLASH_DEVICE_ID, [2, u64::MAX, 1, 0], BAD),
         // The access check and the region's check come before the range and
         // the flags.
-        (
-            FLASH_DEVICE_ID,
-            [0, u64::MAX, 1, 1],
-            DeviceReadCheck::NoReadRight,
-        ),
+        (FLASH_DEVICE_ID, [0, u64::MAX, 1, 1], DENIED),
         (FLASH_DEVICE_ID, [7, u64::MAX, 1, 1], NO_REGION),
     ];
     for &(id, [region, start, count, flags], expected) in rows {
@@ -92,7 +90,7 @@ fn a_read_runs_the_read_methods_checks_in_lv1s_order() {
         ],
     };
     let answers = [0, 1, 2].map(|region| device_read_check(flash, &MADE, region, 0, 0, 0));
-    assert_eq!(answers, [OK, DeviceReadCheck::NoReadRight, OK]);
+    assert_eq!(answers, [OK, DENIED, OK]);
 }
 
 #[test]

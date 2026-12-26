@@ -53,6 +53,9 @@ mod sites;
 #[path = "from_entry_dev_flash_tests.rs"]
 mod dev_flash;
 
+#[path = "from_entry_storage_write_tests.rs"]
+mod storage_write;
+
 #[path = "from_entry_device_mmio_tests.rs"]
 mod device_mmio;
 

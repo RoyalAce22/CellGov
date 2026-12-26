@@ -29,14 +29,15 @@ impl Runtime {
 
     /// Completes the disk request that is due at the runtime's time, if any.
     ///
-    /// The call lands the sectors of a read, then wakes or interrupts the threads that
-    /// lv1's event reaches. The event reads the memory with the sectors in
-    /// place.
+    /// The call lands the sectors of a read, then wakes or interrupts the
+    /// threads that lv1's event reaches. The event reads the memory with those
+    /// sectors in place. The hypervisor takes the sectors of a write from the
+    /// memory before the event.
     ///
     /// The runtime completes nothing while it holds a run-stopping refusal.
     /// A refusal of the completion leaves the request waiting, and the run
     /// stops with that refusal. If the refusal comes from the event, the
-    /// sectors are already in memory.
+    /// sectors of a read are already in memory, and a write changed no sector.
     pub(super) fn fire_storage_completion(&mut self) {
         if !self.storage_completion_is_due() || self.landed_refusal().is_some() {
             return;

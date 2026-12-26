@@ -1,3 +1,4 @@
+use super::super::device_write::WRITE;
 use super::*;
 use crate::group::device_bus::{DeviceBusChange, DmaMapping, StorageDeviceOpen, StorageDevicePort};
 use crate::group::interrupt::event_port::EventReceivePort;
@@ -19,6 +20,9 @@ mod buffer;
 
 #[path = "device_read_flush_tests.rs"]
 mod flush;
+
+#[path = "device_write_tests.rs"]
+mod write;
 
 /// The `sc` of the kernel's storage read
 /// [OFW-4.93 lv2_kernel a:0x80000000000AACC4].
@@ -168,26 +172,62 @@ fn refusal(what: UnmodelledError) -> HypercallRefusal {
 
 #[test]
 fn a_call_that_fails_a_check_gets_lv1s_status_and_makes_no_request() {
+    const DENIED: u64 = 0xFFFF_FFFC;
     const NO_ENTRY: u64 = 0xFFFF_FFFA;
     const WRONG_STATE: u64 = 0xFFFF_FFF5;
     const BAD_PARAMETER: u64 = 0xFFFF_FFEF;
-    // Each row: the arguments, r3 and r4.
+    // Each row: the arguments, the call, r3 and r4.
     let rows = [
-        ([5, 2, 0, 1, 0, BUFFER_ADDRESS], NO_ENTRY, 0),
-        ([4, 7, 0, 1, 0, BUFFER_ADDRESS], NO_ENTRY, 0),
-        ([4, 2, 0x6_3E00, 1, 0, BUFFER_ADDRESS], BAD_PARAMETER, 0),
         // The disk refuses a null buffer after the request took its tag, so
         // r4 keeps the tag. The r4 of a flash request also has bit 63 set.
-        ([3, 2, 0, 1, 0, 0], BAD_PARAMETER, 0),
-        ([4, 2, 0, 1, 0, 0], BAD_PARAMETER, 1 << 63),
-        ([4, 2, 0, 0, 0, 0], BAD_PARAMETER, 1 << 63),
+        ([3, 2, 0, 1, 0, 0], STORAGE_READ, BAD_PARAMETER, 0),
+        ([3, 2, 0, 1, 0xC, 0], STORAGE_WRITE, BAD_PARAMETER, 0),
+        ([4, 1, 0, 1, 0xC, BUFFER_ADDRESS], STORAGE_WRITE, DENIED, 0),
+        ([4, 2, 0, 0, 0, 0], STORAGE_READ, BAD_PARAMETER, 1 << 63),
+        ([4, 2, 0, 1, 0, 0], STORAGE_READ, BAD_PARAMETER, 1 << 63),
+        ([4, 2, 0, 1, 0xC, 0], STORAGE_WRITE, BAD_PARAMETER, 1 << 63),
+        (
+            [4, 2, 0, 1, 0xD, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            BAD_PARAMETER,
+            0,
+        ),
+        (
+            [4, 2, 0x6_3E00, 1, 0, BUFFER_ADDRESS],
+            STORAGE_READ,
+            BAD_PARAMETER,
+            0,
+        ),
+        (
+            [4, 2, 0x6_3E00, 1, 0xC, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            BAD_PARAMETER,
+            0,
+        ),
+        ([4, 6, 0, 1, 4, BUFFER_ADDRESS], STORAGE_READ, DENIED, 0),
+        ([4, 6, 0, 1, 0xC, BUFFER_ADDRESS], STORAGE_WRITE, DENIED, 0),
+        ([4, 7, 0, 1, 0, BUFFER_ADDRESS], STORAGE_READ, NO_ENTRY, 0),
+        (
+            [4, 7, 0, 1, 0xC, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            NO_ENTRY,
+            0,
+        ),
+        ([5, 2, 0, 1, 0, BUFFER_ADDRESS], STORAGE_READ, NO_ENTRY, 0),
+        (
+            [5, 2, 0, 1, 0xC, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            NO_ENTRY,
+            0,
+        ),
     ];
-    for (args, r3, r4) in rows {
+    for (args, number, r3, r4) in rows {
         let mut hv = opened();
         let before = hv.groups().clone();
-        let answer = registers(read_at(&mut hv, TICK, &args));
-        assert_eq!(answer, [r3, r4, 0], "{args:x?}");
-        assert_eq!(hv.groups(), &before, "{args:x?}");
+        let request = call(number, TICK, &args);
+        let answer = registers(hv.dispatch_with(&request, &memory()));
+        assert_eq!(answer, [r3, r4, 0], "{args:x?}: call {number}");
+        assert_eq!(hv.groups(), &before, "{args:x?}: call {number}");
     }
     let mut closed = Hypervisor::new();
     closed.set_firmware("4.93");
@@ -206,29 +246,91 @@ fn a_call_that_fails_a_check_gets_lv1s_status_and_makes_no_request() {
 }
 
 #[test]
-fn a_read_that_the_model_does_not_cover_is_a_refusal_by_name() {
+fn a_call_that_the_model_does_not_cover_is_a_refusal_by_name() {
+    let write = &WRITE.refusals;
+    let past_region = REGION_ADDRESS + REGION_BYTES - 8;
+    // Each row: the arguments, the call and what the refusal names.
     let rows = [
-        ([1, 2, 0, 1, 0, BUFFER_ADDRESS], DEVICE_METHOD),
-        ([4, 2, 0, 1, 1 << 32, BUFFER_ADDRESS], ALL_REGIONS),
-        ([4, 0, 0, 1, 0, BUFFER_ADDRESS], NO_READ_RIGHT),
-        ([4, 2, 0, 1, 2, BUFFER_ADDRESS], FLAGS),
-        ([4, 2, 0, 1, 0x20, BUFFER_ADDRESS], FLAGS),
-        ([4, 2, 0, 1, 0, 0x4000_0000], BUFFER),
-        // Inside the real mode region, past the end of the memory.
-        ([4, 2, 0, 1, 0, 0x3_0000], BUFFER),
+        ([1, 2, 0, 1, 0, BUFFER_ADDRESS], STORAGE_READ, DEVICE_METHOD),
+        ([1, 2, 0, 1, 4, BUFFER_ADDRESS], STORAGE_WRITE, write.device),
+        // Bit 1 of a write counts the hidden region of the disk, as bit 32
+        // does. So lv1 holds a region 3, and its region 2 is another one.
         (
-            [4, 2, 0, 1, 0, REGION_ADDRESS + REGION_BYTES - 8],
+            [3, 2, 0x3F_FFF8, 1, 2, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            write.all_regions,
+        ),
+        (
+            [3, 3, 0, 1, 2, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            write.all_regions,
+        ),
+        (
+            [4, 2, 0, 1, 0, BUFFER_ADDRESS - 1],
+            STORAGE_READ,
+            UNMAPPED_BUFFER,
+        ),
+        // Inside the real mode region, past the end of the memory.
+        ([4, 2, 0, 1, 0, 0x3_0000], STORAGE_READ, BUFFER),
+        ([4, 2, 0, 1, 0, 0x4000_0000], STORAGE_READ, BUFFER),
+        (
+            [4, 2, 0, 1, 0, past_region],
+            STORAGE_READ,
             BUFFER_PAST_REGION,
         ),
-        ([4, 2, 0, 9, 0, BUFFER_ADDRESS], UNMAPPED_BUFFER),
-        ([4, 2, 0, 1, 0, BUFFER_ADDRESS - 1], UNMAPPED_BUFFER),
+        ([4, 2, 0, 1, 2, BUFFER_ADDRESS], STORAGE_READ, FLAGS),
+        ([4, 2, 0, 1, 4, 0x4000_0000], STORAGE_WRITE, write.buffer),
+        (
+            [4, 2, 0, 1, 4, past_region],
+            STORAGE_WRITE,
+            write.buffer_past_region,
+        ),
+        // Bit 4 of a write changes the write cache, and bit 33 changes the
+        // partition of the request.
+        (
+            [4, 2, 0, 1, 0x10, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            write.flags,
+        ),
+        ([4, 2, 0, 1, 0x20, BUFFER_ADDRESS], STORAGE_READ, FLAGS),
+        (
+            [4, 2, 0, 1, 1 << 32, BUFFER_ADDRESS],
+            STORAGE_READ,
+            ALL_REGIONS,
+        ),
+        (
+            [4, 2, 0, 1, 1 << 32, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            write.all_regions,
+        ),
+        (
+            [4, 2, 0, 1, 1 << 33, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            write.flags,
+        ),
+        (
+            [4, 2, 0, 9, 0, BUFFER_ADDRESS],
+            STORAGE_READ,
+            UNMAPPED_BUFFER,
+        ),
+        (
+            [4, 2, 0, 9, 4, BUFFER_ADDRESS],
+            STORAGE_WRITE,
+            write.unmapped_buffer,
+        ),
     ];
-    for (args, what) in rows {
+    for (args, number, what) in rows {
         let mut hv = opened();
+        let refused = HypercallRefusal::UnmodelledInput {
+            number,
+            unit: UnitId::new(1),
+            pc: KERNEL_READ_SC,
+            what: what.what,
+        };
         assert_eq!(
-            read_at(&mut hv, TICK, &args),
-            HypercallDisposition::Refused(refusal(what)),
-            "{args:x?}"
+            hv.dispatch_with(&call(number, TICK, &args), &memory()),
+            HypercallDisposition::Refused(refused),
+            "{args:x?}: call {number}"
         );
     }
 }
@@ -360,15 +462,27 @@ fn a_completion_writes_the_sectors_then_gives_the_status_and_the_devices_event()
 }
 
 #[test]
-fn a_read_of_no_sectors_completes_in_the_call() {
-    // Each row: the device, and whether the partition connected a port to it.
-    for (device, connected) in [(DISK_DEVICE_ID, false), (FLASH_DEVICE_ID, true)] {
+fn a_call_of_no_sectors_completes_in_the_call_and_changes_no_sector() {
+    // Each row: the device, the call, its flags, and whether the partition
+    // connected a port to the device.
+    let rows = [
+        (DISK_DEVICE_ID, STORAGE_READ, 0, false),
+        (FLASH_DEVICE_ID, STORAGE_READ, 0, true),
+        (FLASH_DEVICE_ID, STORAGE_WRITE, 0xC, true),
+    ];
+    for (device, number, flags, connected) in rows {
         let mut hv = opened();
-        let args = [device, 2, 0, 0, 0, 0x4000_0000];
-        assert_eq!(registers(read_at(&mut hv, TICK, &args)), [0, 0, 0]);
-        assert_eq!(hv.event_receive_ports().is_pending(PORT), connected);
-        assert_eq!(hv.groups().storage().next_disk_request(), None);
-        assert_eq!(status_of(&mut hv, device), [0, 0, 0]);
+        let args = [device, 2, 0, 0, flags, 0x4000_0000];
+        let request = call(number, TICK, &args);
+        let answer = registers(hv.dispatch_with(&request, &memory()));
+        let row = format!("device {device}: call {number}");
+        assert_eq!(answer, [0, 0, 0], "{row}");
+        let pending = hv.event_receive_ports().is_pending(PORT);
+        assert_eq!(pending, connected, "{row}");
+        assert_eq!(hv.groups().storage().next_disk_request(), None, "{row}");
+        let written = hv.groups().storage().written_sectors().count();
+        assert_eq!(written, 0, "{row}");
+        assert_eq!(status_of(&mut hv, device), [0, 0, 0], "{row}");
     }
     // Thread 0 registered no bitmap, so the model does not cover the event.
     let mut hv = opened();

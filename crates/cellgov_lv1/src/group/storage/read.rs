@@ -23,7 +23,7 @@ use cellgov_ps3_abi::lv1::storage_read::{
 };
 use cellgov_ps3_abi::lv1::storage_registration::{registration, StorageDevice};
 
-use super::device_read::device_read;
+use super::device_read::{device_transfer, READ};
 use super::device_registration::register_device;
 use super::registration::{NotifyRequest, StorageChange, WaitingRead};
 use super::write::{buffer_real, free_tag, lv1_answer, BufferPlace, NotifyState};
@@ -98,7 +98,7 @@ const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
 
 /// Hypercall 245: a read of the storage device r3.
 ///
-/// [`device_read`] answers a read of a device from 0 to 6. A read of
+/// [`device_transfer`] answers a read of a device from 0 to 6. A read of
 /// device -1 is a notification read. A call that fails one of
 /// lv1's checks gets lv1's own r3, zero-extended, with r4 to r10 cleared,
 /// in lv1's order:
@@ -138,7 +138,7 @@ const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - [`device_read`] refuses the read;
+/// - [`device_transfer`] refuses the read;
 /// - CellGov holds no storage for the buffer;
 /// - the event mask sets [`NOTIFY_READ_TYPE0_EVENT_BIT`];
 /// - the event mask sets [`NOTIFY_READ_QUEUED_EVENT_BIT`], and no device
@@ -155,7 +155,7 @@ pub(crate) fn storage_read(
     }
     let device = request.r(3);
     if device <= STORAGE_DEVICE_ID_MAX {
-        return device_read(request, firmware, state);
+        return device_transfer(&READ, request, firmware, state);
     }
     if device != STORAGE_NOTIFICATION_DEVICE_ID {
         return lv1_answer(STORAGE_READ_NO_DEVICE_STATUS);

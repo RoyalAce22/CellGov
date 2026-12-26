@@ -2,6 +2,7 @@
 //! answer carries to it.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
@@ -9,6 +10,7 @@ use cellgov_mem::scheme::{HashedSurface, Stamp};
 use cellgov_ps3_abi::lv1::storage_device_read::DEVICE_REQUEST_TAGS;
 use cellgov_time::GuestTicks;
 
+use super::written_sectors::{SectorPlace, WrittenSectors, WRITTEN_SECTOR_SOURCE};
 use super::{command, read, region, region_acl, region_acl_set, region_delete, status, write};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
@@ -72,6 +74,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(STORAGE_REQUEST_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the sectors that the partition wrote",
+            source: Some(WRITTEN_SECTOR_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -108,6 +115,8 @@ pub(crate) const STORAGE_REQUEST_SOURCE: u8 = 214;
 pub enum StorageRequestKind {
     /// The disk reads sectors into the buffer.
     Read,
+    /// The disk writes sectors from the buffer.
+    Write,
     /// The disk writes its cache to the medium. The request names no
     /// sectors and no buffer, so `region`, `start`, `count`, `flags` and
     /// `buffer` are 0.
@@ -130,8 +139,11 @@ pub struct StorageRequest {
     pub start: u64,
     /// The number of sectors.
     pub count: u64,
-    /// The flags of the call: 0 or
+    /// The flags of the request: 0 or
     /// [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`](cellgov_ps3_abi::lv1::storage_device_read::DEVICE_READ_THROUGH_DEVICE_0_FLAG).
+    /// A write also has
+    /// [`DEVICE_WRITE_FLAG`](cellgov_ps3_abi::lv1::storage_device_write::DEVICE_WRITE_FLAG),
+    /// whether the call set it or not.
     pub flags: u64,
     /// The real address of CellGov's storage of the buffer, or 0 for a
     /// request of no sectors.
@@ -166,6 +178,7 @@ impl LaneValue for StorageRequest {
         let kind = match self.kind {
             StorageRequestKind::Read => 0,
             StorageRequestKind::Flush => 1,
+            StorageRequestKind::Write => 2,
         };
         lanes.lane(11, 0, kind);
     }
@@ -257,7 +270,8 @@ impl LaneValue for NotifyRequest {
 ///   the index at +64 of its open record;
 /// - the notification read that lv1 holds waiting for the partition;
 /// - each device command that lv1 holds for the partition;
-/// - each request that the disk holds for the partition.
+/// - each request that the disk holds for the partition;
+/// - each sector that the partition wrote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StorageState {
     requests: BTreeMap<u8, NotifyRequest>,
@@ -267,6 +281,7 @@ pub struct StorageState {
     waiting: Option<WaitingRead>,
     commands: BTreeMap<(u64, u8), DeviceCommand>,
     disk_requests: BTreeMap<u8, StorageRequest>,
+    written: WrittenSectors,
 }
 
 impl StorageState {
@@ -362,9 +377,22 @@ impl StorageState {
             .filter(|read| read.completion.is_none())
     }
 
+    /// Each sector that the partition wrote and its bytes, ascending by
+    /// place.
+    pub fn written_sectors(&self) -> impl Iterator<Item = (SectorPlace, &[u8])> + '_ {
+        self.written.iter()
+    }
+
+    /// The bytes that the partition last wrote to the sector at `place`, if
+    /// it wrote the sector.
+    pub(super) fn written_sector(&self, place: SectorPlace) -> Option<&[u8]> {
+        self.written.get(place)
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: StorageChange) {
         match change {
+            StorageChange::SectorWritten(place, bytes) => self.written.write(place, bytes),
             StorageChange::DeviceRequested(read) => {
                 self.disk_requests.insert(read.tag, read);
             }
@@ -420,7 +448,8 @@ impl StorageState {
         let waiting = self.waiting.map_or(reported, |read| {
             reported.wrapping_add(lanes::value_term(WAITING_READ_SOURCE, 0, &read))
         });
-        let requested = self.disk_requests().fold(waiting, |sum, read| {
+        let written = waiting.wrapping_add(self.written.sync_term());
+        let requested = self.disk_requests().fold(written, |sum, read| {
             sum.wrapping_add(lanes::value_term(
                 STORAGE_REQUEST_SOURCE,
                 u64::from(read.tag),
@@ -464,6 +493,9 @@ pub enum StorageChange {
     /// lv1 gave the partition the completed disk request of this tag, and
     /// freed the tag.
     DeviceRequestTaken(u8),
+    /// The disk wrote these bytes to the sector at this place, in place of
+    /// its earlier bytes.
+    SectorWritten(SectorPlace, Arc<[u8]>),
 }
 
 impl From<StorageChange> for StateChange {

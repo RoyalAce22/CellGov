@@ -2,8 +2,8 @@
 //! refuses, and its notification write to device -1.
 //!
 //! Each status below is the low word of r3, as an LV1 status code. No
-//! read covers the order of the shared write method's checks, or the
-//! region access check's ACL comparison [OFW-4.93 lv1 a:0x25B6F0-0x25B7C8].
+//! read covers the region access check's ACL comparison
+//! [OFW-4.93 lv1 a:0x25B6F0-0x25B7C8].
 //!
 //! Facts: `hcall:storage_write`, `topic:lv1.storage.notification_write`.
 

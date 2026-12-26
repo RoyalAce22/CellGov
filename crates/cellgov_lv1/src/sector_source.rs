@@ -2,7 +2,9 @@
 //!
 //! The hypervisor reads no host file. The code that builds a run gives it a
 //! [`SectorSource`] for a storage region before the first step. The
-//! completion of a read of a region with no source is a refusal.
+//! completion of a read or a write of a region with no source is a refusal.
+//! A source knows nothing of the sectors that the partition writes. The
+//! storage group's state holds them, and each replaces the source's sector.
 //!
 //! The sources are configuration, as the firmware version is, and no state
 //! hash covers them. The bytes that a completion lands are in guest memory,
@@ -11,6 +13,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
+
+use crate::group::storage::StorageRequestKind;
 
 /// The bytes of one storage region.
 ///
@@ -62,7 +66,8 @@ pub enum SectorSourceError {
     },
 }
 
-/// Why CellGov has no bytes for the sectors of a `storage_read`.
+/// Why CellGov has no bytes for the sectors of a `storage_read`, or for
+/// those around the sectors of a `storage_write`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MissingSectors {
     /// The run has no source for the region.
@@ -73,12 +78,12 @@ pub enum MissingSectors {
         /// The region, as the partition counts the device's regions.
         region: u64,
     },
-    /// The read does not set
+    /// The call does not set
     /// [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`](cellgov_ps3_abi::lv1::storage_device_read::DEVICE_READ_THROUGH_DEVICE_0_FLAG).
     ///
     /// A source holds the bytes that the kernel reads with the bit. No
-    /// evidence shows the bytes of a read without it.
-    #[error("no evidence shows the bytes of a read of region {region} of storage device {device} without flag bit 2")]
+    /// evidence shows the bytes of a transfer without it.
+    #[error("no evidence shows the bytes of a transfer of region {region} of storage device {device} without flag bit 2")]
     FlagClear {
         /// The storage device id.
         device: u64,
@@ -98,9 +103,26 @@ pub enum MissingSectors {
 }
 
 impl MissingSectors {
-    /// What the refusal of the read names.
-    pub(crate) const fn what(&self) -> &'static str {
+    /// What the refusal of a request of `kind` names.
+    pub(crate) const fn what(&self, kind: StorageRequestKind) -> &'static str {
+        debug_assert!(
+            matches!(
+                (self, kind),
+                (_, StorageRequestKind::Read)
+                    | (
+                        Self::NoSource { .. } | Self::FlagClear { .. },
+                        StorageRequestKind::Write
+                    )
+            ),
+            "a write read its source, or a flush looked for one: the text below names a storage_read"
+        );
         match self {
+            Self::NoSource { .. } if matches!(kind, StorageRequestKind::Write) => {
+                "the completion of a storage_write of a storage region that has no sector source"
+            }
+            Self::FlagClear { .. } if matches!(kind, StorageRequestKind::Write) => {
+                "the completion of a storage_write with flag bit 2 clear, whose bytes no evidence shows"
+            }
             Self::NoSource { .. } => {
                 "the completion of a storage_read of a storage region that has no sector source"
             }

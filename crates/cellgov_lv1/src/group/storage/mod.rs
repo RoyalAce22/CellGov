@@ -1,8 +1,9 @@
 //! The storage device hypercalls: flash, HDD and Blu-ray storage.
 //!
-//! The group answers `storage_read` and `storage_get_async_status` for
-//! the disk and the flash device. It answers three hypercalls to the
-//! notification device, device -1 of the storage bus:
+//! The group answers `storage_read`, `storage_write` and
+//! `storage_get_async_status` for the disk and the flash device. It
+//! answers the same three hypercalls to the notification device, device -1
+//! of the storage bus:
 //! - `storage_read` (hypercall 245), which reports a storage device;
 //! - `storage_write` (hypercall 246), which makes a request;
 //! - `storage_get_async_status` (hypercall 249), which gives the
@@ -28,11 +29,13 @@
 //! - the number of storage devices that lv1 reported to the partition;
 //! - the notification read that lv1 holds waiting for the partition;
 //! - the device commands that lv1 holds for the partition;
-//! - the requests that the disk holds for the partition.
+//! - the requests that the disk holds for the partition;
+//! - the sectors that the partition wrote.
 
 mod command;
 pub(crate) mod device_read;
 pub(crate) mod device_registration;
+pub(crate) mod device_write;
 mod read;
 mod region;
 mod region_acl;
@@ -41,6 +44,7 @@ mod region_delete;
 mod registration;
 mod status;
 mod write;
+mod written_sectors;
 
 pub use device_read::StorageCompletion;
 pub(crate) use registration::GROUP;
@@ -48,3 +52,4 @@ pub use registration::{
     DeviceCommand, NotifyRequest, StorageChange, StorageRequest, StorageRequestKind, StorageState,
     WaitingRead,
 };
+pub use written_sectors::SectorPlace;

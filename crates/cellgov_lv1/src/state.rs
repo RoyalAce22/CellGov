@@ -180,7 +180,7 @@ impl Hypervisor {
     ///
     /// `region` is the number that the partition passes to `storage_read`. A
     /// second source of a region replaces the first. The completion of a read
-    /// of a region with no source is a refusal.
+    /// or a write of a region with no source is a refusal.
     pub fn set_sector_source(&mut self, device: u64, region: u64, source: Arc<dyn SectorSource>) {
         self.sectors.set(device, region, source);
     }
@@ -190,8 +190,8 @@ impl Hypervisor {
         &self.sectors
     }
 
-    /// Why CellGov had no bytes for a storage read, when [`Self::refusal`]
-    /// is the refusal of that read's completion.
+    /// Why CellGov had no bytes for a storage read or write, when
+    /// [`Self::refusal`] is the refusal of that request's completion.
     pub fn missing_sectors(&self) -> Option<&MissingSectors> {
         self.missing_sectors.as_ref()
     }
@@ -585,9 +585,9 @@ impl Hypervisor {
     }
 
     /// The disk's write of the sectors of the read that is due at the tick
-    /// of `event`, or `None` when no request is due or a flush is due.
-    /// `memory` holds the buffer. The source of the read's region gives the
-    /// sectors.
+    /// of `event`, or `None` when no read is due. `memory` holds the buffer.
+    /// The source of the read's region gives the sectors that the partition
+    /// did not write.
     ///
     /// The request waits until [`Self::complete_storage_request`], which the
     /// runtime calls after the write lands.
@@ -612,19 +612,11 @@ impl Hypervisor {
         };
         match read.kind {
             StorageRequestKind::Read => {}
-            StorageRequestKind::Flush => return Ok(None),
+            StorageRequestKind::Write | StorageRequestKind::Flush => return Ok(None),
         }
-        let bytes = match transfer(read, self.firmware.as_deref(), &self.sectors) {
-            Ok(bytes) => bytes,
-            Err(missing) => {
-                let refusal = read.refusal(missing.what());
-                if self.refusal.is_none() {
-                    self.refusal = Some(refusal);
-                    self.missing_sectors = Some(missing);
-                }
-                return Err(refusal);
-            }
-        };
+        let firmware = self.firmware.as_deref();
+        let bytes = transfer(read, firmware, &self.sectors, self.groups.storage())
+            .map_err(|missing| self.keep_missing_sectors(&read, missing))?;
         sector_write(event, read, bytes, memory)
             .map(Some)
             .inspect_err(|refusal| {
@@ -632,9 +624,56 @@ impl Hypervisor {
             })
     }
 
+    /// The refusal of `request`, whose sectors have no bytes for the reason
+    /// `missing`. The hypervisor keeps both when it holds no earlier refusal.
+    fn keep_missing_sectors(
+        &mut self,
+        request: &crate::StorageRequest,
+        missing: MissingSectors,
+    ) -> HypercallRefusal {
+        let refusal = request.refusal(missing.what(request.kind));
+        if self.refusal.is_none() {
+            self.refusal = Some(refusal);
+            self.missing_sectors = Some(missing);
+        }
+        refusal
+    }
+
+    /// The changes that the disk makes to the sectors of `request`, or none
+    /// for a request other than a write.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal of the request's `storage_write` when the disk
+    /// takes no sectors.
+    fn sector_changes(
+        &mut self,
+        request: &crate::StorageRequest,
+        memory: &GuestMemory,
+    ) -> Result<Vec<crate::StorageChange>, HypercallRefusal> {
+        use crate::group::storage::device_write::{taken_sectors, UntakenSectors};
+        match request.kind {
+            crate::StorageRequestKind::Write => {}
+            crate::StorageRequestKind::Read | crate::StorageRequestKind::Flush => {
+                return Ok(Vec::new())
+            }
+        }
+        let firmware = self.firmware.as_deref();
+        taken_sectors(request, firmware, &self.sectors, memory).map_err(|untaken| match untaken {
+            UntakenSectors::Missing(missing) => self.keep_missing_sectors(request, missing),
+            UntakenSectors::Buffer(error) => {
+                let refusal = request.refusal(error.what);
+                self.refusal.get_or_insert(refusal);
+                refusal
+            }
+        })
+    }
+
     /// Completes the disk request that is due at the tick of `event`, and
-    /// returns what the runtime applies. `memory` holds the bitmaps and the
-    /// sectors of [`Self::due_sector_write`].
+    /// returns what the runtime applies. `memory` holds the bitmaps, the
+    /// sectors of [`Self::due_sector_write`] and the buffer of a write.
+    ///
+    /// The sectors of a write change before lv1's event comes.
     ///
     /// The answer is `None`, and the state does not change, when no request
     /// is due.
@@ -654,13 +693,14 @@ impl Hypervisor {
         let Some(read) = self.groups.storage().disk_request_due(event.tick) else {
             return Ok(None);
         };
+        let written = self.sector_changes(&read, memory)?;
         let firmware = self.firmware.as_deref();
         let handler = crate::group::storage::device_read::completion_entry;
         let (answer, changes) = handler(event, read, firmware, &self.groups, memory, msrs, running)
             .inspect_err(|refusal| {
                 self.refusal.get_or_insert(*refusal);
             })?;
-        for change in changes {
+        for change in written.into_iter().map(Into::into).chain(changes) {
             self.groups.apply(change);
         }
         Ok(Some(answer))
@@ -693,3 +733,7 @@ mod repository_log_tests;
 #[cfg(test)]
 #[path = "tests/state_device_interrupt_tests.rs"]
 mod device_interrupt_tests;
+
+#[cfg(test)]
+#[path = "tests/state_storage_write_tests.rs"]
+mod storage_write_tests;

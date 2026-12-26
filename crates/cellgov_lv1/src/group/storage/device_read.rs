@@ -1,5 +1,5 @@
-//! A `storage_read` of a storage device from 0 to 6, and the completion of
-//! its request.
+//! A `storage_read` of a storage device from 0 to 6, the checks that it
+//! shares with a `storage_write`, and the completion of a request.
 //!
 //! lv1 gives the request a tag and returns. The disk completes the request
 //! later: lv1 then marks it completed and gives an event on the port of the
@@ -11,24 +11,25 @@
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
-use cellgov_ps3_abi::lv1::call::STORAGE_READ;
+use cellgov_ps3_abi::lv1::call::{STORAGE_READ, STORAGE_WRITE};
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv1::storage_command::FLUSH_COMMAND;
 use cellgov_ps3_abi::lv1::storage_device_read::{
-    device_read_check, DeviceReadCheck, DEVICE_COMPLETION_STATUS, DEVICE_READ_ALL_REGIONS_FLAG,
+    device_read_check, DeviceTransferCheck, DEVICE_COMPLETION_STATUS, DEVICE_READ_ALL_REGIONS_FLAG,
     DEVICE_READ_NULL_BUFFER_STATUS, DEVICE_READ_THROUGH_DEVICE_0_FLAG,
     DEVICE_REQUEST_TAGS_FULL_STATUS, DISK_DEVICE_ID, FLASH_DEVICE_ID, FLASH_REQUEST_TAG_BIT,
 };
 use cellgov_ps3_abi::lv1::storage_read::{
     STORAGE_READ_NOT_READY_STATUS, STORAGE_READ_NO_DEVICE_STATUS,
 };
-use cellgov_ps3_abi::lv1::storage_region_acl::region_access_lists;
-use cellgov_ps3_abi::lv1::storage_registration::{registration, STORAGE_BUS_ID};
+use cellgov_ps3_abi::lv1::storage_region_acl::{region_access_lists, DeviceAccess};
+use cellgov_ps3_abi::lv1::storage_registration::{registration, StorageDevice, STORAGE_BUS_ID};
 use cellgov_time::{usec_to_ticks, GuestTicks};
 
 use super::registration::{StorageChange, StorageRequest, StorageRequestKind, StorageState};
 use super::write::{buffer_real, lv1_answer, BufferPlace, NotifyState};
+use super::written_sectors::SectorPlace;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::device_interrupt::DeviceInterruptAnswer;
 use crate::external::wake_returns;
@@ -39,7 +40,7 @@ use crate::group::state::{GroupStates, StateChange};
 use crate::interprocessor::RunningThreads;
 use crate::request::HypercallRequest;
 use crate::return_path::SavedMsrs;
-use crate::sector_source::{MissingSectors, SectorSources};
+use crate::sector_source::{MissingSectors, SectorSource, SectorSources};
 
 /// The guest time that the disk takes for one request.
 ///
@@ -61,13 +62,6 @@ const DEVICE_METHOD: UnmodelledError =
 /// The read whose flags count each region of lv1's list.
 const ALL_REGIONS: UnmodelledError =
     UnmodelledError::new("a storage_read with flag bit 32, which counts the hidden regions");
-
-/// The read of a region that gives the partition no read right.
-///
-/// See [`DeviceReadCheck::NoReadRight`].
-const NO_READ_RIGHT: UnmodelledError = UnmodelledError::new(
-    "a storage_read of a region that gives the partition no read right, whose check is not read",
-);
 
 /// The read that passes lv1's checks with a flag bit other than
 /// [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`] set. No image read shows what
@@ -105,25 +99,85 @@ const UNSETTLED: UnmodelledError = UnmodelledError::new(
     "the completion of a storage request with a memory write that a device register file cannot settle",
 );
 
-/// The answer of `storage_read` for the storage device r3, which is at most
-/// [`STORAGE_DEVICE_ID_MAX`](cellgov_ps3_abi::lv1::storage::STORAGE_DEVICE_ID_MAX).
+/// The checks of a transfer: the device, its access lists, the region, the
+/// first sector, the sector count and the flags.
+type TransferCheck = fn(&StorageDevice, &DeviceAccess, u64, u64, u64, u64) -> DeviceTransferCheck;
+
+/// What sets `storage_read` and `storage_write` of a storage device apart.
+pub(super) struct Transfer {
+    /// What the disk does for the request.
+    pub kind: StorageRequestKind,
+    /// The checks of lv1's method, in its order.
+    pub check: TransferCheck,
+    /// The flag bits with which lv1 counts each region of its list, the
+    /// hidden ones too. The model refuses a call with one of them.
+    pub all_regions_flags: u64,
+    /// The flag bits that the model covers.
+    pub flags: u64,
+    /// The flag bits that lv1 sets in each request.
+    pub set_flags: u64,
+    /// The refusals of the calls that the model does not cover.
+    pub refusals: TransferRefusals,
+}
+
+/// The refusals of a transfer that the model does not cover.
+pub(super) struct TransferRefusals {
+    /// The call at a firmware whose bus table or region access entries no
+    /// source gives.
+    pub table: UnmodelledError,
+    /// The call for an open device other than the disk and the flash device.
+    pub device: UnmodelledError,
+    /// The call whose flags count each region of lv1's list.
+    pub all_regions: UnmodelledError,
+    /// The call that passes lv1's checks with a flag bit that the model does
+    /// not cover.
+    pub flags: UnmodelledError,
+    /// The call whose buffer CellGov holds no storage for.
+    pub buffer: UnmodelledError,
+    /// The call whose buffer ends past the memory region of its first byte.
+    pub buffer_past_region: UnmodelledError,
+    /// The call whose buffer no one DMA mapping of the disk or the flash
+    /// device holds in full.
+    pub unmapped_buffer: UnmodelledError,
+}
+
+/// `storage_read` of a storage device.
+pub(super) const READ: Transfer = Transfer {
+    kind: StorageRequestKind::Read,
+    check: device_read_check,
+    all_regions_flags: DEVICE_READ_ALL_REGIONS_FLAG,
+    flags: DEVICE_READ_THROUGH_DEVICE_0_FLAG,
+    set_flags: 0,
+    refusals: TransferRefusals {
+        table: UNSOURCED_TABLE,
+        device: DEVICE_METHOD,
+        all_regions: ALL_REGIONS,
+        flags: FLAGS,
+        buffer: BUFFER,
+        buffer_past_region: BUFFER_PAST_REGION,
+        unmapped_buffer: UNMAPPED_BUFFER,
+    },
+};
+
+/// The answer of the call of `transfer` for the storage device r3, which is
+/// at most [`STORAGE_DEVICE_ID_MAX`](cellgov_ps3_abi::lv1::storage::STORAGE_DEVICE_ID_MAX).
 ///
-/// A read that fails one of lv1's checks gets lv1's own r3, zero-extended:
+/// A call that fails one of lv1's checks gets lv1's own r3, zero-extended:
 /// 1. a device that the bus table does not hold gets
 ///    [`STORAGE_READ_NO_DEVICE_STATUS`];
 /// 2. a device that the partition did not open gets
 ///    [`STORAGE_READ_NOT_READY_STATUS`];
-/// 3. a region, a range or flags that the read method refuses get the
-///    status of [`device_read_check`];
-/// 4. a read while requests hold every tag of the disk gets
+/// 3. a region, a range or flags that lv1's method refuses get the status of
+///    [`Transfer::check`];
+/// 4. a call while requests hold every tag of the disk gets
 ///    [`DEVICE_REQUEST_TAGS_FULL_STATUS`];
 /// 5. a buffer at address 0 gets [`DEVICE_READ_NULL_BUFFER_STATUS`], with
 ///    the freed tag in r4.
 ///
-/// A read that passes these checks gets 0 in r3 and the lowest free tag in
-/// r4. The model refuses a read that it does not cover. The disk serves the
+/// A call that passes these checks gets 0 in r3 and the lowest free tag in
+/// r4. The model refuses a call that it does not cover. The disk serves the
 /// requests one at a time, in the order of the calls, and each takes
-/// [`REQUEST_TIME`]. A read of no sectors completes in the call.
+/// [`REQUEST_TIME`]. A request of no sectors completes in the call.
 ///
 /// The model makes these assumptions:
 /// - The caller is the game OS partition.
@@ -134,16 +188,18 @@ const UNSETTLED: UnmodelledError = UnmodelledError::new(
 ///   shows these regions after boot.
 /// - No other partition holds a tag of the disk. No source shows the
 ///   requests of partition 1.
-pub(super) fn device_read(
+pub(super) fn device_transfer(
+    transfer: &Transfer,
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &NotifyState<'_>,
 ) -> HypercallDisposition {
+    let refusals = &transfer.refusals;
     let tables = firmware
         .and_then(registration)
         .zip(firmware.and_then(region_access_lists));
     let Some((table, lists)) = tables else {
-        return UNSOURCED_TABLE.refusal(request);
+        return refusals.table.refusal(request);
     };
     let id = request.r(3);
     let Some(device) = table.device(id) else {
@@ -156,19 +212,18 @@ pub(super) fn device_read(
         .device(id)
         .filter(|_| [DISK_DEVICE_ID, FLASH_DEVICE_ID].contains(&id));
     let Some(access) = access else {
-        return DEVICE_METHOD.refusal(request);
+        return refusals.device.refusal(request);
     };
     let [region, start, count, flags, buffer] = [4, 5, 6, 7, 8].map(|r| request.r(r));
-    if flags & DEVICE_READ_ALL_REGIONS_FLAG != 0 {
-        return ALL_REGIONS.refusal(request);
+    if flags & transfer.all_regions_flags != 0 {
+        return refusals.all_regions.refusal(request);
     }
-    match device_read_check(device, access, region, start, count, flags) {
-        DeviceReadCheck::Refused(status) => return lv1_answer(status),
-        DeviceReadCheck::NoReadRight => return NO_READ_RIGHT.refusal(request),
-        DeviceReadCheck::Accepted if flags & !DEVICE_READ_THROUGH_DEVICE_0_FLAG != 0 => {
-            return FLAGS.refusal(request)
-        }
-        DeviceReadCheck::Accepted => {}
+    match (transfer.check)(device, access, region, start, count, flags) {
+        DeviceTransferCheck::Refused(status) => return lv1_answer(status),
+        DeviceTransferCheck::Accepted => {}
+    }
+    if flags & !transfer.flags != 0 {
+        return refusals.flags.refusal(request);
     }
     let Some(tag) = state.requests.free_disk_tag() else {
         return lv1_answer(DEVICE_REQUEST_TAGS_FULL_STATUS);
@@ -177,23 +232,23 @@ pub(super) fn device_read(
     let bytes = count * device.blk_size;
     let rm_size = firmware.and_then(real_mode_size);
     let real = match buffer_real(state.regions, rm_size, buffer, bytes) {
-        // lv1 checks no buffer for a read of no sectors.
+        // lv1 checks no buffer for a request of no sectors.
         _ if count == 0 => 0,
         BufferPlace::Real(real) if state.memory.holds(real, bytes) => real,
-        BufferPlace::Real(_) | BufferPlace::Unheld => return BUFFER.refusal(request),
-        BufferPlace::Lv1(_) => return BUFFER_PAST_REGION.refusal(request),
+        BufferPlace::Real(_) | BufferPlace::Unheld => return refusals.buffer.refusal(request),
+        BufferPlace::Lv1(_) => return refusals.buffer_past_region.refusal(request),
     };
     if buffer == 0 {
         return null_buffer_answer(id, tag);
     }
-    let mut read = StorageRequest {
-        kind: StorageRequestKind::Read,
+    let mut held = StorageRequest {
+        kind: transfer.kind,
         device: id,
         tag,
         region,
         start,
         count,
-        flags,
+        flags: flags | transfer.set_flags,
         buffer: real,
         due: request.tick,
         completion: None,
@@ -202,13 +257,13 @@ pub(super) fn device_read(
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [u64::from(tag)]);
     if count == 0 {
-        return completed_in_call(request, state, read, answer);
+        return completed_in_call(request, state, held, answer);
     }
     if !disk_mapped(state.devices, buffer, bytes) {
-        return UNMAPPED_BUFFER.refusal(request);
+        return refusals.unmapped_buffer.refusal(request);
     }
-    read.due = request_due(state.requests, request.tick);
-    answer.push_change(StorageChange::DeviceRequested(read));
+    held.due = request_due(state.requests, request.tick);
+    answer.push_change(StorageChange::DeviceRequested(held));
     HypercallDisposition::Answered(answer)
 }
 
@@ -221,7 +276,7 @@ pub(super) fn request_due(requests: &StorageState, tick: GuestTicks) -> GuestTic
     started.saturating_add(REQUEST_TIME)
 }
 
-/// The answer for a read into a buffer at address 0: lv1's status, with
+/// The answer for a transfer with a buffer at address 0: lv1's status, with
 /// the freed tag in r4.
 fn null_buffer_answer(device: u64, tag: u8) -> HypercallDisposition {
     let mark = if device == FLASH_DEVICE_ID {
@@ -235,17 +290,17 @@ fn null_buffer_answer(device: u64, tag: u8) -> HypercallDisposition {
     ))
 }
 
-/// The answer for `read`, a read of no sectors, which the disk completes in
-/// the call. `answer` is the call's answer so far.
+/// The answer for `held`, a request of no sectors, which the disk completes
+/// in the call. `answer` is the call's answer so far.
 fn completed_in_call(
     request: &HypercallRequest,
     state: &NotifyState<'_>,
-    mut read: StorageRequest,
+    mut held: StorageRequest,
     mut answer: HypercallAnswer,
 ) -> HypercallDisposition {
-    read.completion = Some(DEVICE_COMPLETION_STATUS);
-    answer.push_change(StorageChange::DeviceRequested(read));
-    if let Some(port) = state.devices.storage_device_port(read.device) {
+    held.completion = Some(DEVICE_COMPLETION_STATUS);
+    answer.push_change(StorageChange::DeviceRequested(held));
+    if let Some(port) = state.devices.storage_device_port(held.device) {
         if let Err(error) = raise::event(request.into(), &state.raise, port.port, &mut answer) {
             return error.refusal(request);
         }
@@ -289,60 +344,97 @@ impl StorageRequest {
     /// The refusal of the completion of this request, which names the
     /// hypercall that made the request.
     pub(crate) fn refusal(&self, what: &'static str) -> HypercallRefusal {
-        match self.kind {
-            StorageRequestKind::Read => HypercallRefusal::UnmodelledInput {
-                number: STORAGE_READ,
-                unit: self.caller,
-                pc: self.pc,
-                what,
-            },
-            StorageRequestKind::Flush => HypercallRefusal::StorageCommand {
-                unit: self.caller,
-                pc: self.pc,
-                device: self.device,
-                command: FLUSH_COMMAND,
-                what,
-            },
+        let number = match self.kind {
+            StorageRequestKind::Read => STORAGE_READ,
+            StorageRequestKind::Write => STORAGE_WRITE,
+            StorageRequestKind::Flush => {
+                return HypercallRefusal::StorageCommand {
+                    unit: self.caller,
+                    pc: self.pc,
+                    device: self.device,
+                    command: FLUSH_COMMAND,
+                    what,
+                }
+            }
+        };
+        HypercallRefusal::UnmodelledInput {
+            number,
+            unit: self.caller,
+            pc: self.pc,
+            what,
         }
+    }
+
+    /// The place of each sector of the request, ascending.
+    pub(super) fn places(self) -> impl Iterator<Item = SectorPlace> {
+        (0..self.count).map(move |offset| SectorPlace {
+            device: self.device,
+            region: self.region,
+            // The call kept the sectors inside the region.
+            sector: self.start + offset,
+        })
     }
 }
 
-/// The bytes that the disk transfers for `read`, from the source of the
-/// request's region.
+/// The source of the region of the transfer `held`, and the bytes in one
+/// sector of its device.
 ///
 /// # Errors
 ///
 /// Returns a [`MissingSectors`] in these cases:
 /// - no source of `sources` holds the region;
-/// - `read` does not set [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`];
-/// - the source gives no bytes.
+/// - `held` does not set [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`].
+pub(super) fn region_source<'a>(
+    held: &StorageRequest,
+    firmware: Option<&str>,
+    sources: &'a SectorSources,
+) -> Result<(&'a dyn SectorSource, usize), MissingSectors> {
+    let (device, region) = (held.device, held.region);
+    let sector_bytes = firmware
+        .and_then(registration)
+        .and_then(|table| table.device(device))
+        .and_then(|table| usize::try_from(table.blk_size).ok());
+    let found = sources
+        .get(device, region)
+        .zip(sector_bytes)
+        .ok_or(MissingSectors::NoSource { device, region })?;
+    if held.flags & DEVICE_READ_THROUGH_DEVICE_0_FLAG == 0 {
+        return Err(MissingSectors::FlagClear { device, region });
+    }
+    Ok(found)
+}
+
+/// The bytes that the disk transfers for `read`.
+///
+/// They come from the source of the request's region. Each sector that
+/// `storage` holds as written replaces the source's sector.
+///
+/// # Errors
+///
+/// Returns a [`MissingSectors`] in these cases:
+/// - [`region_source`] gives no source;
+/// - the source gives no bytes, also when the partition wrote each sector.
 pub(crate) fn transfer(
     read: StorageRequest,
     firmware: Option<&str>,
     sources: &SectorSources,
+    storage: &StorageState,
 ) -> Result<Vec<u8>, MissingSectors> {
-    let (device, region) = (read.device, read.region);
-    // The call kept the sectors inside the region, so the length is known.
-    let bytes = firmware
-        .and_then(registration)
-        .and_then(|table| table.device(device))
-        .and_then(|table| table.blk_size.checked_mul(read.count))
-        .and_then(|bytes| usize::try_from(bytes).ok());
-    let (source, bytes) = sources
-        .get(device, region)
-        .zip(bytes)
-        .ok_or(MissingSectors::NoSource { device, region })?;
-    if read.flags & DEVICE_READ_THROUGH_DEVICE_0_FLAG == 0 {
-        return Err(MissingSectors::FlagClear { device, region });
-    }
-    let mut bytes = vec![0; bytes];
+    let (source, sector_bytes) = region_source(&read, firmware, sources)?;
+    // The buffer of the call held the bytes, so the length fits.
+    let mut bytes = vec![0; read.count as usize * sector_bytes];
     source
         .read(read.start, &mut bytes)
         .map_err(|source| MissingSectors::Source {
-            device,
-            region,
+            device: read.device,
+            region: read.region,
             source,
         })?;
+    for (place, sector) in read.places().zip(bytes.chunks_exact_mut(sector_bytes)) {
+        if let Some(written) = storage.written_sector(place) {
+            sector.copy_from_slice(written);
+        }
+    }
     Ok(bytes)
 }
 

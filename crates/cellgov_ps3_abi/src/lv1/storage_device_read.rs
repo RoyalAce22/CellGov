@@ -8,9 +8,9 @@
 //! Facts: `topic:lv1.storage.device_read`, `topic:lv1.storage.device_request`,
 //! `topic:lv1.storage.device_completion`.
 
-use super::status::{LV1_BUSY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
+use super::status::{LV1_BUSY, LV1_DENIED_BY_POLICY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 use super::storage_region_acl::{AccessList, DeviceAccess, GAME_OS};
-use super::storage_registration::StorageDevice;
+use super::storage_registration::{StorageDevice, StorageRegion};
 
 /// The id of the disk on the storage bus.
 ///
@@ -63,6 +63,14 @@ pub const DEVICE_READ_NO_REGION_STATUS: i64 = LV1_NO_ENTRY;
 /// [OFW-4.93 lv1 a:0x2551CC].
 pub const DEVICE_READ_BAD_REQUEST_STATUS: i64 = LV1_ILLEGAL_PARAMETER_VALUE;
 
+/// The status of a read of a region that the partition may not read:
+/// `LV1_DENIED_BY_POLICY` (-4). The read method and the write method call
+/// one access check [OFW-4.93 lv1 a:0x255140-0x25518C]
+/// [OFW-4.93 lv1 a:0x254E80-0x254EA0].
+///
+/// [PS3DEVWIKI-HV-RE s:Region_Access_Protection] A storage access that the region ACLs deny returns LV1_DENIED_BY_POLICY.
+pub const DEVICE_READ_DENIED_STATUS: i64 = LV1_DENIED_BY_POLICY;
+
 /// The number of request tags of a storage device
 /// [OFW-4.93 lv1 a:0x25398C-0x2539CC].
 pub const DEVICE_REQUEST_TAGS: u8 = 16;
@@ -95,18 +103,13 @@ const HIDDEN_REGION_RIGHT: u64 = 8;
 /// in its flags plus this bit [OFW-4.93 lv1 a:0x255178-0x255180].
 const READ_RIGHT: u64 = 1;
 
-/// The answer of the read method's checks.
+/// The answer of the checks of the read method, or of the write method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DeviceReadCheck {
+pub enum DeviceTransferCheck {
     /// lv1 returns this status, and makes no request.
     Refused(i64),
     /// The request goes to the device.
     Accepted,
-    /// No entry of the region gives the caller the right to read.
-    ///
-    /// No image read covers the part of the access check that decides this
-    /// case.
-    NoReadRight,
 }
 
 /// The access list of the region that the partition names `region`: the
@@ -121,15 +124,46 @@ fn counted_region(access: &DeviceAccess, region: u64) -> Option<&'static AccessL
     regions.iter().filter(|list| !hides(list)).nth(index)
 }
 
-/// The answer of the read method's checks for a read by the game OS
-/// partition of `count` sectors from the sector `start` of `region`, in
-/// lv1's order.
+/// The region that the partition names `region`, with its access list.
+pub(super) fn region_and_access(
+    device: &StorageDevice,
+    access: &DeviceAccess,
+    region: u64,
+) -> Option<(&'static StorageRegion, &'static AccessList)> {
+    let index = usize::try_from(region).ok()?;
+    let regions: &'static [StorageRegion] = device.regions;
+    regions.get(index).zip(counted_region(access, region))
+}
+
+/// Whether an entry of `list` gives the game OS partition the right `right`.
+pub(super) fn gives_game_os(list: &AccessList, right: u64) -> bool {
+    list.iter()
+        .flatten()
+        .any(|entry| entry.laid == GAME_OS && entry.rights & right != 0)
+}
+
+/// The checks of the read method for a read by the game OS partition of
+/// `count` sectors from the sector `start` of `region`, in lv1's order.
 ///
 /// `flags` must not set [`DEVICE_READ_ALL_REGIONS_FLAG`], which changes how
 /// lv1 counts the regions.
 ///
-/// The model assumes that an entry with the right to read is enough for any
-/// `flags`. No image read covers lv1's comparison of the rights.
+/// The model makes these assumptions:
+/// - An entry with the right to read is enough for any `flags`. No image
+///   read covers lv1's comparison of the rights.
+/// - lv1 looks at the access entries. It passes each partition when bit 0 of
+///   `sys.ac.misc` is set in its settings table, or when the repository of
+///   partition 1 holds the node `ios.ata.region0.access`. The model assumes
+///   that neither is true. No source gives the settings of lv1's loader.
+///
+/// lv1 refuses these reads:
+/// 1. a region that the device does not hold gets
+///    [`DEVICE_READ_NO_REGION_STATUS`];
+/// 2. a region that the partition may not read gets
+///    [`DEVICE_READ_DENIED_STATUS`], unless `flags` sets
+///    [`DEVICE_READ_NO_ACCESS_CHECK_FLAG`];
+/// 3. sectors past the region, or a bit of [`DEVICE_READ_RESERVED_FLAGS`],
+///    get [`DEVICE_READ_BAD_REQUEST_STATUS`].
 ///
 /// Facts: `topic:lv1.storage.device_read`.
 pub fn device_read_check(
@@ -139,29 +173,17 @@ pub fn device_read_check(
     start: u64,
     count: u64,
     flags: u64,
-) -> DeviceReadCheck {
-    let found = usize::try_from(region)
-        .ok()
-        .and_then(|index| device.regions.get(index))
-        .zip(counted_region(access, region));
-    let Some((extent, list)) = found else {
-        return DeviceReadCheck::Refused(DEVICE_READ_NO_REGION_STATUS);
+) -> DeviceTransferCheck {
+    let Some((extent, list)) = region_and_access(device, access, region) else {
+        return DeviceTransferCheck::Refused(DEVICE_READ_NO_REGION_STATUS);
     };
-    let may_read = list
-        .iter()
-        .flatten()
-        .any(|entry| entry.laid == GAME_OS && entry.rights & READ_RIGHT != 0);
-    if flags & DEVICE_READ_NO_ACCESS_CHECK_FLAG == 0 && !may_read {
-        return DeviceReadCheck::NoReadRight;
+    if flags & DEVICE_READ_NO_ACCESS_CHECK_FLAG == 0 && !gives_game_os(list, READ_RIGHT) {
+        return DeviceTransferCheck::Refused(DEVICE_READ_DENIED_STATUS);
     }
-    let ends_inside = extent
-        .size
-        .checked_sub(count)
-        .is_some_and(|last| start <= last);
-    if !ends_inside || flags & DEVICE_READ_RESERVED_FLAGS != 0 {
-        return DeviceReadCheck::Refused(DEVICE_READ_BAD_REQUEST_STATUS);
+    if !extent.holds(start, count) || flags & DEVICE_READ_RESERVED_FLAGS != 0 {
+        return DeviceTransferCheck::Refused(DEVICE_READ_BAD_REQUEST_STATUS);
     }
-    DeviceReadCheck::Accepted
+    DeviceTransferCheck::Accepted
 }
 
 #[cfg(test)]

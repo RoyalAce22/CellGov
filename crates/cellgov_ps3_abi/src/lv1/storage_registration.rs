@@ -97,6 +97,15 @@ pub struct StorageRegion {
     pub crypto: u64,
 }
 
+impl StorageRegion {
+    /// Whether the region holds the `count` sectors from its sector `start`.
+    pub(super) fn holds(&self, start: u64, count: u64) -> bool {
+        self.size
+            .checked_sub(count)
+            .is_some_and(|last| start <= last)
+    }
+}
+
 /// One storage device that lv1 reports to the game OS, with the values
 /// that its registration writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -377,6 +386,22 @@ pub const REGISTRATIONS: &[StorageRegistration] = &[StorageRegistration {
     ],
     num_dev: 5,
 }];
+
+const _: () = {
+    let mut table = 0;
+    while table < REGISTRATIONS.len() {
+        let devices = REGISTRATIONS[table].devices;
+        let mut device = 0;
+        while device < devices.len() {
+            assert!(
+                devices[device].blk_size != 0,
+                "a device with no block size: a transfer is cut into blocks of it"
+            );
+            device += 1;
+        }
+        table += 1;
+    }
+};
 
 /// The registration at the firmware version `firmware`, or `None` when
 /// no source gives it.

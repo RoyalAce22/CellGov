@@ -52,14 +52,16 @@ fn storage_request_sync_term_lane_vector_golden() {
         holding(&[completed]).sync_term(),
         waiting.wrapping_add(status)
     );
-    let flush = StorageRequest {
-        kind: StorageRequestKind::Flush,
-        ..read(5)
-    };
-    assert_eq!(
-        holding(&[flush]).sync_term(),
-        waiting.wrapping_add(lane(11, 1))
-    );
+    for (kind, value) in [
+        (StorageRequestKind::Flush, 1),
+        (StorageRequestKind::Write, 2),
+    ] {
+        let other = StorageRequest { kind, ..read(5) };
+        assert_eq!(
+            holding(&[other]).sync_term(),
+            waiting.wrapping_add(lane(11, value))
+        );
+    }
 }
 
 #[test]
