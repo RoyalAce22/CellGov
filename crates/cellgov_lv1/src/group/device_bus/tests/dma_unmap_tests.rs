@@ -332,13 +332,12 @@ fn a_call_outside_the_read_paths_is_a_named_refusal() {
     let cases = [
         (unmap_call(2, 0, m.bus_address, m.length), OTHER_BUS.what),
         (unmap_call(3, 0, 0, 0), OTHER_BUS.what),
-        (unmap_call(4, u64::MAX, 0, 0), OTHER_BUS.what),
         (unmap_call(1, 3, m.bus_address, m.length), OTHER_DEVICE.what),
         (unmap_call(1, u64::MAX, 0, 0), OTHER_DEVICE.what),
         (unmap_call(1, 0, 0xA000_0000, 0x1000), LV1_REGION.what),
         (unmap_call(1, 0, 0xA000_7FFF, 0x1000), LV1_REGION.what),
     ];
-    assert_eq!(cases.len(), 7);
+    assert_eq!(cases.len(), 6);
     for (call, what) in cases {
         assert_eq!(
             unmap(&state, &call),

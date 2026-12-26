@@ -1,5 +1,5 @@
-//! The facts of `allocate_device_dma_region` and `map_device_dma_region`
-//! for device 4 of the storage bus.
+//! The facts of the DMA region and DMA mapping hypercalls for device 4 of
+//! the storage bus.
 //!
 //! Device 4 wraps device 3, the disk. A region of device 4 is a region of
 //! the bus 1 device of the disk's controller, and lv1 returns the address
@@ -7,7 +7,9 @@
 //!
 //! Facts: `topic:lv1.device_bus.dma_region_of_storage_device_4`,
 //! `topic:lv1.device_bus.dma_region_allocate_path`,
-//! `topic:lv1.device_bus.dma_map_of_storage_device_4`.
+//! `topic:lv1.device_bus.dma_map_of_storage_device_4`,
+//! `topic:lv1.device_bus.dma_unmap_of_storage_device_4`,
+//! `topic:lv1.device_bus.dma_free_of_storage_device_4`.
 
 use std::ops::Range;
 
@@ -42,6 +44,16 @@ pub const DMA_REGION_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
 /// other than -1: `LV1_NO_ENTRY` (-6), with r4 marked
 /// [OFW-4.93 lv1 a:0x236464-0x236474] [OFW-4.93 lv1 a:0x236E1C-0x236E38].
 pub const DMA_MAP_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
+
+/// The r3 of `unmap_device_dma_region` for a device id of bus 4 above 6,
+/// other than -1: `LV1_NO_ENTRY` (-6), with r4 marked
+/// [OFW-4.93 lv1 a:0x236464-0x236474] [OFW-4.93 lv1 a:0x236CFC-0x236D18].
+pub const DMA_UNMAP_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
+
+/// The r3 of `free_device_dma_region` for a device id of bus 4 above 6,
+/// other than -1: `LV1_NO_ENTRY` (-6), with r4 marked
+/// [OFW-4.93 lv1 a:0x236464-0x236474] [OFW-4.93 lv1 a:0x236EC8-0x236EE4].
+pub const DMA_FREE_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
 
 /// The bus addresses from which lv1 takes its own DMA regions of the
 /// disk's controller at 4.93.

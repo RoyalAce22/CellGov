@@ -1632,6 +1632,21 @@ lv1.device_bus.dma_device_1_pool_backend	4.93	lv1	none	capture	current	none	Bus 
 lv1.device_bus.dma_device_2_late_boot_mapping	4.93	lv1	none	capture	current	none	Bus 1 device 2 has a captured 0x100000-byte DMA mapping from bus address 0xD0000000 to logical partition address 0x800000.
 lv1.device_bus.dma_device_slot_boot_page_count	4.93	lv1	none	capture	current	none	The first two captured DMA regions per device account for eighteen 64 KiB mappings across bus 1 devices 1 and 2.
 lv1.device_bus.dma_free_missing_entry_status	4.93	lv1	none	disasm	stated	none	The DMA free returns -6 when it finds no matching entry.
+lv1.device_bus.dma_free_of_storage_device_4.1	4.93	lv1	0x236e88-0x236ebc	disasm	current	none	For a bus other than 1, the DMA region free function gives the object that the device lookup returns to the free function of a device at 0x22622C.
+lv1.device_bus.dma_free_of_storage_device_4.10	4.93	lv1	0x257ec8-0x257ed8	disasm	current	none	The free method of storage device 3 first calls its method at +296 and ignores the result.
+lv1.device_bus.dma_free_of_storage_device_4.11	4.93	lv1	0x26d9d0-0x26d9d4	disasm	current	none	The method at +296 of storage device 3 returns 0 and changes no state.
+lv1.device_bus.dma_free_of_storage_device_4.12	4.93	lv1	0x257edc-0x257efc	disasm	current	none	The free method of storage device 3 then frees the region of the device that its method at +224 returns.
+lv1.device_bus.dma_free_of_storage_device_4.13	4.93	lv1	0x257f00-0x257f08	disasm	current	none	The free method of storage device 3 returns a nonzero status of the first free at once.
+lv1.device_bus.dma_free_of_storage_device_4.14	4.93	lv1	0x257f0c-0x257f64	disasm	current	none	When the doubleword at +3552 of storage device 3 is not 0, its free method then frees the second region of the table entry of the first region for the device that the doubleword names.
+lv1.device_bus.dma_free_of_storage_device_4.15	4.93	lv1	0x257f68-0x257ff4	disasm	current	none	After the second free, the free method of storage device 3 clears the table entry of the two regions and returns the status of the second free.
+lv1.device_bus.dma_free_of_storage_device_4.2	4.93	lv1	0x35e0b8-0x35e0bc	disasm	current	none	The entry at +192 of the method table of storage device 4, 0x35DFF8, holds the descriptor 0x335D78.
+lv1.device_bus.dma_free_of_storage_device_4.3	4.93	lv1	0x335d78-0x335d7c	disasm	current	none	The descriptor 0x335D78 names the free method at 0x25DA04.
+lv1.device_bus.dma_free_of_storage_device_4.4	4.93	lv1	0x25da18-0x25da24	disasm	current	none	The free method of storage device 4 calls the function at 0x2263CC with the device at +3552, the disk, and the region.
+lv1.device_bus.dma_free_of_storage_device_4.5	4.93	lv1	0x2263cc-0x226458	disasm	current	none	The function at 0x2263CC holds the lock of a device at +88 and returns the status of the method at +192 of the device.
+lv1.device_bus.dma_free_of_storage_device_4.6	4.93	lv1	0x25da28-0x25dabc	disasm	current	none	When the disk gives 0, the free method of storage device 4 clears the entry of the region in its table of 64.
+lv1.device_bus.dma_free_of_storage_device_4.7	4.93	lv1	0x25da80-0x25da98	disasm	current	none	The free method of storage device 4 returns the status of the disk.
+lv1.device_bus.dma_free_of_storage_device_4.8	4.93	lv1	0x35e288-0x35e28c	disasm	current	none	The entry at +192 of the method table of storage device 3, 0x35E1C8, holds the descriptor 0x3350D0.
+lv1.device_bus.dma_free_of_storage_device_4.9	4.93	lv1	0x3350d0-0x3350d4	disasm	current	none	The descriptor 0x3350D0 names the free method at 0x257EA8.
 lv1.device_bus.dma_free_step_of_the_close_entry.1	4.93	lv1	0x227650	disasm	current	none	The free step calls the device's free method at 0x227650 for each region whose partition at +8 is the caller's.
 lv1.device_bus.dma_free_step_of_the_close_entry.2	4.93	lv1	0x2276b8-0x2276c4	disasm	current	none	The free method gives -9 for a region that still holds a mapping, and the region stays.
 lv1.device_bus.dma_free_step_of_the_close_entry.3	4.93	lv1	0x229610-0x229614	disasm	current	none	The close entry skips a region that gets -9.
@@ -1823,6 +1838,25 @@ lv1.device_bus.dma_unmap_function.6	4.93	lv1	0x226478	disasm	current	none	The de
 lv1.device_bus.dma_unmap_function.7	4.93	lv1	0x236c84-0x236ca0	disasm	current	none	The function then calls the device's DMA unmap function with the device, the partition, r5, r6 and a mark.
 lv1.device_bus.dma_unmap_function.8	4.93	lv1	0x236ca4-0x236cac	disasm	current	none	When the device's DMA unmap function gives 0, the function returns 0.
 lv1.device_bus.dma_unmap_function.9	4.93	lv1	0x236cb0-0x236ccc	disasm	current	none	The function zero-extends a nonzero r3 of the device's DMA unmap function and sets bit (mark + 31) for a mark other than 0.
+lv1.device_bus.dma_unmap_of_storage_device_4.1	4.93	lv1	0x236c80-0x236ca0	disasm	current	none	The DMA unmap function takes the object of a storage device from the storage bus lookup and gives it to the same DMA unmap function of a device that a device of bus 1 gets.
+lv1.device_bus.dma_unmap_of_storage_device_4.10	4.93	lv1	0x25e004-0x25e08c	disasm	current	none	When the disk gives 0, the unmap method of storage device 4 clears the entry of the mapping in its table of 64 and returns 0.
+lv1.device_bus.dma_unmap_of_storage_device_4.11	4.93	lv1	0x35e280-0x35e284	disasm	current	none	The entry at +184 of the method table of storage device 3, 0x35E1C8, holds the descriptor 0x3350B8.
+lv1.device_bus.dma_unmap_of_storage_device_4.12	4.93	lv1	0x3350b8-0x3350bc	disasm	current	none	The descriptor 0x3350B8 names the unmap method at 0x257CA0.
+lv1.device_bus.dma_unmap_of_storage_device_4.13	4.93	lv1	0x257cdc-0x257d00	disasm	current	none	The unmap method of storage device 3 first unmaps the mapping of the device that its method at +224 returns.
+lv1.device_bus.dma_unmap_of_storage_device_4.14	4.93	lv1	0x257d04-0x257d08	disasm	current	none	The unmap method of storage device 3 returns a nonzero status of the first unmap at once.
+lv1.device_bus.dma_unmap_of_storage_device_4.15	4.93	lv1	0x257d0c-0x257d5c	disasm	current	none	When the doubleword at +3552 of storage device 3 is not 0, its unmap method takes the second mapping from the entry of the first mapping in the table of 64.
+lv1.device_bus.dma_unmap_of_storage_device_4.16	4.93	lv1	0x257d64-0x257d80	disasm	current	none	The unmap method of storage device 3 then calls the function at 0x226DB0 with the second mapping, its bus address and its length.
+lv1.device_bus.dma_unmap_of_storage_device_4.17	4.93	lv1	0x226e84-0x226ea4	disasm	current	none	The function at 0x226DB0 subtracts 1 from the count at +88 of the mapping.
+lv1.device_bus.dma_unmap_of_storage_device_4.18	4.93	lv1	0x257d84-0x257da4	disasm	current	none	The unmap method of storage device 3 then unmaps the second mapping for the device that the doubleword at +3552 names.
+lv1.device_bus.dma_unmap_of_storage_device_4.19	4.93	lv1	0x257da8-0x257e50	disasm	current	none	After the second unmap, the unmap method of storage device 3 clears the table entry of the two mappings and returns the status of the second unmap.
+lv1.device_bus.dma_unmap_of_storage_device_4.2	4.93	lv1	0x35e0c8-0x35e0cc	disasm	current	none	The entry at +208 of the method tables of storage devices 3 and 4 holds the descriptor 0x338640.
+lv1.device_bus.dma_unmap_of_storage_device_4.3	4.93	lv1	0x338640-0x338644	disasm	current	none	The descriptor 0x338640 names the mapping lookup at 0x2533FC.
+lv1.device_bus.dma_unmap_of_storage_device_4.4	4.93	lv1	0x2533fc-0x253444	disasm	current	none	The mapping lookup of storage devices 3 and 4 finds the mapping in the regions of the device that the entry at +224 returns.
+lv1.device_bus.dma_unmap_of_storage_device_4.5	4.93	lv1	0x35e0b0-0x35e0b4	disasm	current	none	The entry at +184 of the method table of storage device 4, 0x35DFF8, holds the descriptor 0x335E38.
+lv1.device_bus.dma_unmap_of_storage_device_4.6	4.93	lv1	0x335e38-0x335e3c	disasm	current	none	The descriptor 0x335E38 names the unmap method at 0x25DFCC.
+lv1.device_bus.dma_unmap_of_storage_device_4.7	4.93	lv1	0x25dfe4-0x25dff4	disasm	current	none	The unmap method of storage device 4 calls the DMA unmap function of a device at 0x226478 for the device at +3552, the disk, with the bus address of the call and the length of the mapping.
+lv1.device_bus.dma_unmap_of_storage_device_4.8	4.93	lv1	0x25dff0	disasm	current	none	The unmap method of storage device 4 gives the disk a mark of its own.
+lv1.device_bus.dma_unmap_of_storage_device_4.9	4.93	lv1	0x25dff8-0x25e068	disasm	current	none	The unmap method of storage device 4 returns a nonzero status of the disk and keeps its table entry of the mapping.
 lv1.device_bus.dma_unmap_step_of_the_close_entry.1	4.93	lv1	0x226aac-0x226ac0	disasm	current	none	The unmap step walks each region of the list at +96, lv1's own region too.
 lv1.device_bus.dma_unmap_step_of_the_close_entry.2	4.93	lv1	0x226ae0-0x226af8	disasm	current	none	The unmap step acts on each mapping whose word at +88 is 0 and whose partition at +8 is the caller's.
 lv1.device_bus.dma_unmap_step_of_the_close_entry.3	4.93	lv1	0x226b78-0x226ba4	disasm	current	none	For a partition other than 0, the unmap step calls the device's entry at +184 with the bus address of the mapping.

@@ -327,12 +327,11 @@ fn a_call_outside_the_read_paths_is_a_named_refusal() {
     let cases = [
         (free_call(2, 0, r.address), OTHER_BUS.what),
         (free_call(3, 0, 0), OTHER_BUS.what),
-        (free_call(4, u64::MAX, 0), OTHER_BUS.what),
         (free_call(1, 3, r.address), OTHER_DEVICE.what),
         (free_call(1, u64::MAX, 0), OTHER_DEVICE.what),
         (free_call(1, 0, 0xA000_0000), LV1_REGION.what),
     ];
-    assert_eq!(cases.len(), 6);
+    assert_eq!(cases.len(), 5);
     for (call, what) in cases {
         assert_eq!(
             free(&state, &call),

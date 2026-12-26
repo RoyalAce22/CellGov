@@ -283,6 +283,7 @@ topic:lv1.device_bus.devices_of_the_dma_region_slots	The devices of the DMA regi
 topic:lv1.device_bus.dma_block_list	The DMA block list
 topic:lv1.device_bus.dma_block_search	The DMA block search
 topic:lv1.device_bus.dma_bus_address	The DMA bus address
+topic:lv1.device_bus.dma_free_of_storage_device_4	The path of free_device_dma_region for device 4 of the storage bus.
 topic:lv1.device_bus.dma_free_step_of_the_close_entry	The DMA free step of the close entry
 topic:lv1.device_bus.dma_map_function	The DMA map function
 topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1	The DMA map of devices 1 and 2 of bus 1
@@ -301,6 +302,7 @@ topic:lv1.device_bus.dma_region_pool_of_each_device	The DMA region pool of each 
 topic:lv1.device_bus.dma_region_slot_free_function	The DMA region slot free function
 topic:lv1.device_bus.dma_region_slots_of_devices_1_and_2	The DMA region slots of devices 1 and 2
 topic:lv1.device_bus.dma_unmap_function	The DMA unmap function
+topic:lv1.device_bus.dma_unmap_of_storage_device_4	The path of unmap_device_dma_region for device 4 of the storage bus.
 topic:lv1.device_bus.dma_unmap_step_of_the_close_entry	The DMA unmap step of the close entry
 topic:lv1.device_bus.first_use_of_a_dma_allocator	The first use of a DMA allocator
 topic:lv1.device_bus.i_o_page_shift_check	The I/O page shift check
