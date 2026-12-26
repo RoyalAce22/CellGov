@@ -222,26 +222,61 @@ fn a_device_1_call_after_an_uncaptured_first_region_gets_the_search_answer() {
 }
 
 #[test]
-fn a_device_1_or_2_call_after_six_held_regions_is_a_refusal() {
-    // lv1 searches six slots [OFW-4.93 lv1 a:0x23D54C-0x23D578]. It returns
-    // -2 when no slot is free, and only after the pool gave a region
-    // [OFW-4.93 lv1 a:0x23D544-0x23D590].
-    assert_eq!(DMA_SLOT_COUNT, 6);
+fn a_device_1_or_2_call_after_six_held_regions_gets_minus_2_and_no_region() {
+    // lv1 returns -2 in two cases:
+    // - its search gives no region
+    //   [OFW-4.93 lv1 a:0x22AF70] [OFW-4.93 lv1 a:0x23D544-0x23D548];
+    // - its search gives a region, but none of the six slots is free
+    //   [OFW-4.93 lv1 a:0x23D54C-0x23D590].
+    //
+    // No step sets a mark
+    // [OFW-4.93 lv1 a:0x226890] [OFW-4.93 lv1 a:0x237148-0x237154].
+    let no_slot =
+        HypercallDisposition::Answered(HypercallAnswer::lv1_status(0x0000_0000_FFFF_FFFE, [0; 7]));
     for device in [1, 2] {
         let six: Vec<_> = (0..6)
-            .map(|i| region(device, (0xF000_0000 + i * 0x1_0000, 0x1_0000, 12)))
+            .map(|i| region(device, (0xC000_0000 + i * 0x1_0000, 0x1_0000, 12)))
             .collect();
         let state = holding(&[DEVICE_1, DEVICE_2], &six);
-        let next = request(device, 0x1_0000, 12);
+        // lv1's search gives a region for each of the first three calls:
+        // 1. in the held block;
+        // 2. in a new block of one I/O segment;
+        // 3. in a new block of two segments.
+        // The fourth call needs 16 segments [OFW-4.93 lv1 a:0x22A42C-0x22A45C],
+        // and the range has four [OFW-4.93 lv1 a:0x22CD80], so the search
+        // gives no region.
+        for (size, page_shift) in [
+            (0x1_0000, 12),
+            (0x10_0000, 20),
+            (1 << 29, 24),
+            (1 << 32, 24),
+        ] {
+            assert_eq!(
+                allocate(&state, &request(device, size, page_shift)),
+                no_slot,
+                "device {device} size {size:#x}"
+            );
+        }
+        // An earlier check still gives its own status.
+        let too_large = request(device, 1 << 33, 24);
         assert_eq!(
-            allocate(&state, &next),
-            refused(&next, SLOTS_TAKEN.what),
+            allocate(&state, &too_large),
+            HypercallDisposition::Answered(HypercallAnswer::lv1_status(
+                0x0000_0000_FFFF_FFEF,
+                [0; 7]
+            )),
+            "device {device}"
+        );
+        let rounds_to_0 = request(device, (1 << 63) + 0x1000, 12);
+        assert_eq!(
+            allocate(&state, &rounds_to_0),
+            refused(&rounds_to_0, dma_pool::ROUNDED_SIZE_ZERO.what),
             "device {device}"
         );
         let five = holding(&[DEVICE_1, DEVICE_2], &six[..5]);
-        assert_ne!(
-            allocate(&five, &next),
-            refused(&next, SLOTS_TAKEN.what),
+        assert_eq!(
+            allocate(&five, &request(device, 0x1_0000, 12)),
+            answered(six[5]),
             "device {device}"
         );
     }

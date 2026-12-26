@@ -39,8 +39,9 @@ fn each_dma_region_check_r3_puts_its_mark_over_its_status() {
             high_word_marked(8, LV1_ILLEGAL_PARAMETER_VALUE),
         ),
         (DMA_REGION_TOO_LARGE_R3, 0x0000_0000_FFFF_FFEF),
+        (DMA_REGION_NO_SLOT_R3, 0x0000_0000_FFFF_FFFE),
     ];
-    assert_eq!(cases.len(), 8);
+    assert_eq!(cases.len(), 9);
     for (r3, expected) in cases {
         assert_eq!(r3, expected, "0x{expected:016X}");
     }

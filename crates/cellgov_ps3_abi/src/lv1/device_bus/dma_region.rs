@@ -13,7 +13,9 @@
 //! `topic:lv1.device_bus.4_93_kernel_s_dma_region_allocate_call`,
 //! `topic:lv1.network.access_check`.
 
-use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_WRONG_STATE};
+use crate::lv1::status::{
+    zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_RESOURCE_SHORTAGE, LV1_WRONG_STATE,
+};
 
 /// The handler of hypercall 174 in one firmware's lv1.
 ///
@@ -292,6 +294,17 @@ pub const DMA_SLOT_DEVICES: [u64; 2] = [1, 2];
 ///
 /// Facts: `topic:lv1.device_bus.dma_region_slots_of_devices_1_and_2`.
 pub const DMA_SLOT_COUNT: usize = 6;
+
+/// The r3 for a call that passes the checks of [`dma_region_shape_r3`]
+/// while the device's slots are all taken: `LV1_RESOURCE_SHORTAGE` (-2),
+/// zero-extended.
+///
+/// lv1's search for the region runs first. The answer is the same when the
+/// search fails and when it gives a region, which lv1 then frees.
+///
+/// Facts: `topic:lv1.device_bus.dma_region_slots_of_devices_1_and_2`,
+/// `topic:lv1.device_bus.a_new_dma_block`.
+pub const DMA_REGION_NO_SLOT_R3: u64 = zero_extended(LV1_RESOURCE_SHORTAGE);
 
 /// The regions that lv1 gave the kernel's boot calls for device `device`
 /// of bus `bus`, in the order of the calls.

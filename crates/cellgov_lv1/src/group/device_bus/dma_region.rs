@@ -9,9 +9,10 @@
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::ALLOCATE_DEVICE_DMA_REGION;
 use cellgov_ps3_abi::lv1::device_bus::{
-    dma_allocator, dma_region_handler, dma_region_shape_r3, DmaAllocator, DMA_REGION_BUS_RANGE_R3,
-    DMA_REGION_FLAGS_MAX, DMA_REGION_FLAGS_R3, DMA_REGION_FLAGS_RANGE_R3, DMA_REGION_NOT_OPEN_R3,
-    DMA_REGION_NO_BUS_R3, DMA_SLOT_COUNT, DMA_SLOT_DEVICES, OPEN_DEVICE_BUS_MAX, STORAGE_BUS,
+    dma_allocator, dma_region_handler, dma_region_rounded_size, dma_region_shape_r3, DmaAllocator,
+    DMA_REGION_BUS_RANGE_R3, DMA_REGION_FLAGS_MAX, DMA_REGION_FLAGS_R3, DMA_REGION_FLAGS_RANGE_R3,
+    DMA_REGION_NOT_OPEN_R3, DMA_REGION_NO_BUS_R3, DMA_REGION_NO_SLOT_R3, DMA_SLOT_COUNT,
+    DMA_SLOT_DEVICES, OPEN_DEVICE_BUS_MAX, STORAGE_BUS,
 };
 use cellgov_ps3_abi::lv1::network::{STATUS_INDICATOR_BUS, STATUS_INDICATOR_DEVICE};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
@@ -90,12 +91,6 @@ const NO_ALLOCATOR: UnmodelledError = UnmodelledError::new(
      firmware",
 );
 
-/// A call for device 1 or 2 after the partition holds all of its slots.
-const SLOTS_TAKEN: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for device 1 or 2 of bus 1 after the partition holds all six \
-     of its slots, whose answer depends on lv1's pool state",
-);
-
 /// lv1's own r3 with r4 to r10 cleared.
 pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
@@ -114,7 +109,14 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// new block, it also assumes that lv1 can allocate the block, its segment object and its I/O
 /// page table.
 ///
-/// For bus 1, the model refuses a device other than devices 0, 1 and 2. It also refuses firmware with no known handler or allocator. For devices 1 and 2, the model refuses the call when all six slots are in use. It refuses each call that the address function refuses.
+/// If all six slots of device 1 or 2 are in use, the call gets [`DMA_REGION_NO_SLOT_R3`] and the
+/// held regions stay.
+///
+/// For bus 1, the model refuses:
+/// - a device other than devices 0, 1 and 2;
+/// - firmware with no known handler or allocator;
+/// - a call that the address function refuses;
+/// - a call with all six slots in use and a size that rounds to 0.
 ///
 /// Facts: `hcall:allocate_device_dma_region`, `topic:lv1.device_bus.dma_region_allocate_path`,
 /// `topic:lv1.device_bus.dma_region_pool`,
@@ -165,12 +167,15 @@ pub(crate) fn allocate_region(
         return lv1_answer(r3);
     }
     let held: Vec<DmaRegion> = state.regions_of(open_device).collect();
-    if slot_device && held.len() >= DMA_SLOT_COUNT {
-        return SLOTS_TAKEN.refusal(request);
-    }
     let Some(allocator) = dma_allocator(firmware, bus, device) else {
         return NO_ALLOCATOR.refusal(request);
     };
+    if slot_device && held.len() >= DMA_SLOT_COUNT {
+        if dma_region_rounded_size(size) == 0 {
+            return dma_pool::ROUNDED_SIZE_ZERO.refusal(request);
+        }
+        return lv1_answer(DMA_REGION_NO_SLOT_R3);
+    }
     if held.is_empty() {
         return first_region(request, allocator);
     }

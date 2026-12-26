@@ -2870,6 +2870,15 @@ lv1.device_bus.a_new_dma_block.1	topic:lv1.device_bus.a_new_dma_block
 lv1.device_bus.a_new_dma_block.10	image:lv1
 lv1.device_bus.a_new_dma_block.10	topic:lv1.device_bus
 lv1.device_bus.a_new_dma_block.10	topic:lv1.device_bus.a_new_dma_block
+lv1.device_bus.a_new_dma_block.11	image:lv1
+lv1.device_bus.a_new_dma_block.11	topic:lv1.device_bus
+lv1.device_bus.a_new_dma_block.11	topic:lv1.device_bus.a_new_dma_block
+lv1.device_bus.a_new_dma_block.12	image:lv1
+lv1.device_bus.a_new_dma_block.12	topic:lv1.device_bus
+lv1.device_bus.a_new_dma_block.12	topic:lv1.device_bus.a_new_dma_block
+lv1.device_bus.a_new_dma_block.13	image:lv1
+lv1.device_bus.a_new_dma_block.13	topic:lv1.device_bus
+lv1.device_bus.a_new_dma_block.13	topic:lv1.device_bus.a_new_dma_block
 lv1.device_bus.a_new_dma_block.2	image:lv1
 lv1.device_bus.a_new_dma_block.2	topic:lv1.device_bus
 lv1.device_bus.a_new_dma_block.2	topic:lv1.device_bus.a_new_dma_block

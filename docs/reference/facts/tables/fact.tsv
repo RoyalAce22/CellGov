@@ -1433,6 +1433,9 @@ lv1.device_bus.4_93_kernel_s_open_of_the_storage_bus.4	none	none	none	capture	cu
 lv1.device_bus.4_93_kernel_s_open_of_the_storage_bus.5	none	none	none	capture	current	none	After the boot, the first partition slot of the storage bus object holds partition 1.
 lv1.device_bus.a_new_dma_block.1	4.93	lv1	0x22b0b8-0x22b0e8	disasm	current	none	When no block fits, the search asks the allocator's method at +24 for a new range.
 lv1.device_bus.a_new_dma_block.10	4.93	lv1	0x22b200-0x22b204	disasm	current	none	The search places the region at the start of the new block.
+lv1.device_bus.a_new_dma_block.11	4.93	lv1	0x22b0ec-0x22b0f0	disasm	current	none	When the method at +24 fails, the search returns -2 and makes no block.
+lv1.device_bus.a_new_dma_block.12	4.93	lv1	0x22a9e0-0x22aa18	disasm	current	none	When the claim of a segment fails, the method at +24 releases each segment that it claimed before and returns -2.
+lv1.device_bus.a_new_dma_block.13	4.93	lv1	0x22a7bc-0x22a820	disasm	current	none	When a claimed segment does not start 256 MB after the segment claimed before it, the method at +24 releases that segment and each segment that it claimed before, and returns -2.
 lv1.device_bus.a_new_dma_block.2	4.93	lv1	0x22a6ac	disasm	current	none	The method at +24 starts at 0x22A6AC.
 lv1.device_bus.a_new_dma_block.3	4.93	lv1	0x22a720-0x22a738	disasm	current	none	The method at +24 gets a segment count and a stride from the method at +16, and claims that many segments of the allocator's first range.
 lv1.device_bus.a_new_dma_block.4	4.93	lv1	0x22a424	disasm	current	none	The method at +16 starts at 0x22A424.
