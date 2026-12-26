@@ -103,10 +103,12 @@ pub use group::network::{AddressListChange, NetworkChange, NetworkState, WakeAdd
 pub use group::partition::repository::{ReadBasis, RepositoryRead};
 pub use group::partition::{DabrSetting, DabrState, PartitionChange, PartitionState};
 pub use group::spe::{
-    shadow_storage, EnabledSpe, EnabledSpeState, InterruptMask, InterruptMaskState, LogicalSpe,
-    LogicalSpeState, RunTimeout, RunTimeoutState, SpeChange, SpeRequest, SpeRequestState,
-    SpeSlbEntry, SpeSlbState, SpeState, TransitionNotifier, TransitionNotifierState,
-    SHADOW_STORAGE_BASE, SHADOW_STORAGE_PAGES,
+    shadow_storage, EnabledSpe, EnabledSpeState, HeldBytes, InterruptMask, InterruptMaskState,
+    LogicalSpe, LogicalSpeState, RefusedSegment, RunTimeout, RunTimeoutState, SegmentChange,
+    SegmentEvent, SegmentLoad, SegmentLoadState, SegmentRefusal, SegmentRequest, SegmentService,
+    SegmentStart, SegmentStep, SpeChange, SpePage, SpePageError, SpeRequest, SpeRequestState,
+    SpeSlbEntry, SpeSlbState, SpeState, SpeTables, SpeTranslator, TransitionNotifier,
+    TransitionNotifierState, SHADOW_STORAGE_BASE, SHADOW_STORAGE_PAGES,
 };
 pub use group::state::{GroupStates, StateChange};
 pub use group::storage::{DeviceCommand, NotifyRequest, StorageChange, StorageState, WaitingRead};

@@ -77,6 +77,12 @@ impl EnabledSpeState {
         self.requests.start(request);
     }
 
+    /// Ends the request of the type 1 SPE `spe`. The SPE then holds its
+    /// constructed doubleword at +184 again.
+    pub(crate) fn end(&mut self, spe: u64) {
+        self.requests.end(spe);
+    }
+
     /// Each enabled SPE, by its spe id.
     pub fn enabled(&self) -> &BTreeMap<u64, EnabledSpe> {
         &self.enabled

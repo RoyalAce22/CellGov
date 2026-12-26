@@ -1,10 +1,8 @@
 //! Hypercall 99, `authenticate_program_segment`, and the request that each
 //! type 1 SPE runs.
 //!
-//! lv1 starts the SPE in the call and returns at once. The end of the
-//! request comes later, as an event of the SPE. CellGov does not model
-//! that end. A request stays in the state until a later model ends it; see
-//! [`crate::DecrementerWake`] for the stop of a run that waits for it.
+//! lv1 starts the SPE in the call and returns at once. The events of the
+//! request come later; see [`super::segment_completion`].
 
 use std::collections::BTreeMap;
 
@@ -23,6 +21,7 @@ use cellgov_ps3_abi::lv1::spe::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
+use super::segment_load::{SegmentChange, SegmentLoad};
 use super::shadow::write_status;
 use super::{InterruptMask, LogicalSpe, SpeChange, SpeState, SPE_REQUEST_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
@@ -96,6 +95,11 @@ impl SpeRequestState {
         self.requests.insert(request.spe, request);
     }
 
+    /// Removes the request of the SPE `spe`, which ended.
+    pub(crate) fn end(&mut self, spe: u64) {
+        self.requests.remove(&spe);
+    }
+
     /// The sync-state terms of the requests.
     ///
     /// Each request is one object of the lane source `SPE_REQUEST_SOURCE`,
@@ -156,7 +160,8 @@ pub(super) fn unless_running(
 /// - r3 names a type 1 SPE that runs a request:
 ///   [`AUTHENTICATE_PROGRAM_SEGMENT_WRONG_STATE_R3`].
 /// - r3 names another type 1 SPE: 0. The answer carries these changes:
-///   - the SPE's request;
+///   - the SPE's request, whose first step is due after
+///     [`STEP_TIME`](super::segment_load::STEP_TIME);
 ///   - the mask of each interrupt class, from [`SPE_START_INTERRUPT_MASKS`];
 ///   - [`LOGICAL_SPE_ENABLED_STATUS`] in the status doubleword of the
 ///     shadow page;
@@ -255,6 +260,9 @@ fn authenticate(
         spe: spe.id,
         block: request.r(4),
     }));
+    let timeout = group.timeouts().timeouts().get(&spe.id);
+    let load = SegmentLoad::started(request, timeout.map_or(0, |timeout| timeout.limit));
+    answer.push_change(SegmentChange::Started(Box::new(load)));
     HypercallDisposition::Answered(answer)
 }
 

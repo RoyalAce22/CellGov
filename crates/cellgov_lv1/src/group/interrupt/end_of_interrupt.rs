@@ -45,6 +45,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             request,
             input.firmware,
             &EndState {
+                spe: input.groups.spe(),
                 interrupt: input.groups.interrupt(),
                 uart: input.groups.uart(),
                 gpu: input.groups.gpu(),
@@ -57,6 +58,8 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 
 /// The state that the hypervisor holds for an end of interrupt.
 pub(crate) struct EndState<'a> {
+    /// The logical SPEs, with the interrupt status of a type 1 SPE.
+    pub spe: &'a crate::group::spe::SpeState,
     /// The bitmaps, the shadows, the ports, the irq outlets and the
     /// paused threads.
     pub interrupt: &'a InterruptGroupState,
@@ -152,6 +155,11 @@ pub(crate) fn end_of_interrupt(
     let Some(id) = ports.port_on_plug(key, plug).map(|port| port.id) else {
         return lv1_answer(END_OF_INTERRUPT_WRONG_STATE_R3);
     };
+    // The outlets of a type 1 SPE have a node of their own.
+    let type_1_spe = crate::group::spe::segment_interrupt::end_of_interrupt;
+    if let Some(answer) = type_1_spe(request, firmware, state, key, plug, id) {
+        return answer;
+    }
     if !ports.is_pending(id) {
         return lv1_answer(END_OF_INTERRUPT_NOT_PENDING_R3);
     }

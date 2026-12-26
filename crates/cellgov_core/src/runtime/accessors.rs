@@ -131,6 +131,22 @@ impl Runtime {
         self.hypervisor.set_firmware(version);
     }
 
+    /// Makes `service` give the plain bytes of the program segments that the
+    /// kernel requests. Call it before the first step; see
+    /// [`Hypervisor::set_segment_service`](cellgov_lv1::Hypervisor::set_segment_service).
+    pub fn set_segment_service(
+        &mut self,
+        service: std::sync::Arc<dyn cellgov_lv1::SegmentService>,
+    ) {
+        self.hypervisor.set_segment_service(service);
+    }
+
+    /// Makes `search` translate the addresses of a type 1 SPE. Call it
+    /// before the first step.
+    pub fn set_spe_translator(&mut self, search: cellgov_lv1::SpeTranslator) {
+        self.hypervisor.set_spe_translator(search);
+    }
+
     /// Makes CellGov's hypervisor serve the console identity `identity`.
     /// Call it before the first step.
     pub fn set_hypervisor_console_identity(&mut self, identity: cellgov_lv1::ConsoleIdentity) {

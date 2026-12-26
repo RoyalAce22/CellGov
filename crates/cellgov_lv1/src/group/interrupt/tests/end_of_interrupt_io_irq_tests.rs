@@ -63,6 +63,7 @@ fn end_device(storage: &GuestMemory, lines: &DeviceLines) -> HypercallDispositio
         &eoi(PPE, 1, 9),
         Some("4.93"),
         &EndState {
+            spe: &crate::SpeState::default(),
             interrupt: &bound_outlet(),
             uart: &UartState::default(),
             gpu: &GpuState::default(),
@@ -149,6 +150,7 @@ fn an_outlet_that_no_call_bound_stays_a_refusal_beside_a_bound_outlet() {
             &eoi(PPE, 1, 9),
             Some("4.93"),
             &EndState {
+                spe: &crate::SpeState::default(),
                 interrupt: &state,
                 uart: &UartState::default(),
                 gpu: &GpuState::default(),

@@ -25,6 +25,8 @@ pub mod area;
 pub mod authenticate;
 pub mod disable_execution;
 pub mod interrupt_status;
+pub mod mfc_control;
+pub mod segment_request;
 pub mod slb;
 pub mod tlb;
 

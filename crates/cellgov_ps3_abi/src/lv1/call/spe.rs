@@ -152,6 +152,22 @@ pub const INVALIDATE_SPE_TLB: u64 = 89;
 /// [`crate::lv1::spe::authenticate`].
 pub const AUTHENTICATE_PROGRAM_SEGMENT: u64 = 99;
 
+/// `logical_spu_get_mfc_control`: two inputs and one output.
+///
+/// The inputs:
+/// - r3 is the spe id.
+/// - r4 is the offset of the register in the privilege 2 area.
+///
+/// The output in r4 is the register's value.
+///
+/// The OtherOS++ copy of `lv1call.h` gives the call two inputs and one
+/// output, as `undocumented_function_167`. The lv1 handler
+/// [OFW-4.93 lv1 a:0x31C80C] reads the inputs in this form
+/// [OFW-4.93 lv1 a:0x31C894-0x31C8A0] and writes the output
+/// [OFW-4.93 lv1 a:0x31C8A8-0x31C8B8]; see
+/// [`crate::lv1::spe::mfc_control`].
+pub const LOGICAL_SPU_GET_MFC_CONTROL: u64 = 167;
+
 /// `disable_spe_execution_locked`: one input and no output.
 ///
 /// The input is the spe id in r3.

@@ -72,6 +72,7 @@ const CALLS: &[CallRow] = &[
     call!(SET_VIRTUAL_UART_PARAM, 164, "set_virtual_uart_param", 3, 0, Linux),
     call!(GET_VIRTUAL_UART_PARAM, 165, "get_virtual_uart_param", 2, 1, Linux),
     call!(CONFIGURE_VIRTUAL_UART_IRQ, 166, "configure_virtual_uart_irq", 1, 1, Linux),
+    call!(LOGICAL_SPU_GET_MFC_CONTROL, 167, "undocumented_function_167", 2, 1, OtherOsPlusPlus, "logical_spu_get_mfc_control", CellGov),
     call!(OPEN_DEVICE, 170, "open_device", 3, 0, Linux),
     call!(MAP_DEVICE_MMIO_REGION, 172, "map_device_mmio_region", 5, 1, Linux),
     call!(UNMAP_DEVICE_MMIO_REGION, 173, "unmap_device_mmio_region", 3, 0, Linux),

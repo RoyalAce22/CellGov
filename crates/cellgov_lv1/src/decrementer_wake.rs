@@ -29,10 +29,17 @@ pub struct DecrementerWake {
     pub nothing_else_left: bool,
 }
 
-/// The reason of the stop at a wait that only the end of an SPE's request
-/// can end.
+/// The reason of the stop at a request whose SPE waits for a block while
+/// each thread waits.
+///
+/// The SPE's own events are events of the run, so
+/// [`DecrementerWake::nothing_else_left`] is clear while one is due.
+///
+/// The stop does not prove that no thread can give the block. A kernel that
+/// queues it after a later decrementer interrupt stops here too.
 const UNANSWERED_REQUEST: &str = "the end of the request that `authenticate_program_segment` \
-                                  started on a type 1 SPE, for which each thread waits";
+                                  started on a type 1 SPE, which waits for a block while each \
+                                  thread waits";
 
 /// The [`ThreadResume`] of the thread of `wake`, or `None` when lv1
 /// holds that thread in no pause that its decrementer ends.
@@ -45,8 +52,9 @@ const UNANSWERED_REQUEST: &str = "the end of the request that `authenticate_prog
 /// - a type 1 SPE runs a request, [`DecrementerWake::nothing_else_left`] is
 ///   set, and no paused thread takes an interrupt at its own decrementer
 ///   wake. The kernel's idle thread pauses in mode 0 in a loop, so its
-///   decrementer would wake it without end while the kernel waits for the
-///   request. The test of the return of the other paused thread can refuse
+///   decrementer would wake it without end while the SPE waits for a block.
+///   lv1 ends such a request at its run time limit, which CellGov does not
+///   model. The test of the return of the other paused thread can refuse
 ///   here too.
 ///
 /// Facts: `lv1.interrupt.4_93_kernel_s_call_of_pause.1`.

@@ -12,7 +12,9 @@ use super::enable::{self, EnabledSpe, EnabledSpeState};
 use super::interrupt_mask::{self, InterruptMask, InterruptMaskState};
 use super::interrupt_status;
 use super::irq_outlet;
+use super::mfc_control;
 use super::run_timeout::{self, RunTimeout, RunTimeoutState};
+use super::segment_load::{SegmentChange, SegmentLoadState};
 use super::slb::{self, SpeSlbEntry, SpeSlbState};
 use super::tlb;
 use super::transition_notifier::{self, TransitionNotifier, TransitionNotifierState};
@@ -40,6 +42,7 @@ pub(crate) const GROUP: Group = Group {
         interrupt_status::HYPERCALLS,
         slb::HYPERCALLS,
         tlb::HYPERCALLS,
+        mfc_control::HYPERCALLS,
     ],
     lanes: &[192..=207],
     hashed_surfaces: &[
@@ -83,6 +86,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(LOGICAL_SPE_SLB_SOURCE),
             stamp: Stamp::Version(51),
         },
+        HashedSurface {
+            name: "the program segment request of each running type 1 logical SPE",
+            source: Some(SPE_SEGMENT_LOAD_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -118,6 +126,10 @@ pub(crate) const SPE_REQUEST_SOURCE: u8 = 199;
 /// entry that is not 0, in spe id and index order.
 pub(crate) const LOGICAL_SPE_SLB_SOURCE: u8 = 198;
 
+/// The lane source of the program segment requests of the running type 1
+/// logical SPEs, one object per request in spe id order.
+pub(crate) const SPE_SEGMENT_LOAD_SOURCE: u8 = 200;
+
 /// The logical SPE group's state; each accessor gives one part of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpeState {
@@ -127,6 +139,7 @@ pub struct SpeState {
     masks: InterruptMaskState,
     enabled: EnabledSpeState,
     slb: SpeSlbState,
+    segments: SegmentLoadState,
 }
 
 impl SpeState {
@@ -161,6 +174,11 @@ impl SpeState {
         &self.slb
     }
 
+    /// The program segment request of each running type 1 SPE, step by step.
+    pub fn segments(&self) -> &SegmentLoadState {
+        &self.segments
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: SpeChange) {
         match change {
@@ -183,6 +201,12 @@ impl SpeState {
             SpeChange::Enabled(enabled) => self.enabled.set(enabled),
             SpeChange::RequestStarted(request) => self.enabled.start(request),
             SpeChange::SlbEntrySet(entry) => self.slb.set(entry),
+            SpeChange::Segment(change) => {
+                if let SegmentChange::Ended(spe) = change {
+                    self.enabled.end(spe);
+                }
+                self.segments.apply(change);
+            }
         }
     }
 
@@ -195,11 +219,12 @@ impl SpeState {
             .wrapping_add(self.masks.sync_term())
             .wrapping_add(self.enabled.sync_term())
             .wrapping_add(self.slb.sync_term())
+            .wrapping_add(self.segments.sync_term())
     }
 }
 
 /// A change to the logical SPE group's state that an answer carries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpeChange {
     /// The call constructed this logical SPE.
     Constructed(LogicalSpe),
@@ -224,6 +249,9 @@ pub enum SpeChange {
     RequestStarted(SpeRequest),
     /// The call gave an SPE this SLB entry.
     SlbEntrySet(SpeSlbEntry),
+    /// A change to the program segment request of a type 1 SPE.
+    /// [`SegmentChange::Ended`] also ends the SPE's request.
+    Segment(SegmentChange),
 }
 
 impl From<SpeChange> for StateChange {

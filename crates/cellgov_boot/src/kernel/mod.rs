@@ -10,6 +10,7 @@ mod device_mmio;
 mod from_entry;
 mod map;
 mod spe_area;
+mod spe_translation;
 
 pub use acquire::{kernel_of_record, KernelUnavailable, LoadedKernel};
 pub use device_mmio::{

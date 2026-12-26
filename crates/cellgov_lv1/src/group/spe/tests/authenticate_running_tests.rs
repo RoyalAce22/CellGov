@@ -38,7 +38,7 @@ fn a_call_that_needs_the_physical_spu_of_a_running_spe_is_refused() {
         ),
         (
             DESTRUCT_LOGICAL_SPE,
-            "an SPE destruct call on an SPE that runs a request, whose end CellGov does not model",
+            "an SPE destruct call on an SPE that runs a request, whose teardown CellGov does not model",
         ),
         (
             SET_SPE_INTERRUPT_MASK,

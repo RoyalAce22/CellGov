@@ -31,6 +31,7 @@ mod ppu_create;
 mod problem_state;
 mod process_spawn;
 mod raw_spu_window;
+mod segment_load;
 mod snapshot;
 mod spaces;
 mod spu_area;

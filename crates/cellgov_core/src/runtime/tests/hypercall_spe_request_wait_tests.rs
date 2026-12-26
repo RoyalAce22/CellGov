@@ -209,7 +209,7 @@ fn a_wait_for_a_request_stops_the_run_only_when_nothing_but_the_decrementer_is_l
             assert_eq!(
                 what,
                 "the end of the request that `authenticate_program_segment` started on a type 1 \
-                 SPE, for which each thread waits",
+                 SPE, which waits for a block while each thread waits",
                 "{row}"
             );
         } else {

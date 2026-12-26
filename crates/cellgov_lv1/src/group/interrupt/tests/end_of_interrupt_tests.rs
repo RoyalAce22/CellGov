@@ -174,6 +174,7 @@ fn end_at(
         r,
         firmware,
         &EndState {
+            spe: &crate::SpeState::default(),
             interrupt,
             uart,
             gpu: &GpuState::default(),
@@ -436,6 +437,7 @@ fn the_return_after_a_uart_raise_again_raises_the_external_interrupt() {
         &r,
         Some("4.93"),
         &EndState {
+            spe: &crate::SpeState::default(),
             interrupt: groups.interrupt(),
             uart: groups.uart(),
             gpu: groups.gpu(),

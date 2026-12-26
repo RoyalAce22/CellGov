@@ -59,6 +59,9 @@ mod device_register;
 #[path = "from_entry_spe_area_tests.rs"]
 mod spe_area;
 
+#[path = "from_entry_segment_tests.rs"]
+mod segment;
+
 /// A firmware for which CellGov serves the repository values of the
 /// psdevwiki dump.
 const FW: &str = "1.50";

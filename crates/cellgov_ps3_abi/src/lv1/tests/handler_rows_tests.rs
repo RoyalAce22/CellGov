@@ -80,6 +80,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(SET_VIRTUAL_UART_PARAM, uart::VIRTUAL_UART_SET_PARAM_HANDLERS, uart::virtual_uart_set_param_handler, handler, 0x2F4100),
         row!(GET_VIRTUAL_UART_PARAM, uart::VIRTUAL_UART_PARAM_HANDLERS, uart::virtual_uart_param_handler, handler, 0x2F3A68),
         row!(CONFIGURE_VIRTUAL_UART_IRQ, uart::VIRTUAL_UART_IRQ_HANDLERS, uart::virtual_uart_irq_handler, handler, 0x2F2810),
+        row!(LOGICAL_SPU_GET_MFC_CONTROL, spe::mfc_control::SPU_GET_MFC_CONTROL_HANDLERS, spe::mfc_control::spu_get_mfc_control_handler, handler, 0x31C80C),
         row!(OPEN_DEVICE, device_bus::OPEN_DEVICE_HANDLERS, device_bus::open_device_handler, handler, 0x305A38),
         row!(CLOSE_DEVICE, device_bus::CLOSE_DEVICE_HANDLERS, device_bus::close_device_handler, handler, 0x306EEC),
         row!(MAP_DEVICE_MMIO_REGION, device_bus::MMIO_MAP_HANDLERS, device_bus::mmio_map_handler, handler, 0x306D64),

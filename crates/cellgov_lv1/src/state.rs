@@ -82,10 +82,12 @@ pub struct HypercallWitness {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hypervisor {
     firmware: Option<String>,
+    segment_config: crate::group::spe::segment_service::SegmentConfig,
     lines: DeviceLines,
     identity: ConsoleIdentity,
     groups: GroupStates,
     witnesses: BTreeMap<u64, HypercallWitness>,
+    refused_segments: Vec<crate::RefusedSegment>,
     console: Vec<u8>,
     repository_reads: Vec<RepositoryRead>,
     refusal: Option<HypercallRefusal>,
@@ -102,6 +104,36 @@ impl Hypervisor {
     /// such as `"4.93"`.
     pub fn set_firmware(&mut self, version: &str) {
         self.firmware = Some(version.to_string());
+    }
+
+    /// Makes `service` give the plain bytes of the program segments that the
+    /// kernel requests with hypercall 99. Call it before the first step.
+    ///
+    /// The service is configuration, as the firmware version is. The first
+    /// step of a request in a run with no service is a refusal.
+    pub fn set_segment_service(&mut self, service: std::sync::Arc<dyn crate::SegmentService>) {
+        self.segment_config.service = Some(service);
+    }
+
+    /// Makes `search` translate the addresses of a type 1 SPE. Call it
+    /// before the first step. The search is configuration, as the firmware
+    /// version is.
+    pub fn set_spe_translator(&mut self, search: crate::SpeTranslator) {
+        self.segment_config.translate = Some(search);
+    }
+
+    /// The identity of the segment service, when the run has one.
+    pub fn segment_service_identity(&self) -> Option<[u8; 32]> {
+        let service = self.segment_config.service.as_ref();
+        service.map(|service| service.identity())
+    }
+
+    /// Each program segment request that the service refused, in order.
+    ///
+    /// The guest got the value of a failed authentication for each. This
+    /// record is for the report of the run, and no state hash covers it.
+    pub fn refused_segments(&self) -> &[crate::RefusedSegment] {
+        &self.refused_segments
     }
 
     /// Routes the line of the register file whose lowest word is at the
@@ -373,6 +405,80 @@ impl Hypervisor {
                 .apply(InterruptChange::ThreadWoken(wake.thread).into());
         }
         Ok(resume)
+    }
+
+    /// Runs the step of the program segment request that is due at the tick
+    /// of `event`, and returns what the runtime applies. `memory` holds the
+    /// request and the bitmaps.
+    ///
+    /// The answer is `None`, and the state does not change, when no step is
+    /// due.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal of the request's hypercall 99 when the model does
+    /// not cover the step, or when the run has no segment service. The state
+    /// does not change. The hypervisor keeps the refusal as the first one
+    /// when it keeps no earlier refusal.
+    pub fn step_segment_request(
+        &mut self,
+        event: &crate::SegmentEvent,
+        memory: &GuestMemory,
+        msrs: &SavedMsrs,
+        running: &RunningThreads,
+    ) -> Result<Option<DeviceInterruptAnswer>, HypercallRefusal> {
+        use crate::group::spe::segment_completion::{step_entry, StepInput};
+        let next = self.groups.spe().segments().next();
+        let Some((_, load)) = next.filter(|&(due, _)| due <= event.tick) else {
+            return Ok(None);
+        };
+        let input = StepInput {
+            config: &self.segment_config,
+            firmware: self.firmware.as_deref(),
+            groups: &self.groups,
+            memory,
+            msrs,
+            running,
+        };
+        let outcome = step_entry(event, load, &input).inspect_err(|refusal| {
+            self.refusal.get_or_insert(*refusal);
+        })?;
+        for change in outcome.changes {
+            self.groups.apply(change);
+        }
+        self.refused_segments.extend(outcome.refused);
+        Ok(Some(outcome.answer))
+    }
+
+    /// Gives each type 1 SPE that waits for a block the command that it
+    /// finds in `memory` at `tick`. A store of the kernel queues the command,
+    /// so an SPE finds none before that store commits.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal of the request's hypercall 99 when the SPE cannot
+    /// read its queue, or when its run time limit is over. The state does not
+    /// change. The hypervisor keeps the refusal as the first one when it keeps
+    /// no earlier refusal.
+    pub fn find_segment_commands(
+        &mut self,
+        tick: GuestTicks,
+        memory: &GuestMemory,
+    ) -> Result<(), HypercallRefusal> {
+        if !self.groups.spe().segments().waits_for_command() {
+            return Ok(());
+        }
+        let find = crate::group::spe::segment_completion::found_commands;
+        let firmware = self.firmware.as_deref();
+        let found = find(tick, &self.segment_config, firmware, &self.groups, memory).inspect_err(
+            |refusal| {
+                self.refusal.get_or_insert(*refusal);
+            },
+        )?;
+        for change in found {
+            self.groups.apply(change);
+        }
+        Ok(())
     }
 
     /// Runs lv1's event for the request line of `device` on the irq outlet

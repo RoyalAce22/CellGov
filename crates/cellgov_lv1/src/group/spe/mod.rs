@@ -10,8 +10,14 @@ mod enable;
 mod interrupt_mask;
 mod interrupt_status;
 mod irq_outlet;
+mod mfc_control;
 mod registration;
 mod run_timeout;
+pub(crate) mod segment_completion;
+pub(crate) mod segment_interrupt;
+mod segment_load;
+mod segment_memory;
+pub(crate) mod segment_service;
 pub(crate) mod shadow;
 mod slb;
 mod tlb;
@@ -29,9 +35,15 @@ pub use registration::{SpeChange, SpeState};
 pub(crate) use registration::{
     GROUP, LOGICAL_SPE_DESTROYED_SOURCE, LOGICAL_SPE_ENABLED_SOURCE,
     LOGICAL_SPE_INTERRUPT_MASK_SOURCE, LOGICAL_SPE_NOTIFIER_SOURCE, LOGICAL_SPE_RUN_TIMEOUT_SOURCE,
-    LOGICAL_SPE_SLB_SOURCE, LOGICAL_SPE_SOURCE, SPE_REQUEST_SOURCE,
+    LOGICAL_SPE_SLB_SOURCE, LOGICAL_SPE_SOURCE, SPE_REQUEST_SOURCE, SPE_SEGMENT_LOAD_SOURCE,
 };
 pub use run_timeout::{RunTimeout, RunTimeoutState};
+pub use segment_completion::SegmentEvent;
+pub use segment_load::{HeldBytes, SegmentChange, SegmentLoad, SegmentLoadState, SegmentStep};
+pub use segment_service::{
+    RefusedSegment, SegmentRefusal, SegmentRequest, SegmentService, SegmentStart, SpePage,
+    SpePageError, SpeTables, SpeTranslator,
+};
 pub use shadow::{shadow_storage, SHADOW_STORAGE_BASE, SHADOW_STORAGE_PAGES};
 pub use slb::{SpeSlbEntry, SpeSlbState};
 pub use transition_notifier::{TransitionNotifier, TransitionNotifierState};

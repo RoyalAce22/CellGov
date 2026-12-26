@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use cellgov_effects::Effect;
+use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_exec::{
     BoundaryRegisters, CompareFields, CompareResult, ExecutionContext, ExecutionStepResult,
@@ -72,6 +72,9 @@ mod decrementer_expiry;
 #[path = "hypercall_spe_request_wait_tests.rs"]
 mod spe_request_wait;
 
+#[path = "segment_load_tests.rs"]
+mod segment_load;
+
 /// The `sc` of the kernel's port call in the setup of a thread's record
 /// [OFW-4.93 lv2_kernel a:0x8000000000007d8c]. The console gave thread 1's
 /// call the port id 4 (`GAME_OS_PORT_CALLS`).
@@ -122,6 +125,10 @@ enum Step {
     AwaitPause,
     /// A step that takes the decrementer interrupt.
     Decrementer,
+    /// A step that stores the doubleword at the real address.
+    Store(u64, u64),
+    /// A step with no effect that costs the given number of ticks.
+    Idle(u64),
 }
 
 #[derive(Default)]
@@ -286,7 +293,7 @@ impl ExecutionUnit for Thread {
         &mut self,
         _budget: Budget,
         ctx: &ExecutionContext<'_>,
-        _effects: &mut Vec<Effect>,
+        effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         let mut seen = self.seen.borrow_mut();
         seen.writes.push(ctx.register_writes().to_vec());
@@ -343,6 +350,31 @@ impl ExecutionUnit for Thread {
             Some(Step::Decrementer) => {
                 self.next += 1;
                 interrupt(VECTOR_DECREMENTER, 0, KERNEL_MSR)
+            }
+            Some(Step::Store(at, value)) => {
+                self.next += 1;
+                effects.push(Effect::SharedWriteIntent {
+                    range: ByteRange::new(GuestAddr::new(at), 8).expect("a doubleword"),
+                    bytes: WritePayload::new(value.to_be_bytes().to_vec()),
+                    source: self.id,
+                    source_time: cellgov_time::GuestTicks::ZERO,
+                });
+                result(
+                    YieldReason::BudgetExhausted,
+                    LocalDiagnostics::empty(),
+                    None,
+                )
+            }
+            Some(Step::Idle(ticks)) => {
+                self.next += 1;
+                ExecutionStepResult {
+                    consumed_cost: InstructionCost::new(ticks),
+                    ..result(
+                        YieldReason::BudgetExhausted,
+                        LocalDiagnostics::empty(),
+                        None,
+                    )
+                }
             }
             None => {
                 self.next += 1;

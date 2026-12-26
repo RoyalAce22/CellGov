@@ -207,6 +207,10 @@ impl Runtime {
         if batch_applied && self.landed_refusal().is_none() {
             self.sample_device_lines(source);
         }
+        // A store of the batch can queue the block that an SPE waits for.
+        if batch_applied {
+            self.find_segment_commands();
+        }
         // Park before firing completions so a same-boundary DMA wake wins.
         // A refused batch discards the transfer the SPU would wait for.
         if result.yield_reason == YieldReason::DmaWait && batch_applied {
@@ -377,6 +381,7 @@ impl Runtime {
             && result.yield_reason.allows_trivial_fast_path()
             && self.dma_queue.is_empty()
             && self.timer_wakes.is_empty()
+            && !self.segment_event_is_due()
             && !self.display_event_is_due()
             && self.rsx_cursor.get() == self.rsx_cursor.put()
             && self.rsx_call_stack.is_empty()

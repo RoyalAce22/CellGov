@@ -91,6 +91,11 @@ pub const SCE_COMP_KIND_ZLIB: u32 = 2;
 /// follows the 0x30-byte type-1 and 0x40-byte type-2 records.
 pub const SCE_SUPPLEMENTAL_KIND_NPDRM: u32 = 3;
 
+/// Offset in a SELF of the doubleword that gives the offset of the ELF
+/// program headers. The program header of a segment has the segment's
+/// index in this table.
+pub const SELF_PROGRAM_HEADERS_OFFSET: usize = 0x38;
+
 /// Bytes of a SELF's plaintext program identification header: the
 /// authority id, the vendor id, the program type and the version.
 pub const SELF_PROGRAM_ID_SIZE: usize = 0x20;

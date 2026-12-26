@@ -25,10 +25,12 @@ impl Runtime {
     /// The tick of the next event that a unit started, if any: a DMA
     /// completion, a timer deadline or the end of a flip timer.
     ///
+    /// The next step of an SPE's program segment request counts too.
+    ///
     /// A suspended queue never completes the transfers it holds, so they
     /// are not events.
     pub(super) fn next_unit_event_time(&self) -> Option<GuestTicks> {
-        let dma = self.dma_queue.next_event_time();
+        let dma = earlier(self.dma_queue.next_event_time(), self.next_segment_event());
         let wake = earlier(dma, self.timer_wakes.peek_deadline());
         earlier(wake, self.next_flip_timer())
     }
@@ -58,6 +60,7 @@ impl Runtime {
             self.time = tick;
             due.extend(self.fire_dma_completions());
             timer_due.extend(self.fire_timer_wakes());
+            self.fire_segment_event();
             self.fire_display_event();
             // A landing can clear the reservation of a unit that waits on
             // an event, and that unit also resumes at the landing's tick.

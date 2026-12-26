@@ -528,6 +528,7 @@ topic:lv1.spe.a_dead_spe_region	A dead SPE region
 topic:lv1.spe.an_irq_outlet_in_connect_irq_plug_ext	An irq outlet in connect_irq_plug_ext
 topic:lv1.spe.enable_method_of_a_type_0_spe	The enable method of a type 0 SPE
 topic:lv1.spe.execution_status_of_an_spe	The execution status of an SPE
+topic:lv1.spe.get_mfc_control	The handler of logical_spu_get_mfc_control
 topic:lv1.spe.handler_of_construct_logical_spe	The handler of construct_logical_spe
 topic:lv1.spe.handler_of_destruct_logical_spe	The handler of destruct_logical_spe
 topic:lv1.spe.handler_of_enable_logical_spe	The handler of enable_logical_spe
@@ -548,9 +549,12 @@ topic:lv1.spe.start_method_of_a_type_1_spe	The start method of a type 1 SPE
 topic:lv1.spe.state_words_of_a_new_spe	The state words of a new SPE
 topic:lv1.spe.transition_notifier_method	The transition notifier method
 topic:lv1.spe.translation_of_a_shadow_page	The translation of a shadow page
+topic:lv1.spe.translation_of_a_type_1_spe	The registers that translate the addresses of a type 1 SPE
 topic:lv1.spe.translation_of_an_spe_area	The translation of an SPE's area
 topic:lv1.spe.type_0_and_type_2_workers	The type 0 and type 2 workers
 topic:lv1.spe.type_0_teardown	The type 0 teardown
+topic:lv1.spe.type_1_interrupts	The interrupts of a type 1 SPE that runs a request
+topic:lv1.spe.type_1_request_end	The end of the request of a type 1 SPE
 topic:lv1.spe.type_1_teardown_s_regions	The type 1 teardown's regions
 topic:lv1.spe.type_1_worker	The type 1 worker
 topic:lv1.spe.type_2_worker	The worker of a type 2 logical SPE construct

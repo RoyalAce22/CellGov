@@ -7,10 +7,12 @@
 
 mod cache;
 mod partition;
+mod spe;
 mod translate;
 
 pub(crate) use cache::TranslationCache;
 pub use partition::{Partition, PartitionRefusal};
+pub use spe::{translate_spe_address, SpeAddressError};
 #[cfg(test)]
 pub(crate) use translate::whole_groups;
 pub(crate) use translate::{

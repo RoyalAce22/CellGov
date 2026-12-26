@@ -87,7 +87,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - r3 names no object that CellGov holds;
 /// - r3 names an SPE with a type other than 0 and 1, whose teardown no read
 ///   gives;
-/// - r3 names an SPE that runs a request, whose end CellGov does not
+/// - r3 names an SPE that runs a request, whose teardown CellGov does not
 ///   model;
 /// - no source gives the SPE's irq outlets, or the hypervisor does not
 ///   hold one of them;
@@ -139,7 +139,7 @@ pub(crate) fn destruct(
     if group.enabled().requests().runs(id) {
         return refuse(
             request,
-            "an SPE destruct call on an SPE that runs a request, whose end CellGov does not model",
+            "an SPE destruct call on an SPE that runs a request, whose teardown CellGov does not model",
         );
     }
     let Some(call) = game_os_spe_by_id(firmware, id) else {

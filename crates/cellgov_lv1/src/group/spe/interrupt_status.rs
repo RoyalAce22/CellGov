@@ -79,6 +79,9 @@ fn interrupt_status(
             "an SPE interrupt status call on an spe id that names no SPE CellGov holds",
         );
     };
+    if let Some(load) = group.segments().loads().get(&spe.id) {
+        return super::segment_interrupt::status(request, load);
+    }
     let Some(flags) = group
         .enabled()
         .flags(firmware, spe)

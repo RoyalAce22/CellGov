@@ -99,8 +99,8 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 
 fn answered(r3: u64, changes: &[SpeChange]) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(r3, []);
-    for &change in changes {
-        answer.push_change(change);
+    for change in changes {
+        answer.push_change(change.clone());
     }
     HypercallDisposition::Answered(answer)
 }

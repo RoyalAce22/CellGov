@@ -397,6 +397,7 @@ pub(super) fn start_kernel(
     let mut rt = Runtime::new(mem, Budget::new(STEP_BUDGET), step_cap);
     rt.set_mode(RuntimeMode::FaultDriven);
     rt.set_hypervisor_firmware(firmware);
+    rt.set_spe_translator(super::spe_translation::translate);
     route_device_lines(&mut rt, firmware)?;
     let threads = Threads([
         register_thread(&mut rt, 0, entry, partition),

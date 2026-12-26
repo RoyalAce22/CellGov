@@ -28,6 +28,10 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "clear_spe_interrupt_status",
     cost: None,
     handler: |request, input| {
+        let running = super::segment_interrupt::clear;
+        if let Some(answer) = running(request, input.groups.spe(), input.storage) {
+            return answer;
+        }
         clear_status(
             request,
             input.firmware,
