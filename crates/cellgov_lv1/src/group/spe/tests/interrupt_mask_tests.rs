@@ -20,7 +20,7 @@ fn boot_spe_id() -> u64 {
 /// The kernel's call with `spe_id`, `class` and `mask` in r3 to r5, where
 /// the 4.93 kernel's call sets them
 /// [OFW-4.93 lv2_kernel a:0x8000000000034c34-0x8000000000034c48].
-fn request(spe_id: u64, class: u64, mask: u64) -> HypercallRequest {
+pub(super) fn request(spe_id: u64, class: u64, mask: u64) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
         number: SET_SPE_INTERRUPT_MASK,
@@ -61,7 +61,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     })
 }
 
-fn kept(spe: u64, class: u64, mask: u64) -> HypercallDisposition {
+pub(super) fn kept(spe: u64, class: u64, mask: u64) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, []);
     answer.push_change(SpeChange::InterruptMaskSet(InterruptMask {
         spe,
@@ -171,9 +171,9 @@ fn an_spe_id_that_names_no_held_object_is_refused() {
 }
 
 #[test]
-fn an_spe_that_is_not_type_1_is_refused() {
+fn an_spe_of_a_type_other_than_0_and_1_is_refused() {
     let what = "an SPE interrupt mask call on an SPE whose type's interrupt objects no read gives";
-    for spe_type in [0, 2] {
+    for spe_type in [2, 3] {
         let mut held = LogicalSpeState::default();
         held.construct(spe(boot_spe_id(), spe_type));
         let r = request(boot_spe_id(), 0, 7);

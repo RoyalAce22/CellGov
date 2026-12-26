@@ -2,15 +2,19 @@
 //! hypervisor keeps for each class of each logical SPE.
 //!
 //! lv1 keeps the mask at +112 of the interrupt object of the class's irq
-//! outlet; see [`cellgov_ps3_abi::lv1::spe`].
+//! outlet; see [`cellgov_ps3_abi::lv1::spe`]. For an enabled SPE, the
+//! class's interrupt mask register of the physical SPU holds the same
+//! mask.
+//!
+//! Facts: `topic:lv1.spe.interrupt_object_of_a_type_0_spe`.
 
 use std::collections::BTreeMap;
 
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::SET_SPE_INTERRUPT_MASK;
 use cellgov_ps3_abi::lv1::spe::{
-    spe_interrupt_mask_handler, LOGICAL_SPE_TYPE_1, SET_SPE_INTERRUPT_MASK_CLASS_R3,
-    SET_SPE_INTERRUPT_MASK_NO_ENTRY_R3, SPE_INTERRUPT_CLASS_MASKS,
+    spe_interrupt_mask_handler, LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1,
+    SET_SPE_INTERRUPT_MASK_CLASS_R3, SET_SPE_INTERRUPT_MASK_NO_ENTRY_R3, SPE_INTERRUPT_CLASS_MASKS,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -126,15 +130,24 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - otherwise: success, and the class keeps r5 AND the class's entry of
 ///   [`SPE_INTERRUPT_CLASS_MASKS`].
 ///
-/// No call that CellGov answers changes the doubleword at +184 of a type 1
-/// SPE, or gives it a physical SPU. So each type 1 SPE passes the check of
-/// lv1's call function, and lv1's mask method stores the mask and returns 0.
+/// No type 0 or type 1 SPE that the hypervisor holds has a busy bit at
+/// +184, so lv1's call function calls the mask method.
+///
+/// - **Type 1:** no call that CellGov answers gives the SPE a physical SPU,
+///   so the method stores the mask and returns 0.
+/// - **Type 0:** the method returns 0 for each SPE. For an enabled SPE, it
+///   also stores the mask in the physical SPU's register.
+///
+/// A mask bit sends an interrupt when its status bit is already set
+/// [CBEA p:273 s:21.7]. The answer sends none: no SPU runs behind an
+/// enabled SPE, so no event sets a status bit.
 ///
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
-/// - the SPE is not type 1, whose interrupt objects no read gives.
+/// - the SPE has a type other than 0 and 1, whose interrupt objects no
+///   read gives.
 pub(crate) fn set_interrupt_mask(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -171,7 +184,7 @@ pub(crate) fn set_interrupt_mask(
             )
         }
     };
-    if spe.spe_type != LOGICAL_SPE_TYPE_1 {
+    if !matches!(spe.spe_type, LOGICAL_SPE_TYPE_0 | LOGICAL_SPE_TYPE_1) {
         return refuse(
             request,
             "an SPE interrupt mask call on an SPE whose type's interrupt objects no read gives",
@@ -201,3 +214,7 @@ mod boot_tests;
 #[cfg(test)]
 #[path = "tests/interrupt_mask_class_tests.rs"]
 mod class_tests;
+
+#[cfg(test)]
+#[path = "tests/interrupt_mask_type_0_tests.rs"]
+mod type_0_tests;

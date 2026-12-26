@@ -426,6 +426,7 @@ topic:lv1.spe.handler_of_destruct_logical_spe	The handler of destruct_logical_sp
 topic:lv1.spe.handler_of_enable_logical_spe	The handler of enable_logical_spe
 topic:lv1.spe.id_of_a_new_spe	The id of a new SPE
 topic:lv1.spe.interrupt_mask_method	The interrupt mask method
+topic:lv1.spe.interrupt_object_of_a_type_0_spe	The interrupt object of a type 0 SPE
 topic:lv1.spe.interrupt_object_of_an_irq_outlet	The interrupt object of an irq outlet
 topic:lv1.spe.irq_outlets_of_a_type_1_spe	The irq outlets of a type 1 SPE
 topic:lv1.spe.objects_that_the_transition_notifier_accepts	The objects that the transition notifier accepts

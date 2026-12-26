@@ -3491,6 +3491,15 @@ lv1.spe.interrupt_mask_method.1	4.93	lv1	0x2fa23c-0x2fa254	disasm	current	none	T
 lv1.spe.interrupt_mask_method.2	4.93	lv1	0x2fa24c-0x2fa25c	disasm	current	none	The method ANDs r5 with the class's entry of `SPE_INTERRUPT_CLASS_MASKS`.
 lv1.spe.interrupt_mask_method.3	4.93	lv1	0x2fa260-0x2fa27c	disasm	current	none	The method gives the result to the method at +48 of the class of the outlet's interrupt object at +152.
 lv1.spe.interrupt_mask_method.4	4.93	lv1	0x2fa280-0x2fa2ac	disasm	current	none	A nonzero return gives `LV1_WRONG_STATE`, marked with bit 0 for r3. Otherwise the method returns 0.
+lv1.spe.interrupt_object_of_a_type_0_spe.1	4.93	lv1	0x2fb8bc-0x2fb8d8	disasm	current	none	The type 0 worker makes the 120-byte interrupt object of each class with the constructor at 0x2FF9E4, and gives it the address of the SPE's record at +112 of the SPE.
+lv1.spe.interrupt_object_of_a_type_0_spe.2	4.93	lv1	0x2ff9f8-0x2ffa00	disasm	current	none	The constructor calls the base constructor at 0x2FC370, then stores at +0 the class in the TOC slot at r2 - 4456.
+lv1.spe.interrupt_object_of_a_type_0_spe.3	4.93	lv1	0x3629c8	disasm	current	none	The class's entry at +48 holds the function descriptor of the mask method at 0x2FFBA4.
+lv1.spe.interrupt_object_of_a_type_0_spe.4	4.93	lv1	0x2ffbe0	disasm	current	none	The mask method stores the mask at +112 of the object.
+lv1.spe.interrupt_object_of_a_type_0_spe.5	4.93	lv1	0x2ffbe4-0x2ffc00	disasm	current	none	When the doubleword at +0 of the SPE's record is not 0, the mask method also stores the mask at +0x100 + 8 x class of the address at +16 of the record that the doubleword names.
+lv1.spe.interrupt_object_of_a_type_0_spe.6	4.93	lv1	0x2ffc28	disasm	current	none	The mask method returns 0 on each path.
+lv1.spe.interrupt_object_of_a_type_0_spe.7	4.93	lv1	0x2fb3cc-0x2fb3dc	disasm	current	none	The function at 0x2FB328, which reserves an SPU for the SPE, stores the address of the physical SPU's record at +0 of the SPE's record.
+lv1.spe.interrupt_object_of_a_type_0_spe.8	4.93	lv1	0x2fbc1c-0x2fbc84	disasm	current	none	The enable method calls the method at +64 of the class of each interrupt object, which is the method at 0x2FFE88.
+lv1.spe.interrupt_object_of_a_type_0_spe.9	4.93	lv1	0x2ffee8-0x2fff10	disasm	current	none	The method at 0x2FFE88 stores 0 in the class's interrupt mask register, writes the class's interrupt status register with its own value, and then stores the mask at +112 of the object in the mask register.
 lv1.spe.interrupt_object_of_an_irq_outlet.1	4.93	lv1	0x315a40-0x315a70	disasm	current	none	The type 1 worker makes a 152-byte interrupt object before each outlet.
 lv1.spe.interrupt_object_of_an_irq_outlet.10	4.93	lv1	0x363d28	disasm	current	none	The class's entry at +48 holds the function descriptor of the mask method at 0x3198F4.
 lv1.spe.interrupt_object_of_an_irq_outlet.11	4.93	lv1	0x3198fc-0x319948	disasm	current	none	The mask method takes the lock at +48 of the object.

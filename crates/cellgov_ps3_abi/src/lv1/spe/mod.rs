@@ -615,12 +615,19 @@ pub struct SpeInterruptMaskHandler {
 ///    interrupt object of the class's irq outlet. A nonzero return of
 ///    the object gets `LV1_WRONG_STATE` (-11), with r3 marked.
 ///
-/// A new SPE passes the check of the call function on its doubleword at
-/// +184. A new SPE holds no physical SPU, so the interrupt object keeps
-/// the mask and returns 0. The mask of each class starts at 0. r4 to r10
-/// of the answer are 0 on each path.
+/// The call function calls the method only when the doubleword at +184 of
+/// the SPE has none of [`SPE_CALL_BUSY_BITS`]. The interrupt object of a
+/// type 0 or type 1 SPE with no physical SPU keeps the mask and returns 0.
+/// The mask of each class starts at 0. r4 to r10 of the answer are 0 on
+/// each path.
+///
+/// For an enabled type 0 SPE, the interrupt object also stores the mask
+/// in the class's interrupt mask register of the physical SPU, and
+/// returns 0. `enable_logical_spe` stores the kept mask in the same
+/// register.
 ///
 /// Facts: `topic:lv1.spe.worker_of_set_spe_interrupt_mask`, `topic:lv1.spe.interrupt_mask_method`,
+/// `topic:lv1.spe.interrupt_object_of_a_type_0_spe`,
 /// `topic:lv1.spe.interrupt_object_of_an_irq_outlet`.
 pub const SPE_INTERRUPT_MASK_HANDLERS: &[SpeInterruptMaskHandler] = &[SpeInterruptMaskHandler {
     firmware: "4.93",
