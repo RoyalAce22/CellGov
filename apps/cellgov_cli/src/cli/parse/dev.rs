@@ -129,6 +129,11 @@ pub(crate) struct RepositoryCensusArgs {
     /// Use the source PUP's SHA-256 from `pup.tsv`.
     #[arg(long, value_name = "SHA256")]
     pub pup_sha256: String,
+    /// Serve the files of this installed `dev_flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash`.
+    // The command that rewrites the committed table boots without the tree, so
+    // the rows of a boot with it never go to the default directory.
+    #[arg(long, value_name = "DIR", requires = "output_dir")]
+    pub dev_flash: Option<PathBuf>,
     /// Write the repository read table to this directory.
     #[arg(long, value_name = "DIR", default_value = "docs/reference/lv1")]
     pub output_dir: PathBuf,

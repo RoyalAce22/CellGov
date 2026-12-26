@@ -7,6 +7,7 @@
 
 mod acquire;
 mod device_mmio;
+mod flash_volume;
 mod from_entry;
 mod map;
 mod segment_service;
@@ -18,9 +19,10 @@ pub use device_mmio::{
     DeviceMmioAccess, DeviceMmioCause, DeviceMmioError, DeviceOwnedAccess, DeviceOwnedCause,
     DeviceOwner, MmioRealRefusal,
 };
+pub use flash_volume::{FlashVolume, FlashVolumeError};
 pub use from_entry::{
-    kernel_partition, run_kernel_from_entry, KernelHypercall, KernelHypercallSite, KernelPosition,
-    KernelRun, KernelRunError, KernelRunStop, RECENT_PCS,
+    kernel_partition, run_kernel_from_entry, run_kernel_with_dev_flash, KernelHypercall,
+    KernelHypercallSite, KernelPosition, KernelRun, KernelRunError, KernelRunStop, RECENT_PCS,
 };
 pub use map::{KernelImage, KernelMapError};
 pub use segment_service::{

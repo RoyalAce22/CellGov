@@ -1,0 +1,331 @@
+//! A reader of a FAT16 volume by the rules of the LV2 kernel's FAT driver.
+//!
+//! The reader shares no code and no constant with a generator of a volume,
+//! so a wrong value of the generator does not hide itself.
+
+use std::collections::BTreeSet;
+
+/// A read of whole sectors: the first sector, and the buffer to fill.
+type ReadSectors<'a> = Box<dyn Fn(u64, &mut [u8]) + 'a>;
+
+/// A mounted FAT16 volume.
+pub struct Fat16Reader<'a> {
+    read: ReadSectors<'a>,
+    /// The first FAT, as the numbers that it holds.
+    fat: Vec<u16>,
+    cluster_bytes: usize,
+    clusters: u64,
+    root_start: u64,
+    root_sectors: u64,
+    data_start: u64,
+}
+
+/// One file or directory of a volume.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fat16Entry {
+    /// The path from the root, with `/` between its names.
+    pub path: String,
+    /// The 32 bytes of the short entry.
+    pub entry: [u8; 32],
+    /// The bytes of a file, or `None` for a directory.
+    pub content: Option<Vec<u8>>,
+}
+
+fn u16_at(bytes: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([bytes[at], bytes[at + 1]])
+}
+
+fn u32_at(bytes: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(bytes[at..at + 4].try_into().expect("4 bytes"))
+}
+
+impl<'a> Fat16Reader<'a> {
+    /// Mounts the volume at the start of a device of `device_sectors`
+    /// sectors, which `read` reads.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a check of the kernel's volume probe or of its FAT driver
+    /// refuses the boot sector, or when the volume is not a FAT16 volume.
+    pub fn mount(device_sectors: u64, read: impl Fn(u64, &mut [u8]) + 'a) -> Self {
+        let mut boot = [0u8; 512];
+        read(0, &mut boot);
+        // [OFW-4.93 lv2_kernel a:0x80000000001DA464-0x80000000001DA49C]
+        assert_eq!(boot[510..], [0x55, 0xAA], "the signature");
+        // [OFW-4.93 lv2_kernel a:0x80000000001DAC60-0x80000000001DAD80]
+        let sector_bytes = u16_at(&boot, 11);
+        assert_eq!(sector_bytes, 512, "the reader reads sectors of 512 bytes");
+        let per_cluster = boot[13];
+        assert!(
+            per_cluster.is_power_of_two(),
+            "{per_cluster} sectors per cluster"
+        );
+        let reserved = u64::from(u16_at(&boot, 14));
+        assert_ne!(reserved, 0, "the reserved sectors");
+        let fats = u64::from(boot[16]);
+        // [OFW-4.93 lv2_kernel a:0x8000000000175250-0x8000000000175260]
+        assert!(fats >= 2, "{fats} FATs");
+        // [OFW-4.93 lv2_kernel a:0x80000000001DA610-0x80000000001DA718]
+        let root_bytes = u64::from(u16_at(&boot, 17)) * 32;
+        assert_ne!(root_bytes, 0, "the root entries");
+        assert_eq!(root_bytes % 512, 0, "the root entries fill whole sectors");
+        let fat_sectors = u64::from(u16_at(&boot, 22));
+        assert_ne!(fat_sectors, 0, "the sectors per FAT");
+        let total = match u16_at(&boot, 19) {
+            0 => u64::from(u32_at(&boot, 32)),
+            total => u64::from(total),
+        };
+        assert_ne!(total, 0, "the total sectors");
+        // [OFW-4.93 lv2_kernel a:0x80000000001752C4-0x80000000001752F4]
+        assert!(total <= device_sectors, "{total} of {device_sectors}");
+        // [OFW-4.93 lv2_kernel a:0x800000000017539C-0x80000000001753F8]
+        let root_start = reserved + fats * fat_sectors;
+        let root_sectors = root_bytes / 512;
+        let data_start = root_start + root_sectors;
+        let clusters = (total - data_start) / u64::from(per_cluster);
+        // [OFW-4.93 lv2_kernel a:0x8000000000175400-0x800000000017540C]
+        // [OFW-4.93 lv2_kernel a:0x80000000001756C0-0x80000000001756D0]
+        assert!(
+            (0xFF5..=0xFFF4).contains(&clusters),
+            "{clusters} clusters are not a FAT16 volume"
+        );
+        let mut fat = vec![0u8; fat_sectors as usize * 512];
+        read(reserved, &mut fat);
+        // The driver only clips the clusters of a table that is too small.
+        // [OFW-4.93 lv2_kernel a:0x8000000000175498-0x80000000001754AC]
+        assert!(
+            fat.len() as u64 >= 2 * (clusters + 2),
+            "a FAT of {fat_sectors} sectors has no entry for each of {clusters} clusters"
+        );
+        for copy in 1..fats {
+            let mut other = vec![0u8; fat.len()];
+            read(reserved + copy * fat_sectors, &mut other);
+            assert!(fat == other, "FAT {copy} differs from FAT 0");
+        }
+        Self {
+            read: Box::new(read),
+            fat: fat.chunks(2).map(|entry| u16_at(entry, 0)).collect(),
+            cluster_bytes: usize::from(per_cluster) * 512,
+            clusters,
+            root_start,
+            root_sectors,
+            data_start,
+        }
+    }
+
+    /// The files and directories of the volume, each directory before its
+    /// own names, in the order of the disk.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the kernel's path lookup would not find a name of the
+    /// volume, or when a chain of clusters leaves the volume or does not end.
+    pub fn entries(&self) -> Vec<Fat16Entry> {
+        let mut root = vec![0u8; self.root_sectors as usize * 512];
+        (self.read)(self.root_start, &mut root);
+        let mut found = Vec::new();
+        self.list(&root, "", [0, 0], &mut found);
+        found
+    }
+
+    /// The numbers of the clusters in the chain from `first`.
+    fn chain(&self, first: u16) -> Vec<u16> {
+        let mut chain = vec![first];
+        loop {
+            let last = chain[chain.len() - 1];
+            assert!(
+                (2..self.clusters + 2).contains(&u64::from(last)),
+                "cluster {last} is not in the volume"
+            );
+            assert!(chain.len() as u64 <= self.clusters, "a chain has no end");
+            // [OFW-4.93 lv2_kernel a:0x800000000016BC58-0x800000000016BC7C]
+            match self.fat[usize::from(last)] {
+                // [OFW-4.93 lv2_kernel a:0x800000000016C088-0x800000000016C098]
+                0xFFF8..=0xFFFF => return chain,
+                next => chain.push(next),
+            }
+        }
+    }
+
+    /// The bytes of the clusters from `first`, up to the end of the last one.
+    fn clusters_from(&self, first: u16) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for cluster in self.chain(first) {
+            let at = bytes.len();
+            bytes.resize(at + self.cluster_bytes, 0);
+            let sector = u64::from(cluster - 2) * (self.cluster_bytes / 512) as u64;
+            (self.read)(self.data_start + sector, &mut bytes[at..]);
+        }
+        bytes
+    }
+
+    /// Adds the names of the directory `parent`, whose entries are
+    /// `directory`, to `found`. `dots` holds the first clusters of the
+    /// directory and of its own parent, 0 for the root.
+    fn list(&self, directory: &[u8], parent: &str, dots: [u16; 2], found: &mut Vec<Fat16Entry>) {
+        let mut long = LongName::default();
+        let mut dots_seen = 0;
+        let mut shorts = BTreeSet::new();
+        for entry in directory.chunks(32) {
+            // [OFW-4.93 lv2_kernel a:0x8000000000169B68-0x8000000000169B7C]
+            if entry[0] == 0 {
+                assert!(long.words.is_empty(), "a long name with no short entry");
+                // [OFW-4.93 lv2_kernel a:0x800000000017CBF4-0x800000000017CC34]
+                assert!(
+                    parent.is_empty() || dots_seen == 2,
+                    "{parent} has {dots_seen} of its 2 dot entries"
+                );
+                return;
+            }
+            assert_ne!(entry[0], 0xE5, "a deleted entry in {parent:?}");
+            // [OFW-4.93 lv2_kernel a:0x8000000000169BD0-0x8000000000169BD8]
+            if entry[11] == 0x0F {
+                long.push(entry);
+                continue;
+            }
+            let short: [u8; 11] = entry[..11].try_into().expect("11 bytes");
+            let name = std::mem::take(&mut long).finish(&short);
+            // The lookup skips an entry with bit 0x08. Beside bit 0x04,
+            // bit 0x02 gives a caller that is not the system another error.
+            // [OFW-4.93 lv2_kernel a:0x8000000000169BDC-0x8000000000169BE4]
+            // [OFW-4.93 lv2_kernel a:0x800000000016DA20-0x800000000016DA50]
+            assert_eq!(entry[11] & 0x0A, 0, "the attribute of {name} in {parent:?}");
+            assert!(is_short_name(&short), "the short name {short:?} of {name}");
+            // The lookup takes the first entry with the short name of a path.
+            // [OFW-4.93 lv2_kernel a:0x8000000000169C30-0x8000000000169C70]
+            assert!(
+                shorts.insert(short),
+                "{name} in {parent:?} has the short name of another entry"
+            );
+            // [OFW-4.93 lv2_kernel a:0x800000000016ECC0-0x800000000016ECD8]
+            assert_eq!(u16_at(entry, 20), 0, "the high half of a cluster");
+            let first = u16_at(entry, 26);
+            if parent.is_empty() {
+                assert!(![".", ".."].contains(&name.as_str()), "{name} in the root");
+            } else if dots_seen < 2 {
+                assert_eq!(name, [".", ".."][dots_seen], "the start of {parent}");
+                assert_eq!(first, dots[dots_seen], "the cluster of {name} in {parent}");
+                assert_eq!(entry[11], 0x10, "the attribute of {name} in {parent}");
+                dots_seen += 1;
+                continue;
+            }
+            let path = match parent {
+                "" => name,
+                parent => format!("{parent}/{name}"),
+            };
+            let size = u32_at(entry, 28) as usize;
+            let is_directory = entry[11] & 0x10 != 0;
+            let content = match (is_directory, first) {
+                (true, _) => None,
+                (false, 0) => Some(Vec::new()),
+                (false, first) => {
+                    let mut bytes = self.clusters_from(first);
+                    assert_eq!(
+                        size.div_ceil(self.cluster_bytes) * self.cluster_bytes,
+                        bytes.len(),
+                        "the clusters of {path}"
+                    );
+                    assert!(bytes[size..].iter().all(|&b| b == 0), "the end of {path}");
+                    bytes.truncate(size);
+                    Some(bytes)
+                }
+            };
+            if let Some(content) = &content {
+                assert_eq!(content.len(), size, "the size of {path}");
+            }
+            found.push(Fat16Entry {
+                path: path.clone(),
+                entry: entry.try_into().expect("32 bytes"),
+                content,
+            });
+            if is_directory {
+                self.list(&self.clusters_from(first), &path, [first, dots[0]], found);
+            }
+        }
+        panic!("no empty entry ends the directory {parent:?}");
+    }
+}
+
+/// Whether `short` is a dot entry, or a name that the kernel's conversion of
+/// an ASCII path can give. The lookup finds no other ASCII short name.
+fn is_short_name(short: &[u8; 11]) -> bool {
+    // The ASCII characters that the kernel's table does not change.
+    // [OFW-4.93 lv2_kernel a:0x8000000000359370-0x800000000035946F]
+    let keeps = |c: u8| {
+        matches!(c, b'!' | b'#'..=b')' | b'-' | b'0'..=b'9' | b'@'..=b'Z')
+            || matches!(c, b'^'..=b'`' | b'{' | b'}' | b'~')
+    };
+    let field = |bytes: &[u8]| {
+        let end = bytes
+            .iter()
+            .rposition(|&c| c != b' ')
+            .map_or(0, |at| at + 1);
+        bytes[..end].iter().all(|&c| keeps(c))
+    };
+    let dots = short == b".          " || short == b"..         ";
+    dots || (short[0] != b' ' && field(&short[..8]) && field(&short[8..]))
+}
+
+/// The long name entries before a short entry.
+#[derive(Default)]
+struct LongName {
+    words: Vec<u16>,
+    /// The number of the entry that came last.
+    number: u8,
+    checksum: u8,
+}
+
+impl LongName {
+    /// Takes the next long name entry, whose number is 1 less than that of
+    /// the entry before it.
+    fn push(&mut self, entry: &[u8]) {
+        // [OFW-4.93 lv2_kernel a:0x8000000000169C90-0x8000000000169CD0]
+        let number = entry[0] & 0x3F;
+        assert!((1..=20).contains(&number), "long name entry {number}");
+        if entry[0] & 0x40 != 0 {
+            assert_eq!(self.number, 0, "a second start of a long name");
+            self.checksum = entry[13];
+        } else {
+            assert_eq!(number + 1, self.number, "the order of a long name");
+            assert_eq!(entry[13], self.checksum, "the checksum of a long name");
+        }
+        self.number = number;
+        // [OFW-4.93 lv2_kernel a:0x8000000000169D90-0x8000000000169E24]
+        let groups = entry[1..11]
+            .chunks(2)
+            .chain(entry[14..26].chunks(2))
+            .chain(entry[28..32].chunks(2));
+        let mut words: Vec<u16> = groups.map(|word| u16_at(word, 0)).collect();
+        words.append(&mut self.words);
+        self.words = words;
+    }
+
+    /// The name of the short entry `short`: the long name, or the short name
+    /// when no long name entry comes before it.
+    fn finish(self, short: &[u8; 11]) -> String {
+        if self.words.is_empty() {
+            let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim_end().to_owned();
+            let (base, extension) = (text(&short[..8]), text(&short[8..]));
+            return match extension.as_str() {
+                "" => base,
+                extension => format!("{base}.{extension}"),
+            };
+        }
+        assert_eq!(self.number, 1, "the last entry of a long name");
+        // [OFW-4.93 lv2_kernel a:0x8000000000169BF4-0x8000000000169C2C]
+        let mut sum = 0u32;
+        for &byte in short {
+            sum = ((sum >> 1) + ((sum & 1) << 7) + u32::from(byte)) & 0xFF;
+        }
+        assert_eq!(u32::from(self.checksum), sum, "the checksum of {short:?}");
+        // [OFW-4.93 lv2_kernel a:0x8000000000169DE8-0x8000000000169DF4]
+        let end = self.words.iter().position(|&word| word == 0);
+        let (name, rest) = self.words.split_at(end.unwrap_or(self.words.len()));
+        assert!(
+            rest.iter().skip(1).all(|&word| word == 0xFFFF),
+            "the fill of a long name"
+        );
+        assert!(rest.len() < 13, "a long name entry with no character");
+        String::from_utf16(name).expect("a long name is Unicode")
+    }
+}

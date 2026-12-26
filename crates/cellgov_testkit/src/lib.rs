@@ -24,6 +24,7 @@
 pub mod assertions;
 pub mod bibliography;
 pub mod console_cases;
+pub mod fat16;
 pub mod fixtures;
 pub mod golden;
 pub mod param_sfo;

@@ -10,6 +10,7 @@ fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs
         path: "kernel.elf".into(),
         fw: fw.to_string(),
         pup_sha256: pup_sha256.to_string(),
+        dev_flash: None,
         output_dir,
         max_steps: 100,
     }
@@ -28,6 +29,8 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
         "3.55",
         "--pup-sha256",
         PUP_355,
+        "--dev-flash",
+        "store/dev_flash",
         "--output-dir",
         "archive",
         "--max-steps",
@@ -44,8 +47,19 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
     assert_eq!(args.path, PathBuf::from("kernel.elf"));
     assert_eq!(args.fw, "3.55");
     assert_eq!(args.pup_sha256, PUP_355);
+    assert_eq!(args.dev_flash, Some(PathBuf::from("store/dev_flash")));
     assert_eq!(args.output_dir, PathBuf::from("archive"));
     assert_eq!(args.max_steps, 4000);
+
+    // Without --output-dir, a boot with the tree has no table to write.
+    let mut no_output = argv;
+    no_output.drain(12..14);
+    let error = crate::cli::parse::try_parse(&no_output).expect_err("no --output-dir");
+    assert_eq!(
+        error.kind(),
+        clap::error::ErrorKind::MissingRequiredArgument,
+        "{error}"
+    );
 }
 
 #[test]
@@ -99,6 +113,44 @@ fn the_emitter_refuses_a_pup_with_no_kernel_row_and_writes_nothing() {
 }
 
 #[test]
+fn the_emitter_refuses_a_dev_flash_tree_of_another_pup_and_writes_nothing() {
+    let tree = scratch_labeled("repository_census_dev_flash");
+    let output = scratch_labeled("repository_census_dev_flash_output");
+    let of_tree = || {
+        let mut args = args(PUP_355, "3.55", output.as_ref().to_path_buf());
+        args.dev_flash = Some(tree.as_ref().to_path_buf());
+        emit(&args, b"not a kernel").unwrap_err()
+    };
+    assert!(matches!(
+        of_tree(),
+        RepositoryCensusError::DevFlashManifest(FirmwareVerifyError::NoManifest { .. })
+    ));
+    let other = "11".repeat(32);
+    // The tree of the right PUP gets to the check of the kernel.
+    for (pup, refused) in [(other.as_str(), true), (PUP_355, false)] {
+        let manifest = format!(
+            "format_version = 2\n[firmware]\nimage_version = \"0x0\"\nversion = \"4.93\"\n\
+             pup_sha256 = \"{pup}\"\n"
+        );
+        std::fs::write(tree.join("firmware.toml"), manifest).unwrap();
+        let error = of_tree();
+        match refused {
+            true => assert_eq!(
+                error.to_string(),
+                format!(
+                    "--dev-flash holds firmware 4.93 of PUP {other}, and --pup-sha256 is {PUP_355}"
+                )
+            ),
+            false => assert!(matches!(error, RepositoryCensusError::Kernel(_)), "{error}"),
+        }
+    }
+    assert!(
+        !output.join(REPOSITORY_READ.file()).exists(),
+        "a refused tree writes no rows"
+    );
+}
+
+#[test]
 fn a_missing_table_loads_as_no_rows() {
     let output = scratch_labeled("repository_census_missing");
     assert_eq!(
@@ -121,6 +173,7 @@ fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
     KernelRun {
         steps: 100,
         stop,
+        missing_sectors: None,
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key: bi_rgntotal(),
             values: None,

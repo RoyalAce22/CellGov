@@ -3,12 +3,15 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use cellgov_boot::kernel::{
-    run_kernel_from_entry, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess, DeviceOwnedCause,
-    KernelPosition, KernelRun, KernelRunError, KernelRunStop, SpeAreaAccess, SpeAreaCause,
+    run_kernel_from_entry, run_kernel_with_dev_flash, DeviceMmioAccess, DeviceMmioCause,
+    DeviceOwnedAccess, DeviceOwnedCause, FlashVolume, FlashVolumeError, KernelPosition, KernelRun,
+    KernelRunError, KernelRunStop, SpeAreaAccess, SpeAreaCause,
 };
-use cellgov_lv1::HypercallRefusal;
+use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
+use cellgov_lv1::{HypercallRefusal, MissingSectors};
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
 use cellgov_lv2_archive::{self as archive, ExtractionError};
 use cellgov_ps3_abi::lv1::call as lv1_call;
@@ -29,6 +32,26 @@ enum RepositoryCensusError {
     Kernel(#[from] CommittedKernelError),
     #[error("boot kernel: {0}")]
     Boot(#[from] KernelRunError),
+    #[error("/dev_flash volume: {0}")]
+    DevFlash(#[from] FlashVolumeError),
+    #[error(transparent)]
+    DevFlashManifest(#[from] FirmwareVerifyError),
+    #[error("--dev-flash holds firmware {version} of PUP {found}, and --pup-sha256 is {expected}")]
+    DevFlashFirmware {
+        version: String,
+        found: String,
+        expected: String,
+    },
+    #[error(
+        "the boot stopped after {steps} steps and {reads} repository reads, because a sector \
+         source gave no bytes: {missing}"
+    )]
+    SectorSource {
+        steps: usize,
+        reads: usize,
+        /// The region and the reason, boxed to keep the error small.
+        missing: Box<MissingSectors>,
+    },
     #[error(
         "the boot reached the step cap of {max_steps} after {steps} steps and {reads} repository \
          reads, before CellGov's hypervisor stopped it; {}; {}; raise --max-steps",
@@ -95,7 +118,7 @@ pub(crate) fn run(
             .collect::<BTreeSet<_>>()
             .len(),
         boot.steps,
-        stop_text(&boot.stop),
+        end_text(&boot),
         render_position(0, boot.thread0.as_ref()),
         render_position(1, boot.thread1.as_ref()),
         REPOSITORY_READ.file(),
@@ -190,6 +213,15 @@ fn spe_area_text(access: &SpeAreaAccess) -> String {
     )
 }
 
+/// Where `boot` stopped, with the storage region of a refused storage read.
+fn end_text(boot: &KernelRun) -> String {
+    let stop = stop_text(&boot.stop);
+    match &boot.missing_sectors {
+        Some(missing) => format!("{stop}: {missing}"),
+        None => stop,
+    }
+}
+
 fn stop_text(stop: &KernelRunStop) -> String {
     match stop {
         KernelRunStop::Refused(HypercallRefusal::RepositoryNode { key, pc, .. }) => {
@@ -279,8 +311,17 @@ fn recent_text(recent: &[u64]) -> String {
 fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, RepositoryCensusError> {
     let pups = crate::lv2_tables::committed_pup_rows()?;
     archive::select_pup(&pups, &args.pup_sha256, &args.fw)?;
+    if let Some(tree) = &args.dev_flash {
+        check_dev_flash_pup(tree, &args.pup_sha256)?;
+    }
     check_committed_kernel(&args.pup_sha256, elf)?;
-    let boot = run_kernel_from_entry(elf, &args.fw, args.max_steps)?;
+    let boot = match &args.dev_flash {
+        Some(tree) => {
+            let volume = FlashVolume::of_tree(tree)?;
+            run_kernel_with_dev_flash(elf, &args.fw, args.max_steps, Arc::new(volume))?
+        }
+        None => run_kernel_from_entry(elf, &args.fw, args.max_steps)?,
+    };
     let fresh = census_rows(&args.pup_sha256, args.max_steps, &boot)?;
     let path = args.output_dir.join(REPOSITORY_READ.file());
     let mut rows = load_existing(&path)?;
@@ -291,13 +332,37 @@ fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, Repository
     Ok(boot)
 }
 
+/// Checks that the installed `dev_flash` tree `tree` comes from the PUP
+/// `pup_sha256`, which the census rows name.
+///
+/// # Errors
+///
+/// - Returns [`RepositoryCensusError::DevFlashManifest`] if the tree has no manifest that CellGov
+///   can read.
+/// - Returns [`RepositoryCensusError::DevFlashFirmware`] if the manifest names another PUP.
+fn check_dev_flash_pup(tree: &Path, pup_sha256: &str) -> Result<(), RepositoryCensusError> {
+    let firmware = load_manifest(tree)?.firmware;
+    let found = firmware.pup_sha256.to_hex();
+    if found != pup_sha256 {
+        return Err(RepositoryCensusError::DevFlashFirmware {
+            version: firmware.version,
+            found,
+            expected: pup_sha256.to_string(),
+        });
+    }
+    Ok(())
+}
+
 /// Converts one kernel boot's repository reads into rows for `pup_sha256`.
 ///
-/// A capped boot stops where the cap falls, so its rows must not replace rows in the table.
+/// A capped boot stops where the cap falls, and a boot whose sector source fails stops where the
+/// host did not give a file. The rows of such a boot must not replace rows in the table.
 ///
 /// # Errors
 ///
 /// - Returns [`RepositoryCensusError::StepCap`] if the boot reached its step cap.
+/// - Returns [`RepositoryCensusError::SectorSource`] if the boot stopped because a sector source
+///   gave no bytes. A boot with no source for the region is a census end.
 /// - Returns [`RepositoryCensusError::MixedRead`] if
 ///   [`lv1_archive::repository_read_rows_of`] refuses the reads.
 fn census_rows(
@@ -312,6 +377,17 @@ fn census_rows(
             reads: boot.repository_reads.len(),
             threads: Box::new([boot.thread0.clone(), boot.thread1.clone()]),
         });
+    }
+    match &boot.missing_sectors {
+        Some(missing @ MissingSectors::Source { .. }) => {
+            return Err(RepositoryCensusError::SectorSource {
+                steps: boot.steps,
+                reads: boot.repository_reads.len(),
+                missing: Box::new(missing.clone()),
+            });
+        }
+        // Each other reason is the same on each host, so the boot is a census end.
+        Some(MissingSectors::NoSource { .. } | MissingSectors::FlagClear { .. }) | None => {}
     }
     lv1_archive::repository_read_rows_of(pup_sha256, &boot.repository_reads)
         .map_err(RepositoryCensusError::from)

@@ -16,8 +16,8 @@ use std::sync::Arc;
 ///
 /// A source is a function of its content alone: the same sectors give the
 /// same bytes for the whole run, on each host. A source whose content
-/// changed after the run started returns [`SectorSourceError::Changed`] and
-/// gives no bytes.
+/// changed since the source first listed it returns
+/// [`SectorSourceError::Changed`] and gives no bytes.
 pub trait SectorSource: fmt::Debug + Send + Sync {
     /// A digest of each byte that the source can give.
     ///
@@ -46,8 +46,8 @@ pub enum SectorSourceError {
         /// The first missing sector, relative to the region.
         sector: u64,
     },
-    /// The host file behind the sectors changed after the run started.
-    #[error("{name} changed after the run started")]
+    /// The host file behind the sectors changed after the source listed it.
+    #[error("{name} changed after CellGov listed it")]
     Changed {
         /// The name of the file inside the source's tree.
         name: String,

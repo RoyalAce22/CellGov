@@ -1,6 +1,6 @@
 use super::*;
 use cellgov_effects::FaultKind;
-use cellgov_lv1::PausedThread;
+use cellgov_lv1::{PausedThread, SectorSourceError};
 
 #[test]
 fn a_pause_of_every_thread_names_each_thread_and_its_decrementer_wake() {
@@ -46,6 +46,71 @@ fn a_fault_names_the_hardware_thread_that_faulted() {
         stop_text(&nowhere),
         format!("a fault {fault:?} of hardware thread 0")
     );
+}
+
+#[test]
+fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_source() {
+    let (device, region) = (4, 2);
+    let boot = KernelRun {
+        steps: 10,
+        stop: KernelRunStop::Refused(HypercallRefusal::UnmodelledInput {
+            number: 245,
+            unit: cellgov_event::UnitId::new(1),
+            pc: 0x8000_0000_000a_acc4,
+            what: "the completion of a storage_read",
+        }),
+        missing_sectors: Some(MissingSectors::NoSource { device, region }),
+        repository_reads: Vec::new(),
+        console: Vec::new(),
+        thread0: None,
+        thread1: None,
+        hypercall_sites: Default::default(),
+    };
+    assert_eq!(
+        end_text(&boot),
+        format!(
+            "{}: no source gives the sectors of region 2 of storage device 4",
+            stop_text(&boot.stop)
+        )
+    );
+    assert_eq!(census_rows("00", 10, &boot).expect("a census end"), vec![]);
+
+    let name = "d/file".to_string();
+    let reason = "denied".to_string();
+    let rows = [
+        (
+            SectorSourceError::Changed { name: name.clone() },
+            "d/file changed after CellGov listed it",
+        ),
+        (
+            SectorSourceError::Unreadable { name, reason },
+            "d/file cannot be read: denied",
+        ),
+    ];
+    for (source, text) in rows {
+        let failed = KernelRun {
+            missing_sectors: Some(MissingSectors::Source {
+                device,
+                region,
+                source,
+            }),
+            ..boot.clone()
+        };
+        let error = census_rows("00", 10, &failed).expect_err(text);
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "the boot stopped after 10 steps and 0 repository reads, because a sector source \
+                 gave no bytes: region 2 of storage device 4: {text}"
+            )
+        );
+    }
+
+    let unnamed = KernelRun {
+        missing_sectors: None,
+        ..boot
+    };
+    assert_eq!(end_text(&unnamed), stop_text(&unnamed.stop));
 }
 
 fn parked_at(pc: u64) -> KernelPosition {
@@ -94,6 +159,7 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
                 decrementer_expiry: None,
             }],
         },
+        missing_sectors: None,
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key,
             values: Some((1, 0)),

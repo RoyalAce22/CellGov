@@ -5,6 +5,7 @@
 //! repository reads the kernel makes, in order, and where it stops.
 
 use std::collections::{BTreeSet, VecDeque};
+use std::sync::Arc;
 
 use cellgov_core::{Runtime, RuntimeMode, SpuAreaError, StepError, UnsettledHostWrite};
 use cellgov_effects::FaultKind;
@@ -12,8 +13,8 @@ use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, UnitStatus};
 use cellgov_lv1::{
     allocated_storage, install_gpu_memory, page_table_storage, real_mode_size, shadow_storage,
-    HypercallRefusal, PausedThread, RepositoryRead, ALLOCATED_STORAGE_BASE,
-    PAGE_TABLE_STORAGE_BASE, SHADOW_STORAGE_BASE,
+    HypercallRefusal, MissingSectors, PausedThread, RepositoryRead, SectorSource,
+    ALLOCATED_STORAGE_BASE, PAGE_TABLE_STORAGE_BASE, SHADOW_STORAGE_BASE,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
 use cellgov_ppu::loader::checked_pt_loads;
@@ -28,12 +29,14 @@ use cellgov_ps3_abi::hw::ppu_spr::{
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_SF;
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey};
+use cellgov_ps3_abi::lv1::storage_device_read::FLASH_DEVICE_ID;
 use cellgov_time::Budget;
 
 use super::device_mmio::{
     declare_device_mmio, device_access, device_interrupt_routes, device_owned, DeviceMmioAccess,
     DeviceMmioError, DeviceOwnedAccess,
 };
+use super::flash_volume::DEV_FLASH_REGION;
 use super::map::{map_kernel, KernelMapError};
 use super::spe_area::{
     declare_spe_areas, open_spe_areas, refused_spe_area_access, spe_area_access, spe_area_regions,
@@ -135,6 +138,10 @@ pub struct KernelRun {
     pub steps: usize,
     /// Why the run stopped.
     pub stop: KernelRunStop,
+    /// The storage region and the file whose sectors CellGov could not
+    /// give, when [`Self::stop`] is the refusal of a storage read's
+    /// completion for that reason.
+    pub missing_sectors: Option<MissingSectors>,
     /// Every repository read the kernel made, in order.
     pub repository_reads: Vec<RepositoryRead>,
     /// Every byte the kernel wrote to the logical console.
@@ -384,6 +391,23 @@ pub fn run_kernel_from_entry(
     Ok(run_started_kernel(rt, firmware, threads))
 }
 
+/// The run of [`run_kernel_from_entry`] with `dev_flash` as the sectors of
+/// the region that the kernel mounts as `/dev_flash`.
+///
+/// # Errors
+///
+/// Returns the errors of [`run_kernel_from_entry`].
+pub fn run_kernel_with_dev_flash(
+    elf: &[u8],
+    firmware: &str,
+    step_cap: usize,
+    dev_flash: Arc<dyn SectorSource>,
+) -> Result<KernelRun, KernelRunError> {
+    let (mut rt, threads) = start_kernel(elf, firmware, step_cap)?;
+    rt.set_sector_source(FLASH_DEVICE_ID, DEV_FLASH_REGION, dev_flash);
+    Ok(run_started_kernel(rt, firmware, threads))
+}
+
 /// The runtime of [`run_kernel_from_entry`] before its first step, with
 /// its two hardware threads.
 pub(super) fn start_kernel(
@@ -423,6 +447,7 @@ pub(super) fn run_kernel_in(rt: &mut Runtime, firmware: &str, threads: Threads) 
     KernelRun {
         steps: rt.steps_taken(),
         stop,
+        missing_sectors: rt.hypervisor().missing_sectors().cloned(),
         repository_reads: rt.hypervisor().repository_reads().to_vec(),
         console: rt.hypervisor().console_text().to_vec(),
         thread0: position(rt, threads.0[0], trail0),

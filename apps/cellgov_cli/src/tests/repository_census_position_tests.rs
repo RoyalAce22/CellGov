@@ -43,6 +43,7 @@ fn a_census_cut_off_by_its_cap_carries_both_threads_positions() {
     let boot = KernelRun {
         steps: 100,
         stop: KernelRunStop::StepCap,
+        missing_sectors: None,
         repository_reads: Vec::new(),
         console: Vec::new(),
         thread0: Some(spinning_kernel()),

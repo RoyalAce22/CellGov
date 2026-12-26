@@ -7866,15 +7866,21 @@ lv2.fat.directory.sequence_number	[OFW-4.93 lv2_kernel a:0x8000000000169C90-0x80
 lv2.fat.directory.short_compare	[OFW-4.93 lv2_kernel a:0x8000000000168DF4-0x8000000000168E10]
 lv2.fat.directory.short_extension	[OFW-4.93 lv2_kernel a:0x8000000000169C4C-0x8000000000169F00]
 lv2.fat.directory.start_cluster	[OFW-4.93 lv2_kernel a:0x800000000016ECC0-0x800000000016ECD8]
+lv2.fat.directory.stat_file_mode	[OFW-4.93 lv2_kernel a:0x800000000016E99C-0x800000000016E9B0]
+lv2.fat.directory.stat_root_size	[OFW-4.93 lv2_kernel a:0x800000000016EAD4-0x800000000016EAE0]
+lv2.fat.directory.stat_system_mode	[OFW-4.93 lv2_kernel a:0x800000000016E9D4-0x800000000016E9FC]
+lv2.fat.directory.stat_user_mode	[OFW-4.93 lv2_kernel a:0x800000000016EAB4-0x800000000016EABC]
 lv2.fat.directory.system_bit	[OFW-4.93 lv2_kernel a:0x800000000016DA20-0x800000000016DA50]
 lv2.fat.directory.time_bytes	[OFW-4.93 lv2_kernel a:0x800000000016ED40-0x800000000016EDE8]
 lv2.fat.directory.volume_label	[OFW-4.93 lv2_kernel a:0x8000000000169BDC-0x8000000000169BE4]
 lv2.fat.entry_write.case_result	[OFW-4.93 lv2_kernel a:0x80000000001D48E8-0x80000000001D48F8]
+lv2.fat.entry_write.chain_end	[OFW-4.93 lv2_kernel a:0x800000000017C8B0-0x800000000017C8C4]
 lv2.fat.entry_write.changed_case	[OFW-4.93 lv2_kernel a:0x800000000017A880-0x800000000017A8BC]
 lv2.fat.entry_write.character_table	[OFW-4.93 lv2_kernel a:0x8000000000359370-0x800000000035946F]
 lv2.fat.entry_write.directory_attribute	[OFW-4.93 lv2_kernel a:0x800000000017CA50-0x800000000017CA70]
 lv2.fat.entry_write.dot_entries	[OFW-4.93 lv2_kernel a:0x800000000017CBF4-0x800000000017CC34]
 lv2.fat.entry_write.exact_short_name	[OFW-4.93 lv2_kernel a:0x800000000017A3AC-0x800000000017A3B8]
+lv2.fat.entry_write.fat16_value	[OFW-4.93 lv2_kernel a:0x8000000000172F28-0x8000000000172F38]
 lv2.fat.entry_write.file_attribute	[OFW-4.93 lv2_kernel a:0x800000000017BF70-0x800000000017BF88]
 lv2.fat.entry_write.fill	[OFW-4.93 lv2_kernel a:0x800000000017A658-0x800000000017A674]
 lv2.fat.entry_write.first_free_cluster	[OFW-4.93 lv2_kernel a:0x800000000017C630-0x800000000017C668]
@@ -7883,9 +7889,11 @@ lv2.fat.entry_write.kinds	[OFW-4.93 lv2_kernel a:0x800000000017A274-0x8000000000
 lv2.fat.entry_write.last_entry_bit	[OFW-4.93 lv2_kernel a:0x800000000017AD48-0x800000000017AD7C]
 lv2.fat.entry_write.one_time	[OFW-4.93 lv2_kernel a:0x800000000017BFC8-0x800000000017C008]
 lv2.fat.entry_write.short_characters	[OFW-4.93 lv2_kernel a:0x80000000001D47A0-0x80000000001D47DC]
+lv2.fat.entry_write.system_attribute	[OFW-4.93 lv2_kernel a:0x800000000017BF8C-0x800000000017BFB8]
 lv2.fat.entry_write.tail_base	[OFW-4.93 lv2_kernel a:0x80000000001D5714-0x80000000001D5734]
 lv2.fat.entry_write.tail_character	[OFW-4.93 lv2_kernel a:0x80000000001D45AC-0x80000000001D45DC]
 lv2.fat.entry_write.tail_number	[OFW-4.93 lv2_kernel a:0x800000000017A4EC-0x800000000017A528]
+lv2.fat.entry_write.tail_width	[OFW-4.93 lv2_kernel a:0x800000000017A500-0x800000000017A550]
 lv2.fat.format.alignment	[OFW-4.93 lv2_kernel a:0x80000000001D9658-0x80000000001D9670]
 lv2.fat.format.cluster_size	[OFW-4.93 lv2_kernel a:0x80000000001D9884-0x80000000001D98B8]
 lv2.fat.format.empty_root	[OFW-4.93 lv2_kernel a:0x80000000001D9CBC-0x80000000001D9D34]
@@ -7915,6 +7923,9 @@ lv2.fs.created_file_permissions	`lv2_fs_answers`
 lv2.fs.descriptor_reuse	`lv2_fs_answers`
 lv2.fs.descriptor_sequence	`lv2_fs_answers`
 lv2.fs.directory_entry_order	`lv2_fs_answers`
+lv2.fs.flash_file_mode	`lv2_fs_blksize`
+lv2.fs.flash_file_mode	`lv2_fs_constants`
+lv2.fs.flash_root_size	`lv2_fs_blksize`
 lv2.fs.name_limit	`lv2_fs_constants`
 lv2.fs.no_disc	`lv2_error_codes_fs_more`
 lv2.fs.path_limit_flash	`lv2_fs_path_limit_mount`

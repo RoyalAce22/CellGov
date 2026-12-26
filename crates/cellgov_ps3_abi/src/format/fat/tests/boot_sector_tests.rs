@@ -1,0 +1,24 @@
+use super::*;
+
+#[test]
+fn a_boot_sector_holds_the_formatters_template_and_the_size_of_the_volume() {
+    let sector = BootSector {
+        sectors_per_cluster: 8,
+        sectors_per_fat: 0x1234,
+        total_sectors: 0x0102_0304,
+    }
+    .to_bytes();
+    // The template of the kernel's formatter
+    // [OFW-4.93 lv2_kernel a:0x80000000002E4028-0x80000000002E4065], with
+    // the three fields that the size of the volume gives.
+    let mut expected = vec![0xE9, 0, 0];
+    expected.extend([b' '; 8]);
+    expected.extend([0x00, 0x02, 8, 1, 0, 2, 0x00, 0x02, 0, 0, 0xF8]);
+    expected.extend([0x34, 0x12, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expected.extend([0x04, 0x03, 0x02, 0x01, 0, 0, 0x29, 0, 0, 0, 0]);
+    expected.extend(*b"NO NAME    FAT16   ");
+    assert_eq!(expected.len(), 62);
+    expected.resize(510, 0);
+    expected.extend([0x55, 0xAA]);
+    assert_eq!(sector.to_vec(), expected);
+}

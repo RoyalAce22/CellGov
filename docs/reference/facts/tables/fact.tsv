@@ -5772,15 +5772,21 @@ lv2.fat.directory.sequence_number	4.93	lv2_kernel	0x8000000000169c90-0x800000000
 lv2.fat.directory.short_compare	4.93	lv2_kernel	0x8000000000168df4-0x8000000000168e10	disasm	current	none	The path lookup compares a short name only when the conversion of the path to a short name returned 1 or 2.
 lv2.fat.directory.short_extension	4.93	lv2_kernel	0x8000000000169c4c-0x8000000000169f00	disasm	current	none	The short name compare tests the 3 bytes of the extension before the 8 bytes of the base.
 lv2.fat.directory.start_cluster	4.93	lv2_kernel	0x800000000016ecc0-0x800000000016ecd8	disasm	current	none	The status of a directory takes the start cluster from the u16 at byte 20 as the high half and the u16 at byte 26 as the low half, with no test of the FAT type.
+lv2.fat.directory.stat_file_mode	4.93	lv2_kernel	0x800000000016e99c-0x800000000016e9b0	disasm	current	none	The status routine at 0x800000000016e554 starts the mode of a file from 0x8000.
+lv2.fat.directory.stat_root_size	4.93	lv2_kernel	0x800000000016ead4-0x800000000016eae0	disasm	current	none	The status routine at 0x800000000016e554 gives a directory with start cluster 0 the bytes of the root entries, rounded down to whole clusters.
+lv2.fat.directory.stat_system_mode	4.93	lv2_kernel	0x800000000016e9d4-0x800000000016e9fc	disasm	current	none	The status routine at 0x800000000016e554 adds 0x1A4 to the mode of an entry with attribute bit 0x04 and neither 0x02 nor 0x01.
+lv2.fat.directory.stat_user_mode	4.93	lv2_kernel	0x800000000016eab4-0x800000000016eabc	disasm	current	none	The status routine at 0x800000000016e554 adds 0x180 to the mode of an entry with neither attribute bit 0x04 nor 0x01.
 lv2.fat.directory.system_bit	4.93	lv2_kernel	0x800000000016da20-0x800000000016da50	disasm	current	none	The path walk takes another path for an entry with attribute bit 0x04 when the check at 0x80000000001d3f5c fails for the caller.
 lv2.fat.directory.time_bytes	4.93	lv2_kernel	0x800000000016ed40-0x800000000016ede8	disasm	current	none	The status of an entry reads the creation time from the bytes 13, 14 and 16, the access date from byte 18, and the write time from the bytes 22 and 24.
 lv2.fat.directory.volume_label	4.93	lv2_kernel	0x8000000000169bdc-0x8000000000169be4	disasm	current	none	The path lookup skips an entry whose attribute byte is not 0x0F and has bit 0x08 set.
 lv2.fat.entry_write.case_result	4.93	lv2_kernel	0x80000000001d48e8-0x80000000001d48f8	disasm	current	none	A character that the table changes turns the result 1 of the conversion into 2.
+lv2.fat.entry_write.chain_end	4.93	lv2_kernel	0x800000000017c8b0-0x800000000017c8c4	disasm	current	none	A new directory gets the table value 0x0FFFFFFF for its cluster.
 lv2.fat.entry_write.changed_case	4.93	lv2_kernel	0x800000000017a880-0x800000000017a8bc	disasm	current	none	For the result 2, the writer makes long name entries and keeps the converted name as the short name.
 lv2.fat.entry_write.character_table	4.93	lv2_kernel	0x8000000000359370-0x800000000035946f	disasm	current	none	The table of the short name conversion holds 0 for the bytes 0x00 to 0x1F and for " * / : < > ? \ | and 0x7F, 1 for + , ; = [ ], 2 for the space and the full stop, and the upper case letter for a lower case letter.
 lv2.fat.entry_write.directory_attribute	4.93	lv2_kernel	0x800000000017ca50-0x800000000017ca70	disasm	current	none	A new directory gets the attribute 0x10 when its mode has bit 0x80, and 0x11 without it.
 lv2.fat.entry_write.dot_entries	4.93	lv2_kernel	0x800000000017cbf4-0x800000000017cc34	disasm	current	none	A new directory gets the entries "." and "..", and the start cluster of ".." is 0 when the parent is the root.
 lv2.fat.entry_write.exact_short_name	4.93	lv2_kernel	0x800000000017a3ac-0x800000000017a3b8	disasm	current	none	For the result 1, the writer asks for one free entry, so a name that is its own short name gets no long name entry.
+lv2.fat.entry_write.fat16_value	4.93	lv2_kernel	0x8000000000172f28-0x8000000000172f38	disasm	current	none	The store of a table value on a FAT16 volume keeps the low 16 bits of the value.
 lv2.fat.entry_write.file_attribute	4.93	lv2_kernel	0x800000000017bf70-0x800000000017bf88	disasm	current	none	A new file gets the attribute 0x20 when its mode has bit 0x80, and 0x21 without it.
 lv2.fat.entry_write.fill	4.93	lv2_kernel	0x800000000017a658-0x800000000017a674	disasm	current	none	The writer fills a long name entry after the last character with one word of 0 and then with words of 0xFFFF.
 lv2.fat.entry_write.first_free_cluster	4.93	lv2_kernel	0x800000000017c630-0x800000000017c668	disasm	current	none	A new directory takes the first free cluster in rising order from a kept start.
@@ -5789,9 +5795,11 @@ lv2.fat.entry_write.kinds	4.93	lv2_kernel	0x800000000017a274-0x800000000017a290	
 lv2.fat.entry_write.last_entry_bit	4.93	lv2_kernel	0x800000000017ad48-0x800000000017ad7c	disasm	current	none	The writer puts the long name entries in falling order of their number, with bit 0x40 on the first, 0x0F as the attribute and the checksum of the short name at byte 13.
 lv2.fat.entry_write.one_time	4.93	lv2_kernel	0x800000000017bfc8-0x800000000017c008	disasm	current	none	A new file gets its creation time, access date and write time from one read of the clock.
 lv2.fat.entry_write.short_characters	4.93	lv2_kernel	0x80000000001d47a0-0x80000000001d47dc	disasm	current	none	The conversion to a short name takes each character through a table of 256 bytes, where the value 1 gives an underscore and result 3, and the value 2 drops the character with result 3.
+lv2.fat.entry_write.system_attribute	4.93	lv2_kernel	0x800000000017bf8c-0x800000000017bfb8	disasm	current	none	A new file also gets attribute bit 0x04 when the check at 0x80000000001d3f5c passes for the caller and the mode does not have both of the bits 0x06.
 lv2.fat.entry_write.tail_base	4.93	lv2_kernel	0x80000000001d5714-0x80000000001d5734	disasm	current	none	The base of a short name with a numeric tail has at most 7 characters less the number of digits of the tail.
 lv2.fat.entry_write.tail_character	4.93	lv2_kernel	0x80000000001d45ac-0x80000000001d45dc	disasm	current	none	The numeric tail is the character 0x7E and the decimal digits, after the last base character that is not a space.
 lv2.fat.entry_write.tail_number	4.93	lv2_kernel	0x800000000017a4ec-0x800000000017a528	disasm	current	none	For the result 3, the writer adds 1 to a number from 1 until no entry of the directory has the short name with that number.
+lv2.fat.entry_write.tail_width	4.93	lv2_kernel	0x800000000017a500-0x800000000017a550	disasm	current	none	The writer counts the number of a numeric tail in 16 bits, and extends its sign before it makes the short name.
 lv2.fat.format.alignment	4.93	lv2_kernel	0x80000000001d9658-0x80000000001d9670	disasm	current	none	The formatter aligns the FATs to 1 sector when the device gives the sector offset 0, and to 16 sectors with another offset.
 lv2.fat.format.cluster_size	4.93	lv2_kernel	0x80000000001d9884-0x80000000001d98b8	disasm	current	none	The formatter doubles the sectors per cluster of a FAT16 volume until it gives at most 0xFFF4 clusters.
 lv2.fat.format.empty_root	4.93	lv2_kernel	0x80000000001d9cbc-0x80000000001d9d34	disasm	current	none	The formatter writes zeros over the root directory, so a new volume has no label entry.
@@ -5821,6 +5829,8 @@ lv2.fs.created_file_permissions	none	none	none	capture	current	none	The console 
 lv2.fs.descriptor_reuse	none	none	none	capture	current	none	The console reuses a descriptor after a file closes.
 lv2.fs.descriptor_sequence	none	none	none	capture	current	none	A directory open after four file opens takes the next descriptor in the same sequence.
 lv2.fs.directory_entry_order	none	none	none	capture	current	none	The console lists the probed directory's entries after `.` and `..` in creation order.
+lv2.fs.flash_file_mode	none	none	none	capture	current	none	The console gives the mode 0x81A4 for `/dev_flash/sys/external/liblv2.sprx`.
+lv2.fs.flash_root_size	none	none	none	capture	current	none	The console gives 16,384 bytes as the size of the directory `/dev_flash`.
 lv2.fs.name_limit	none	none	none	capture	current	none	The console accepts a 255-byte filename and refuses a 256-byte filename.
 lv2.fs.no_disc	none	none	none	capture	current	none	Opening a path under `/dev_bdvd` without a disc gives `CELL_ENOTMOUNTED`.
 lv2.fs.path_limit_flash	none	none	none	capture	current	none	The console accepts a 1034-byte path under `/dev_flash` and refuses a 1035-byte path.

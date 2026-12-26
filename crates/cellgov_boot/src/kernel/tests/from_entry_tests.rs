@@ -50,6 +50,9 @@ mod mediated;
 #[path = "from_entry_sites_tests.rs"]
 mod sites;
 
+#[path = "from_entry_dev_flash_tests.rs"]
+mod dev_flash;
+
 #[path = "from_entry_device_mmio_tests.rs"]
 mod device_mmio;
 

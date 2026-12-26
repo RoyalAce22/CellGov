@@ -99,6 +99,10 @@ installed-title-tests = ["installed-firmware-tests"]
 microtests = ["decrypt"]
 
 [[test]]
+name = "dev_flash_volume_firmware"
+required-features = ["installed-firmware-tests"]
+
+[[test]]
 name = "firmware_set_load"
 required-features = ["installed-firmware-tests"]
 
