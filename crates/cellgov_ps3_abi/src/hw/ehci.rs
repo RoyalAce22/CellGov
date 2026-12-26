@@ -24,6 +24,27 @@ pub const USBSTS: u64 = 0x4;
 /// The offset of USBINTR from the operational base.
 pub const USBINTR: u64 = 0x8;
 
+/// The offset of FRINDEX, the frame index register, from the operational
+/// base.
+///
+/// [EHCI p:23 s:2.3.4] FRINDEX is at operational base + 0Ch. The host controller uses it to index into the periodic frame list.
+pub const FRINDEX: u64 = 0xC;
+
+/// The Frame Index field of FRINDEX, bits 13 to 0.
+///
+/// [EHCI p:24 s:2.3.4] Bits 13:0 are the Frame Index, which increments at the end of each micro-frame. Bits 31:14 are reserved.
+pub const FRINDEX_INDEX_BITS: u32 = 0x3FFF;
+
+/// The initial value of FRINDEX.
+///
+/// [EHCI p:23 s:2.3.4] The default value is 00000000h.
+pub const FRINDEX_RESET_VALUE: u32 = 0;
+
+/// The length of a micro-frame in microseconds.
+///
+/// [EHCI p:23 s:2.3.4] FRINDEX updates every 125 microseconds, once each micro-frame.
+pub const MICRO_FRAME_USEC: u64 = 125;
+
 /// The offset of PERIODICLISTBASE from the operational base.
 ///
 /// [EHCI p:24 s:2.3.6] PERIODICLISTBASE is at operational base + 14h and holds the start address of the Periodic Frame List. Its default value is undefined.
@@ -638,6 +659,63 @@ pub const EHCI_RESET_READERS: &[EhciRegisterRead] = &[
         passes: !CONFIGFLAG_CF,
         // [OFW-4.93 lv2_kernel a:0x8000000000245EE4] stw r0,64(r10).
         writer: Some(0x8000_0000_0024_5EE4),
+    },
+];
+
+/// The bits of FRINDEX that select an entry of a frame list of 256
+/// entries.
+///
+/// [EHCI p:24 s:2.3.4] With Frame List Size 10b, bits 10:3 are the current index of the frame list.
+pub const FRINDEX_LIST_256_BITS: u32 = 0x0000_07F8;
+
+/// The loads of FRINDEX that the kernel makes, at each controller of
+/// [`EHCI_CONTROLLERS`].
+///
+/// The first load gives the micro-frame number to the kernel's caller.
+/// Each other load gives the frame list entry that the controller
+/// processes, when the kernel adds a transfer to the periodic schedule.
+///
+/// Facts: `topic:hw.ehci.frame_index`.
+pub const EHCI_FRAME_INDEX_READERS: &[EhciRegisterRead] = &[
+    EhciRegisterRead {
+        firmware: "4.93",
+        register: FRINDEX,
+        // [OFW-4.93 lv2_kernel a:0x8000000000241FCC] lwz r0,12(r11); the
+        // clrlwi at +0xFE4 keeps bits 13 to 0.
+        reader: 0x8000_0000_0024_1FCC,
+        kept: FRINDEX_INDEX_BITS,
+        passes: 0,
+        writer: None,
+    },
+    EhciRegisterRead {
+        firmware: "4.93",
+        register: FRINDEX,
+        // [OFW-4.93 lv2_kernel a:0x8000000000246F54] lwz r9,12(r11); the
+        // rldicl at +0xF58 keeps bits 10 to 3.
+        reader: 0x8000_0000_0024_6F54,
+        kept: FRINDEX_LIST_256_BITS,
+        passes: 0,
+        writer: None,
+    },
+    EhciRegisterRead {
+        firmware: "4.93",
+        register: FRINDEX,
+        // [OFW-4.93 lv2_kernel a:0x8000000000247500] lwz r9,12(r11); the
+        // rldicl at +0x504 keeps bits 10 to 3.
+        reader: 0x8000_0000_0024_7500,
+        kept: FRINDEX_LIST_256_BITS,
+        passes: 0,
+        writer: None,
+    },
+    EhciRegisterRead {
+        firmware: "4.93",
+        register: FRINDEX,
+        // [OFW-4.93 lv2_kernel a:0x8000000000247A3C] lwz r9,12(r11); the
+        // rldicl at +0xA40 keeps bits 10 to 3.
+        reader: 0x8000_0000_0024_7A3C,
+        kept: FRINDEX_LIST_256_BITS,
+        passes: 0,
+        writer: None,
     },
 ];
 

@@ -5,7 +5,7 @@
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, StallWake, UnitStatus, YieldReason};
-use cellgov_mem::{ByteRange, MemError};
+use cellgov_mem::{ByteRange, MemError, RegisterTick};
 use cellgov_trace::HostWriter;
 
 use crate::commit::{
@@ -104,6 +104,9 @@ impl Runtime {
                 .notify_yielded(source, result.yield_reason, false, holds_cs);
             return Ok(CommitOutcome::default());
         }
+
+        // A store of the batch reaches a device at the commit's tick.
+        self.memory.set_register_tick(RegisterTick(self.time.raw()));
 
         // Snapshot so the post-apply DONE transition fires only for flips
         // pending at entry; a flip queued in this batch must be observable

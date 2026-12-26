@@ -3,6 +3,7 @@
 
 use cellgov_event::UnitId;
 use cellgov_exec::ExecutionContext;
+use cellgov_mem::RegisterTick;
 use cellgov_time::{GuestTicks, InstructionCost};
 use cellgov_trace::TraceRecord;
 
@@ -160,6 +161,10 @@ impl Runtime {
             });
         }
 
+        // A load of a device's moving word gets its value at the start of
+        // the step, on the unit's own clock.
+        self.memory.set_register_tick(RegisterTick(start.raw()));
+
         // Memory borrow scoped to `run_until_yield` to enforce the
         // freeze-during-step rule.
         let entry_reservation = self
@@ -178,6 +183,10 @@ impl Runtime {
         let (result, retired) = {
             let unit_mem =
                 crate::runtime::spaces::resolve_unit_memory(&self.memory, &self.spaces, unit_id);
+            debug_assert!(
+                std::ptr::eq(unit_mem, &self.memory) || !unit_mem.has_register_clock(),
+                "a child space holds a register clock, but only space 0 gets the guest time",
+            );
             let ctx = if let Some(code) = syscall_ret {
                 if reg_writes.is_empty() {
                     ExecutionContext::with_syscall_return(unit_mem, &received, code)
@@ -677,6 +686,10 @@ mod runnable_recycle_tests;
 #[cfg(test)]
 #[path = "tests/step_index_tests.rs"]
 mod step_index_tests;
+
+#[cfg(test)]
+#[path = "tests/register_tick_tests.rs"]
+mod register_tick_tests;
 
 #[cfg(test)]
 #[path = "tests/time_base_handoff_tests.rs"]

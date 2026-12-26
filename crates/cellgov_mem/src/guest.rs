@@ -500,6 +500,10 @@ pub struct GuestMemory {
     /// The words of the files give them, so the content hash leaves them
     /// out; see [`Self::declare_register_owner`].
     owned_ranges: Vec<(u64, u64, u64)>,
+    /// The guest time of the register words that move with it. The
+    /// runtime gives it from its own clocks, so the content hash leaves it
+    /// out; see [`Self::set_register_tick`].
+    register_tick: RegisterTick,
     /// The DMA windows of the devices, each with its generation; see
     /// [`Self::apply_dma_window_change`].
     dma_windows: BTreeMap<DmaWindow, u64>,
@@ -823,6 +827,7 @@ impl GuestMemory {
             register_readers: Vec::new(),
             register_writers: Vec::new(),
             owned_ranges: Vec::new(),
+            register_tick: RegisterTick(0),
             dma_windows: BTreeMap::new(),
             dma_clock: 0,
         })
@@ -1309,6 +1314,7 @@ impl GuestMemory {
             }
             r.reset_for_reuse();
         }
+        self.register_tick = RegisterTick(0);
         self.reset_registers();
         self.dma_windows.clear();
         self.dma_clock = 0;
@@ -1508,8 +1514,8 @@ mod register_written_settle_tests;
 #[path = "guest_register.rs"]
 mod register;
 pub use register::{
-    BatchDryRun, Line, OwnedBytes, RegisterChange, RegisterExpiry, RegisterLine, RegisterOwned,
-    RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
+    BatchDryRun, Line, OwnedBytes, RegisterChange, RegisterClock, RegisterExpiry, RegisterLine,
+    RegisterOwned, RegisterPassBack, RegisterRule, RegisterStore, RegisterTick, RegisterWord,
 };
 pub(crate) use register::{ChangeSettlement, RegisterSettlement};
 use register::{RegisterFile, RegisterReader, RegisterWriter};
@@ -1585,6 +1591,10 @@ mod spanning_read_tests;
 #[cfg(test)]
 #[path = "tests/register_line_tests.rs"]
 mod register_line_tests;
+
+#[cfg(test)]
+#[path = "tests/register_clock_tests.rs"]
+mod register_clock_tests;
 
 #[cfg(test)]
 #[path = "tests/register_line_refusal_tests.rs"]

@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{ChangeSettlement, GuestMemory, MemError, RegionAccess};
+use super::{ChangeSettlement, GuestMemory, MemError, RegionAccess, RegisterTick};
 use crate::range::ByteRange;
 use crate::staging::StagedWrite;
 
@@ -81,6 +81,11 @@ pub struct DmaView<'a> {
 }
 
 impl DmaView<'_> {
+    /// The guest time of the memory ([`GuestMemory::set_register_tick`]).
+    pub fn tick(&self) -> RegisterTick {
+        self.mem.register_tick
+    }
+
     /// The big-endian word at `bus_address` of device `device` of bus
     /// `bus`.
     ///

@@ -131,6 +131,10 @@ mod ehci_list_register_tests;
 mod ehci_start_tests;
 
 #[cfg(test)]
+#[path = "tests/ehci_frame_index_tests.rs"]
+mod ehci_frame_index_tests;
+
+#[cfg(test)]
 #[path = "tests/ehci_second_controller_tests.rs"]
 mod ehci_second_controller_tests;
 

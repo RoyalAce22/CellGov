@@ -348,6 +348,11 @@ fn the_memory_refuses_each_declaration_that_names_no_word_it_can_hold() {
         mem.declare_register_reader(NEXT, READER, 0, None),
         Err(MemError::NoRegisterWord { real: NEXT })
     );
+    assert_eq!(
+        mem.declare_register_clock(NEXT, |_, _| None),
+        Err(MemError::NoRegisterWord { real: NEXT })
+    );
+    assert!(!mem.has_register_clock());
     mem.declare_register_reader(WORD, READER, 0, None).unwrap();
     assert_eq!(
         mem.declare_register_reader(WORD, READER, 0, None),

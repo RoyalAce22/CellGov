@@ -6,6 +6,7 @@
 //! - USBCMD, USBSTS and USBINTR;
 //! - PERIODICLISTBASE and ASYNCLISTADDR;
 //! - CONFIGFLAG;
+//! - FRINDEX;
 //! - PORTSC of each port;
 //! - the PS3 setup registers `insnreg01`, `insnreg02` and `insnreg03`.
 //!
@@ -26,11 +27,11 @@
 //!   List Size field selects reaches only idle queue heads and inactive
 //!   isochronous descriptors;
 //! - a store to USBCMD that sets HCRESET while HCHalted is 1: the reset
-//!   ends at the store. It sets USBCMD, USBSTS, USBINTR and CONFIGFLAG to
-//!   their initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
-//!   setup registers to unknown values. It sets each PORTSC word to its
-//!   default under the machine configuration and the controller's PPC
-//!   ([`port_after_reset`]);
+//!   ends at the store. It sets USBCMD, USBSTS, USBINTR, CONFIGFLAG and
+//!   FRINDEX to their initial values. It sets PERIODICLISTBASE,
+//!   ASYNCLISTADDR and the setup registers to unknown values. It sets each
+//!   PORTSC word to its default under the machine configuration and the
+//!   controller's PPC ([`port_after_reset`]);
 //! - a store to CONFIGFLAG of 0 or of the Configure Flag alone. The
 //!   register then holds the stored word, and the Port Owner bit of each
 //!   PORTSC follows it ([`port_owner_after`]). No other word changes;
@@ -59,35 +60,49 @@
 //! [`EHCI_PORT_POWER_SETS`] row the same way, keeping the row's bits, and
 //! its store as the writer that passes back each other bit.
 //!
+//! While the controller runs, FRINDEX counts the micro-frames in guest time
+//! ([`frame_index`]). While it is halted, FRINDEX keeps its value. These
+//! accesses stop the run:
+//! - a store to FRINDEX. The specification permits one only while the
+//!   controller is halted, and the kernel code that CellGov read makes none;
+//! - each use of Frame List Rollover, which follows the same count. It
+//!   stays unknown while the controller runs. The kernel clears it with a
+//!   store to USBSTS and takes it as an interrupt, and the run models
+//!   neither.
+//!
 //! Each accepted walk of a schedule records the real addresses of the
 //! words that it read in record words of the file. When a write changes a
 //! recorded byte, or the hypervisor changes the DMA windows of the
 //! controller's device, the rule makes USB Interrupt, USB Error
-//! Interrupt, Host System Error and HCHalted unknown in USBSTS, and
-//! Run/Stop unknown in USBCMD.
+//! Interrupt, Host System Error and HCHalted unknown in USBSTS, Run/Stop
+//! unknown in USBCMD, and FRINDEX unknown.
+//!
+//! Facts: `topic:hw.ehci.frame_index`.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use cellgov_mem::{
     ByteRange, DmaView, GuestAddr, GuestMemory, MemError, RegisterChange, RegisterExpiry,
-    RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
+    RegisterPassBack, RegisterRule, RegisterStore, RegisterTick, RegisterWord,
 };
 use cellgov_ps3_abi::hw::ehci::{
     EhciPortBitSet, EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS,
     CONFIGFLAG, CONFIGFLAG_CF, CONFIGFLAG_RESET_VALUE, EHCI_ADDRESS_STORES, EHCI_CONTROLLERS,
-    EHCI_PORTS, EHCI_PORT_POWER_SETS, EHCI_PORT_READERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS,
-    EHCI_SETUP_STORES, FRAME_LIST_ENTRIES, FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES,
-    INSNREG01, INSNREG02, INSNREG03, ITD_ACTIVE, ITD_BYTES, ITD_TRANSACTIONS, LINK_ADDRESS_BITS,
-    LINK_TERMINATE, LINK_TYPE_BITS, LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE,
-    PERIODICLISTBASE_RESERVED_BITS, PORTSC, PORTSC_CHANGE_BITS, PORTSC_LINE_STATUS, PORTSC_PO,
-    PORTSC_PP, PORTSC_PR, PORTSC_RESET_VALUE, QH_BYTES, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN,
-    SCHEDULE_PAGE_BYTES, SITD_ACTIVE, SITD_C_MASK_BITS, SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS,
-    SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS,
-    USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS,
-    USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE, USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS,
-    USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR, USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PSS,
-    USBSTS_RECLAMATION, USBSTS_RESET_VALUE, USBSTS_USBERRINT, USBSTS_USBINT,
+    EHCI_FRAME_INDEX_READERS, EHCI_PORTS, EHCI_PORT_POWER_SETS, EHCI_PORT_READERS,
+    EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES, FRAME_LIST_ENTRIES,
+    FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, FRINDEX, FRINDEX_INDEX_BITS,
+    FRINDEX_RESET_VALUE, INSNREG01, INSNREG02, INSNREG03, ITD_ACTIVE, ITD_BYTES, ITD_TRANSACTIONS,
+    LINK_ADDRESS_BITS, LINK_TERMINATE, LINK_TYPE_BITS, LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD,
+    MICRO_FRAME_USEC, PERIODICLISTBASE, PERIODICLISTBASE_RESERVED_BITS, PORTSC, PORTSC_CHANGE_BITS,
+    PORTSC_LINE_STATUS, PORTSC_PO, PORTSC_PP, PORTSC_PR, PORTSC_RESET_VALUE, QH_BYTES,
+    QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, SCHEDULE_PAGE_BYTES, SITD_ACTIVE, SITD_C_MASK_BITS,
+    SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS, SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED,
+    USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES,
+    USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE,
+    USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS, USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR,
+    USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PSS, USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
+    USBSTS_USBERRINT, USBSTS_USBINT,
 };
 
 use super::machine_config::{PortState, MACHINE};
@@ -182,11 +197,20 @@ const INSN02: usize = 5;
 const ASYNC: usize = 6;
 const PERIODIC: usize = 7;
 const CFG: usize = 8;
+const FRAME: usize = 9;
 /// The index of PORTSC of port 1. PORTSC of port n is at `PORT + n - 1`.
-const PORT: usize = 9;
+const PORT: usize = 10;
 
 /// The number of registers in a controller's register file.
 const REGISTER_COUNT: usize = PORT + EHCI_PORTS;
+
+/// The index of the first of two words that hold the guest tick of the
+/// start: bits 63:32, then bits 31:0. Each store or change that ends the
+/// count of FRINDEX makes both words 0.
+const STARTED_AT: usize = REGISTER_COUNT;
+
+/// The guest ticks of one micro-frame.
+const MICRO_FRAME_TICKS: u64 = cellgov_time::usec_to_ticks(MICRO_FRAME_USEC);
 
 /// The most byte ranges that the walk record holds.
 ///
@@ -200,18 +224,19 @@ const RECORD_SLOTS: usize = 1 + 2 * (WALK_LIMIT + PERIODIC_WALK_LIMIT);
 /// The words of one slot of the walk record.
 const SLOT_WORDS: usize = 3;
 
-/// The index of the first record word of a controller's register file.
+/// The index of the first word of the walk record in a controller's
+/// register file.
 ///
 /// Each slot of the record holds one range of real addresses that a walk
 /// read, in [`SLOT_WORDS`] words: bits 63:32 of the start, bits 31:0 of
 /// the start, then the length. A slot of length 0 is empty. The filled
 /// slots come first, in the order of their start, and no two of them
 /// overlap or touch.
-const RECORD: usize = REGISTER_COUNT;
+const RECORD: usize = STARTED_AT + 2;
 
-/// The number of words in a controller's register file: the registers,
-/// then the record words.
-const WORDS: usize = REGISTER_COUNT + SLOT_WORDS * RECORD_SLOTS;
+/// The number of words in a controller's register file: the registers, the
+/// tick of the start, then the walk record.
+const WORDS: usize = RECORD + SLOT_WORDS * RECORD_SLOTS;
 
 /// The USBSTS interrupt bits that are known 0 only while the walked
 /// schedules stay idle: USB Interrupt, USB Error Interrupt and Host
@@ -232,6 +257,7 @@ const REGISTERS: [u64; REGISTER_COUNT] = {
         ASYNCLISTADDR,
         PERIODICLISTBASE,
         CONFIGFLAG,
+        FRINDEX,
     ];
     let mut index = 0;
     while index < PORT {
@@ -317,7 +343,9 @@ fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<(RegisterRule, Regis
 /// Each entry of `controllers` holds the real address of one controller's
 /// operational registers, and the rule and the expiry of that controller.
 /// The function also declares these:
-/// - the readers of [`EHCI_RESET_READERS`];
+/// - the clock of FRINDEX ([`count_frames`]);
+/// - the readers of [`EHCI_RESET_READERS`] and of
+///   [`EHCI_FRAME_INDEX_READERS`];
 /// - the load of each row of [`EHCI_PORT_READERS`] at `firmware`, as a
 ///   reader of PORTSC of each port;
 /// - the store instruction of each row of [`EHCI_SETUP_STORES`] at
@@ -331,6 +359,7 @@ fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<(RegisterRule, Regis
 /// # Errors
 ///
 /// Returns the refusal of [`GuestMemory::declare_registers_with_record`],
+/// [`GuestMemory::declare_register_clock`],
 /// [`GuestMemory::declare_register_reader`] or
 /// [`GuestMemory::declare_register_writer`]. The memory refuses a
 /// register outside the controller's unmodelled span.
@@ -342,7 +371,11 @@ pub(super) fn declare_ehci(
     for &(base, rule, expiry) in controllers {
         let words = REGISTERS.map(|offset| (base + offset, RegisterWord::UNKNOWN));
         mem.declare_registers_with_record(&words, WORDS - REGISTER_COUNT, rule, Some(expiry))?;
-        let reads = EHCI_RESET_READERS.iter().filter(|r| r.firmware == firmware);
+        mem.declare_register_clock(base + FRINDEX, count_frames)?;
+        let reads = EHCI_RESET_READERS
+            .iter()
+            .chain(EHCI_FRAME_INDEX_READERS)
+            .filter(|r| r.firmware == firmware);
         for read in reads {
             let real = base + read.register;
             let pass_back = read.writer.map(|store| RegisterPassBack {
@@ -429,6 +462,69 @@ fn store_operational<const C: usize>(
         store,
         memory,
     )
+}
+
+/// The clock of the register file of each controller: FRINDEX at `tick`,
+/// or `None` while the controller is not known to run ([`frame_index`]).
+fn count_frames(words: &[RegisterWord], tick: RegisterTick) -> Option<(usize, u32)> {
+    let words = <&[RegisterWord; WORDS]>::try_from(words).ok()?;
+    frame_index(words, tick).map(|index| (FRAME, index))
+}
+
+/// The Frame Index of the running controller at `tick`, or `None` when
+/// Run/Stop is not a known 1.
+///
+/// The index is the FRINDEX word that the start found, plus one for each
+/// whole micro-frame since the tick of the start. It wraps in its 14 bits.
+/// It does not change before the start, for a thread whose clock is behind
+/// the start.
+///
+/// The count needs no enabled schedule: the running controller sends the
+/// start of each frame before software enables one, and the frame number
+/// follows the index. Software can store an index only to a halted
+/// controller, so CellGov takes it that a halted controller keeps the word
+/// and that a start counts on from it.
+///
+/// CellGov chose the phase: the first micro-frame begins at the start, so
+/// the first increment comes one whole micro-frame later. No source gives
+/// the time from the start to the first increment. CellGov also counts in
+/// guest time with no drift, but on the console the controller has a clock
+/// of its own.
+///
+/// [EHCI p:24 s:2.3.4] The Frame Index increments at the end of each micro-frame.
+/// [EHCI p:53 s:4.1] After software sets Run/Stop, enabled high-speed ports carry SOFs while the schedules are not yet enabled.
+/// [EHCI p:65 s:4.5] The SOF value is coupled to bits 13:3 of FRINDEX.
+/// [EHCI p:23 s:2.3.4] Software cannot write FRINDEX unless the controller is halted.
+fn frame_index(words: &[RegisterWord; WORDS], tick: RegisterTick) -> Option<u32> {
+    let cmd = words[CMD];
+    if cmd.known & cmd.value & USBCMD_RS == 0 {
+        return None;
+    }
+    let started_at =
+        (u64::from(words[STARTED_AT].value) << 32) | u64::from(words[STARTED_AT + 1].value);
+    let passed = tick.0.saturating_sub(started_at) / MICRO_FRAME_TICKS;
+    // The mask keeps 14 bits, so the cast loses none of them.
+    let passed = (passed & u64::from(FRINDEX_INDEX_BITS)) as u32;
+    Some((words[FRAME].value + passed) & FRINDEX_INDEX_BITS)
+}
+
+/// Keeps `tick` as the tick of the start.
+fn set_started_at(words: &mut [RegisterWord; WORDS], tick: RegisterTick) {
+    // Each half of the tick fills one word.
+    words[STARTED_AT] = RegisterWord::known((tick.0 >> 32) as u32);
+    words[STARTED_AT + 1] = RegisterWord::known(tick.0 as u32);
+}
+
+/// Stops the count of FRINDEX at `tick`: the word then holds the index that
+/// the controller reached. A word with an unknown bit keeps it unknown.
+///
+/// CellGov drops the part of the last micro-frame, so a new start begins a
+/// whole micro-frame. No source gives what the controller does with it.
+fn stop_frames(words: &mut [RegisterWord; WORDS], tick: RegisterTick) {
+    if let Some(index) = frame_index(words, tick) {
+        words[FRAME].value = index & words[FRAME].known;
+    }
+    set_started_at(words, RegisterTick(0));
 }
 
 /// The guest memory that a controller reads by DMA: the view of the
@@ -684,8 +780,8 @@ fn expire_walk<const C: usize>(words: &mut [RegisterWord], change: &RegisterChan
     enables.known & WALKED_SOURCES == WALKED_SOURCES && enables.value & WALKED_SOURCES == 0
 }
 
-/// Makes the bits of [`WALKED_SOURCES`], HCHalted and Run/Stop unknown
-/// and empties the walk record.
+/// Makes FRINDEX, the bits of [`WALKED_SOURCES`], HCHalted and Run/Stop
+/// unknown and empties the walk record.
 ///
 /// Writes to recorded bytes or a remap of the controller's DMA windows invalidate the walk.
 /// The controller can complete a transfer and clear its Active bit before the next store.
@@ -705,6 +801,10 @@ fn forget_walk(words: &mut [RegisterWord; WORDS]) {
         value: cmd.value & !USBCMD_RS,
         known: cmd.known & !USBCMD_RS,
     };
+    // The controller may have stopped at an unknown time, and FRINDEX with
+    // it.
+    words[FRAME] = RegisterWord::UNKNOWN;
+    set_started_at(words, RegisterTick(0));
     clear_record(words);
 }
 
@@ -1029,6 +1129,8 @@ fn store_usbcmd(
         words[INTR] = RegisterWord::known(USBINTR_RESET_VALUE);
         // [EHCI p:25 s:2.3.8] A host controller reset resets CONFIGFLAG to its default value of 0.
         words[CFG] = RegisterWord::known(CONFIGFLAG_RESET_VALUE);
+        words[FRAME] = RegisterWord::known(FRINDEX_RESET_VALUE);
+        set_started_at(words, RegisterTick(0));
         // [EHCI p:71 s:4.8] The default value of ASYNCLISTADDR after reset is undefined.
         words[ASYNC] = RegisterWord::UNKNOWN;
         // [EHCI p:53 s:4.1] Table 4-1 gives PERIODICLISTBASE an undefined value after reset.
@@ -1047,6 +1149,7 @@ fn store_usbcmd(
         // The halted controller reads no schedule, so later writes cannot
         // set a bit of the walked sources.
         clear_record(words);
+        stop_frames(words, memory.dma.tick());
         words[CMD] = RegisterWord {
             value: cmd.value & !USBCMD_RS,
             known: cmd.known | USBCMD_RS,
@@ -1177,6 +1280,7 @@ fn store_start(
     } else if !record_walk(words, memory) {
         return false;
     }
+    set_started_at(words, memory.dma.tick());
     words[CMD] = RegisterWord {
         value: store.value & !START_UNKNOWN,
         known: !START_UNKNOWN,

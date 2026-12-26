@@ -5,8 +5,8 @@ use cellgov_mem::{
     ByteRange, GuestAddr, GuestMemory, MemError, RegisterWord, StagedWrite, StagingMemory,
 };
 use cellgov_ps3_abi::hw::ehci::{
-    EHCI_CONTROLLERS, USBCMD, USBCMD_PARK_BITS, USBCMD_RESET_VALUE, USBINTR, USBSTS,
-    USBSTS_RESET_VALUE,
+    EHCI_CONTROLLERS, EHCI_FRAME_INDEX_READERS, FRINDEX, USBCMD, USBCMD_PARK_BITS,
+    USBCMD_RESET_VALUE, USBINTR, USBSTS, USBSTS_RESET_VALUE,
 };
 use cellgov_ps3_abi::lv1::device_bus::MMIO_REAL_BASE;
 
@@ -127,11 +127,21 @@ fn after_the_reset_a_store_that_changes_a_known_unmodelled_bit_is_refused() {
 fn a_poll_gets_no_word_before_the_bit_it_keeps_is_known() {
     let mem = declared();
     let [cmd, sts, _] = registers();
-    assert_eq!(read(&mem, cmd, CMD_CLEAR), Some(0));
-    assert_eq!(read(&mem, sts, STS_POLL), None);
-    assert_eq!(read(&mem, cmd, CMD_RESET), None);
-    assert_eq!(read(&mem, cmd, CMD_POLL), None);
-    assert_eq!(read(&mem, cmd, CMD_POLL + 4), None);
+    let frindex = cmd - USBCMD + FRINDEX;
+    let index_load = EHCI_FRAME_INDEX_READERS[0].reader;
+    // (what the load is, its register, its instruction, the word it gets)
+    let cases: &[(&str, u64, u64, Option<u32>)] = &[
+        ("FRINDEX, the kernel's load", frindex, index_load, None),
+        ("USBCMD, another instruction", cmd, CMD_POLL + 4, None),
+        ("USBCMD, the HCRESET", cmd, CMD_RESET, None),
+        ("USBCMD, the HCRESET poll", cmd, CMD_POLL, None),
+        ("USBCMD, the clear of Run/Stop", cmd, CMD_CLEAR, Some(0)),
+        ("USBSTS, the HCHalted poll", sts, STS_POLL, None),
+    ];
+    assert_eq!(cases.len(), 6);
+    for &(what, real, reader, word) in cases {
+        assert_eq!(read(&mem, real, reader), word, "{what}");
+    }
 }
 
 #[test]

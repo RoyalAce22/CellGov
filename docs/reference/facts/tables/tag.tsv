@@ -142,6 +142,7 @@ topic:hw.controller_input.hid_manager_and_the_pad_syscalls	The HID manager and t
 topic:hw.controller_input.host_controller_registers	The host controller registers
 topic:hw.device_register.device_register_reads	`DEVICE_REGISTER_READS`
 topic:hw.ehci.controller_reset	The controller reset
+topic:hw.ehci.frame_index	The uses of `FRINDEX`
 topic:hw.ehci.portsc	`PORTSC`
 topic:hw.ehci.ps3_setup_registers	The PS3 setup registers
 topic:hw.ehci.register_space	The register space

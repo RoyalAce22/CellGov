@@ -72,8 +72,33 @@ pub struct RegisterPassBack {
 ///
 /// The DMA view includes the earlier writes of the batch and their window
 /// generations. The result must depend only on the arguments.
+///
+/// [`DmaView::tick`] gives the guest time of the store. The changed words
+/// can depend on it, but the returned `bool` must not. When an execution
+/// unit asks for the answer, the time is the start of its step. When the
+/// commit applies the store, the time is the end of that step.
 pub type RegisterRule =
     fn(words: &mut [RegisterWord], index: usize, store: RegisterStore, dma: DmaView<'_>) -> bool;
+
+/// A guest time in guest ticks, as the runtime gives it to the memory
+/// ([`GuestMemory::set_register_tick`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RegisterTick(pub u64);
+
+/// Callback that counts the register word that a running device moves with
+/// guest time.
+///
+/// `words` holds the same words as for [`RegisterRule`]. The result is the
+/// index of the moving word and its value at `tick`, or `None` while no
+/// word moves. The result must depend only on the arguments. Only the
+/// value can depend on `tick`: `words` alone must decide whether a word
+/// moves, and which one. Otherwise a load can get the value of an earlier
+/// tick.
+///
+/// The count changes no word of the file, so the content hash does not
+/// change as guest time passes. The rule keeps the state that the count
+/// needs in the words, such as the tick at which the device started.
+pub type RegisterClock = fn(words: &[RegisterWord], tick: RegisterTick) -> Option<(usize, u32)>;
 
 /// A change that ends the generation of a DMA window, as the expiry of a
 /// register file gets it.
@@ -177,7 +202,8 @@ pub(crate) struct RegisterFile {
     /// The state of each word, then the record words. No address holds a
     /// record word, so only the rule reads and changes it.
     words: Vec<RegisterWord>,
-    /// The value of each word, big-endian, for the views of loads.
+    /// The value of each word, big-endian, for the views of loads. The
+    /// word that `clock` counts has its value at the memory's tick.
     bytes: Vec<[u8; 4]>,
     /// For each word, the unknown bits that a declared reader can store
     /// back unchanged.
@@ -188,12 +214,27 @@ pub(crate) struct RegisterFile {
     expiry: Option<RegisterExpiry>,
     line: Option<RegisterLine>,
     owned: Option<RegisterOwned>,
+    clock: Option<RegisterClock>,
 }
 
 impl RegisterFile {
-    fn set(&mut self, words: Vec<RegisterWord>) {
+    /// Install `words`, and count the moving word at `tick`.
+    fn set(&mut self, words: Vec<RegisterWord>, tick: RegisterTick) {
         self.bytes = words.iter().map(|w| w.value.to_be_bytes()).collect();
         self.words = words;
+        self.count(tick);
+    }
+
+    /// Give the views of loads the value that the moving word has at
+    /// `tick`. Each unknown bit of the word stays 0.
+    fn count(&mut self, tick: RegisterTick) {
+        let moved = self.clock.and_then(|clock| clock(&self.words, tick));
+        let Some((index, value)) = moved else {
+            return;
+        };
+        if let (Some(bytes), Some(word)) = (self.bytes.get_mut(index), self.words.get(index)) {
+            *bytes = (value & word.known).to_be_bytes();
+        }
     }
 
     /// The store of `value` to the word at `index` of `words`, as the rule
@@ -453,8 +494,9 @@ impl GuestMemory {
             expiry,
             line,
             owned: None,
+            clock: None,
         };
-        file.set(states);
+        file.set(states, self.register_tick);
         self.register_files.push(file);
         self.cached_hash.set(None);
         Ok(())
@@ -488,6 +530,47 @@ impl GuestMemory {
         file.owned = Some(owned);
         self.refresh_owned();
         Ok(())
+    }
+
+    /// Give the register file that holds the word at `real` the clock
+    /// `clock` ([`RegisterClock`]).
+    ///
+    /// # Errors
+    ///
+    /// Declares nothing on an error. Returns [`MemError::NoRegisterWord`]
+    /// when the memory holds no register word at `real`.
+    pub fn declare_register_clock(
+        &mut self,
+        real: u64,
+        clock: RegisterClock,
+    ) -> Result<(), MemError> {
+        let (file, _) = self
+            .register_at(real)
+            .ok_or(MemError::NoRegisterWord { real })?;
+        let file = &mut self.register_files[file];
+        file.clock = Some(clock);
+        file.count(self.register_tick);
+        Ok(())
+    }
+
+    /// Whether a register file of the memory has a clock
+    /// ([`Self::declare_register_clock`]).
+    pub fn has_register_clock(&self) -> bool {
+        self.register_files.iter().any(|file| file.clock.is_some())
+    }
+
+    /// Move the memory to the guest time `tick`.
+    ///
+    /// Until the next call, each load of a moving word gets the value that
+    /// the word has at `tick`, and each [`RegisterRule`] gets `tick` as the
+    /// time of its store. The caller must set the tick before each step of
+    /// an execution unit and before each commit. A later call can give an
+    /// earlier tick, because two units run on clocks of their own.
+    pub fn set_register_tick(&mut self, tick: RegisterTick) {
+        self.register_tick = tick;
+        for file in &mut self.register_files {
+            file.count(tick);
+        }
     }
 
     /// Compute the owned ranges again from the words of each register file
@@ -786,6 +869,10 @@ impl GuestMemory {
 
     /// The state of the register word at `real`, or `None` when the memory
     /// holds no register word there.
+    ///
+    /// The state of a moving word is the one that the last store or host
+    /// write left ([`RegisterClock`]). [`Self::register_read`] gives its
+    /// value at the memory's tick.
     pub fn register_word(&self, real: u64) -> Option<RegisterWord> {
         let (file, index) = self.register_at(real)?;
         Some(self.register_files[file].words[index])
@@ -1228,7 +1315,7 @@ impl GuestMemory {
         let mut changed = false;
         for (file, words) in self.register_files.iter_mut().zip(settlement.words) {
             if let Some(words) = words.filter(|w| *w != file.words) {
-                file.set(words);
+                file.set(words, self.register_tick);
                 changed = true;
             }
         }
@@ -1242,7 +1329,7 @@ impl GuestMemory {
     pub(crate) fn reset_registers(&mut self) {
         for file in &mut self.register_files {
             let initial = file.initial.clone();
-            file.set(initial);
+            file.set(initial, self.register_tick);
         }
         self.refresh_owned();
     }
