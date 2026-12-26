@@ -176,29 +176,23 @@ pub(crate) fn allocate_region(
         }
         return lv1_answer(DMA_REGION_NO_SLOT_R3);
     }
-    if held.is_empty() {
-        return first_region(request, allocator);
-    }
-    match dma_pool::refill_address(allocator, &held, size, page_shift) {
-        Ok(address) => allocated(DmaRegion {
-            bus,
-            device,
-            address,
-            size,
-            page_shift,
-        }),
-        Err(error) => error.refusal(request),
-    }
+    region_beside(request, allocator, &held)
 }
 
 /// The answer to a call that passed lv1's checks, while the partition
-/// holds no block of `allocator`.
-pub(super) fn first_region(
+/// holds the regions `held` of the device of `allocator`.
+pub(super) fn region_beside(
     request: &HypercallRequest,
     allocator: &DmaAllocator,
+    held: &[DmaRegion],
 ) -> HypercallDisposition {
     let (size, page_shift) = (request.r(5), request.r(6));
-    match dma_pool::empty_pool_address(allocator, size, page_shift) {
+    let address = if held.is_empty() {
+        dma_pool::empty_pool_address(allocator, size, page_shift)
+    } else {
+        dma_pool::refill_address(allocator, held, size, page_shift)
+    };
+    match address {
         Ok(address) => allocated(DmaRegion {
             bus: request.r(3),
             device: request.r(4),

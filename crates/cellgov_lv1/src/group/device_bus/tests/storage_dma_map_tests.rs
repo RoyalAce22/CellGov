@@ -88,34 +88,79 @@ fn map(state: &DeviceBusState, request: &HypercallRequest) -> HypercallDispositi
     super::super::dma_map::map_region(request, Some("4.93"), state, &MemoryState::default())
 }
 
+/// The bus address of page `index` of [`holding_mapped_pages`].
+fn page_address(index: u64) -> u64 {
+    KERNEL_REGION.address + index * KERNEL_MAPPING.length
+}
+
+/// Device 4 with one region of 64 pages of 64 KB, whose first `count`
+/// pages each have a mapping of the kernel's memory page.
+fn holding_mapped_pages(count: u64) -> DeviceBusState {
+    let mut state = holding(DmaRegion {
+        size: 0x40_0000,
+        ..KERNEL_REGION
+    });
+    for index in 0..count {
+        state.apply(DeviceBusChange::DmaRegionMapped(DmaMapping {
+            bus_address: page_address(index),
+            ..KERNEL_MAPPING
+        }));
+    }
+    state
+}
+
 #[test]
 fn the_kernel_call_for_device_4_carries_one_mapping_and_one_window_at_the_call_address() {
-    let mut expected = HypercallAnswer::lv1_status(0, [0; 7]);
-    expected.push_change(DeviceBusChange::DmaRegionMapped(KERNEL_MAPPING));
-    expected.dma_windows.push(DmaWindowChange::Map(DmaWindow {
-        bus: 4,
-        device: 4,
-        bus_address: 0xC000_0000,
-        real: 0x9A_0000,
-        length: 0x1_0000,
-    }));
-    let expected = HypercallDisposition::Answered(expected);
     // The console holds this page mapped for device 1 of bus 1, in the
-    // capture `lv1_device_dma_mappings`. Only a mapping of the storage bus
-    // makes the model refuse.
-    let mut beside_bus_1 = holding(KERNEL_REGION);
-    beside_bus_1.apply(DeviceBusChange::DmaRegionMapped(DmaMapping {
-        bus: 1,
-        device: 1,
-        bus_address: 0xC080_0000,
-        ..KERNEL_MAPPING
-    }));
-    for state in [holding(KERNEL_REGION), beside_bus_1] {
+    // capture `lv1_device_dma_mappings`.
+    let beside_bus_1 = |mut state: DeviceBusState| {
+        state.apply(DeviceBusChange::DmaRegionMapped(DmaMapping {
+            bus: 1,
+            device: 1,
+            bus_address: 0xC080_0000,
+            ..KERNEL_MAPPING
+        }));
+        state
+    };
+    // At 59 mappings of the partition, lv1's own 4 leave the last of the
+    // 64 entries free [OFW-4.93 lv1 a:0x25820C-0x258270]
+    // [OFW-4.93 lv1 a:0x255638-0x255644]
+    // [OFW-4.93 lv1 a:0x2AC3AC-0x2AC3C4]. A mapping of bus 1 takes no
+    // entry of the disk's table.
+    let cases = [
+        ("0 mappings", holding(KERNEL_REGION), page_address(0)),
+        (
+            "0 mappings beside bus 1",
+            beside_bus_1(holding(KERNEL_REGION)),
+            page_address(0),
+        ),
+        ("1 mapping", holding_mapped_pages(1), page_address(1)),
+        ("59 mappings", holding_mapped_pages(59), page_address(59)),
+        (
+            "59 mappings beside bus 1",
+            beside_bus_1(holding_mapped_pages(59)),
+            page_address(59),
+        ),
+    ];
+    assert_eq!(cases.len(), 5);
+    for (name, state, bus_address) in cases {
+        let mapping = DmaMapping {
+            bus_address,
+            ..KERNEL_MAPPING
+        };
+        let mut expected = HypercallAnswer::lv1_status(0, [0; 7]);
+        expected.push_change(DeviceBusChange::DmaRegionMapped(mapping));
+        expected.dma_windows.push(DmaWindowChange::Map(DmaWindow {
+            bus: 4,
+            device: 4,
+            bus_address,
+            real: 0x9A_0000,
+            length: 0x1_0000,
+        }));
         assert_eq!(
-            map(&state, &kernel_call(|_| {})),
-            expected,
-            "{:X?}",
-            state.dma_mappings().collect::<Vec<_>>()
+            map(&state, &call(mapping, KERNEL_FLAGS)),
+            HypercallDisposition::Answered(expected),
+            "{name}"
         );
     }
 }
@@ -218,16 +263,12 @@ fn each_failed_check_of_a_bus_4_map_gets_its_status_and_no_change() {
 #[test]
 fn a_bus_4_map_whose_answer_no_read_gives_is_a_refusal() {
     let held = holding(KERNEL_REGION);
-    let mut one_mapped = holding(DmaRegion {
-        size: 0x2_0000,
-        ..KERNEL_REGION
-    });
-    one_mapped.apply(DeviceBusChange::DmaRegionMapped(KERNEL_MAPPING));
+    let full = holding_mapped_pages(60);
     let mut cases = vec![
         (
-            &one_mapped,
-            kernel_call(|m| m.bus_address = 0xC001_0000),
-            NEXT_STORAGE_MAPPING,
+            &full,
+            kernel_call(|m| m.bus_address = page_address(60)),
+            FULL_MAPPING_TABLE,
         ),
         (
             &held,

@@ -7,10 +7,11 @@
 use cellgov_ps3_abi::lv1::device_bus::{
     dma_allocator, dma_region_shape_r3, storage_bus_device_absent, DMA_REGION_FLAGS_R3,
     DMA_REGION_NOT_OPEN_R3, DMA_REGION_NO_DEVICE_R3, DMA_STORAGE_DEVICE, STORAGE_BUS,
+    STORAGE_DMA_TABLE_ENTRIES, STORAGE_LV1_DMA_ENTRIES_MAX,
 };
 
-use super::dma_region::{first_region, lv1_answer};
-use super::DeviceBusState;
+use super::dma_region::{lv1_answer, region_beside};
+use super::{DeviceBusState, DmaRegion};
 use crate::answer::{HypercallDisposition, UnmodelledError};
 use crate::request::HypercallRequest;
 
@@ -28,30 +29,37 @@ const NO_STORAGE_ALLOCATOR: UnmodelledError = UnmodelledError::new(
      for the device is not read",
 );
 
-/// A call while the partition holds a DMA region of a storage device.
-const NEXT_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for storage device 4 while the partition holds a region of the \
-     storage bus, which fails when lv1's own regions and the partition's fill the disk's 64 region \
-     entries, and no read gives the number of lv1's own regions",
+/// A call while lv1's own regions and the partition's can fill the
+/// disk's region table.
+const FULL_REGION_TABLE: UnmodelledError = UnmodelledError::new(
+    "an allocate_device_dma_region for storage device 4 while the partition holds 60 or more \
+     regions of the storage bus, which fails when lv1's own regions, at most 4, fill the rest of \
+     the disk's 64 region entries, and no read gives their number",
 );
 
 /// Answers the call for device r4 of bus 4, after the checks of the bus
 /// id and of the largest flags value.
 ///
-/// The model assumes that:
-/// - lv1's own regions leave an entry free in the disk's region table;
-/// - lv1's allocation of the disk's second region succeeds;
-/// - lv1's allocations of its region objects succeed.
+/// lv1 allocates two regions of the same shape: one of the disk's
+/// controller, whose address the answer gives, and one of the device of
+/// storage device 0. The partition's regions of the two devices come in
+/// pairs, and the two allocators have the same block scale. So the second
+/// search finds a place whenever the first one does.
+///
+/// The model assumes that lv1's allocations of its region and block
+/// objects succeed.
 ///
 /// The model refuses these calls:
 /// - a call for the storage bus or for a device from 0 to 6 other than
 ///   device 4;
 /// - a call for device 4 at a firmware whose address allocator for the
 ///   device is not read;
-/// - a call for device 4 while the partition holds a region of bus 4;
-/// - a call for a region of more than one I/O segment.
+/// - a call for device 4 while the partition holds so many regions of bus
+///   4 that lv1's own can fill the disk's table;
+/// - a call that the address function refuses, see [`region_beside`].
 ///
 /// Facts: `topic:lv1.device_bus.dma_region_of_storage_device_4`,
+/// `topic:lv1.device_bus.entries_of_the_disks_dma_tables`,
 /// `topic:lv1.device_bus.storage_bus_lookup`.
 pub(super) fn allocate_storage_region(
     request: &HypercallRequest,
@@ -78,10 +86,14 @@ pub(super) fn allocate_storage_region(
     if let Some(r3) = dma_region_shape_r3(size, page_shift) {
         return lv1_answer(r3);
     }
-    if state.dma_regions().any(|region| region.bus == STORAGE_BUS) {
-        return NEXT_STORAGE_REGION.refusal(request);
+    let held: Vec<DmaRegion> = state
+        .dma_regions()
+        .filter(|region| region.bus == STORAGE_BUS)
+        .collect();
+    if held.len() + STORAGE_LV1_DMA_ENTRIES_MAX >= STORAGE_DMA_TABLE_ENTRIES {
+        return FULL_REGION_TABLE.refusal(request);
     }
-    first_region(request, allocator)
+    region_beside(request, allocator, &held)
 }
 
 #[cfg(test)]

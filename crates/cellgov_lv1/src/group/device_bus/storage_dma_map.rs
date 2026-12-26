@@ -6,7 +6,8 @@
 
 use cellgov_ps3_abi::lv1::device_bus::{
     storage_bus_device_absent, DMA_MAP_NOT_OPEN_R3, DMA_MAP_NO_DEVICE_R3, DMA_MAP_NO_REGION_R3,
-    DMA_STORAGE_DEVICE, STORAGE_BUS, STORAGE_LV1_BUS_ADDRESSES,
+    DMA_STORAGE_DEVICE, STORAGE_BUS, STORAGE_DMA_TABLE_ENTRIES, STORAGE_LV1_BUS_ADDRESSES,
+    STORAGE_LV1_DMA_ENTRIES_MAX,
 };
 
 use super::dma_map::{lv1_answer, map_memory, mapping_check_r3, partition_region};
@@ -28,11 +29,12 @@ const LV1_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
      regions no lv1 read or console capture gives",
 );
 
-/// A call while the partition holds a DMA mapping of a storage device.
-const NEXT_STORAGE_MAPPING: UnmodelledError = UnmodelledError::new(
-    "a map_device_dma_region for storage device 4 while the partition holds a mapping of the \
-     storage bus, which fails when lv1's own mappings and the partition's fill the disk's 64 \
-     mapping entries, and no read gives the number of lv1's own mappings",
+/// A call while lv1's own mappings and the partition's can fill the
+/// disk's mapping table.
+const FULL_MAPPING_TABLE: UnmodelledError = UnmodelledError::new(
+    "a map_device_dma_region for storage device 4 while the partition holds 60 or more mappings \
+     of the storage bus, which fails when lv1's own mappings, at most 4, fill the rest of the \
+     disk's 64 mapping entries, and no read gives their number",
 );
 
 /// Answers the call for device r4 of bus 4, after the checks of the bus
@@ -45,18 +47,18 @@ const NEXT_STORAGE_MAPPING: UnmodelledError = UnmodelledError::new(
 /// The model assumes that:
 /// - lv1 holds no region of its own at a bus address outside
 ///   [`STORAGE_LV1_BUS_ADDRESSES`];
-/// - lv1's own mappings leave an entry free in the disk's and in device
-///   4's mapping table;
 /// - lv1's allocations of its mapping objects and IOPTE objects succeed.
 ///
 /// The model refuses these calls:
 /// - a call for the storage bus or for a device from 0 to 6 other than
 ///   device 4;
 /// - a call for device 4 at a bus address of lv1's own range;
-/// - a call for device 4 while the partition holds a mapping of bus 4;
+/// - a call for device 4 while the partition holds so many mappings of
+///   bus 4 that lv1's own can fill the disk's table;
 /// - a call that [`map_memory`] refuses.
 ///
 /// Facts: `topic:lv1.device_bus.dma_map_of_storage_device_4`,
+/// `topic:lv1.device_bus.entries_of_the_disks_dma_tables`,
 /// `topic:lv1.device_bus.storage_bus_lookup`.
 pub(super) fn map_storage_region(
     request: &HypercallRequest,
@@ -87,11 +89,12 @@ pub(super) fn map_storage_region(
     if let Some(r3) = mapping_check_r3(request, state, &region) {
         return lv1_answer(r3);
     }
-    if state
+    let held = state
         .dma_mappings()
-        .any(|mapping| mapping.bus == STORAGE_BUS)
-    {
-        return NEXT_STORAGE_MAPPING.refusal(request);
+        .filter(|mapping| mapping.bus == STORAGE_BUS)
+        .count();
+    if held + STORAGE_LV1_DMA_ENTRIES_MAX >= STORAGE_DMA_TABLE_ENTRIES {
+        return FULL_MAPPING_TABLE.refusal(request);
     }
     map_memory(request, firmware, memory, &region)
 }

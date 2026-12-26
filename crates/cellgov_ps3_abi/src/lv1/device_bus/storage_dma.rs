@@ -35,6 +35,26 @@ pub const STORAGE_DMA_ALLOCATOR: DmaAllocator = DmaAllocator {
     block_scale: 0x80,
 };
 
+/// The count of entries in the disk's table of DMA regions, and in its
+/// table of DMA mappings.
+///
+/// The disk fails a call that finds no free entry
+/// [OFW-4.93 lv1 a:0x2587B4-0x258814] [OFW-4.93 lv1 a:0x25820C-0x258270].
+pub const STORAGE_DMA_TABLE_ENTRIES: usize = 64;
+
+/// The largest count of entries that lv1 holds for itself in each table
+/// of [`STORAGE_DMA_TABLE_ENTRIES`].
+///
+/// The disk and device 4 each give the table at most two of these entries:
+/// - the buffer that lv1 allocates and maps while the device has none
+///   [OFW-4.93 lv1 a:0x255638-0x255644] [OFW-4.93 lv1 a:0x2556B0-0x2556D8];
+/// - the buffer that lv1's own storage driver allocates and maps for
+///   partition 1 when it opens the device
+///   [OFW-4.93 lv1 a:0x2AC324-0x2AC364] [OFW-4.93 lv1 a:0x2AC3AC-0x2AC3C4].
+///
+/// Facts: `topic:lv1.device_bus.entries_of_the_disks_dma_tables`.
+pub const STORAGE_LV1_DMA_ENTRIES_MAX: usize = 4;
+
 /// The r3 of `allocate_device_dma_region` for a device id of bus 4 above
 /// 6, other than -1: `LV1_NO_ENTRY` (-6), with r4 marked
 /// [OFW-4.93 lv1 a:0x236464-0x236474] [OFW-4.93 lv1 a:0x2370B8-0x2370E4].

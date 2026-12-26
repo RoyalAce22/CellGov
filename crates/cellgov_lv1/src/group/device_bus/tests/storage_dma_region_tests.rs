@@ -66,12 +66,6 @@ fn opened(device: u64) -> DeviceBusState {
     state
 }
 
-fn holding(held: DmaRegion) -> DeviceBusState {
-    let mut state = opened(DMA_STORAGE_DEVICE);
-    state.apply(DeviceBusChange::DmaRegionAllocated(held));
-    state
-}
-
 fn allocate(state: &DeviceBusState, request: &HypercallRequest) -> HypercallDisposition {
     super::super::dma_region::allocate_region(request, Some("4.93"), state)
 }
@@ -95,21 +89,70 @@ fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDispositi
     })
 }
 
+/// Device 4 open and `count` regions of the kernel's shape, one after the
+/// other from [`FIRST_ADDRESS`].
+fn holding_kernel_regions(count: u64) -> DeviceBusState {
+    let mut state = opened(DMA_STORAGE_DEVICE);
+    for index in 0..count {
+        state.apply(DeviceBusChange::DmaRegionAllocated(kernel_region(index)));
+    }
+    state
+}
+
+/// Region `index` of [`holding_kernel_regions`].
+fn kernel_region(index: u64) -> DmaRegion {
+    DmaRegion {
+        address: FIRST_ADDRESS + index * KERNEL_SHAPE.0,
+        ..region(STORAGE_BUS, DMA_STORAGE_DEVICE, KERNEL_SHAPE)
+    }
+}
+
 #[test]
-fn a_first_region_of_device_4_gets_the_first_segment_beside_regions_of_bus_1() {
-    let shapes = [KERNEL_SHAPE, (0x1000, 12), (0x1000_0000, 24)];
-    assert_eq!(shapes.len(), 3);
-    for shape in shapes {
-        for state in [
-            opened(DMA_STORAGE_DEVICE),
-            holding(region(1, 1, (0x4_0000, 16))),
-        ] {
-            assert_eq!(
-                allocate(&state, &request(DMA_STORAGE_DEVICE, shape, 0)),
-                allocated(region(STORAGE_BUS, DMA_STORAGE_DEVICE, shape)),
-                "{shape:X?}"
-            );
+fn a_region_of_device_4_gets_the_address_of_lv1s_block_search() {
+    // A first region gets the first segment, beside regions of bus 1 too.
+    // Another page shift needs a block of its own, in the next segment of
+    // 256 MB. At 59 regions of the partition, lv1's own 4 leave the last
+    // of the 64 entries free
+    // [OFW-4.93 lv1 a:0x2587B4-0x258814] [OFW-4.93 lv1 a:0x255638-0x255644]
+    // [OFW-4.93 lv1 a:0x2AC324-0x2AC364]. A region of bus 1 takes no
+    // entry of that table.
+    //
+    // Facts: `topic:lv1.device_bus.dma_block_search`,
+    // `topic:lv1.device_bus.a_new_dma_block`.
+    //
+    // Each row gives the number of regions that device 4 holds, whether a
+    // region of bus 1 is held, the shape of the call and the answer's address.
+    let cases = [
+        (0, false, (0x1000, 12), FIRST_ADDRESS),
+        (0, false, KERNEL_SHAPE, FIRST_ADDRESS),
+        (0, false, (0x1000_0000, 24), FIRST_ADDRESS),
+        (0, true, (0x1000, 12), FIRST_ADDRESS),
+        (0, true, KERNEL_SHAPE, FIRST_ADDRESS),
+        (0, true, (0x1000_0000, 24), FIRST_ADDRESS),
+        (1, false, (0x1000, 12), 0xD000_0000),
+        (1, false, KERNEL_SHAPE, 0xC001_0000),
+        (1, false, (0x2_0000, 16), 0xC002_0000),
+        (59, false, KERNEL_SHAPE, 0xC03B_0000),
+        (59, true, KERNEL_SHAPE, 0xC03B_0000),
+    ];
+    assert_eq!(cases.len(), 11);
+    for (count, beside_bus_1, shape, address) in cases {
+        let mut state = holding_kernel_regions(count);
+        if beside_bus_1 {
+            state.apply(DeviceBusChange::DmaRegionAllocated(region(
+                1,
+                1,
+                (0x4_0000, 16),
+            )));
         }
+        assert_eq!(
+            allocate(&state, &request(DMA_STORAGE_DEVICE, shape, 0)),
+            allocated(DmaRegion {
+                address,
+                ..region(STORAGE_BUS, DMA_STORAGE_DEVICE, shape)
+            }),
+            "{count} {beside_bus_1} {shape:X?}"
+        );
     }
 }
 
@@ -147,9 +190,9 @@ fn each_failed_check_of_a_bus_4_call_gets_its_status_and_no_change() {
 #[test]
 fn a_bus_4_call_whose_answer_no_read_gives_is_a_refusal() {
     let open = opened(DMA_STORAGE_DEVICE);
-    let held = holding(region(STORAGE_BUS, DMA_STORAGE_DEVICE, KERNEL_SHAPE));
+    let full = holding_kernel_regions(60);
     let mut cases = vec![
-        (&held, kernel_call(), NEXT_STORAGE_REGION.what),
+        (&full, kernel_call(), FULL_REGION_TABLE.what),
         (
             &open,
             request(DMA_STORAGE_DEVICE, (0x2000_0000, 24), 0),
