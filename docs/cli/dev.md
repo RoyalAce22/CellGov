@@ -330,7 +330,7 @@ Usage: cellgov dev repository-census [OPTIONS] --fw <VERSION> --pup-sha256 <SHA2
 | `--pup-sha256` | `SHA256` | Use the source PUP's SHA-256 from `pup.tsv`. Required. |
 | `--dev-flash` | `DIR` | Serve the files of this installed `dev_flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash`. |
 | `--output-dir` | `DIR` | Write the repository read table to this directory. Default `docs/reference/lv1`. |
-| `--max-steps` | `N` | Stop the boot after this many runtime steps. Default `1000000`. |
+| `--max-steps` | `N` | Stop the boot after this many runtime steps. Default `10000000`. |
 
 ## `cellgov dev rpcs3-attribute`
 
