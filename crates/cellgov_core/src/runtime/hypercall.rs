@@ -18,10 +18,11 @@ use cellgov_lv1::{
     ThreadInterrupt, ThreadResume,
 };
 use cellgov_mem::DmaWindowChange;
+use cellgov_ps3_abi::hw::ppu::PPU_TIME_BASE_ORIGIN;
 use cellgov_ps3_abi::hw::ppu_interrupt::{SRR1_MEDIATED_EXTERNAL, VECTOR_EXTERNAL};
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS, SET_DABR};
 use cellgov_ps3_abi::lv1::interrupt_mask::{external_interrupt_msr, EXTERNAL_INTERRUPT_VECTOR};
-use cellgov_time::GuestTicks;
+use cellgov_time::{ticks_to_tb, GuestTicks};
 use cellgov_trace::{HostWriter, TraceRecord, TracedHypercallDisposition, CONSOLE_RECORD_BYTES};
 
 use crate::registry::UnitRegistry;
@@ -225,7 +226,7 @@ impl Runtime {
     /// If [`ThreadResume::cr0`] gives a value, it replaces the queued CR0.
     /// A resume that clears DEC writes zero at the later of the runtime's
     /// time and the unit's clock, and at the runtime's time base. For a plug
-    /// wake, [`running_threads`] read DEC there.
+    /// wake, [`running_threads`] gave that time base.
     pub(in crate::runtime) fn resume_paused_thread(&mut self, resume: &ThreadResume) {
         let Some(unit) = self.unit_of_thread(resume.thread) else {
             self.lv2_host.log_invariant_break(
@@ -682,6 +683,11 @@ pub(in crate::runtime) fn running_threads(
             pc,
             msr,
             decrementer: regs.dec,
+            // Each step publishes the time base its unit read, so the
+            // thread's own last read is not past the run's time base.
+            time_base: PPU_TIME_BASE_ORIGIN
+                .wrapping_add(ticks_to_tb(at.raw()))
+                .max(time_base),
         });
     }
     running

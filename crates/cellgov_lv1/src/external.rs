@@ -18,10 +18,11 @@ use crate::answer::{
     UnmodelledError,
 };
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
+use crate::group::interrupt::pause::PausedThreadState;
 use crate::group::interrupt::raise::unmasked;
 use crate::group::interrupt::{InterruptChange, InterruptGroupState};
 use crate::group::state::{GroupStates, StateChange};
-use crate::interprocessor::{clears_decrementer, handler_raise, RunningThreads};
+use crate::interprocessor::{handler_raise, RunningThreads};
 use crate::request::HypercallRequest;
 use crate::return_path::{external_raise, ExternalRaise, SavedMsrs};
 
@@ -77,6 +78,7 @@ pub(crate) fn returns(
     };
     let test = ReturnTest {
         after: groups.interrupt().after(&answer.changes),
+        paused: groups.interrupt().paused(),
         ppe_id,
         storage,
         msrs,
@@ -129,6 +131,7 @@ pub(crate) fn wake_return(
     let running = RunningThreads::default();
     let test = ReturnTest {
         after: groups.interrupt().after(std::slice::from_ref(&woken)),
+        paused: groups.interrupt().paused(),
         ppe_id,
         storage,
         msrs,
@@ -167,6 +170,7 @@ pub(crate) fn wake_returns(
     signalled.sort_unstable();
     signalled.dedup();
     let woken: Vec<u8> = changes.iter().filter_map(woken_thread).collect();
+    let paused = groups.interrupt().paused();
     let Some(ppe_id) = ppe_id else {
         if !signalled.is_empty() {
             return Err(UnmodelledError::new(
@@ -178,13 +182,14 @@ pub(crate) fn wake_returns(
             .map(|&thread| ThreadResume {
                 thread,
                 external: None,
-                clears_decrementer: resume_clears_decrementer(running, thread),
+                clears_decrementer: resume_clears_decrementer(paused, running, thread),
             })
             .collect();
         return Ok((resumed, Vec::new()));
     };
     let test = ReturnTest {
         after: groups.interrupt().after(changes),
+        paused,
         ppe_id,
         storage,
         msrs,
@@ -198,6 +203,8 @@ pub(crate) fn wake_returns(
 struct ReturnTest<'a> {
     /// The interrupt state after the answer's changes.
     after: InterruptGroupState,
+    /// The threads that were paused before those changes.
+    paused: &'a PausedThreadState,
     /// The logical PPE id of the partition.
     ppe_id: u64,
     /// The caller's real address space, which holds the masks.
@@ -209,21 +216,28 @@ struct ReturnTest<'a> {
 }
 
 /// Whether the return from `pause` of the woken thread `thread` writes
-/// DEC = 0, as it does for a negative decrementer.
+/// DEC = 0, as it does for a decrementer that became negative by the wake;
+/// see [`PausedThread::decrementer_expired`]. lv1 wakes the thread and then
+/// sends it an interprocessor interrupt, whose entry tests the decrementer
+/// again, so a decrementer that becomes negative at the wake counts.
 ///
-/// lv1 wakes the thread and then sends it an interprocessor interrupt,
-/// whose entry tests the decrementer. A thread with no slot in `running`
-/// keeps its decrementer.
+/// `paused` holds the threads that were paused before the wake. A thread
+/// with no slot in `running` keeps its decrementer.
+///
+/// [`PausedThread::decrementer_expired`]: crate::group::interrupt::pause::PausedThread::decrementer_expired
 ///
 /// Facts: `topic:lv1.dispatch.interprocessor_interrupt`, `lv1.interrupt.raise_function.5`,
 /// `lv1.did_update_interrupt_mask.raise_also_signals_a_paused_thread`,
-/// `lv1.interrupt.did_update_interrupt_mask.10`, `lv1.interrupt.did_update_interrupt_mask.12`,
-/// `lv1.interrupt.pause_step.wait_loop_window`, `lv1.interrupt.pause_step.3`,
-/// `lv1.dispatch.hrfid_return.decrementer_byte`.
-fn resume_clears_decrementer(running: &RunningThreads, thread: u8) -> bool {
-    running
-        .of(thread)
-        .is_some_and(|registers| clears_decrementer(registers.decrementer))
+/// `lv1.interrupt.did_update_interrupt_mask.10`, `lv1.interrupt.did_update_interrupt_mask.12`.
+fn resume_clears_decrementer(
+    paused: &PausedThreadState,
+    running: &RunningThreads,
+    thread: u8,
+) -> bool {
+    match (paused.thread(thread), running.of(thread)) {
+        (Some(paused), Some(registers)) => paused.decrementer_expired(registers.time_base),
+        _ => false,
+    }
 }
 
 impl ReturnTest<'_> {
@@ -260,7 +274,11 @@ impl ReturnTest<'_> {
                 Ok(ThreadResume {
                     thread,
                     external,
-                    clears_decrementer: resume_clears_decrementer(self.running, thread),
+                    clears_decrementer: resume_clears_decrementer(
+                        self.paused,
+                        self.running,
+                        thread,
+                    ),
                 })
             })
             .collect::<Result<Vec<_>, UnmodelledError>>()?;

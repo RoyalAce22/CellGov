@@ -142,15 +142,17 @@ fn an_update_for_a_paused_thread_wakes_it_only_for_a_bit_that_its_shadow_and_mas
             let paused = PausedThread {
                 thread,
                 decrementer_wakes: false,
+                decrementer_expiry: Some(0),
             };
             hv.apply_change_unchecked(InterruptChange::ThreadPaused(paused).into());
-            // The paused thread's slot gives the negative decrementer that
-            // its wake tests.
+            // The paused thread's slot gives the time base of its wake, at
+            // which its decrementer is expired.
             let mut registers = RunningThreads::default();
             registers.0[usize::from(thread)] = Some(RunningThread {
                 pc: 0x8000_0000_0007_e8c4,
                 msr,
                 decrementer: 0x8000_0000,
+                time_base: 0,
             });
             let disposition =
                 dispatch(&mut hv, &update_of(thread), &storage(mask), msr, &registers);
@@ -195,6 +197,7 @@ fn an_update_for_a_running_thread_signals_it_and_its_handler_tests_the_new_mask(
                 pc: 0x8000_0000_0007_e8c4,
                 msr,
                 decrementer: 0x7FFF_0000,
+                time_base: 0,
             });
             let disposition = dispatch(
                 &mut hypervisor(thread, shadow),
@@ -226,6 +229,7 @@ fn an_update_for_a_paused_thread_whose_mask_cellgov_cannot_read_is_a_refusal() {
     let paused = PausedThread {
         thread: 0,
         decrementer_wakes: true,
+        decrementer_expiry: None,
     };
     hv.apply_change_unchecked(InterruptChange::ThreadPaused(paused).into());
     let before = hv.groups().clone();

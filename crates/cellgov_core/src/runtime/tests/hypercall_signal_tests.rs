@@ -456,16 +456,17 @@ fn registry_with(msr: u64) -> (UnitRegistry, [UnitId; 2]) {
 }
 
 fn registers() -> Option<RunningThread> {
-    registers_at(0)
+    registers_at(0, 0)
 }
 
 /// The registers of a thread of [`registry`] whose decrementer reads the
-/// tick `tick`.
-fn registers_at(tick: u32) -> Option<RunningThread> {
+/// tick `tick`, at the time base `time_base`.
+fn registers_at(tick: u32, time_base: u64) -> Option<RunningThread> {
     Some(RunningThread {
         pc: TARGET_PC,
         msr: EE_CLEAR_MSR,
         decrementer: DEC_AT_ZERO - tick,
+        time_base,
     })
 }
 
@@ -513,6 +514,7 @@ fn a_thread_gives_the_pc_and_msr_that_its_return_or_its_raised_interrupt_leaves(
                 pc,
                 msr,
                 decrementer: DEC_AT_ZERO,
+                time_base: 0,
             })
         };
         assert_eq!(
@@ -533,6 +535,7 @@ fn a_thread_whose_clock_is_past_the_call_reads_its_decrementer_at_its_own_clock(
     // Thread 1's clock is past the call's tick, so its pc is that of a later
     // boundary, and its decrementer reads that boundary's tick. Thread 0's
     // clock is behind the call's tick, so its decrementer reads the call's.
+    // A time base tick lasts 40 guest ticks, so tick 0x100 is time base 6.
     let (mut registry, ids) = registry();
     registry.set_clock(ids[0], GuestTicks::new(0x8));
     registry.set_clock(ids[1], GuestTicks::new(0x100));
@@ -543,7 +546,7 @@ fn a_thread_whose_clock_is_past_the_call_reads_its_decrementer_at_its_own_clock(
             GuestTicks::new(0x10),
             0
         ),
-        RunningThreads([registers_at(0x10), registers_at(0x100)])
+        RunningThreads([registers_at(0x10, 0), registers_at(0x100, 6)])
     );
 }
 

@@ -30,7 +30,7 @@ fn a_thread_reads_its_decrementer_at_the_run_s_time_base_where_that_one_is_later
     // A thread's next read gets no less than the run's time base, so its
     // decrementer in the snapshot reads that time base.
     let (registry, _) = registry();
-    let at_run_time_base = registers_at(RUN_TIME_BASE as u32);
+    let at_run_time_base = registers_at(RUN_TIME_BASE as u32, RUN_TIME_BASE);
     assert_eq!(
         running_threads(
             &registry,

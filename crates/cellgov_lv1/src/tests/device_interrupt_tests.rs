@@ -2,6 +2,7 @@ use super::fixture::*;
 use super::*;
 use crate::group::interrupt::bitmap::StatusShadowWrite;
 use crate::group::interrupt::event_port::EventReceivePort;
+use crate::group::interrupt::pause::PausedThread;
 use crate::group::interrupt::InterruptChange;
 use crate::interprocessor::RunningThread;
 use cellgov_mem::{
@@ -42,23 +43,44 @@ fn a_high_line_sets_the_pending_byte_raises_the_plug_bit_and_wakes_the_paused_th
     //
     // A return that writes DEC = 0 leaves GT in CR0
     // [OFW-4.93 lv1 a:0x102C-0x107C].
+    //
+    // The decrementer interrupt that lv1 took in the pause counts, also when
+    // the decrementer reads positive again at the wake, 2^31 ticks later
+    // [OFW-4.93 lv1 a:0x2C632C-0x2C637C].
     let gt = Some(crate::Compare::Greater);
+    let wake: u64 = 0x9000_0000;
     let rows = [
-        (Some("4.93"), 0x7FFF_FFFF, Some(DELIVERY), false, None),
-        (Some("4.93"), 0x8000_0000, Some(DELIVERY), true, gt),
-        (None, 0x7FFF_FFFF, None, false, None),
-        (None, 0x8000_0000, None, true, gt),
+        (Some("4.93"), None, Some(DELIVERY), false, None),
+        (Some("4.93"), Some(wake + 1), Some(DELIVERY), false, None),
+        (Some("4.93"), Some(wake), Some(DELIVERY), true, gt),
+        (
+            Some("4.93"),
+            Some(wake - (1 << 31)),
+            Some(DELIVERY),
+            true,
+            gt,
+        ),
+        (None, Some(wake + 1), None, false, None),
+        (None, Some(wake - (1 << 31)), None, true, gt),
     ];
-    for (firmware, decrementer, external, clears_decrementer, cr0) in rows {
+    for (firmware, decrementer_expiry, external, clears_decrementer, cr0) in rows {
+        let expiry = decrementer_expiry.unwrap_or(wake + 1);
+        let decrementer = expiry.wrapping_sub(wake + 1) as u32;
         let paused_registers = RunningThread {
             pc: 0x8000_0000_0000_1000,
             msr: KERNEL_MSR,
             decrementer,
+            time_base: wake,
         };
+        let pause = InterruptChange::ThreadPaused(PausedThread {
+            thread: 1,
+            decrementer_wakes: false,
+            decrementer_expiry,
+        });
         let event = device_entry(
             &device(Line::High),
             firmware,
-            &bound(&[connected(), paused()]),
+            &bound(&[connected(), pause]),
             &storage(PLUG_BIT),
             &SavedMsrs([None, Some(KERNEL_MSR)]),
             &RunningThreads([None, Some(paused_registers)]),
@@ -68,7 +90,7 @@ fn a_high_line_sets_the_pending_byte_raises_the_plug_bit_and_wakes_the_paused_th
             external,
             clears_decrementer,
         };
-        assert_eq!(resume.cr0(), cr0, "decrementer {decrementer:#x}");
+        assert_eq!(resume.cr0(), cr0, "expiry {decrementer_expiry:#x?}");
         let answer = DeviceInterruptAnswer {
             effects: vec![status_write()],
             resumed: vec![resume],
@@ -82,7 +104,7 @@ fn a_high_line_sets_the_pending_byte_raises_the_plug_bit_and_wakes_the_paused_th
         assert_eq!(
             event,
             Ok(Some((answer, changes))),
-            "{firmware:?} decrementer {decrementer:#x}"
+            "{firmware:?} expiry {decrementer_expiry:#x?}"
         );
     }
 }
@@ -96,6 +118,7 @@ fn a_high_line_signals_a_running_plug_thread_which_takes_the_interrupt() {
             pc: 0x8000_0000_0000_1000,
             msr: KERNEL_MSR,
             decrementer: 0x1000,
+            time_base: 0,
         }),
     ]);
     let event = entry(
@@ -247,6 +270,7 @@ fn a_signal_at_a_firmware_with_no_logical_ppe_id_is_a_refusal() {
             pc: 0x8000_0000_0000_1000,
             msr: KERNEL_MSR,
             decrementer: 0x1000,
+            time_base: 0,
         }),
     ]);
     let event = device_entry(

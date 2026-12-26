@@ -246,6 +246,7 @@ fn a_masked_raise_on_a_paused_thread_writes_its_status_and_leaves_it_paused() {
             Some(PausedThread {
                 thread: 1,
                 decrementer_wakes: true,
+                decrementer_expiry: None,
             }),
             "{mask:#x}"
         );
@@ -431,6 +432,7 @@ fn a_masked_raise_carries_no_wake_for_an_unmasked_bit_already_in_the_shadow() {
         Some(PausedThread {
             thread: 1,
             decrementer_wakes: true,
+            decrementer_expiry: None,
         })
     );
 }
@@ -663,6 +665,7 @@ fn each_new_surface_moves_the_term_and_an_empty_one_adds_none() {
     paused.pause(PausedThread {
         thread: 1,
         decrementer_wakes: true,
+        decrementer_expiry: None,
     });
     let asleep = paused.sync_term();
     paused.wake(1);

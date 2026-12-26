@@ -41,6 +41,7 @@ fn an_unnamed_caller_on_a_plug_of_a_paused_thread_writes_the_status_and_wakes_it
     paused.pause(PausedThread {
         thread: 1,
         decrementer_wakes: false,
+        decrementer_expiry: None,
     });
     let storage = storage(0, PLUG_BIT);
     let state = RaiseState {

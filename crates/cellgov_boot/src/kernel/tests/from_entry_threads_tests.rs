@@ -130,6 +130,7 @@ fn a_pause_parks_its_thread_on_the_sc_while_the_other_thread_runs_on() {
 
 #[test]
 fn a_mode_1_pause_of_both_threads_stops_the_run_with_no_wake() {
+    // Each decrementer starts at 0, so it is negative from time base 1 on.
     let code = [LI_R3_1, LI_R11_PAUSE, SC_1, B_SELF];
     let run = run_kernel_from_entry(&shared_entry_elf(&code), FW_PAUSE, 10_000).unwrap();
     assert_eq!(
@@ -139,10 +140,12 @@ fn a_mode_1_pause_of_both_threads_stops_the_run_with_no_wake() {
                 PausedThread {
                     thread: 0,
                     decrementer_wakes: false,
+                    decrementer_expiry: Some(1),
                 },
                 PausedThread {
                     thread: 1,
                     decrementer_wakes: false,
+                    decrementer_expiry: Some(1),
                 },
             ],
         }

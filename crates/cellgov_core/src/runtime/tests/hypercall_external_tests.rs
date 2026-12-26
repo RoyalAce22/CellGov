@@ -26,7 +26,7 @@ use cellgov_ps3_abi::lv1::call::{
 };
 use cellgov_ps3_abi::lv1::interrupt::IRQ_MASK_OFFSET;
 use cellgov_ps3_abi::lv1::interrupt_mask::MEDIATED_UNDELIVERED_PC;
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_time::{ticks_to_tb, Budget, InstructionCost};
 
 use crate::registry::UnitRegistry;
 use crate::runtime::types::{RuntimeMode, StepError};
@@ -65,6 +65,9 @@ mod display_clock;
 
 #[path = "hypercall_decrementer_wake_tests.rs"]
 mod decrementer_wake;
+
+#[path = "hypercall_decrementer_expiry_tests.rs"]
+mod decrementer_expiry;
 
 #[path = "hypercall_spe_request_wait_tests.rs"]
 mod spe_request_wait;
@@ -207,9 +210,10 @@ impl ExecutionUnit for Thread {
     }
     fn boundary_registers(
         &self,
-        _tick: cellgov_time::GuestTicks,
+        tick: cellgov_time::GuestTicks,
         time_base: u64,
     ) -> Option<BoundaryRegisters> {
+        let time_base = ticks_to_tb(tick.raw()).max(time_base);
         Some(BoundaryRegisters {
             pc: self.take_srr0,
             msr: self.msr,
@@ -237,6 +241,7 @@ impl ExecutionUnit for Thread {
         tick: cellgov_time::GuestTicks,
         time_base: u64,
     ) -> bool {
+        let time_base = ticks_to_tb(tick.raw()).max(time_base);
         let mut seen = self.seen.borrow_mut();
         seen.decrementer_writes.push((value, tick.raw()));
         seen.decrementer = value.wrapping_add(time_base as u32);

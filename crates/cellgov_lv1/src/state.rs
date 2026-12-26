@@ -21,6 +21,7 @@ use super::mediated::{take_entry, MediatedEntry, MediatedTake};
 use super::request::{CallerTranslation, HypercallRequest};
 use super::return_path::SavedMsrs;
 use super::vector;
+use crate::group::hypercall::HandlerInput;
 use crate::group::interrupt::bitmap::IrqStateBitmapState;
 use crate::group::interrupt::event_port::EventReceivePortState;
 use crate::group::interrupt::InterruptChange;
@@ -203,15 +204,16 @@ impl Hypervisor {
         msrs: &SavedMsrs,
         running: &RunningThreads,
     ) -> HypercallDisposition {
-        let disposition = dispatch(
-            request,
-            caller,
-            self.firmware.as_deref(),
-            &self.groups,
+        let input = HandlerInput {
+            firmware: self.firmware.as_deref(),
+            groups: &self.groups,
             storage,
-            &self.lines,
-            &self.identity,
-        );
+            caller,
+            registers: request.thread.and_then(|thread| running.of(thread)),
+            lines: &self.lines,
+            identity: &self.identity,
+        };
+        let disposition = dispatch(request, &input);
         let disposition = match disposition {
             HypercallDisposition::Answered(answer) => {
                 let firmware = self.firmware.as_deref();

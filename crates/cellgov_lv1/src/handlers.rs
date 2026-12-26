@@ -8,7 +8,7 @@ use super::device_line::DeviceLines;
 use super::group::hypercall::HandlerInput;
 use super::group::state::GroupStates;
 use super::group::table;
-use super::identity::{ConsoleIdentity, SYNTHETIC_CONSOLE_IDENTITY};
+use super::identity::SYNTHETIC_CONSOLE_IDENTITY;
 use super::request::{CallerTranslation, HypercallRequest};
 use super::vector;
 
@@ -39,7 +39,8 @@ pub fn answers(number: u64) -> bool {
 /// 3. the null backend.
 ///
 /// This function routes no device register file line to an interrupt id,
-/// and it serves [`SYNTHETIC_CONSOLE_IDENTITY`].
+/// it gives no registers of the caller, and it serves
+/// [`SYNTHETIC_CONSOLE_IDENTITY`].
 pub fn answer(
     request: &HypercallRequest,
     caller: CallerTranslation,
@@ -47,46 +48,29 @@ pub fn answer(
     groups: &GroupStates,
     storage: &GuestMemory,
 ) -> HypercallDisposition {
-    let lines = DeviceLines::default();
-    dispatch(
-        request,
-        caller,
+    let input = HandlerInput {
         firmware,
         groups,
         storage,
-        &lines,
-        &SYNTHETIC_CONSOLE_IDENTITY,
-    )
+        caller,
+        registers: None,
+        lines: &DeviceLines::default(),
+        identity: &SYNTHETIC_CONSOLE_IDENTITY,
+    };
+    dispatch(request, &input)
 }
 
-/// The disposition of `request`, as [`answer`] gives it, with the device
-/// interrupt id of each register file line in `lines` and the console
-/// identity `identity`.
+/// The disposition of `request`, as [`answer`] gives it, from `input`.
 pub(crate) fn dispatch(
     request: &HypercallRequest,
-    caller: CallerTranslation,
-    firmware: Option<&str>,
-    groups: &GroupStates,
-    storage: &GuestMemory,
-    lines: &DeviceLines,
-    identity: &ConsoleIdentity,
+    input: &HandlerInput<'_>,
 ) -> HypercallDisposition {
-    if let Some(disposition) = vector::vector_disposition(request, firmware) {
+    if let Some(disposition) = vector::vector_disposition(request, input.firmware) {
         return disposition;
     }
     match table::registration(request.number) {
-        Some(hypercall) => (hypercall.handler)(
-            request,
-            &HandlerInput {
-                firmware,
-                groups,
-                storage,
-                caller,
-                lines,
-                identity,
-            },
-        ),
-        None => vector::null_backend(request, firmware),
+        Some(hypercall) => (hypercall.handler)(request, input),
+        None => vector::null_backend(request, input.firmware),
     }
 }
 

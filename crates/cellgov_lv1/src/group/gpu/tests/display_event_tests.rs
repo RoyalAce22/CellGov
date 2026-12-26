@@ -72,6 +72,7 @@ pub(in crate::group::gpu) fn raise(
             pc: 0x8000_0000_0000_1000,
             msr: KERNEL_MSR,
             decrementer: 0x1000,
+            time_base: 0,
         }),
     ]);
     let answer = machine
@@ -373,6 +374,7 @@ pub(in crate::group::gpu) fn pause_on(machine: &mut Machine, bitmap: u64, plugs:
         InterruptChange::ThreadPaused(PausedThread {
             thread: 1,
             decrementer_wakes: false,
+            decrementer_expiry: None,
         }),
     ];
     changes.extend(plugs.iter().map(|&(id, plug)| {

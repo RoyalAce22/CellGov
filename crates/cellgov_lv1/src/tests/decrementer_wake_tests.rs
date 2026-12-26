@@ -110,6 +110,7 @@ fn raised_while_paused() -> GroupStates {
         InterruptChange::ThreadPaused(PausedThread {
             thread: 1,
             decrementer_wakes: true,
+            decrementer_expiry: None,
         }),
     ] {
         groups.apply(change.into());
@@ -250,6 +251,7 @@ fn masked_raise_while_paused() -> Hypervisor {
         Some(PausedThread {
             thread: 1,
             decrementer_wakes: true,
+            decrementer_expiry: None,
         })
     );
     hv

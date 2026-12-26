@@ -9,10 +9,12 @@ fn a_pause_of_every_thread_names_each_thread_and_its_decrementer_wake() {
             PausedThread {
                 thread: 0,
                 decrementer_wakes: false,
+                decrementer_expiry: None,
             },
             PausedThread {
                 thread: 1,
                 decrementer_wakes: true,
+                decrementer_expiry: None,
             },
         ],
     };
@@ -89,6 +91,7 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
             paused: vec![PausedThread {
                 thread: 0,
                 decrementer_wakes: true,
+                decrementer_expiry: None,
             }],
         },
         repository_reads: vec![cellgov_lv1::RepositoryRead {

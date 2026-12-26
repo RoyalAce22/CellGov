@@ -74,6 +74,11 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(28),
         },
         HashedSurface {
+            name: "the decrementer expiry of each paused PPE hardware thread",
+            source: Some(PAUSED_THREAD_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
             name: "the event receive ports with a pending event",
             source: Some(PENDING_EVENT_SOURCE),
             stamp: Stamp::Version(29),

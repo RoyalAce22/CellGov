@@ -97,6 +97,7 @@ fn connect(
         paused.pause(PausedThread {
             thread: 0,
             decrementer_wakes: true,
+            decrementer_expiry: None,
         });
     }
     connect_plug(

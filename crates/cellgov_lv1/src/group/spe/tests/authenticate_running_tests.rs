@@ -6,8 +6,8 @@ use crate::group::spe::id_checks::shadow_pages;
 use crate::group::spe::shadow::{region_page, SpeRegionPage};
 use crate::Hypervisor;
 use cellgov_ps3_abi::lv1::call::{
-    CLEAR_SPE_INTERRUPT_STATUS, DESTRUCT_LOGICAL_SPE, DISABLE_SPE_EXECUTION_LOCKED,
-    GET_SPE_INTERRUPT_STATUS, LOGICAL_SPU_SET_RUN_TIMEOUT, SET_SPE_INTERRUPT_MASK,
+    DESTRUCT_LOGICAL_SPE, DISABLE_SPE_EXECUTION_LOCKED, LOGICAL_SPU_SET_RUN_TIMEOUT,
+    SET_SPE_INTERRUPT_MASK,
 };
 
 /// A 4.93 hypervisor whose boot SPE runs a request.
@@ -51,18 +51,6 @@ fn a_call_that_needs_the_physical_spu_of_a_running_spe_is_refused() {
         let r = call(number, [0, 1]);
         let d = hv.dispatch_with(&r, &shadow_pages());
         assert_eq!(d, refuse(&r, what), "hypercall {number}");
-        assert_eq!(hv.groups(), &before, "hypercall {number}");
-    }
-    // The tests of these two calls hold the text of their refusals. A
-    // refusal carries no effect.
-    for number in [CLEAR_SPE_INTERRUPT_STATUS, GET_SPE_INTERRUPT_STATUS] {
-        let mut hv = running();
-        let before = hv.groups().clone();
-        let d = hv.dispatch_with(&call(number, [0, 1]), &shadow_pages());
-        assert!(
-            matches!(d, HypercallDisposition::Refused(_)),
-            "hypercall {number}: {d:?}"
-        );
         assert_eq!(hv.groups(), &before, "hypercall {number}");
     }
 }

@@ -7,6 +7,7 @@ use super::state::GroupStates;
 use crate::answer::HypercallDisposition;
 use crate::device_line::DeviceLines;
 use crate::identity::ConsoleIdentity;
+use crate::interprocessor::RunningThread;
 use crate::request::{CallerTranslation, HypercallRequest};
 
 /// What a handler reads besides the request.
@@ -20,6 +21,9 @@ pub(crate) struct HandlerInput<'a> {
     pub(crate) storage: &'a GuestMemory,
     /// Whether the caller takes a page table load.
     pub(crate) caller: CallerTranslation,
+    /// The registers of the calling thread, or `None` for a unit that gives
+    /// none.
+    pub(crate) registers: Option<RunningThread>,
     /// The device interrupt id of each routed register file line.
     pub(crate) lines: &'a DeviceLines,
     /// The console identity the hypervisor serves.

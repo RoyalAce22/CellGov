@@ -36,8 +36,27 @@ pub struct RunningThread {
     pub pc: u64,
     /// The thread's MSR at `pc`.
     pub msr: u64,
-    /// The thread's decrementer at the time of the call.
+    /// The thread's decrementer at the time base of [`Self::time_base`].
     pub decrementer: u32,
+    /// The time base that the thread's next read gives at the time of the
+    /// call.
+    pub time_base: u64,
+}
+
+impl RunningThread {
+    /// The first time base, from [`Self::time_base`] on, at which the
+    /// thread's decrementer is negative and its exception exists.
+    ///
+    /// [PPC-Book3 p:81 s:6.3] A Decrementer exception exists while bit 0 of the DEC is 1.
+    pub(crate) fn decrementer_expiry(&self) -> u64 {
+        if clears_decrementer(self.decrementer) {
+            self.time_base
+        } else {
+            self.time_base
+                .saturating_add(u64::from(self.decrementer))
+                .saturating_add(1)
+        }
+    }
 }
 
 /// The registers of each PPE hardware thread, by thread.
@@ -45,8 +64,8 @@ pub struct RunningThread {
 /// A thread has `None` if it neither runs nor stands in a `pause`, or if
 /// its unit gives no registers.
 ///
-/// A paused thread's slot gives the decrementer that its wake tests. The
-/// model signals no paused thread, so its PC and MSR reach no handler.
+/// A paused thread's slot gives the time base of its wake. The model
+/// signals no paused thread, so its PC and MSR reach no handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RunningThreads(pub [Option<RunningThread>; THREADS_PER_LOGICAL_PPE as usize]);
 

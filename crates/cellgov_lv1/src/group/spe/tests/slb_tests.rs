@@ -158,6 +158,8 @@ fn each_operation_changes_the_entries_that_lv1_changes_and_returns_0() {
             };
             hv.apply_change_unchecked(SpeChange::RequestStarted(started).into());
         }
+        let requests = hv.groups().spe().enabled().requests().requests();
+        assert_eq!(requests.contains_key(&boot_spe().id), runs, "{spe}");
         for entry in other_entries() {
             hv.apply_change_unchecked(SpeChange::SlbEntrySet(entry).into());
         }

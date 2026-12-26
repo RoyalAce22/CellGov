@@ -1,6 +1,7 @@
 //! Hypercall 9, `pause`: lv1 pauses the calling thread until an
-//! interrupt wakes it. The hypervisor keeps each paused thread and its
-//! decrementer wake flag.
+//! interrupt wakes it. The hypervisor keeps each paused thread, its
+//! decrementer wake flag and the time base at which its decrementer
+//! becomes negative.
 //!
 //! lv1 pauses the thread that makes the call; see
 //! [`cellgov_ps3_abi::lv1::pause`]. So the handler reads
@@ -29,6 +30,7 @@ use super::raise::unmasked;
 use super::{InterruptChange, PAUSED_THREAD_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
+use crate::interprocessor::RunningThread;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -42,6 +44,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             input.firmware,
             input.groups.interrupt().bitmaps(),
             input.storage,
+            input.registers,
         )
     },
 }];
@@ -54,47 +57,63 @@ pub struct PausedThread {
     /// Whether a decrementer interrupt wakes the thread: lv1's wake flag,
     /// set for mode 0.
     pub decrementer_wakes: bool,
+    /// The first time base of the pause at which the thread's decrementer
+    /// is negative, or `None` for a unit that gives no registers.
+    pub decrementer_expiry: Option<u64>,
 }
 
-/// Fields 1 and 2: the thread and the wake flag.
+impl PausedThread {
+    /// Whether lv1 took the thread's decrementer interrupt by the time base
+    /// `time_base`.
+    ///
+    /// lv1 takes it when the decrementer becomes negative, and keeps that
+    /// in the byte at +1830 of the thread's context until the thread
+    /// returns. The 32-bit decrementer reads positive again 2^31 time base
+    /// ticks later, so a read at the wake does not show the interrupt.
+    ///
+    /// Facts: `lv1.interrupt.pause_step.3`, `lv1.interrupt.pause_step.wait_loop_window`,
+    /// `lv1.dispatch.interprocessor_interrupt.decrementer_vector_target`,
+    /// `lv1.dispatch.hrfid_return.decrementer_byte`.
+    pub(crate) fn decrementer_expired(&self, time_base: u64) -> bool {
+        self.decrementer_expiry
+            .is_some_and(|expiry| expiry <= time_base)
+    }
+}
+
+/// Fields 1 and 2: the thread and the wake flag. Fields 3 and 4, for a
+/// thread with an expiry: 1, and the expiry.
 impl LaneValue for PausedThread {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, u64::from(self.thread));
         lanes.lane(2, 0, u64::from(self.decrementer_wakes));
+        if let Some(expiry) = self.decrementer_expiry {
+            lanes.lane(3, 0, 1);
+            lanes.lane(4, 0, expiry);
+        }
     }
 }
 
-/// The threads that lv1 paused, each with its wake flag.
+/// The threads that lv1 paused, by thread.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PausedThreadState {
-    paused: BTreeMap<u8, bool>,
+    paused: BTreeMap<u8, PausedThread>,
 }
 
 impl PausedThreadState {
     /// Each paused thread, in thread order.
     pub fn threads(&self) -> impl Iterator<Item = PausedThread> + '_ {
-        self.paused
-            .iter()
-            .map(|(&thread, &decrementer_wakes)| PausedThread {
-                thread,
-                decrementer_wakes,
-            })
+        self.paused.values().copied()
     }
 
     /// The paused thread `thread`, or `None` when that thread is not
     /// paused.
     pub fn thread(&self, thread: u8) -> Option<PausedThread> {
-        self.paused
-            .get(&thread)
-            .map(|&decrementer_wakes| PausedThread {
-                thread,
-                decrementer_wakes,
-            })
+        self.paused.get(&thread).copied()
     }
 
     /// Keeps `paused`.
     pub(crate) fn pause(&mut self, paused: PausedThread) {
-        self.paused.insert(paused.thread, paused.decrementer_wakes);
+        self.paused.insert(paused.thread, paused);
     }
 
     /// Ends the pause of the thread `thread`, as lv1's wake clears the
@@ -135,8 +154,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - in mode 0, a decrementer interrupt is pending in the byte at +1830.
 ///   CellGov's hypervisor keeps no such byte.
 ///
-/// Otherwise the caller pauses: the answer carries the paused thread and
-/// its wake flag, and the hypervisor keeps them.
+/// Otherwise the caller pauses: the answer carries the paused thread, and
+/// the hypervisor keeps it. `registers` gives the caller's decrementer.
 ///
 /// Any other mode gets [`PAUSE_MODE_R3`] with r4 to r10 cleared, and the
 /// caller does not pause.
@@ -151,6 +170,7 @@ pub(crate) fn pause(
     firmware: Option<&str>,
     bitmaps: &IrqStateBitmapState,
     storage: &GuestMemory,
+    registers: Option<RunningThread>,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| pause_handler(fw).is_some()) else {
         return refuse(
@@ -179,6 +199,7 @@ pub(crate) fn pause(
     answer.push_change(InterruptChange::ThreadPaused(PausedThread {
         thread,
         decrementer_wakes,
+        decrementer_expiry: registers.map(|registers| registers.decrementer_expiry()),
     }));
     answer.pauses_caller = true;
     HypercallDisposition::Answered(answer)

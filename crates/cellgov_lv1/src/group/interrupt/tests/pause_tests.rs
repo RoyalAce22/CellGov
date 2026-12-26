@@ -66,11 +66,22 @@ fn request(caller: Option<u8>, mode: u64) -> HypercallRequest {
     }
 }
 
+/// The disposition of `r` from a unit that gives no registers.
+fn pause(
+    r: &HypercallRequest,
+    firmware: Option<&str>,
+    bitmaps: &IrqStateBitmapState,
+    storage: &GuestMemory,
+) -> HypercallDisposition {
+    super::pause(r, firmware, bitmaps, storage, None)
+}
+
 fn paused_answer(thread: u8, decrementer_wakes: bool) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
     answer.push_change(InterruptChange::ThreadPaused(PausedThread {
         thread,
         decrementer_wakes,
+        decrementer_expiry: None,
     }));
     answer.pauses_caller = true;
     HypercallDisposition::Answered(answer)
@@ -114,6 +125,48 @@ fn mode_1_pauses_the_caller_with_no_decrementer_wake() {
         ),
         paused_answer(1, false)
     );
+}
+
+#[test]
+fn a_pause_keeps_the_time_base_at_which_the_caller_s_decrementer_becomes_negative() {
+    // [PPC-Book3 p:81 s:6.3] A Decrementer exception exists while bit 0 of the DEC is 1.
+    // A decrementer of 0 gets that bit at the next tick.
+    let rows = [
+        (0x7FFF_FFFF, 0x8000_0100),
+        (1, 0x102),
+        (0, 0x101),
+        (0xFFFF_FFFF, 0x100),
+        (0x8000_0000, 0x100),
+    ];
+    for mode in [PAUSE_MODE_DECREMENTER_WAKES, PAUSE_MODE_DECREMENTER_IGNORED] {
+        for (decrementer, expiry) in rows {
+            let registers = RunningThread {
+                pc: IDLE_SC,
+                msr: 0,
+                decrementer,
+                time_base: 0x100,
+            };
+            let disposition = super::pause(
+                &request(Some(1), mode),
+                Some("4.93"),
+                &IrqStateBitmapState::default(),
+                &GuestMemory::new(0),
+                Some(registers),
+            );
+            let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
+            answer.push_change(InterruptChange::ThreadPaused(PausedThread {
+                thread: 1,
+                decrementer_wakes: mode == PAUSE_MODE_DECREMENTER_WAKES,
+                decrementer_expiry: Some(expiry),
+            }));
+            answer.pauses_caller = true;
+            assert_eq!(
+                disposition,
+                HypercallDisposition::Answered(answer),
+                "mode {mode} decrementer {decrementer:#x}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -201,10 +254,12 @@ fn the_hypervisor_answers_9_and_keeps_each_paused_thread() {
             PausedThread {
                 thread: 0,
                 decrementer_wakes: false,
+                decrementer_expiry: None,
             },
             PausedThread {
                 thread: 1,
                 decrementer_wakes: true,
+                decrementer_expiry: None,
             },
         ]
     );
@@ -274,6 +329,7 @@ fn a_wake_removes_the_paused_thread_and_its_term() {
     paused.pause(PausedThread {
         thread: 1,
         decrementer_wakes: true,
+        decrementer_expiry: None,
     });
     assert_ne!(paused.sync_term(), 0);
     paused.wake(1);
@@ -292,13 +348,22 @@ fn paused_thread_sync_term_lane_vector_golden() {
     state.pause(PausedThread {
         thread: 0,
         decrementer_wakes: true,
+        decrementer_expiry: None,
     });
     state.pause(PausedThread {
         thread: 1,
         decrementer_wakes: false,
+        decrementer_expiry: Some(0x1234),
     });
     let lane = |object, field, value| contribution(LaneIndex::new(145, object, field, 0), value);
-    let lanes = [lane(0, 0, 1), lane(0, 2, 1), lane(1, 0, 1), lane(1, 1, 1)];
+    let lanes = [
+        lane(0, 0, 1),
+        lane(0, 2, 1),
+        lane(1, 0, 1),
+        lane(1, 1, 1),
+        lane(1, 3, 1),
+        lane(1, 4, 0x1234),
+    ];
     let sum = lanes.into_iter().fold(0u128, u128::wrapping_add);
     assert_eq!(state.sync_term(), sum);
 }

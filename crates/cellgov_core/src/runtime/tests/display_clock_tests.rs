@@ -108,22 +108,22 @@ fn the_end_of_a_flip_timer_comes_before_the_display_event_and_only_once() {
     // returns with DEC = 0.
     // Facts: `lv1.gpu.interrupt_causes.cause_3`, `lv1.interrupt.pause_step.3`,
     // `lv1.dispatch.hrfid_return.decrementer_byte`.
-    // Each row: the mask, the decrementer that the thread reaches in the
-    // pause, the interrupts that the thread takes, the decrementer writes,
-    // and the time of the display event after the run.
+    // Each row: the mask, the decrementer at time base 0, the interrupts
+    // that the thread takes, the decrementer writes, and the time of the
+    // display event after the run. The timer ends at time base 10.
     let rows = [
-        (0, 0x8000_0000, 0, vec![], FIRST.raw() + PERIOD),
-        (PLUG_BIT, 0x7FFF_FFFF, 1, vec![], FIRST.raw()),
-        (PLUG_BIT, 0x8000_0000, 1, vec![(0, 400)], FIRST.raw()),
+        (0, 9, 0, vec![], FIRST.raw() + PERIOD),
+        (PLUG_BIT, 10, 1, vec![], FIRST.raw()),
+        (PLUG_BIT, 9, 1, vec![(0, 400)], FIRST.raw()),
     ];
     for (mask, decrementer, interrupts, writes, next) in rows {
         let row = format!("mask {mask:#x}, decrementer {decrementer:#x}");
         let mut rt = runtime_with_context(mask);
         set_flip_timer(&mut rt, 400);
         let seen = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
+        seen.borrow_mut().decrementer = decrementer;
         let mut step = rt.step().expect("the pause");
         rt.commit_step(&mut step).expect("commit");
-        seen.borrow_mut().decrementer = decrementer;
         match rt.step() {
             Ok(woken) => {
                 let cost = woken.result.consumed_cost.raw();
@@ -150,20 +150,20 @@ fn a_display_event_wakes_the_paused_thread_at_its_time() {
     // `hrfid` return from the pause then leaves GT in CR0
     // [OFW-4.93 lv1 a:0x104C] and writes DEC = 0
     // [OFW-4.93 lv1 a:0x1094-0x109C].
-    // Each row: the decrementer that the thread reaches in the pause, the
-    // decrementer writes, and CR0 after the pause.
+    // Each row: the decrementer at time base 0, the decrementer writes, and
+    // CR0 after the pause. The event comes at time base 25.
     let rows = [
-        (0x7FFF_FFFF, vec![], CompareResult::Equal),
-        (0x8000_0000, vec![(0, FIRST.raw())], CompareResult::Greater),
+        (25, vec![], CompareResult::Equal),
+        (24, vec![(0, FIRST.raw())], CompareResult::Greater),
     ];
     for (decrementer, writes, cr0) in rows {
         let row = format!("decrementer {decrementer:#x}");
         let mut rt = runtime_with_context(PLUG_BIT);
         let seen = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
+        seen.borrow_mut().decrementer = decrementer;
         assert!(rt.can_take_another_step(), "{row}");
         let mut step = rt.step().expect("the pause");
         rt.commit_step(&mut step).expect("commit");
-        seen.borrow_mut().decrementer = decrementer;
         // The unit that ran last holds a reservation on the status doubleword.
         let line = ReservedLine::containing(BITMAP);
         rt.reservations_mut().insert_or_replace(step.unit, line);

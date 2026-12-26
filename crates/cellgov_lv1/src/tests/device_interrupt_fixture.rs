@@ -99,6 +99,7 @@ pub(crate) fn paused() -> InterruptChange {
     InterruptChange::ThreadPaused(PausedThread {
         thread: 1,
         decrementer_wakes: false,
+        decrementer_expiry: None,
     })
 }
 
