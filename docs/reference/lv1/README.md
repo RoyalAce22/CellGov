@@ -221,7 +221,7 @@ it:
 for a refused key. In the text, a
 named word's index follows a `+` and a numeric word reads in hex, so
 `bi.pu+1` and `bi.pu.0x1` are two keys. A refused read stops the boot,
-so it is the boot's last. The refused nodes: `bi.spun`.
+so it is the boot's last. The refused nodes: none.
 
 `cellgov dev repository-census` writes one kernel's rows.
 `CELLGOV_REGENERATE=1 cargo test -p cellgov_cli --features installed-firmware-tests --test repository_census_firmware` boots every logged firmware's stored kernel
@@ -231,7 +231,7 @@ text of each key, the order of each boot's reads, the values of each
 key's first answer and the source of each served node without reading
 external data.
 
-`tables/repository.tsv` has 136 rows. Each row holds a
+`tables/repository.tsv` has 138 rows. Each row holds a
 node's key, its two values, the firmware CellGov serves its values to
 and its source. Each row is one of these nodes:
 
