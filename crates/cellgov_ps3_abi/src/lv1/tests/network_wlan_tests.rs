@@ -11,8 +11,10 @@ const WIRELESS: PortFlags = PortFlags {
     ..CONSOLE_PORT_FLAGS
 };
 
-/// [OFW-4.93 lv1 a:0x3079E4-0x307A18] makes the checks, and
-/// [OFW-4.93 lv1 a:0x307B04-0x307B44] gives each r3.
+/// - Hypercall 195: [OFW-4.93 lv1 a:0x307BF0-0x307C24] and
+///   [OFW-4.93 lv1 a:0x307CE8-0x307D28].
+/// - Hypercall 196: [OFW-4.93 lv1 a:0x3079E4-0x307A18] and
+///   [OFW-4.93 lv1 a:0x307B04-0x307B44].
 #[test]
 fn the_first_failed_check_gives_the_r3() {
     let cases = [

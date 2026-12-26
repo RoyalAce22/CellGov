@@ -90,6 +90,17 @@ pub const NET_SET_INTERRUPT_MASK: u64 = 193;
 /// form; see [`crate::lv1::network`].
 pub const NET_CONTROL: u64 = 194;
 
+/// `net_driver_wlan_eurus_send_command`: three inputs and no output.
+/// - r3 is the command code for the wireless adapter. lv1 keeps the low
+///   16 bits.
+/// - r4 is the size of the command record in the buffer that
+///   [`NET_DRIVER_WLAN_EURUS_PROXY`] gave lv1.
+/// - r5 is a third input, which must be 0.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x307B48] reads the inputs in this
+/// form; see [`crate::lv1::network`].
+pub const NET_DRIVER_WLAN_EURUS_SEND_COMMAND: u64 = 195;
+
 /// `net_driver_wlan_eurus_proxy`: three inputs and no output.
 /// - r3 is the logical partition address of the buffer for the wireless
 ///   adapter's commands and events.
