@@ -333,6 +333,8 @@ Usage: cellgov dev repository-census [OPTIONS] --fw <VERSION> --pup-sha256 <SHA2
 | `--max-steps` | `N` | Stop the boot after this many runtime steps. Default `10000000`. |
 | `--no-guest-output` | -- | Do not show the text that the guest prints. Without this flag or --quiet, each line of it goes to stderr after the prefix `guest: `. |
 | `--guest-output` | `FILE` | Write the bytes that the guest prints to this file, unchanged, also when the text is not shown. |
+| `--no-log` | -- | Write no log of this boot. |
+| `--log-dir` | `DIR` | Keep the logs of the last boots in this directory, instead of `log/` in the directory that encloses the PS3 VFS root. |
 
 ## `cellgov dev rpcs3-attribute`
 
