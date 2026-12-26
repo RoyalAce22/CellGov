@@ -47,6 +47,7 @@ fn stdu_frame() -> u32 {
 /// [PPC-Book3 p:92 s:8.4] `lq` loads the quadword at EA into RT and RT+1, and `stq` stores RS and RS+1 into the quadword at EA.
 /// [PPC-Book1 p:58] For `divd`, a divisor of 0 or a quotient that overflows leaves the contents of RT undefined.
 /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
+/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
 #[test]
 fn a_copy_of_lr_reached_through_a_copy_of_r1_keeps_its_mark() {
     // Each case accesses the saved LR slot through a different base or a restored r1.
@@ -77,7 +78,8 @@ fn a_copy_of_lr_reached_through_a_copy_of_r1_keeps_its_mark() {
         ra: 0,
         rb: 4,
     });
-    let cases: [(&str, Vec<u32>, Option<u16>); 13] = [
+    let popcntb_r1 = word(PpuInstruction::Popcntb { ra: 1, rs: 4 });
+    let cases: [(&str, Vec<u32>, Option<u16>); 16] = [
         (
             "a byte-reversed load of the copy through a copy of r1",
             vec![
@@ -137,6 +139,54 @@ fn a_copy_of_lr_reached_through_a_copy_of_r1_keeps_its_mark() {
                 addi(11, 1, 16),
                 lq(8, 11, 0),
                 mtlr(8),
+                PPC_BLR,
+            ],
+            None,
+        ),
+        (
+            "a stepped copy loaded through a back chain that a store through an r1 from before a popcntb can leave",
+            vec![
+                mflr(12),
+                addi(12, 12, 8),
+                addi(11, 1, -64),
+                popcntb_r1,
+                std(12, 1, 16),
+                stdu_frame(),
+                li(10, 0),
+                std(10, 11, 0),
+                ld(9, 1, 0),
+                ld(12, 9, 16),
+                mtlr(12),
+                PPC_BLR,
+            ],
+            None,
+        ),
+        (
+            "a stepped copy loaded through a copy of r1 across a popcntb that can leave r1 unchanged",
+            vec![
+                mflr(12),
+                addi(12, 12, 8),
+                std(12, 1, 16),
+                addi(11, 1, 16),
+                popcntb_r1,
+                ld(12, 11, 0),
+                mtlr(12),
+                PPC_BLR,
+            ],
+            None,
+        ),
+        (
+            "a stepped copy stored after an lq into r1 that a store through an older r1 can leave",
+            vec![
+                mflr(12),
+                addi(12, 12, 8),
+                addi(11, 1, 16),
+                lq(0, 4, 0),
+                std(12, 1, 16),
+                li(10, 0),
+                std(10, 11, 0),
+                ld(12, 1, 16),
+                mtlr(12),
                 PPC_BLR,
             ],
             None,

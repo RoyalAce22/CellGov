@@ -14,7 +14,7 @@ use super::fp_vector::{address_into_vector, cr_writes, vector_access, Access, VE
 use super::reach::Reach;
 use super::slot_set::{Slot, SlotSet};
 use super::stack_access::{Load, Part, StackAccess, SLOT_REACH};
-use super::stack_ref::{handler_can_write_r1, Place, StackRefs};
+use super::stack_ref::{can_write_r1, Place, StackRefs};
 use super::toc::FunctionSteps;
 use crate::caller_census::surely_written_gprs;
 use crate::hypercall_cfg::{branch_target, direct_reach, next_words, Code, CodeSegment};
@@ -633,7 +633,8 @@ impl CtrState {
     /// form of a load, joins the copy into the copy of the GPR. A write of
     /// r1 moves the slots by the offset that [`StackRefs::step`] gives, or
     /// else leaves them as [`SlotCopies::unprovable`] gives. A word of
-    /// [`handler_can_write_r1`] also leaves them so.
+    /// [`can_write_r1`] also leaves them so, and leaves the stack
+    /// addresses as [`StackRefs::unprovable`] gives.
     ///
     /// These words set the mark of the FPRs and the VRs, and no word
     /// clears it:
@@ -680,8 +681,9 @@ impl CtrState {
                 Some(by) => slots.moved(by),
                 None => slots.unprovable(),
             };
-        } else if handler_can_write_r1(decoded) {
+        } else if can_write_r1(decoded) {
             slots = slots.unprovable();
+            stack.unprovable();
         }
         Self {
             ctr: Ctr::default(),

@@ -95,6 +95,17 @@ pub(super) fn stq(rs: u8, ra: u8, ds: i16) -> u32 {
     62 << 26 | u32::from(rs) << 21 | u32::from(ra) << 16 | u32::from(ds as u16) & 0xFFFC | 2
 }
 
+/// `divd r1,r3,r4`.
+fn divd_r1() -> u32 {
+    word(PpuInstruction::Divd {
+        rt: 1,
+        ra: 3,
+        rb: 4,
+        oe: false,
+        rc: false,
+    })
+}
+
 /// The sites when a stub copies a CTR that a call leaves at any value
 /// into r0, runs `between`, and moves r0 into CTR.
 fn after_a_call_copies_ctr(between: &[u32]) -> Vec<(u64, Option<u16>)> {
@@ -122,7 +133,10 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
 /// [PPC-Book1 p:15 s:1.12.2] An effective address is the sum of an address and a signed offset, so two bases that hold the same address reach the same doubleword.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` and `ldx` load the doubleword at EA into RT, with EA = (RA|0) + D or (RA|0) + (RB).
 /// [PPC-Book1 p:43 s:3.3.3] `std` and `stdx` store RS into the doubleword at EA, and `stdu` and `stdux` also place EA into RA.
+/// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
 /// [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
+/// [PPC-Book1 p:58] For `divd`, a divisor of 0 or a quotient that overflows leaves the contents of RT undefined.
+/// [CBE-Handbook p:254 s:9.5.9] The PPE takes the illegal-instruction interrupt for a load with update whose RA is 0 or RT.
 /// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
 /// [PPC-Book1 p:108 s:4.6.3] `stfdx` stores FRS into the doubleword at EA = (RA|0) + (RB).
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
@@ -132,8 +146,12 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
     // A frame pointer near its reach limit stores the copy beyond r1's
     // displacement range. Moving r1 then leaves the copy in place.
     // Without a reservation, the store conditional leaves the copy in its slot.
-    // The PPE handler need not emulate `lq`, `stq` or `popcntb`. The `lq` of a frame pointer
-    // uses its first loaded doubleword as a store address.
+    // The PPE handler need not emulate `lq`, `stq`, `popcntb` or the invalid load. The `lq`
+    // of a frame pointer uses its first loaded doubleword as a store address.
+    // The contents of RT are undefined after an `lswx` of no byte or a
+    // divide by 0. The reference console writes RT in both cases (probes
+    // `ppu_reference_vectors` and `ppu_int_arith_edge_cross_1`), so the
+    // flow cannot place r1.
     let stfdx = word(PpuInstruction::Stfdx {
         frs: 1,
         ra: 1,
@@ -161,7 +179,17 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
     });
     type Row = (&'static str, Vec<u32>, [(u64, Option<u16>); 2]);
     let popcntb = |ra| word(PpuInstruction::Popcntb { ra, rs: 4 });
-    let rows: [Row; 36] = [
+    let lswx_r1 = word(PpuInstruction::Lswx {
+        rt: 1,
+        ra: 0,
+        rb: 4,
+    });
+    let lwzu_r1 = word(PpuInstruction::Lwzu {
+        rt: 1,
+        ra: 1,
+        imm: 0,
+    });
+    let rows: [Row; 42] = [
         (
             "a back chain load of r1",
             vec![stdu(1, 1, -112), std(0, 1, 128), ld(1, 1, 0), ld(0, 1, 16)],
@@ -183,6 +211,22 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
                 ld(0, 1, 8),
             ],
             RESOLVED,
+        ),
+        (
+            "a divide into r1 and a doubleword that holds a frame pointer",
+            vec![
+                std(1, 1, 24),
+                divd_r1(),
+                ld(9, 1, 32),
+                std(0, 9, 16),
+                ld(0, 1, 24),
+            ],
+            UNRESOLVED,
+        ),
+        (
+            "a divide into r1 and another slot",
+            vec![std(0, 1, 24), divd_r1(), ld(0, 1, 16)],
+            UNRESOLVED,
         ),
         (
             "a frame pointer near the end of the reach",
@@ -247,6 +291,17 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
             UNRESOLVED,
         ),
         (
+            "a popcntb into a frame pointer that stores over the copy",
+            vec![
+                std(0, 1, 16),
+                mr(31, 1),
+                popcntb(31),
+                std(4, 31, 16),
+                ld(0, 1, 16),
+            ],
+            UNRESOLVED,
+        ),
+        (
             "a popcntb into r1 and another slot",
             vec![std(0, 1, 24), popcntb(1), ld(0, 1, 16)],
             UNRESOLVED,
@@ -293,6 +348,11 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
             UNRESOLVED,
         ),
         (
+            "a string load indexed into r1 and another slot",
+            vec![std(0, 1, 24), lswx_r1, ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
             "a word load of a frame pointer",
             vec![
                 mr(31, 1),
@@ -313,6 +373,11 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
                 ld(0, 1, 8),
             ],
             RESOLVED,
+        ),
+        (
+            "an illegal quadword load into r1 and another slot",
+            vec![std(0, 1, 24), lq(1, 1, 0), ld(0, 1, 16)],
+            UNRESOLVED,
         ),
         (
             "an indexed floating-point store",
@@ -367,6 +432,11 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
             UNRESOLVED,
         ),
         (
+            "an invalid load with update into r1 and another slot",
+            vec![std(0, 1, 24), lwzu_r1, ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
             "an r1 that a load gives",
             vec![std(0, 1, 16), ld(1, 1, 8), ld(0, 1, 16)],
             UNRESOLVED,
@@ -399,6 +469,27 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
     ];
     for (way, between, expected) in rows {
         assert_eq!(after_a_call_copies_ctr(&between), expected, "{way}");
+    }
+}
+
+mod frame_pointer_from_before_a_divide {
+    use super::*;
+
+    /// [PPC-Book1 p:58] For `divd`, a divisor of 0 or a quotient that overflows leaves the contents of RT undefined.
+    /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
+    /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
+    #[test]
+    fn a_frame_pointer_from_before_a_divide_into_r1_stores_a_copy_of_ctr_at_any_slot() {
+        // No slot holds a copy at the divide, so only the unplaced r31 can
+        // put the copy at 24(r1).
+        let stub = |divide: &[u32]| {
+            let mut between = vec![mfctr(0), mr(31, 1)];
+            between.extend_from_slice(divide);
+            between.extend([std(0, 31, 16), ld(0, 1, 24), mtctr(0)]);
+            after_bdnz_falls_through(&between)
+        };
+        assert_eq!(stub(&[]), [(4, Some(75)), (QUIET_SC, Some(77))]);
+        assert_eq!(stub(&[divd_r1()]), [(4, None), (QUIET_SC, None)]);
     }
 }
 

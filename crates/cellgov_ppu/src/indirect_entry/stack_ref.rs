@@ -165,25 +165,23 @@ pub(super) struct StackRefs {
     ///
     /// While it is set, `slots` holds no entry.
     unplaced_slot: bool,
+    /// Whether a word of [`can_write_r1`] ran, so an address from before
+    /// the word can lie at another offset from r1 than the state gives.
+    ///
+    /// While it is set, two addresses at one offset can be two different
+    /// doublewords. No store then removes an address that the state holds
+    /// in a doubleword.
+    r1_apart: bool,
 }
 
-/// Whether `decoded` is an `lq` or a `popcntb` whose error handler can
-/// emulate its write of r1 or leave r1 unchanged.
+/// Whether `decoded` can write r1 and can also leave r1 unchanged, as
+/// [`written_gprs`] and [`surely_written_gprs`] give it.
 ///
-/// The PPE does not implement `popcntb`, and the Handbook does not name
-/// `lq` among the optional words that the PPE implements. A word that
-/// decode gives as illegal, such as an `lq` with RT = RA, keeps r1, as an
-/// `sc` does.
-///
-/// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
-/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
-/// [PPC-Book3 p:71 s:5.5.9] An optional instruction that the implementation does not provide causes an illegal instruction interrupt.
-/// [PPC-Book3 p:92 s:8.4] `lq` is an optional word that loads the quadword at EA into RT and RT+1.
-pub(super) fn handler_can_write_r1(decoded: &PpuInstruction) -> bool {
-    matches!(
-        decoded,
-        PpuInstruction::PpePrivileged { .. } | PpuInstruction::Popcntb { .. }
-    ) && written_gprs(decoded) & !surely_written_gprs(decoded) & gpr_bit(1) != 0
+/// An `sc` does not count. The flow takes its handler to keep r1, as
+/// [`StackRefs::called`] takes a routine to keep it.
+pub(super) fn can_write_r1(decoded: &PpuInstruction) -> bool {
+    !matches!(decoded, PpuInstruction::Sc { .. })
+        && written_gprs(decoded) & !surely_written_gprs(decoded) & gpr_bit(1) != 0
 }
 
 /// The most doublewords that a state keeps by their offset.
@@ -240,12 +238,25 @@ impl StackRefs {
     /// makes in the stack, or `None` when it reaches no address in the
     /// stack that the flow follows.
     ///
+    /// No store surely reaches its slot after a word of [`can_write_r1`],
+    /// until [`Self::unprovable`] unplaces the addresses from before it.
+    pub(super) fn placed(&self, decoded: &PpuInstruction) -> Option<Placed> {
+        let mut placed = self.placed_at(decoded)?;
+        if let Place::At { surely, .. } = &mut placed.place {
+            *surely &= !self.r1_apart || placed.access.load != Load::None;
+        }
+        Some(placed)
+    }
+
+    /// The access that [`Self::placed`] gives, with the store at the offset
+    /// that the state gives its base.
+    ///
     /// An `stq` can leave storage as it was, because the PPE does not
     /// implement it and its error handler need not emulate it.
     ///
     /// [PPC-Book2 p:25 s:3.3] `stwcx.` and `stdcx.` store only while a reservation holds, and otherwise leave storage as it was.
     /// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
-    pub(super) fn placed(&self, decoded: &PpuInstruction) -> Option<Placed> {
+    fn placed_at(&self, decoded: &PpuInstruction) -> Option<Placed> {
         if let Some((ra, access)) = StackAccess::displaced(decoded) {
             let place = match (decoded, self.place(ra, None)?) {
                 (PpuInstruction::PpePrivileged { .. }, Place::At { by, .. }) => {
@@ -284,10 +295,13 @@ impl StackRefs {
     /// that the flow places.
     ///
     /// After a word that surely writes r1, the state moves by that
-    /// constant, or takes r1 to hold an address that it cannot place. The
-    /// state also takes r1 so after a word of [`handler_can_write_r1`].
+    /// constant, or takes r1 to hold an address that it cannot place.
+    ///
+    /// After a word of [`can_write_r1`], the state keeps each offset and
+    /// sets [`Self::r1_apart`]. A caller that must not place an address
+    /// from before the word then calls [`Self::unprovable`].
     pub(super) fn step(&mut self, decoded: &PpuInstruction) -> Option<i64> {
-        let (loaded, update) = match self.placed(decoded) {
+        let (loaded, update) = match self.placed_at(decoded) {
             Some(placed) => (self.access_step(&placed), placed.update),
             None => {
                 self.block_step(decoded);
@@ -301,8 +315,8 @@ impl StackRefs {
                 Some(by) => self.moved(by),
                 None => self.unprovable(),
             }
-        } else if handler_can_write_r1(decoded) {
-            self.unprovable();
+        } else if can_write_r1(decoded) {
+            self.r1_apart = true;
         }
         r1
     }
@@ -434,8 +448,14 @@ impl StackRefs {
     /// Writes `width` bytes at `place` plus `offset` with `stored`.
     ///
     /// Only a store of eight bytes keeps an address. A store that surely
-    /// writes a doubleword removes what it held. Any other store can
-    /// leave what the doubleword held.
+    /// writes a doubleword removes what it held, unless
+    /// [`Self::r1_apart`] is set. Any other store can leave what the
+    /// doubleword held.
+    ///
+    /// While [`Self::r1_apart`] is set, a store of an address that surely
+    /// reaches `place` gives the doubleword at its offset:
+    /// - the stored address alone, when the doubleword held no address;
+    /// - otherwise, the join of the held address and the stored one.
     fn store(&mut self, place: Place, offset: i64, width: u8, stored: StackRef) {
         let stored = if width == 8 {
             stored
@@ -455,6 +475,8 @@ impl StackRefs {
             self.store(Place::Unplaced, 0, width, stored);
             return;
         };
+        let removes = surely && !self.r1_apart;
+        let joins = surely && stored.in_stack();
         let end = offset + i64::from(width);
         let written: Vec<i64> = self
             .slots
@@ -462,8 +484,10 @@ impl StackRefs {
             .map(|(&held, _)| held)
             .collect();
         for held in written {
-            if surely {
+            if removes {
                 self.slots.remove(&held);
+            } else if joins && held == offset {
+                // The join below adds the stored address to this value.
             } else if let Some(value) = self.slots.get_mut(&held) {
                 *value = value.or_other();
             }
@@ -477,8 +501,8 @@ impl StackRefs {
         }
         let value = if surely { stored } else { stored.or_other() };
         let value = match self.slots.get(&offset) {
-            Some(&held) if !surely => held.join(value),
-            _ => value,
+            Some(&held) => held.join(value),
+            None => value,
         };
         self.slots.insert(offset, value);
         if self.slots.len() > SLOT_LIMIT {
@@ -620,8 +644,8 @@ impl StackRefs {
     }
 
     /// The state after a word writes r1 with a value that the flow cannot
-    /// place.
-    fn unprovable(&mut self) {
+    /// place, or can write r1 and can also leave it unchanged.
+    pub(super) fn unprovable(&mut self) {
         for held in self.gprs.values_mut() {
             if held.offset.is_some() {
                 *held = StackRef {
@@ -634,6 +658,7 @@ impl StackRefs {
         if self.slots_hold() {
             self.unplace_slots();
         }
+        self.r1_apart = false;
     }
 
     /// Joins `path`, the state that one path brings, into `self`, and
@@ -664,6 +689,8 @@ impl StackRefs {
             return true;
         }
         let mut changed = join_map(&mut self.gprs, &other.gprs);
+        changed |= other.r1_apart && !self.r1_apart;
+        self.r1_apart |= other.r1_apart;
         if other.unplaced_slot {
             changed |= !self.unplaced_slot;
             self.unplace_slots();
