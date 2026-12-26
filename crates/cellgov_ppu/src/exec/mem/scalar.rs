@@ -20,7 +20,7 @@ pub(super) enum Ea {
 
 impl Ea {
     #[inline]
-    fn resolve(self, state: &PpuState) -> u64 {
+    pub(super) fn resolve(self, state: &PpuState) -> u64 {
         match self {
             Ea::D(ra, imm) => state.ea_d_form(ra, imm),
             Ea::X(ra, rb) => state.ea_x_form(ra, rb),
@@ -141,7 +141,7 @@ pub(super) fn scalar(insn: &PpuInstruction) -> Option<Scalar> {
         PpuInstruction::Lbzx { rt, ra, rb } => Load(X(ra, rb), B1, Dest::Zero(rt), No),
         PpuInstruction::Ldx { rt, ra, rb } => Load(X(ra, rb), B8, Dest::Zero(rt), No),
         PpuInstruction::Lhzx { rt, ra, rb } => Load(X(ra, rb), B2, Dest::Zero(rt), No),
-        // [PPC-Book1 p:34 s:3.3.1] X-form indexed loads with update: EA = (RA|0)+(RB), then RA = EA.
+        // [PPC-Book1 p:34 s:3.3.2] X-form indexed loads with update (lbzux/lhzux/lwzux/ldux): EA = (RA)+(RB), then RA = EA. Requires RA != 0 && RA != RT.
         PpuInstruction::Lwzux { rt, ra, rb } => Load(X(ra, rb), B4, Dest::Zero(rt), Ra("lwzux")),
         PpuInstruction::Lbzux { rt, ra, rb } => Load(X(ra, rb), B1, Dest::Zero(rt), Ra("lbzux")),
         PpuInstruction::Lhzux { rt, ra, rb } => Load(X(ra, rb), B2, Dest::Zero(rt), Ra("lhzux")),

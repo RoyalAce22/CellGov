@@ -9,11 +9,13 @@
 //! [`load`]: scalar::load
 //! [`store`]: scalar::store
 
+mod breakpoint;
 mod execute;
 mod helpers;
 mod scalar;
 mod string;
 
+pub(crate) use breakpoint::breakpoint_fault;
 pub(crate) use execute::execute;
 pub use execute::gprs_kept_at_fault;
 pub(in crate::exec) use execute::store_prechecked;

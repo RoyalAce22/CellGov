@@ -4,7 +4,7 @@
 use super::*;
 use crate::mmu::Partition;
 use crate::state::PpuState;
-use crate::supervisor::SupervisorState;
+use crate::supervisor::{DataBreakpoint, SupervisorState};
 use cellgov_exec::ExternalRaiser;
 use cellgov_ps3_abi::hw::ppu_supervisor::{PPE_MSR_IGNORED, PPE_SLB_ENTRIES};
 use std::collections::BTreeSet;
@@ -51,7 +51,8 @@ fn counting_partition() -> Partition {
 
 /// The block whose register and SLB words, in [`SupervisorState::words`]
 /// order, are 1 through 139, with [`counting_partition`] and an external
-/// exception after them.
+/// exception after them. Its last two words, the DABR and the DABRX, are
+/// 145 and 146.
 fn counting_block() -> SupervisorState {
     let mut s = SupervisorState::new(1);
     s.srr0 = 2;
@@ -67,13 +68,20 @@ fn counting_block() -> SupervisorState {
     }
     s.partition = counting_partition();
     s.external = Some(ExternalRaiser::Return);
+    s.breakpoint = DataBreakpoint {
+        dabr: 145,
+        dabrx: 146,
+    };
     s
 }
+
+/// The position of the external exception word.
+const EXTERNAL_WORD: usize = 143;
 
 #[test]
 fn supervisor_lane_wire_format_golden() {
     let mut counting: [u64; SUPERVISOR_WORDS] = std::array::from_fn(|i| i as u64 + 1);
-    counting[SUPERVISOR_WORDS - 5..].copy_from_slice(&[0x0100_0002, 1 << 28, 1 << 28, 0b1001, 1]);
+    counting[139..=EXTERNAL_WORD].copy_from_slice(&[0x0100_0002, 1 << 28, 1 << 28, 0b1001, 1]);
     assert_eq!(
         counting_block().words(),
         counting,
@@ -84,7 +92,7 @@ fn supervisor_lane_wire_format_golden() {
         ..counting_block()
     };
     assert_eq!(
-        both.words()[SUPERVISOR_WORDS - 1],
+        both.words()[EXTERNAL_WORD],
         0b11,
         "bit 0 is the external exception, bit 1 the mediated one"
     );
@@ -93,7 +101,7 @@ fn supervisor_lane_wire_format_golden() {
         ..counting_block()
     };
     assert_eq!(
-        handler.words()[SUPERVISOR_WORDS - 1],
+        handler.words()[EXTERNAL_WORD],
         0b101,
         "bit 2 is the raise of the handler"
     );
@@ -104,7 +112,7 @@ fn supervisor_lane_wire_format_golden() {
     );
     assert_eq!(
         counting_block().digest(),
-        0xD74A_E178_4C24_286D,
+        0xF9B4_8C9A_0288_4B0E,
         "written by hand in the same commit as the change that moves it"
     );
     // The counting block's MSR word 1 is MSR[LE], which the thread drops.
@@ -120,7 +128,7 @@ fn supervisor_lane_wire_format_golden() {
     assert_eq!(state.state_hash(), big_endian.state_hash());
     assert_eq!(
         state.state_hash(),
-        0x398C_3214_5256_B807,
+        0x0E1D_E4B6_E7B1_793B,
         "written by hand in the same commit as the change that moves it"
     );
 }
@@ -150,6 +158,8 @@ fn field_flips() -> Vec<FieldFlip> {
             s.external = s.external.is_none().then_some(ExternalRaiser::Return);
         }),
         field("mediated".into(), 1, |s, _| s.mediated = !s.mediated),
+        field("dabr".into(), 64, |s, b| s.breakpoint.dabr ^= 1u64 << b),
+        field("dabrx".into(), 64, |s, b| s.breakpoint.dabrx ^= 1u64 << b),
     ];
     for k in 0..4 {
         out.push(field(format!("sprg{k}"), 64, move |s, b| {
@@ -200,12 +210,12 @@ fn every_bit_of_every_supervisor_field_moves_the_state_hash() {
         }
     }
     assert_eq!(ignored, 2, "MSR[ILE] and MSR[LE]");
-    // Nine 64-bit registers less the MSR bits the PPE ignores, DSISR and
+    // Eleven 64-bit registers less the MSR bits the PPE ignores, DSISR and
     // DEC, the external and mediated external exceptions, and two words
     // per SLB entry.
     assert_eq!(
         hashes.len(),
-        1 + 9 * 64 - PPE_MSR_IGNORED.count_ones() as usize + 2 * 32 + 2 + 2 * 64 * PPE_SLB_ENTRIES
+        1 + 11 * 64 - PPE_MSR_IGNORED.count_ones() as usize + 2 * 32 + 2 + 2 * 64 * PPE_SLB_ENTRIES
     );
     let n = hashes.len();
     hashes.sort_unstable();

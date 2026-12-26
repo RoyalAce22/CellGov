@@ -33,6 +33,16 @@ pub fn execute(
     if let Some(interrupt) = crate::supervisor::unavailable(insn, state) {
         return ExecuteVerdict::Fault(super::PpuFault::Interrupt(interrupt));
     }
+    // Every load and store passes here, so no access path tests the
+    // breakpoint itself.
+    if state
+        .supervisor()
+        .is_some_and(|s| s.breakpoint.armed(s.msr))
+    {
+        if let Some(fault) = mem::breakpoint_fault(insn, state) {
+            return ExecuteVerdict::Fault(fault);
+        }
+    }
     let verdict = execute_typed(insn, state, unit_id, region_views, effects, store_buf);
     // A faulting instruction sets no unit-use bit: an `lmw`, `lswi` or
     // `lswx` keeps only GPRs, and every other one changes no state. A

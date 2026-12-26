@@ -148,6 +148,19 @@ pub enum PpuInterrupt {
         /// found no translation.
         protection: bool,
     },
+    /// A load or store that matches the thread's data address breakpoint.
+    /// It is a data storage interrupt. Only a thread with supervisor
+    /// registers has a breakpoint.
+    ///
+    /// [PPC-Book3 p:67 s:5.5.3] The DAR is undefined for a breakpoint match. CellGov sets it to the EA of the instruction.
+    /// [AltiVec-PEM p:5-9 s:5.3] A breakpoint match sets the DAR to an address from the word at the instruction's EA to the last byte of the word or doubleword of the match.
+    #[error("PPU data address breakpoint match at EA 0x{ea:016x}")]
+    DataBreakpoint {
+        /// The effective address of the instruction: the DAR.
+        ea: u64,
+        /// The access was a store or conditional store.
+        store: bool,
+    },
     /// An access whose segment has no SLB entry. Only a thread with
     /// supervisor registers translates through the SLB; a thread
     /// without them takes [`Self::DataStorage`] instead.
@@ -300,7 +313,7 @@ impl PpuInterrupt {
     fn vector(&self) -> u64 {
         match self {
             Self::MachineCheck => irq::VECTOR_MACHINE_CHECK,
-            Self::DataStorage { .. } => irq::VECTOR_DATA_STORAGE,
+            Self::DataStorage { .. } | Self::DataBreakpoint { .. } => irq::VECTOR_DATA_STORAGE,
             Self::DataSegment { .. } => irq::VECTOR_DATA_SEGMENT,
             Self::InstructionStorage { .. } => irq::VECTOR_INSTRUCTION_STORAGE,
             Self::InstructionSegment => irq::VECTOR_INSTRUCTION_SEGMENT,
@@ -345,6 +358,7 @@ impl PpuInterrupt {
                 };
                 Some(cause | store_bit(store))
             }
+            Self::DataBreakpoint { store, .. } => Some(irq::DSISR_BREAKPOINT | store_bit(store)),
             Self::DataSegment { store, .. } => Some(irq::DSISR_SEGMENT | store_bit(store)),
             _ => None,
         }
@@ -353,7 +367,9 @@ impl PpuInterrupt {
     /// The DAR the interrupt sets, for the interrupts that set it.
     fn dar(&self) -> Option<u64> {
         match *self {
-            Self::DataStorage { ea, .. } | Self::DataSegment { ea, .. } => Some(ea),
+            Self::DataStorage { ea, .. }
+            | Self::DataBreakpoint { ea, .. }
+            | Self::DataSegment { ea, .. } => Some(ea),
             // [PPC-Book3 p:70 s:5.5.8] An alignment interrupt sets DAR to the access's EA.
             Self::Alignment { ea, .. } => Some(ea),
             _ => None,
@@ -365,6 +381,7 @@ impl PpuInterrupt {
     fn store(&self) -> Option<bool> {
         match *self {
             Self::DataStorage { store, .. }
+            | Self::DataBreakpoint { store, .. }
             | Self::DataSegment { store, .. }
             | Self::Alignment { store, .. } => Some(store),
             _ => None,
@@ -392,7 +409,7 @@ impl PpuInterrupt {
     fn class(&self) -> PpuFaultClass {
         match self {
             Self::MachineCheck => PpuFaultClass::MachineCheck,
-            Self::DataStorage { .. } => PpuFaultClass::DataStorage,
+            Self::DataStorage { .. } | Self::DataBreakpoint { .. } => PpuFaultClass::DataStorage,
             Self::DataSegment { .. } => PpuFaultClass::DataSegment,
             Self::InstructionStorage { .. } => PpuFaultClass::InstructionStorage,
             Self::InstructionSegment => PpuFaultClass::InstructionSegment,
@@ -412,7 +429,9 @@ impl PpuInterrupt {
         let dsisr_high = |i: &Self| i.dsisr().map_or(0, |d| d >> 16);
         match *self {
             Self::MachineCheck => FAULT_MACHINE_CHECK,
-            Self::DataStorage { .. } => FAULT_DATA_STORAGE | dsisr_high(self),
+            Self::DataStorage { .. } | Self::DataBreakpoint { .. } => {
+                FAULT_DATA_STORAGE | dsisr_high(self)
+            }
             Self::DataSegment { .. } => FAULT_DATA_SEGMENT | dsisr_high(self),
             Self::InstructionStorage { .. } => {
                 FAULT_INSTRUCTION_STORAGE | (self.srr1() >> 16) as u32

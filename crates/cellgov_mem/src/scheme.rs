@@ -127,6 +127,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: None,
         stamp: Stamp::Pending,
     },
+    HashedSurface {
+        name: "the DABR and the DABRX of each PPE thread",
+        source: None,
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

@@ -12,5 +12,6 @@ fn the_masks_sit_at_the_bits_the_isa_numbers() {
     assert_eq!(DSISR_NOT_FOUND, 0x4000_0000);
     assert_eq!(DSISR_PROTECTION, 0x0800_0000);
     assert_eq!(DSISR_STORE, 0x0200_0000);
+    assert_eq!(DSISR_BREAKPOINT, 0x0040_0000);
     assert_eq!(DSISR_SEGMENT, 0x0020_0000);
 }

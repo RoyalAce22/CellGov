@@ -4,6 +4,7 @@ use super::batch::NoTap;
 use super::ppu_unit::{PpuExecutionUnit, PpuSnapshot};
 use crate::mmu::Partition;
 use crate::observation::PpuArchitecturalState;
+use crate::supervisor::DataBreakpoint;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
@@ -189,6 +190,12 @@ impl ExecutionUnit for PpuExecutionUnit {
 
     fn takes_page_table(&self) -> bool {
         self.state.supervisor().is_some()
+    }
+
+    fn set_data_breakpoint(&mut self, dabr: u64, dabrx: u64) -> bool {
+        self.state
+            .update_supervisor(|s| s.breakpoint = DataBreakpoint { dabr, dabrx })
+            .is_some()
     }
 
     fn raise_external_exception(&mut self, raiser: ExternalRaiser) -> bool {

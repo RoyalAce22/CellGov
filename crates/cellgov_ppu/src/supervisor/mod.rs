@@ -1,10 +1,12 @@
 //! Supervisor state: the registers and the privileged forms that the
 //! console's own LV2 kernel runs with MSR\[PR\] = 0.
 
+mod breakpoint;
 mod exec;
 mod facility;
 mod state;
 
+pub use breakpoint::DataBreakpoint;
 pub(crate) use exec::{execute, moves_decrementer, reserved_spr_move};
 pub(crate) use facility::unavailable;
 pub use state::{SlbEntry, SupervisorState};

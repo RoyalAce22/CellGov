@@ -6,6 +6,7 @@ use crate::PpuExecutionUnit;
 use cellgov_exec::{ExecutionStepResult, ExecutionUnit, InterruptRecord, UnitStatus, YieldReason};
 use cellgov_ps3_abi::hw::ppu_interrupt as irq;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_ME, MSR_PR, MSR_SF};
+use cellgov_ps3_abi::lv1::dabr::{DABRX_PNH, DABR_BT, DABR_DR, DABR_DW};
 
 /// The MSR at every vector here: [`KERNEL_MSR`] after interrupt entry
 /// clears FP, RI, PR, IR and DR.
@@ -51,17 +52,29 @@ fn assert_delivered(unit: &PpuExecutionUnit, r: &ExecutionStepResult, want: Inte
     assert_eq!(unit.state().pc, want.vector);
 }
 
-/// [PPC-Book3 p:67 s:5.5.3] A data storage interrupt sets SRR0 to the faulting instruction, DSISR bit 1 for no translation and bit 6 for a store, and DAR to the EA.
+/// [PPC-Book3 p:67 s:5.5.3] A data storage interrupt sets SRR0 to the faulting instruction, DSISR bit 1 for no translation, bit 9 for a breakpoint match and bit 6 for a store, and DAR to the EA of a page fault.
+/// [CBE-Handbook p:290 s:9.10] Table 9-39: the data storage interrupt that the DABR causes comes ahead of the page fault.
+/// [PPC-Book3 p:67 s:5.5.3] [AltiVec-PEM p:5-9 s:5.3] The DAR is undefined for a breakpoint match. CellGov sets it to the EA of the instruction.
 #[test]
 fn a_data_storage_interrupt_vectors_with_srr0_dsisr_and_dar() {
     let ea = SEGMENT + 0x3000;
-    for (insn, dsisr) in [
-        (lwz(4, 0, 5), irq::DSISR_NOT_FOUND),
-        (stw(4, 0, 5), irq::DSISR_NOT_FOUND | irq::DSISR_STORE),
+    // No entry translates the page, so a match shows that it comes ahead
+    // of the page fault.
+    let watched = ea | DABR_BT | DABR_DW | DABR_DR;
+    for (insn, dabr, dsisr) in [
+        (lwz(4, 0, 5), 0, irq::DSISR_NOT_FOUND),
+        (stw(4, 0, 5), 0, irq::DSISR_NOT_FOUND | irq::DSISR_STORE),
+        (lwz(4, 0, 5), watched, irq::DSISR_BREAKPOINT),
+        (
+            stw(4, 0, 5),
+            watched,
+            irq::DSISR_BREAKPOINT | irq::DSISR_STORE,
+        ),
     ] {
         let mem = memory(&[insn]);
         let mut unit = thread(KERNEL_MSR | MSR_DR);
         unit.state_mut().set_gpr(5, ea);
+        assert!(unit.set_data_breakpoint(dabr, DABRX_PNH));
         let (r, effects) = run(&mut unit, &mem, 1);
         assert_delivered(
             &unit,

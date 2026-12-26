@@ -35,6 +35,10 @@ mod tests;
 mod fault_leaves_state_tests;
 
 #[cfg(test)]
+#[path = "tests/data_breakpoint_tests.rs"]
+mod data_breakpoint_tests;
+
+#[cfg(test)]
 #[path = "tests/vrsave_exec_tests.rs"]
 mod vrsave_exec_tests;
 

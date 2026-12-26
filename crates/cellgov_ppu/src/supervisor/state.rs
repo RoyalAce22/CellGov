@@ -4,10 +4,11 @@ use cellgov_exec::ExternalRaiser;
 use cellgov_ps3_abi::hw::ppu_mmu::{SDR1_HTABORG, SDR1_HTABSIZE};
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_PR, PPE_SLB_ENTRIES, SLB_VALID};
 
+use super::breakpoint::DataBreakpoint;
 use crate::mmu::Partition;
 use crate::multilinear::{supervisor_lane, SUPERVISOR_WORDS};
 
-const _: () = assert!(SUPERVISOR_WORDS == 11 + 2 * PPE_SLB_ENTRIES + 4 + 1);
+const _: () = assert!(SUPERVISOR_WORDS == 11 + 2 * PPE_SLB_ENTRIES + 4 + 1 + 2);
 
 /// The SDR1 word of a partition that holds no page table.
 ///
@@ -87,6 +88,8 @@ pub struct SupervisorState {
     ///
     /// [CBE-Handbook p:276 s:9.7] Mediated external interrupts are enabled when MSR\[EE\] & (^(MSR\[HV\]) | MSR\[PR\]) is 1.
     pub mediated: bool,
+    /// The data address breakpoint registers.
+    pub breakpoint: DataBreakpoint,
 }
 
 impl SupervisorState {
@@ -108,6 +111,7 @@ impl SupervisorState {
             partition: Partition::INITIAL,
             external: None,
             mediated: false,
+            breakpoint: DataBreakpoint::default(),
         }
     }
 
@@ -139,10 +143,12 @@ impl SupervisorState {
     /// 3. the real mode offset
     /// 4. HID6\[LB\]
     ///
-    /// The last word has these bits:
+    /// The word after the partition words has these bits:
     /// - bit 0 while an external exception exists;
     /// - bit 1 while a mediated external exception exists;
-    /// - bit 2 while lv1's handler raised the external exception.
+    /// - bit 2 while an external exception that lv1's handler raised exists.
+    ///
+    /// The last two words are the DABR and the DABRX.
     pub fn words(&self) -> [u64; SUPERVISOR_WORDS] {
         let mut out = [0u64; SUPERVISOR_WORDS];
         let head = [
@@ -175,6 +181,8 @@ impl SupervisorState {
             p.rm_offset(),
             u64::from(p.lb()),
             external | (u64::from(self.mediated) << 1),
+            self.breakpoint.dabr,
+            self.breakpoint.dabrx,
         ];
         out[SUPERVISOR_WORDS - tail.len()..].copy_from_slice(&tail);
         out

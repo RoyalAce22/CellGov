@@ -528,6 +528,15 @@ pub trait ExecutionUnit {
         false
     }
 
+    /// Sets the thread's data address breakpoint, the DABR and the DABRX,
+    /// and returns whether the thread took it.
+    ///
+    /// The hypervisor writes these two registers. A unit with no
+    /// supervisor registers takes nothing.
+    fn set_data_breakpoint(&mut self, _dabr: u64, _dabrx: u64) -> bool {
+        false
+    }
+
     /// Raises an external exception for the thread, as the path `raiser`
     /// of the hypervisor raises it, and returns whether the thread took it.
     ///
@@ -537,9 +546,9 @@ pub trait ExecutionUnit {
         false
     }
 
-    /// Whether the thread holds an external exception of
-    /// [`Self::raise_external_exception`]. A unit with no supervisor
-    /// registers answers false.
+    /// Whether the thread holds an external exception that
+    /// [`Self::raise_external_exception`] raised. A unit with no
+    /// supervisor registers answers false.
     fn holds_external_exception(&self) -> bool {
         false
     }

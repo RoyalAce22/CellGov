@@ -18,7 +18,7 @@ use cellgov_lv1::{
 };
 use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::hw::ppu_interrupt::{SRR1_MEDIATED_EXTERNAL, VECTOR_EXTERNAL};
-use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
+use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS, SET_DABR};
 use cellgov_ps3_abi::lv1::interrupt_mask::{external_interrupt_msr, EXTERNAL_INTERRUPT_VECTOR};
 use cellgov_time::GuestTicks;
 use cellgov_trace::{HostWriter, TraceRecord, TracedHypercallDisposition, CONSOLE_RECORD_BYTES};
@@ -117,6 +117,9 @@ impl Runtime {
             self.load_page_table(unit, load);
         }
         self.apply_dma_windows(unit, &answer.dma_windows);
+        if request.number == SET_DABR {
+            self.give_data_breakpoint(request);
+        }
         let written = match answer.outputs() {
             Some(outputs) => {
                 for (reg, value) in (4u8..).zip(outputs) {
@@ -151,6 +154,29 @@ impl Runtime {
         }
         for interrupt in &answer.interrupted {
             self.interrupt_running_thread(interrupt);
+        }
+    }
+
+    /// Gives the caller of `request` the DABR and the DABRX that the
+    /// hypervisor keeps for its thread, if a call set them.
+    ///
+    /// A unit with no supervisor registers takes no breakpoint: the
+    /// runtime logs an invariant break, and its accesses match nothing.
+    fn give_data_breakpoint(&mut self, request: &HypercallRequest) {
+        let dabrs = self.hypervisor.groups().partition().dabrs();
+        let Some(kept) = request.thread.and_then(|thread| dabrs.thread(thread)) else {
+            return;
+        };
+        let unit = request.unit;
+        let taken = self
+            .registry
+            .get_mut(unit)
+            .is_some_and(|u| u.set_data_breakpoint(kept.dabr, kept.dabrx));
+        if !taken {
+            self.lv2_host.log_invariant_break(
+                "dispatch.hypervisor_data_breakpoint_refused",
+                format_args!("{unit:?} took no data address breakpoint {kept:x?}"),
+            );
         }
     }
 
@@ -690,6 +716,10 @@ mod hypercall_signal_tests;
 #[cfg(test)]
 #[path = "tests/hypercall_select_caller_tests.rs"]
 mod hypercall_select_caller_tests;
+
+#[cfg(test)]
+#[path = "tests/hypercall_data_breakpoint_tests.rs"]
+mod hypercall_data_breakpoint_tests;
 
 #[cfg(test)]
 #[path = "tests/hypercall_dma_window_tests.rs"]

@@ -216,6 +216,11 @@ pub const DSISR_PROTECTION: u32 = word_bit(4);
 /// [PPC-Book3 p:67 s:5.5.3] See [`DSISR_NOT_FOUND`].
 pub const DSISR_STORE: u32 = word_bit(6);
 
+/// DSISR bit 9: the access matched the data address breakpoint.
+///
+/// [PPC-Book3 p:67 s:5.5.3] A data storage interrupt sets DSISR bit 9 for a data address compare match or a data address breakpoint match.
+pub const DSISR_BREAKPOINT: u32 = word_bit(9);
+
 /// DSISR bit 10: the PPE sets it on every data segment interrupt.
 ///
 /// [CBE-Handbook p:251 s:9.5.4] A data segment interrupt sets DSISR bit 6 on a store or `dcbz`, sets bit 10, and clears the others.

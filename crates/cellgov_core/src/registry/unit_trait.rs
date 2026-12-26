@@ -118,6 +118,10 @@ pub trait RegisteredUnit: 'static {
     /// [`ExecutionUnit::takes_page_table`].
     fn takes_page_table(&self) -> bool;
 
+    /// Sets the thread's data address breakpoint registers. See
+    /// [`ExecutionUnit::set_data_breakpoint`].
+    fn set_data_breakpoint(&mut self, dabr: u64, dabrx: u64) -> bool;
+
     /// Raises the thread's external exception. See
     /// [`ExecutionUnit::raise_external_exception`].
     fn raise_external_exception(&mut self, raiser: ExternalRaiser) -> bool;
@@ -415,6 +419,11 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
     #[inline]
     fn takes_page_table(&self) -> bool {
         ExecutionUnit::takes_page_table(self)
+    }
+
+    #[inline]
+    fn set_data_breakpoint(&mut self, dabr: u64, dabrx: u64) -> bool {
+        ExecutionUnit::set_data_breakpoint(self, dabr, dabrx)
     }
 
     #[inline]

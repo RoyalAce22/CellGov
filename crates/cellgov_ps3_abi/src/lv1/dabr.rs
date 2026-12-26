@@ -46,6 +46,20 @@ pub fn set_dabr_handler(firmware: &str) -> Option<&'static SetDabrHandler> {
         .find(|handler| handler.firmware == firmware)
 }
 
+/// DABR\[DAB\], bits 0 to 60: the doubleword address of the breakpoint
+/// [PPC-Book3 p:40 s:4.7].
+pub const DABR_DAB: u64 = !0x7;
+
+/// DABR\[BT\], bit 61: the value of MSR\[DR\] that a match needs
+/// [PPC-Book3 p:40 s:4.7].
+pub const DABR_BT: u64 = 0x4;
+
+/// DABR\[DW\], bit 62: a store can match [PPC-Book3 p:40 s:4.7].
+pub const DABR_DW: u64 = 0x2;
+
+/// DABR\[DR\], bit 63: a load can match [PPC-Book3 p:40 s:4.7].
+pub const DABR_DR: u64 = 0x1;
+
 /// DABRX\[PRO\], bit 63: a match in problem state [PPC-Book3 p:40 s:4.7].
 pub const DABRX_PRO: u64 = 0x1;
 

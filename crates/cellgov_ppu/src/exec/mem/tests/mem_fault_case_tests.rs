@@ -8,6 +8,36 @@ use crate::exec::memory_helpers::unmapped;
 /// name.
 fn fault_cases() -> Vec<FaultCase> {
     vec![
+        // [PPC-Book1 p:34 s:3.3.2] lbzux with RA=0 is an invalid form.
+        FaultCase {
+            name: "lbzux_ra_zero",
+            insn: PpuInstruction::Lbzux {
+                rt: 3,
+                ra: 0,
+                rb: 5,
+            },
+            mem: (0x100, 0xAA),
+            gprs: &[(3, 0x77), (5, 0x10)],
+            fprs: &[],
+            buffer_full: false,
+            expect: ExecuteVerdict::Fault(PpuFault::illegal("lbzux")),
+            note: "",
+        },
+        // [PPC-Book1 p:39 s:3.3.2] ldux with RA=0 is an invalid form.
+        FaultCase {
+            name: "ldux_ra_zero",
+            insn: PpuInstruction::Ldux {
+                rt: 3,
+                ra: 0,
+                rb: 5,
+            },
+            mem: (0x100, 0xAA),
+            gprs: &[(3, 0x77), (5, 0x10)],
+            fprs: &[],
+            buffer_full: false,
+            expect: ExecuteVerdict::Fault(PpuFault::illegal("ldux")),
+            note: "",
+        },
         // [PPC-Book1 p:105 s:4.6.2] lfdu with RA=0 is an invalid form.
         FaultCase {
             name: "lfdu_ra_zero",
@@ -96,6 +126,21 @@ fn fault_cases() -> Vec<FaultCase> {
             expect: ExecuteVerdict::MemFault(unmapped(0x1000_0040)),
             note: "RA is written only after the load succeeds",
         },
+        // [PPC-Book1 p:35 s:3.3.2] lhzux with RA=0 is an invalid form.
+        FaultCase {
+            name: "lhzux_ra_zero",
+            insn: PpuInstruction::Lhzux {
+                rt: 3,
+                ra: 0,
+                rb: 5,
+            },
+            mem: (0x100, 0xAA),
+            gprs: &[(3, 0x77), (5, 0x10)],
+            fprs: &[],
+            buffer_full: false,
+            expect: ExecuteVerdict::Fault(PpuFault::illegal("lhzux")),
+            note: "",
+        },
         FaultCase {
             name: "lwz_unmapped",
             insn: PpuInstruction::Lwz {
@@ -139,6 +184,21 @@ fn fault_cases() -> Vec<FaultCase> {
             buffer_full: false,
             expect: ExecuteVerdict::Fault(PpuFault::illegal("lwzu")),
             note: "RA=0 has no base register to update",
+        },
+        // [PPC-Book1 p:37 s:3.3.2] lwzux with RA=0 is an invalid form.
+        FaultCase {
+            name: "lwzux_ra_zero",
+            insn: PpuInstruction::Lwzux {
+                rt: 3,
+                ra: 0,
+                rb: 5,
+            },
+            mem: (0x100, 0xAA),
+            gprs: &[(3, 0x77), (5, 0x10)],
+            fprs: &[],
+            buffer_full: false,
+            expect: ExecuteVerdict::Fault(PpuFault::illegal("lwzux")),
+            note: "",
         },
         FaultCase {
             name: "lwzux_unmapped",

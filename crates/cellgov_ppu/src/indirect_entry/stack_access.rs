@@ -102,12 +102,12 @@ impl Indexed {
     /// The access of `decoded`, or `None` for a word that is not an
     /// indexed load or store of one register.
     ///
-    /// [PPC-Book1 p:33 s:3.3.2] An indexed load computes EA as (RA|0) + (RB), and its update form also writes the EA into RA.
-    /// [PPC-Book1 p:40 s:3.3.3] An indexed store computes EA as (RA|0) + (RB), and its update form also writes the EA into RA.
+    /// [PPC-Book1 p:34 s:3.3.2] An indexed load computes EA as (RA|0) + (RB). Its update form computes EA as (RA) + (RB) and writes the EA into RA.
+    /// [PPC-Book1 p:40 s:3.3.3] An indexed store computes EA as (RA|0) + (RB). Its update form computes EA as (RA) + (RB) and writes the EA into RA.
     /// [PPC-Book1 p:44 s:3.3.4] `lhbrx` and `lwbrx` load the bytes of the halfword or the word at EA in reverse order.
     /// [PPC-Book1 p:45 s:3.3.4] `sthbrx` and `stwbrx` store the bytes of RS in reverse order.
-    /// [PPC-Book1 p:104 s:4.6.2] An indexed floating-point load computes EA as (RA|0) + (RB).
-    /// [PPC-Book1 p:107 s:4.6.3] An indexed floating-point store computes EA as (RA|0) + (RB).
+    /// [PPC-Book1 p:104 s:4.6.2] An indexed floating-point load computes EA as (RA|0) + (RB), and its update form as (RA) + (RB).
+    /// [PPC-Book1 p:107 s:4.6.3] An indexed floating-point store computes EA as (RA|0) + (RB), and its update form as (RA) + (RB).
     pub(super) fn of(decoded: &PpuInstruction) -> Option<Self> {
         use PpuInstruction as I;
         let (load, ra, rb, width, gpr, reversed) = match *decoded {

@@ -136,7 +136,7 @@ pub fn gprs_kept_at_fault(
 /// Whether an `n`-byte `lswx` is an invalid form.
 ///
 /// [PPC-Book1 p:48 s:3.3.6] An `lswx` is invalid when RA or RB is in the range of registers to be loaded, or when RT=RA or RT=RB.
-fn lswx_is_invalid(rt: u8, n: usize, ra: u8, rb: u8) -> bool {
+pub(super) fn lswx_is_invalid(rt: u8, n: usize, ra: u8, rb: u8) -> bool {
     rt == ra || rt == rb || string_loads_into(rt, n, ra) || string_loads_into(rt, n, rb)
 }
 
