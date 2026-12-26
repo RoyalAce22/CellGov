@@ -6,6 +6,7 @@ use cellgov_event::UnitId;
 use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
 use cellgov_ps3_abi::lv1::repository::RepositoryKey;
+use cellgov_ps3_abi::lv1::service_reply::{output_source, OutputSource};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv1::table;
 
@@ -146,11 +147,10 @@ impl HypercallAnswer {
     /// Builds an lv1 table answer with no memory write.
     ///
     /// The answer places `outputs` at r4 and clears the remaining registers through r10.
-    /// Use this for handlers with known outputs. CellGov does not model the stack
-    /// data that an lv1 service leaves in unwritten reply slots.
+    /// Use this for handlers with known outputs. After a call that lv1 sends to a
+    /// service, some cleared registers are unsourced; see [`Self::output_source`].
     ///
-    /// Facts: `topic:lv1.dispatch.sc_vector`, `topic:lv1.dispatch.hrfid_return`,
-    /// `hcall:allocate_io_segment`.
+    /// Facts: `topic:lv1.dispatch.sc_vector`, `topic:lv1.dispatch.hrfid_return`.
     pub fn lv1_status<const N: usize>(r3: u64, outputs: [u64; N]) -> Self {
         const { assert!(N <= MAX_OUTPUTS as usize, "more outputs than r4 to r10") };
         let mut registers = OutputRegisters::default();
@@ -170,6 +170,31 @@ impl HypercallAnswer {
         match self.path {
             ReturnPath::Table(outputs) => Some(outputs),
             ReturnPath::PastTheTable(_) => None,
+        }
+    }
+
+    /// Which of the values for r4 to r10 have a source, in the answer to
+    /// `request` from a hypervisor for the firmware version `firmware`.
+    ///
+    /// In a register with no source, lv1 leaves data from its stack, and
+    /// CellGov gives 0. After a past-the-table return, each register keeps the
+    /// caller's value, so the answer is [`OutputSource::Every`].
+    ///
+    /// The r5 of a repository read counts as a register with a source also when
+    /// no source observes the node's second value. CellGov then gives 0 in r5.
+    ///
+    /// Facts: `topic:lv1.dispatch.service_reply`, `hcall:allocate_io_segment`.
+    pub fn output_source(
+        &self,
+        request: &HypercallRequest,
+        firmware: Option<&str>,
+    ) -> OutputSource {
+        match (self.path, firmware) {
+            (ReturnPath::PastTheTable(_), _) => OutputSource::Every,
+            (ReturnPath::Table(_), Some(fw)) => {
+                output_source(fw, request.number, request.problem_state, self.r3)
+            }
+            (ReturnPath::Table(_), None) => OutputSource::Unknown,
         }
     }
 
@@ -537,3 +562,7 @@ pub enum HypercallDisposition {
 #[cfg(test)]
 #[path = "tests/answer_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/answer_output_source_tests.rs"]
+mod output_source_tests;

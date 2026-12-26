@@ -362,6 +362,7 @@ topic:lv1.dispatch.past_the_table_status	The past-the-table status
 topic:lv1.dispatch.problem_state_refusal	The problem-state refusal
 topic:lv1.dispatch.rfid_return	The rfid return
 topic:lv1.dispatch.sc_vector	The sc vector
+topic:lv1.dispatch.service_reply	The reply words of the services
 topic:lv1.dispatch.vector_by_firmware	The vector by firmware
 topic:lv1.gpu	The GPU hypercalls.
 topic:lv1.gpu.4_93_kernel_s_audio_call_of_gpu_attribute	The 4.93 kernel's audio driver call of `gpu_attribute`

@@ -1137,7 +1137,7 @@ const WALK_LIMIT: usize = 64;
 /// unknown. With the asynchronous schedule enabled, Asynchronous Schedule
 /// Status and Reclamation become unknown too, and ASYNCLISTADDR keeps only
 /// its bits 4:0 known, because the running controller moves it along the
-/// list. The rule refuses a start that enables the periodic schedule.
+/// list.
 ///
 /// [EHCI p:21 s:2.3.2] HCHalted is 0 whenever Run/Stop is 1.
 /// [EHCI p:22 s:2.3.2] Port Change Detect is set by a change on a port whose Port Owner is 0, or by a connect change after software writes 1 to a port's Port Owner bit.

@@ -5,6 +5,7 @@
 //! - [`status`]: the status codes, and the r3 values lv1 returns for
 //!   them;
 //! - [`table`]: the hypercall table and its live 4.93 contents;
+//! - [`service_reply`]: the output registers that lv1's services write;
 //! - [`dispatch`]: the answers of lv1's `sc` vector.
 //!
 //! Each other module holds the facts of one hypercall group:
@@ -55,6 +56,7 @@ pub mod ppe;
 pub mod repository;
 pub mod rtc;
 pub mod send_event;
+pub mod service_reply;
 pub mod spe;
 pub mod status;
 pub mod storage;

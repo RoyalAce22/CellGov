@@ -2446,6 +2446,24 @@ lv1.dispatch.sc_vector.1	4.93	lv1	0xc00-0xc08	disasm	current	none	The vector's e
 lv1.dispatch.sc_vector.2	4.93	lv1	0xf68-0xf80	disasm	current	none	The vector moves the code address of the table entry into CTR.
 lv1.dispatch.sc_vector.3	4.93	lv1	0x2ebda8-0x2ebdc4	disasm	current	none	A handler that lv1 calls directly writes only the return slots of its outputs, as hypercall 74 does.
 lv1.dispatch.sc_vector.4	none	none	none	capture	current	none	After a problem-state call whose answer writes only the r3 slot, r4 to r10 are 0.
+lv1.dispatch.service_reply.allocate_io_segment.pointer	4.93	lv1	0x2da210-0x2da23c	disasm	current	none	The worker of hypercall 116 gives the segment function the address of the reply word of r4, and itself writes only the word of r3.
+lv1.dispatch.service_reply.allocate_io_segment.success	4.93	lv1	0x2da0f8-0x2da108	disasm	current	none	The segment function writes the reply word of r4 only on the path that returns 0.
+lv1.dispatch.service_reply.allocate_memory.pointers	4.93	lv1	0x2df48c-0x2df4b4	disasm	current	none	The worker of hypercall 0 gives the allocation function the addresses of the reply words of r4 and r5, and itself writes only the word of r3.
+lv1.dispatch.service_reply.allocate_memory.success	4.93	lv1	0x2df280-0x2df290	disasm	current	none	The allocation function writes the reply words of r4 and r5 only on the path that returns 0.
+lv1.dispatch.service_reply.buffer_not_cleared	4.93	lv1	0x2c89cc-0x2c8aac	disasm	current	none	The service thunk writes none of the seven reply words of r4 to r10 before it calls the service.
+lv1.dispatch.service_reply.console_gate_off.construct	4.93	lv1	0x312800-0x312814	disasm	current	none	With the console gate off, the worker of hypercall 105 writes only the reply word of r3.
+lv1.dispatch.service_reply.console_gate_off.destruct	4.93	lv1	0x313070-0x31307c	disasm	current	none	With the console gate off, the worker of hypercall 106 writes only the reply word of r3.
+lv1.dispatch.service_reply.console_gate_off.flush	4.93	lv1	0x313314-0x313320	disasm	current	none	With the console gate off, the worker of hypercall 109 writes only the reply word of r3.
+lv1.dispatch.service_reply.console_gate_off.send	4.93	lv1	0x312fa8-0x312fb4	disasm	current	none	With the console gate off, the worker of hypercall 107 writes only the reply words of r3 and r4.
+lv1.dispatch.service_reply.console_gate_off.try_flush	4.93	lv1	0x313258-0x313264	disasm	current	none	With the console gate off, the worker of hypercall 231 writes only the reply word of r3.
+lv1.dispatch.service_reply.map_htab.no_space	4.93	lv1	0x2ddc90-0x2ddca0	disasm	current	none	When it finds no address space, the worker of hypercall 122 writes only the reply word of r3.
+lv1.dispatch.service_reply.map_htab.shortage	4.93	lv1	0x2dddf0-0x2dde00	disasm	current	none	When it cannot make the memory region over the page table, the worker of hypercall 122 writes only the reply word of r3.
+lv1.dispatch.service_reply.map_htab.success	4.93	lv1	0x2dde34-0x2dde40	disasm	current	none	On success, the worker of hypercall 122 writes the reply words of r3 and r4 only.
+lv1.dispatch.service_reply.put_iopte	4.93	lv1	0x2d8328-0x2d836c	disasm	current	none	The worker of hypercall 15 writes only the reply word of r3, and gives no function the address of a reply word.
+lv1.dispatch.service_reply.read_repository_node.found	4.93	lv1	0x2e53a4-0x2e53b8	disasm	current	none	After the lookup, the worker of hypercall 91 writes the reply words of r3, r4 and r5 for each status that the lookup returns.
+lv1.dispatch.service_reply.read_repository_node.no_partition	4.93	lv1	0x2e54bc-0x2e54ec	disasm	current	none	When it finds no partition, the worker of hypercall 91 also writes the reply words of r3, r4 and r5.
+lv1.dispatch.service_reply.release_io_segment	4.93	lv1	0x2d8ff4-0x2d9030	disasm	current	none	The worker of hypercall 117 writes only the reply word of r3, and gives no function the address of a reply word.
+lv1.dispatch.service_reply.stack_of_the_thread	4.93	lv1	0xf94-0xfb4	disasm	current	none	The vector takes the stack of each hypercall from one slot of the hardware thread, so the reply words of each service call on a thread lie at the same address.
 lv1.dispatch.vector_by_firmware.1	none	lv1	none	disasm	current	none	The 3.15, 3.41, 3.70 and 4.93 images hold the same entry block of the vector.
 lv1.dispatch.vector_by_firmware.2	1.94	lv1	0xc20	disasm	current	none	The 1.94 entry block differs from that block only in the targets of its branches.
 lv1.dispatch.vector_by_firmware.3	1.50	lv1	0xc24-0xc30	disasm	current	none	The 1.50 entry block also reads the table's count and base at other offsets from HSPRG0.
@@ -3581,12 +3599,13 @@ lv1.memory.invalidate_worker.2	4.93	lv1	0x2d1b80-0x2d1b90	disasm	current	none	Th
 lv1.memory.invalidate_worker.3	4.93	lv1	0x2d1ab4-0x2d1ad4	disasm	current	none	When the end of a page of the range wraps to address 0, the worker adds 1 to the high bits of the virtual address for the next page.
 lv1.memory.map_htab.1	4.93	lv1	0x2c89cc	disasm	current	none	Hypercall 122 reaches lv1's memory call thunk, which calls the function that the memory call table holds for the number.
 lv1.memory.map_htab.2	4.93	lv1	0x2c8b90	disasm	current	none	The function at 0x2C8B90 fills the memory call table at run time.
-lv1.memory.map_htab.3	4.93	lv1	0x2ddf8c	disasm	current	none	The stub at 0x2DDF8C passes that function the 2-entry array at 0x362258.
+lv1.memory.map_htab.3	4.93	lv1	0x2ddf8c	disasm	withdrawn	lv1.memory.map_htab.registration_stub	The stub at 0x2DDF8C passes that function the 2-entry array at 0x362258.
 lv1.memory.map_htab.4	4.93	lv1	0x347a48	disasm	current	none	The array gives hypercall 122 the descriptor 0x347A48, which names the worker at 0x2DDB20.
 lv1.memory.map_htab.5	4.93	lv1	0x2ddc90	disasm	current	none	The worker takes the vas id in r3 and gives `HTAB_NO_ENTRY_R3` when it finds no address space.
 lv1.memory.map_htab.6	4.93	lv1	0x2ddd94-0x2dde38	disasm	current	none	The worker makes a memory region over the page table, puts its address in r4 and gives r3 0.
 lv1.memory.map_htab.7	4.93	lv1	0x2cec78	disasm	current	none	The region's logical partition address encodes the size exponent of the page table and takes the value of the partition's region counter.
 lv1.memory.map_htab.8	4.93	lv1	0x2dea94	disasm	current	none	`allocate_memory` takes its addresses from the same counter.
+lv1.memory.map_htab.registration_stub	4.93	lv1	0x2dd51c-0x2dd524	disasm	current	none	The stub at 0x2DD51C passes that function the 2-entry array at 0x3621A0, whose first entry is hypercall 122.
 lv1.memory.map_htab.unspecified_outputs	4.93	lv1	none	disasm	stated	none	Only r4 is a defined output register beyond the status register for map_htab.
 lv1.memory.page_table_of_an_address_space.1	4.93	lv1	0x2d1c90	disasm	current	none	A vas id of 0 names the address space of the PPE object that the calling thread's lv1 context names.
 lv1.memory.page_table_of_an_address_space.2	4.93	lv1	0x2d17e8	disasm	current	none	lv1 keeps the page table at the real address that the address space holds at +72 of its page table object.

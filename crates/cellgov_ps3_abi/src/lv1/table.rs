@@ -336,12 +336,21 @@ const SERVICE_THUNK: u32 = 0x2C89CC;
 ///
 /// Facts: `topic:lv1.dispatch.ctr_of_the_service_thunk`.
 pub fn return_ctr(firmware: &str, number: u64, problem_state: bool) -> Option<u64> {
-    let entry = table_entry(firmware, number)?;
-    let runs = !problem_state || entry.problem_state_callable();
-    if runs && matches!(entry, TableEntry::Handler(word) if word & !1 == SERVICE_THUNK) {
+    if runs_service(firmware, number, problem_state)? {
         return Some(0);
     }
     entry_address(firmware, number)
+}
+
+/// Whether hypercall `number` runs the service thunk at the firmware
+/// version `firmware`, from a caller in problem state when `problem_state`
+/// is set.
+///
+/// It is `None` where [`table_entry`] is `None`.
+pub fn runs_service(firmware: &str, number: u64, problem_state: bool) -> Option<bool> {
+    let entry = table_entry(firmware, number)?;
+    let runs = !problem_state || entry.problem_state_callable();
+    Some(runs && matches!(entry, TableEntry::Handler(word) if word & !1 == SERVICE_THUNK))
 }
 
 /// lv1's table entry for hypercall `number` at the firmware version

@@ -117,9 +117,8 @@ fn make_due_with_disks(rt: &mut Runtime, tick: GuestTicks, issuer: UnitId, disks
 
 #[test]
 fn a_decrementer_wake_comes_after_the_transfer_and_each_external_interrupt_of_its_tick() {
-    // lv1 drains the external interrupts before it tests the decrementer, and
-    // it sets the byte at +1830 whatever the pause flag is. The return of the
-    // thread then raises the interrupt and writes DEC = 0.
+    // lv1 drains the external interrupts before it tests the decrementer. The
+    // return of the paused thread then raises the interrupt and writes DEC = 0.
     // Facts: `lv1.dispatch.interrupt_order.external_first`,
     // `lv1.dispatch.interrupt_order.decrementer_byte_first`,
     // `lv1.dispatch.interrupt_order.pause_return`.
@@ -128,8 +127,9 @@ fn a_decrementer_wake_comes_after_the_transfer_and_each_external_interrupt_of_it
     // doubleword, whether a flip timer also ends at the tick, and the ticks
     // from the tick to the decrementer's deadline. The end of the flip timer
     // takes the pass of the display event, so the display event and the wake
-    // wait for a second pass; that row has no disk request, which would hold
-    // the wake back by itself. A deadline after the tick gives no DEC write.
+    // wait for a second pass. That row has no disk request, because a disk
+    // request also holds the wake back. A deadline after the tick gives no
+    // DEC write.
     let rows = [
         ("segment step", 0, false, 0),
         ("display event", 1, false, 0),
@@ -189,8 +189,8 @@ fn a_decrementer_wake_comes_after_the_transfer_and_each_external_interrupt_of_it
             .map(|write| write.range.start().raw())
             .filter(|&at| at < 0x37_0000)
             .collect();
-        // The transfer comes first, and the three interrupts keep this order
-        // among themselves, by CellGov's own choice and no source.
+        // The transfer comes first. CellGov chose the order of the three
+        // interrupts, and no source gives it.
         let landed = [
             PUT[1],
             BITMAP,
