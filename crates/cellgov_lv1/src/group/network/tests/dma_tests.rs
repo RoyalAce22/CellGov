@@ -1,4 +1,4 @@
-use super::super::multicast::{self, add_multicast_address};
+use super::super::multicast::{self, add_multicast_address, remove_multicast_address};
 use super::super::rx_dma::{self, start_rx_dma, stop_rx_dma};
 use super::super::tx_dma::{self, start_tx_dma, stop_tx_dma};
 use super::super::NetworkChange;
@@ -10,7 +10,8 @@ use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, DmaWindow, DmaWindowChange, GuestAddr, PageSize, Region};
 use cellgov_ps3_abi::lv1::call::{
     ALLOCATE_DEVICE_DMA_REGION, CLOSE_DEVICE, MAP_DEVICE_DMA_REGION, NET_ADD_MULTICAST_ADDRESS,
-    NET_START_RX_DMA, NET_START_TX_DMA, NET_STOP_RX_DMA, NET_STOP_TX_DMA, OPEN_DEVICE,
+    NET_REMOVE_MULTICAST_ADDRESS, NET_START_RX_DMA, NET_START_TX_DMA, NET_STOP_RX_DMA,
+    NET_STOP_TX_DMA, OPEN_DEVICE,
 };
 use cellgov_ps3_abi::lv1::device_bus::{
     GAME_OS_DMA_MAPPINGS, GAME_OS_DMA_MAP_FLAGS, GAME_OS_DMA_REGIONS,
@@ -109,7 +110,14 @@ const ADD_MULTICAST: Plain = Plain {
     not_open: multicast::ADD_DEVICE_NOT_OPEN,
 };
 
-const PLAIN: [Plain; 3] = [STOP_TX, STOP_RX, ADD_MULTICAST];
+const REMOVE_MULTICAST: Plain = Plain {
+    number: NET_REMOVE_MULTICAST_ADDRESS,
+    handler: remove_multicast_address,
+    unread_firmware: multicast::REMOVE_UNREAD_FIRMWARE,
+    not_open: multicast::REMOVE_DEVICE_NOT_OPEN,
+};
+
+const PLAIN: [Plain; 4] = [STOP_TX, STOP_RX, ADD_MULTICAST, REMOVE_MULTICAST];
 
 impl Start {
     fn request(&self, r5: u64, r6: u64) -> HypercallRequest {
@@ -323,6 +331,8 @@ fn a_descriptor_that_is_unaligned_unmapped_or_not_device_owned_is_a_refusal() {
 
 /// - [OFW-4.93 lv1 a:0x3072D0-0x3072E4] of 185 runs before
 ///   [OFW-4.93 lv1 a:0x307324-0x307330], the state word check.
+/// - [OFW-4.93 lv1 a:0x307774-0x307788] of 186 runs before
+///   [OFW-4.93 lv1 a:0x3077C8-0x3077D4].
 /// - [OFW-4.93 lv1 a:0x307530-0x307544] of 187 runs before
 ///   [OFW-4.93 lv1 a:0x307584-0x307590].
 /// - [OFW-4.93 lv1 a:0x3070B8-0x3070CC] of 188 runs before
@@ -429,6 +439,8 @@ fn a_start_while_the_transmit_dma_runs_queues_r5_with_no_descriptor_check() {
 
 /// - [OFW-4.93 lv1 a:0x307324-0x307330] of 185 runs before
 ///   [OFW-4.93 lv1 a:0x307400], the r6 check.
+/// - [OFW-4.93 lv1 a:0x3077C8-0x3077D4] of 186 runs before
+///   [OFW-4.93 lv1 a:0x3078A4].
 /// - [OFW-4.93 lv1 a:0x307584-0x307590] of 187 runs before
 ///   [OFW-4.93 lv1 a:0x307660].
 /// - [OFW-4.93 lv1 a:0x3088BC-0x3088C4] of 189 runs before

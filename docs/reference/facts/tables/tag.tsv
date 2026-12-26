@@ -46,6 +46,7 @@ hcall:map_device_mmio_region	The map_device_mmio_region hypercall.
 hcall:map_htab	The map_htab hypercall.
 hcall:net_add_multicast_address	The net_add_multicast_address hypercall.
 hcall:net_control	The net_control hypercall.
+hcall:net_remove_multicast_address	The net_remove_multicast_address hypercall.
 hcall:net_set_interrupt_mask	The net_set_interrupt_mask hypercall.
 hcall:net_set_interrupt_status_indicator	The net_set_interrupt_status_indicator hypercall.
 hcall:net_start_rx_dma	The net_start_rx_dma hypercall.
@@ -416,6 +417,7 @@ topic:lv1.network	The network device hypercalls.
 topic:lv1.network.4_93_kernel_s_call_of_connect_interrupt_event_receive_port	The 4.93 kernel's call of `connect_interrupt_event_receive_port`
 topic:lv1.network.4_93_kernel_s_call_of_disconnect_interrupt_event_receive_port	The 4.93 kernel's call of `disconnect_interrupt_event_receive_port`
 topic:lv1.network.4_93_kernel_s_call_of_net_control_request_1	The 4.93 kernel's call of `net_control` request 1
+topic:lv1.network.4_93_kernel_s_call_of_net_remove_multicast_address	The 4.93 kernel's call of `net_remove_multicast_address`
 topic:lv1.network.4_93_kernel_s_call_of_net_set_interrupt_status_indicator	The 4.93 kernel's call of `net_set_interrupt_status_indicator`
 topic:lv1.network.4_93_kernel_s_call_of_net_start_rx_dma	The 4.93 kernel's call of `net_start_rx_dma`
 topic:lv1.network.4_93_kernel_s_call_of_net_start_tx_dma	The 4.93 kernel's call of `net_start_tx_dma`
@@ -429,6 +431,7 @@ topic:lv1.network.a_storage_device_s_interrupt_port	A storage device's interrupt
 topic:lv1.network.access_check	The access check
 topic:lv1.network.indicator_address	The indicator address
 topic:lv1.network.multicast_add_function	The multicast address add function
+topic:lv1.network.multicast_remove_function	The multicast address remove function
 topic:lv1.network.port_connect_function	The port connect function
 topic:lv1.network.port_disconnect_function	The port disconnect function
 topic:lv1.network.port_flags	The port flags of the global object

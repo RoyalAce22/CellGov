@@ -11,6 +11,17 @@
 /// form; see [`crate::lv1::network`].
 pub const NET_ADD_MULTICAST_ADDRESS: u64 = 185;
 
+/// `net_remove_multicast_address`: four inputs and no output.
+/// - r3 is the id of a bus.
+/// - r4 is the id of a device on that bus.
+/// - r5 is a multicast MAC address in the form of
+///   [`NET_ADD_MULTICAST_ADDRESS`].
+/// - r6 is 0 to remove the address, or 1 to remove every address.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x3076DC] reads the inputs in this
+/// form; see [`crate::lv1::network`].
+pub const NET_REMOVE_MULTICAST_ADDRESS: u64 = 186;
+
 /// `net_start_tx_dma`: four inputs and no output.
 /// - r3 is the id of a bus.
 /// - r4 is the id of a device on that bus.
