@@ -67,6 +67,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(GET_SPE_INTERRUPT_STATUS, spe::interrupt_status::SPE_INTERRUPT_STATUS_HANDLERS, spe::interrupt_status::spe_interrupt_status_handler, handler, 0x2FEBA4),
         row!(GET_LOGICAL_PPE_ID, ppe::LOGICAL_PPE_ID_HANDLERS, ppe::logical_ppe_id_handler, handler, 0x2E8F38),
         row!(GET_SPE_IRQ_OUTLET, spe::SPE_IRQ_OUTLET_HANDLERS, spe::spe_irq_outlet_handler, handler, 0x2FC968),
+        row!(INVALIDATE_SPE_TLB, spe::tlb::SPE_TLB_HANDLERS, spe::tlb::spe_tlb_handler, handler, 0x2FD980),
         row!(READ_HTAB_ENTRIES, page_table::PAGE_TABLE_HANDLERS, page_table::page_table_handlers, read, 0x2ECAF8),
         row!(SET_DABR, dabr::SET_DABR_HANDLERS, dabr::set_dabr_handler, handler, 0x2EB4C8),
         row!(CONSTRUCT_IO_IRQ_OUTLET, io_irq_outlet::IO_IRQ_OUTLET_HANDLERS, io_irq_outlet::io_irq_outlet_handler, handler, 0x2C0604),

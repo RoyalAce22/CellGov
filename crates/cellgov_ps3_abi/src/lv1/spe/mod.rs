@@ -26,6 +26,7 @@
 pub mod area;
 pub mod interrupt_status;
 pub mod slb;
+pub mod tlb;
 
 use crate::lv1::status::{zero_extended, LV1_ACCESS_VIOLATION};
 

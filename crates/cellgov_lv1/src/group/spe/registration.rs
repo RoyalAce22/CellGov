@@ -12,6 +12,7 @@ use super::interrupt_status;
 use super::irq_outlet;
 use super::run_timeout::{self, RunTimeout, RunTimeoutState};
 use super::slb::{self, SpeSlbEntry, SpeSlbState};
+use super::tlb;
 use super::transition_notifier::{self, TransitionNotifier, TransitionNotifierState};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
@@ -34,6 +35,7 @@ pub(crate) const GROUP: Group = Group {
         clear_status::HYPERCALLS,
         interrupt_status::HYPERCALLS,
         slb::HYPERCALLS,
+        tlb::HYPERCALLS,
     ],
     lanes: &[192..=207],
     hashed_surfaces: &[

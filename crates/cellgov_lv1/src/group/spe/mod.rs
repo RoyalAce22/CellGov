@@ -12,6 +12,7 @@ mod registration;
 mod run_timeout;
 pub(crate) mod shadow;
 mod slb;
+mod tlb;
 mod transition_notifier;
 
 #[cfg(test)]

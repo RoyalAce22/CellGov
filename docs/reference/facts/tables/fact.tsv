@@ -4055,6 +4055,22 @@ lv1.spe.interrupt_object_of_an_irq_outlet.6	4.93	lv1	0x3192f0-0x3192f8	disasm	cu
 lv1.spe.interrupt_object_of_an_irq_outlet.7	4.93	lv1	0x315a64-0x315a70	disasm	current	none	The type 1 worker gives the constructor the word 0 in r7 for the interrupt objects of classes 0 and 1.
 lv1.spe.interrupt_object_of_an_irq_outlet.8	4.93	lv1	0x315be8-0x315bf0	disasm	current	none	For the interrupt object of class 2, the type 1 worker gives the constructor the word of the TOC slot at r2 - 488 in r7.
 lv1.spe.interrupt_object_of_an_irq_outlet.9	4.93	lv1	0x3192e4	disasm	current	none	The constructor stores its r7 at +136 of the interrupt object.
+lv1.spe.invalidate_tlb_handler_input	4.93	lv1	0x2fd994	disasm	current	none	The handler of hypercall 89 keeps r3 and reads no other argument register.
+lv1.spe.invalidate_tlb_handler_reply	4.93	lv1	0x2fdb98-0x2fdbb8	disasm	current	none	The handler of hypercall 89 returns its status in r3 and writes no return slot.
+lv1.spe.invalidate_tlb_kernel_call	4.93	lv2_kernel	0x800000000003550c-0x8000000000035528	disasm	current	none	The kernel function that makes hypercall 89 passes only the spe id in r3.
+lv1.spe.invalidate_tlb_kernel_callers	4.93	lv2_kernel	none	image_search	current	none	The kernel has five direct branches to the function of hypercall 89.
+lv1.spe.invalidate_tlb_kernel_purge	4.93	lv2_kernel	0x8000000000044518-0x8000000000044574	disasm	current	none	The function at 0x80000000000444B0 waits until MFC_CNTL reads suspended, calls the function of hypercall 89, and then purges the MFC command queue.
+lv1.spe.invalidate_tlb_kernel_purge_2	4.93	lv2_kernel	0x80000000000448ec-0x800000000004495c	disasm	current	none	The function at 0x80000000000448C0 waits until MFC_CNTL reads suspended, calls the function of hypercall 89, and then purges the MFC command queue.
+lv1.spe.invalidate_tlb_kernel_restore	4.93	lv2_kernel	0x80000000000438ec-0x800000000004392c	disasm	current	none	The restore helper at 0x8000000000043834 calls the function of hypercall 89 only when the suspend status field of the saved MFC_CNTL is not 0, and does not read the returned r3.
+lv1.spe.invalidate_tlb_kernel_restore_2	4.93	lv2_kernel	0x8000000000044c44-0x8000000000044c80	disasm	current	none	The restore function at 0x8000000000044B8C suspends the MFC command queue of the SPE, waits until MFC_CNTL reads suspended, and then calls the function of hypercall 89 for each saved MFC_CNTL.
+lv1.spe.invalidate_tlb_kernel_save	4.93	lv2_kernel	0x80000000000439c8-0x8000000000043a18	disasm	current	none	The save helper at 0x800000000004394C suspends the MFC command queue of the SPE, waits until MFC_CNTL reads suspended, and then calls the function of hypercall 89.
+lv1.spe.invalidate_tlb_method_call	4.93	lv1	0x2fdc38-0x2fdc5c	disasm	current	none	The handler gives the method in the TOC slot at r2 - 4640 to the lock helper of hypercall 54, and returns the r3 of the method.
+lv1.spe.invalidate_tlb_method_slot	4.93	lv1	0x358e18	disasm	current	none	The TOC slot at r2 - 4640 holds the function descriptor of the method at 0x2FA5A4.
+lv1.spe.invalidate_tlb_no_spu	4.93	lv1	0x2fa5a4-0x2fa5c8	disasm	current	none	When +0 of the record that the doubleword at +112 of the SPE names is 0, the method returns `INVALIDATE_SPE_TLB_WRONG_STATE_R3`.
+lv1.spe.invalidate_tlb_object_check	4.93	lv1	0x2fdb1c-0x2fdb38	disasm	current	none	For an id that names no object of the SPE class, the handler returns `INVALIDATE_SPE_TLB_NO_ENTRY_R3`.
+lv1.spe.invalidate_tlb_register_effect	none	none	none	document	current	none	On the CBE processor, a write to MFC_TLB_Invalidate_Entry invalidates the four ways of one congruence class of the TLB of the SPE.
+lv1.spe.invalidate_tlb_register_write	4.93	lv1	0x2fa5cc-0x2fa5d8	disasm	current	none	For an SPE with a physical SPU, the method stores 0x4000000000000000 at +0x540 of the privilege 1 area of the SPU, which is TLB_Invalidate_Entry, and returns 0.
+lv1.spe.invalidate_tlb_type_check	4.93	lv1	0x2fdc1c-0x2fdc2c	disasm	current	none	For an SPE whose doubleword at +192 is not `LOGICAL_SPE_TYPE_0_STATE`, the handler returns `INVALIDATE_SPE_TLB_NO_ENTRY_R3`.
 lv1.spe.irq_outlets_of_a_type_1_spe.1	4.93	lv1	0x315a38-0x315ae8	disasm	current	none	The type 1 worker gives the SPE one irq outlet for each interrupt class from 0 to 2.
 lv1.spe.irq_outlets_of_a_type_1_spe.2	4.93	lv1	0x315a84-0x315aac	disasm	current	none	For each class, the worker allocates a 160-byte object and constructs it as an outlet.
 lv1.spe.irq_outlets_of_a_type_1_spe.3	4.93	lv1	0x2ff934	disasm	current	none	The outlet constructor calls the event receive port constructor.
@@ -4231,6 +4247,7 @@ lv1.spe.type_1_worker.7	4.93	lv1	0x315b28-0x315b30	disasm	current	none	The worke
 lv1.spe.type_1_worker.8	4.93	lv1	0x3159d4-0x3159e4	disasm	current	none	The worker returns `LV1_RESOURCE_SHORTAGE` for a nonzero status of the constructor.
 lv1.spe.type_1_worker.9	4.93	lv1	0x315a00-0x315a14	disasm	current	none	The worker returns `LV1_RESOURCE_SHORTAGE` for a region that lv1 cannot create.
 lv1.spe.type_2_construct_success_flag_clear	4.93	lv1	0x318908	disasm	stated	none	The type 2 logical SPE construction loop clears +168 on success.
+lv1.spe.type_doubleword_stores	4.93	lv1	none	image_search	current	none	In the logical SPE code of lv1, only the SPE constructor stores at +192 of an SPE.
 lv1.spe.worker_of_clear_spe_interrupt_status.1	4.93	lv1	0x2fe208	disasm	current	none	The handler gives r3 to r6 to the worker.
 lv1.spe.worker_of_clear_spe_interrupt_status.2	4.93	lv1	0x2fdfc8	disasm	current	none	The worker checks that the class in r4 is 2 or less before it reads r3.
 lv1.spe.worker_of_clear_spe_interrupt_status.3	4.93	lv1	0x2fe000-0x2fe124	disasm	current	none	The worker then looks up r3 in the partition's object table, and checks that the object's class doubleword at +48 is the SPE class in the TOC slot at r2 - 4704.

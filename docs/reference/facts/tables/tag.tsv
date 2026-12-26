@@ -41,6 +41,7 @@ hcall:gpu_memory_allocate	The gpu_memory_allocate hypercall.
 hcall:gpu_memory_free	The gpu_memory_free hypercall.
 hcall:gpu_open	The gpu_open hypercall.
 hcall:invalidate_htab_entries	The invalidate_htab_entries hypercall.
+hcall:invalidate_spe_tlb	The invalidate_spe_tlb hypercall.
 hcall:logical_spu_set_run_timeout	The logical_spu_set_run_timeout hypercall.
 hcall:map_device_dma_region	The map_device_dma_region hypercall.
 hcall:map_device_mmio_region	The map_device_mmio_region hypercall.

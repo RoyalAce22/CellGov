@@ -127,3 +127,13 @@ pub const CLEAR_SPE_INTERRUPT_STATUS: u64 = 66;
 /// inputs and writes the output in this form; see
 /// [`crate::lv1::spe::interrupt_status`].
 pub const GET_SPE_INTERRUPT_STATUS: u64 = 67;
+
+/// `invalidate_spe_tlb`: one input and no output.
+///
+/// The input is the spe id in r3.
+///
+/// No public header lists the call. The kernel passes only r3
+/// [OFW-4.93 lv2_kernel a:0x800000000003550C-0x8000000000035528], and the
+/// lv1 handler [OFW-4.93 lv1 a:0x2FD980] reads no other input; see
+/// [`crate::lv1::spe::tlb`].
+pub const INVALIDATE_SPE_TLB: u64 = 89;
