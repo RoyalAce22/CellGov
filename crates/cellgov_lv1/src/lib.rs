@@ -75,7 +75,9 @@ pub use group::device_bus::{
     DeviceBusChange, DeviceBusState, DmaMapping, DmaRegion, IoPage, IoPageTableEntry, IoSegment,
     MmioMapping, OpenDevice, StorageBusOpen, StorageDeviceOpen, StorageDevicePort,
 };
-pub use group::gpu::{GpuChange, GpuOpen, GpuState};
+pub use group::gpu::{
+    GpuChange, GpuMemoryAllocation, GpuMemoryShare, GpuOpen, GpuRegions, GpuState,
+};
 pub use group::interrupt::bitmap::{
     IrqStateBitmapKey, IrqStateBitmapRegistration, IrqStateBitmapState, StatusShadowWrite,
     SHADOW_DOUBLEWORDS,

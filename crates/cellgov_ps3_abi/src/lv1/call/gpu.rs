@@ -6,3 +6,15 @@
 /// The lv1 handler [OFW-4.93 lv1 a:0x20E908] reads the input in this
 /// form; see [`crate::lv1::gpu`].
 pub const GPU_OPEN: u64 = 210;
+
+/// `gpu_memory_allocate`: allocate GPU local memory for the partition.
+///
+/// The inputs:
+/// - r3 is the size in bytes, a multiple of 1 MB. The value 0 asks for
+///   all the memory that a partition can allocate.
+/// - r4 to r7 are the amounts of four other GPU resources.
+///
+/// On success, r4 holds the memory handle and r5 the logical partition
+/// address of the memory. The lv1 handler [OFW-4.93 lv1 a:0x20EC9C] reads
+/// the inputs in this form; see [`crate::lv1::gpu::GPU_MEMORY_RESOURCES`].
+pub const GPU_MEMORY_ALLOCATE: u64 = 214;

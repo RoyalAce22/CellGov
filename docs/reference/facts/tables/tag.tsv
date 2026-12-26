@@ -31,6 +31,7 @@ hcall:get_logical_ppe_id	The get_logical_ppe_id hypercall.
 hcall:get_rtc	The get_rtc hypercall.
 hcall:get_spe_irq_outlet	The get_spe_irq_outlet hypercall.
 hcall:get_virtual_uart_param	The get_virtual_uart_param hypercall.
+hcall:gpu_memory_allocate	The gpu_memory_allocate hypercall.
 hcall:gpu_open	The gpu_open hypercall.
 hcall:invalidate_htab_entries	The invalidate_htab_entries hypercall.
 hcall:logical_spu_set_run_timeout	The logical_spu_set_run_timeout hypercall.
@@ -321,7 +322,10 @@ topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open	The 4.93 kernel's calls of `gpu_op
 topic:lv1.gpu.default_text	The default text
 topic:lv1.gpu.gpu_object_table	The GPU object table
 topic:lv1.gpu.gpu_state_word	The GPU state word
+topic:lv1.gpu.memory_manager	The GPU memory manager
+topic:lv1.gpu.memory_unit_map	The unit map of a GPU memory resource
 topic:lv1.gpu.open_function	The open function
+topic:lv1.gpu.open_regions	The regions that a GPU open maps
 topic:lv1.gpu.settings_insert	The settings insert
 topic:lv1.gpu.settings_load	The settings load
 topic:lv1.gpu.settings_lookup	The settings lookup

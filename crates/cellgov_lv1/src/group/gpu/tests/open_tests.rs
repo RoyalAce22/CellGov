@@ -8,7 +8,17 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x80000000000E8F8C].
 const KERNEL_SC: u64 = 0x8000_0000_000E_8F8C;
 
-fn open_call(r3: u64) -> HypercallRequest {
+/// The regions of an open that takes the counter values 2 to 5, in the
+/// address encoding of [`cellgov_ps3_abi::lv1::memory`]. The size
+/// exponents are 28, 16, 18 and 17.
+const BOOT_REGIONS: GpuRegions = GpuRegions {
+    local_memory: 0x7000_2000_0000,
+    lv1_area: 0x4000_0003_0000,
+    kept_area: 0x4800_0010_0000,
+    register_area: 0x4400_000A_0000,
+};
+
+pub(super) fn open_call(r3: u64) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[0] = r3;
     HypercallRequest {
@@ -24,8 +34,8 @@ fn open_call(r3: u64) -> HypercallRequest {
     }
 }
 
-fn open(settings: GpuSettings, state: &GpuState, r3: u64) -> HypercallDisposition {
-    open_gpu(&open_call(r3), Some("4.93"), settings, state)
+fn open(settings: GpuSettings, groups: &GroupStates, r3: u64) -> HypercallDisposition {
+    open_gpu(&open_call(r3), Some("4.93"), settings, groups)
 }
 
 fn answered(r3: u64) -> HypercallDisposition {
@@ -34,7 +44,11 @@ fn answered(r3: u64) -> HypercallDisposition {
 
 fn opened_answer(r3: u64) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
-    answer.push_change(GpuChange::Opened(GpuOpen { r3 }));
+    answer.push_change(GpuChange::Opened {
+        open: GpuOpen { r3 },
+        regions: BOOT_REGIONS,
+    });
+    answer.push_change(MemoryChange::CounterTaken(5));
     HypercallDisposition::Answered(answer)
 }
 
@@ -47,17 +61,21 @@ fn refused(what: &'static str) -> HypercallDisposition {
     })
 }
 
-fn held(r3: u64) -> GpuState {
-    let mut state = GpuState::default();
-    state.apply(GpuChange::Opened(GpuOpen { r3 }));
-    state
+fn held(r3: u64) -> GroupStates {
+    let mut groups = GroupStates::default();
+    let change = GpuChange::Opened {
+        open: GpuOpen { r3 },
+        regions: BOOT_REGIONS,
+    };
+    groups.apply(change.into());
+    groups
 }
 
 /// The open function returns 0 [OFW-4.93 lv1 a:0x20C648], and the handler
 /// writes no return slot [OFW-4.93 lv1 a:0x20EBF4-0x20EC20].
 #[test]
 fn the_kernels_open_gets_0_and_carries_the_open() {
-    let state = GpuState::default();
+    let state = GroupStates::default();
     assert_eq!(open(DEFAULT_SETTINGS, &state, 0), opened_answer(0));
 }
 
@@ -65,7 +83,7 @@ fn the_kernels_open_gets_0_and_carries_the_open() {
 fn the_open_keeps_r3_and_answers_each_r3_alike() {
     // The constructor keeps r3 at +8 [OFW-4.93 lv1 a:0x20BE2C], and no
     // check reads it.
-    let state = GpuState::default();
+    let state = GroupStates::default();
     for r3 in [1, 0x8000_0000_0000_0000, u64::MAX] {
         assert_eq!(open(DEFAULT_SETTINGS, &state, r3), opened_answer(r3));
     }
@@ -99,7 +117,7 @@ fn an_rsx_enable_of_1_or_less_gets_no_entry_before_the_busy_check() {
         rsx_enable: 2,
         ..DEFAULT_SETTINGS
     };
-    assert_eq!(open(settings, &GpuState::default(), 0), opened_answer(0));
+    assert_eq!(open(settings, &GroupStates::default(), 0), opened_answer(0));
 }
 
 /// [OFW-4.93 lv1 a:0x20E964-0x20E968] answers before the open function
@@ -116,7 +134,7 @@ fn a_boot_mode_above_3_gets_illegal_parameter_before_the_open() {
         ..DEFAULT_SETTINGS
     };
     assert_eq!(
-        open(settings, &GpuState::default(), 0),
+        open(settings, &GroupStates::default(), 0),
         answered(GPU_OPEN_BOOT_MODE_R3)
     );
 }
@@ -127,7 +145,7 @@ fn a_boot_mode_of_3_is_refused_by_name() {
         boot_mode: 3,
         ..DEFAULT_SETTINGS
     };
-    let disposition = open(settings, &GpuState::default(), 0);
+    let disposition = open(settings, &GroupStates::default(), 0);
     assert_eq!(
         disposition,
         refused(
@@ -140,7 +158,7 @@ fn a_boot_mode_of_3_is_refused_by_name() {
             boot_mode,
             ..DEFAULT_SETTINGS
         };
-        assert_eq!(open(settings, &GpuState::default(), 0), opened_answer(0));
+        assert_eq!(open(settings, &GroupStates::default(), 0), opened_answer(0));
     }
 }
 
@@ -154,7 +172,7 @@ fn a_boot_mode_of_3_is_refused_before_the_rsx_enable_and_busy_checks() {
         boot_mode: 3,
         rsx_enable: 0,
     };
-    assert_eq!(open(settings, &GpuState::default(), 0), boot_mode_3);
+    assert_eq!(open(settings, &GroupStates::default(), 0), boot_mode_3);
     assert_eq!(open(settings, &held(0), 0), boot_mode_3);
     let settings = GpuSettings {
         boot_mode: 3,
@@ -174,7 +192,7 @@ fn a_first_open_with_an_rsx_enable_of_1_or_less_is_refused_by_name() {
             ..DEFAULT_SETTINGS
         };
         assert_eq!(
-            open(settings, &GpuState::default(), 0),
+            open(settings, &GroupStates::default(), 0),
             refused(
                 "a first gpu_open with a sys.lv1.rsxenable below 2, which stops lv1 on its \
                  print path"
@@ -184,13 +202,27 @@ fn a_first_open_with_an_rsx_enable_of_1_or_less_is_refused_by_name() {
 }
 
 #[test]
+fn an_open_whose_region_wraps_to_a_boot_counter_value_is_refused_by_name() {
+    let mut groups = GroupStates::default();
+    // The address of a region of 2^28 bytes holds 14 bits of the counter.
+    groups.apply(MemoryChange::CounterTaken((1 << 14) - 1).into());
+    assert_eq!(
+        open(DEFAULT_SETTINGS, &groups, 0),
+        refused(
+            "a region whose wrapped counter value a region that lv1 made before the kernel's \
+             first allocation may hold"
+        )
+    );
+}
+
+#[test]
 fn an_unread_firmware_is_refused_by_name() {
     for firmware in [None, Some("4.92"), Some("3.70")] {
         let disposition = open_gpu(
             &open_call(0),
             firmware,
             DEFAULT_SETTINGS,
-            &GpuState::default(),
+            &GroupStates::default(),
         );
         assert_eq!(
             disposition,
@@ -217,6 +249,8 @@ fn the_dispatch_answers_the_open_then_busy() {
     let fresh = hv.sync_term();
     assert_eq!(hv.dispatch(&open_call(0)), opened_answer(0));
     assert_eq!(hv.groups().gpu().gpu_open(), Some(GpuOpen { r3: 0 }));
+    assert_eq!(hv.groups().gpu().regions(), Some(BOOT_REGIONS));
+    assert_eq!(hv.groups().memory().regions().next_counter(), Some(6));
     let opened = hv.sync_term();
     assert_ne!(opened, fresh);
     assert_eq!(hv.dispatch(&open_call(0)), answered(GPU_OPEN_BUSY_R3));

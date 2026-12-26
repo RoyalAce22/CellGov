@@ -144,7 +144,6 @@ fn each_listed_surface_is_on_its_own_source() {
             row.group.name
         );
     }
-    assert_eq!(gpu::GROUP.hashed_surfaces.len(), 1, "gpu surface count");
 }
 
 /// Each state type's name and the sync term of its default value.

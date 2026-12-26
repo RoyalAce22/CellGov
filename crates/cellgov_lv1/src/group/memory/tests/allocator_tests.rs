@@ -1,8 +1,9 @@
 use super::*;
 use crate::{
-    AddressSpace, AddressSpaceChange, DeviceBusChange, LogicalSpe, MemoryChange, MemoryRegion,
-    MmioMapping, SpeChange,
+    AddressSpace, AddressSpaceChange, DeviceBusChange, GpuChange, GpuOpen, GpuRegions, LogicalSpe,
+    MemoryChange, MemoryRegion, MmioMapping, SpeChange,
 };
+use cellgov_ps3_abi::lv1::gpu::GPU_OPEN_REGION_SIZES;
 
 /// 1 MB: e = 20, so the address holds 2^22 counter values.
 const MB: u64 = 0x10_0000;
@@ -196,8 +197,61 @@ fn the_held_regions_are_each_counter_region_kind_of_the_partition() {
         })
         .into(),
     );
+    let gpu = gpu_open_addresses(7);
+    groups.apply(gpu_open(gpu).into());
+    let [local_memory, lv1_area, kept_area, register_area] = gpu;
     assert_eq!(
         HeldRegions::of(&groups),
-        held(&[allocated, table, area, shadow, mmio])
+        held(&[
+            allocated,
+            table,
+            area,
+            shadow,
+            mmio,
+            local_memory,
+            lv1_area,
+            kept_area,
+            register_area,
+        ])
     );
+}
+
+/// The addresses of a GPU open's regions, whose first counter value is
+/// `first`.
+fn gpu_open_addresses(first: u64) -> [u64; 4] {
+    let mut counter = first;
+    GPU_OPEN_REGION_SIZES.map(|size| {
+        counter += 1;
+        address(size, counter - 1)
+    })
+}
+
+fn gpu_open([local_memory, lv1_area, kept_area, register_area]: [u64; 4]) -> GpuChange {
+    GpuChange::Opened {
+        open: GpuOpen { r3: 0 },
+        regions: GpuRegions {
+            local_memory,
+            lv1_area,
+            kept_area,
+            register_area,
+        },
+    }
+}
+
+#[test]
+fn a_wrapped_counter_skips_each_region_of_the_gpu_open() {
+    let mut groups = GroupStates::default();
+    groups.apply(gpu_open(gpu_open_addresses(7)).into());
+    let held = HeldRegions::of(&groups);
+    for (counter, size) in (7..).zip(GPU_OPEN_REGION_SIZES) {
+        let first = region_counter_values(size).expect("a count") + counter;
+        assert_eq!(
+            place(size, first, BOOT, &held),
+            Ok(Placement {
+                address: address(size, counter + 1),
+                counter: first + 1,
+            }),
+            "{size:#x}"
+        );
+    }
 }

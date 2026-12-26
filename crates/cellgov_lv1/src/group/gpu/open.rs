@@ -7,13 +7,17 @@ use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::GPU_OPEN;
 use cellgov_ps3_abi::lv1::gpu::{
     gpu_open_handler, DEFAULT_BOOT_MODE, DEFAULT_RSX_ENABLE, GPU_OPEN_BOOT_MODE_MAX,
-    GPU_OPEN_BOOT_MODE_R3, GPU_OPEN_BUSY_R3, GPU_OPEN_DISABLED_R3, GPU_OPEN_RSX_ENABLE_MIN,
+    GPU_OPEN_BOOT_MODE_R3, GPU_OPEN_BUSY_R3, GPU_OPEN_DISABLED_R3, GPU_OPEN_REGION_SIZES,
+    GPU_OPEN_RSX_ENABLE_MIN,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::{GpuChange, GpuState};
+use super::GpuChange;
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
+use crate::group::memory::allocator::{CounterDraw, HeldRegions};
+use crate::group::memory::MemoryChange;
+use crate::group::state::GroupStates;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -21,14 +25,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: GPU_OPEN,
     name: "gpu_open",
     cost: None,
-    handler: |request, input| {
-        open_gpu(
-            request,
-            input.firmware,
-            DEFAULT_SETTINGS,
-            input.groups.gpu(),
-        )
-    },
+    handler: |request, input| open_gpu(request, input.firmware, DEFAULT_SETTINGS, input.groups),
 }];
 
 /// The call at a firmware whose handler no lv1 image read shows.
@@ -51,6 +48,50 @@ const BOOT_MODE_3: UnmodelledError = UnmodelledError::new(
 const FIRST_OPEN_DISABLED: UnmodelledError = UnmodelledError::new(
     "a first gpu_open with a sys.lv1.rsxenable below 2, which stops lv1 on its print path",
 );
+
+/// The call at a firmware whose region counter no source gives.
+const NO_COUNTER: UnmodelledError =
+    UnmodelledError::new("a gpu_open at a firmware whose region counter no source gives");
+
+/// The logical partition addresses of the regions that lv1 mapped in the
+/// partition when it opened the GPU.
+///
+/// See [`GPU_OPEN_REGION_SIZES`] for the size of each region.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GpuRegions {
+    /// The local memory that the partition can allocate.
+    pub local_memory: u64,
+    /// The area of lv1's own memory.
+    pub lv1_area: u64,
+    /// The area in the end of the local memory that lv1 keeps.
+    pub kept_area: u64,
+    /// The area of the GPU's registers.
+    pub register_area: u64,
+}
+
+impl GpuRegions {
+    /// The address of each region.
+    pub(crate) fn addresses(self) -> [u64; 4] {
+        let Self {
+            local_memory,
+            lv1_area,
+            kept_area,
+            register_area,
+        } = self;
+        [local_memory, lv1_area, kept_area, register_area]
+    }
+}
+
+/// Fields 1 to 4: the addresses of the local memory, the lv1 area, the
+/// kept area and the register area.
+impl LaneValue for GpuRegions {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, self.local_memory);
+        lanes.lane(2, 0, self.lv1_area);
+        lanes.lane(3, 0, self.kept_area);
+        lanes.lane(4, 0, self.register_area);
+    }
+}
 
 /// The GPU open that the partition holds.
 ///
@@ -90,9 +131,34 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
+/// Maps the regions of a new GPU open. The result holds the regions and
+/// the last value that they took from the partition's region counter.
+fn map_regions(groups: &GroupStates, firmware: &str) -> Result<(GpuRegions, u64), UnmodelledError> {
+    let mut draw = CounterDraw::of(groups.memory().regions(), firmware).ok_or(NO_COUNTER)?;
+    let held = HeldRegions::of(groups);
+    let mut map = |size| {
+        draw.place(size, &held)
+            .map_err(|missing| UnmodelledError::new(missing.what()))
+    };
+    let [local_memory, lv1_area, kept_area, register_area] = GPU_OPEN_REGION_SIZES;
+    let local_memory = map(local_memory)?.address;
+    let lv1_area = map(lv1_area)?.address;
+    let kept_area = map(kept_area)?.address;
+    let last = map(register_area)?;
+    let regions = GpuRegions {
+        local_memory,
+        lv1_area,
+        kept_area,
+        register_area: last.address,
+    };
+    Ok((regions, last.counter))
+}
+
 /// Opens the GPU for the calling partition (hypercall 210).
 ///
-/// The answer clears r4 through r10. On success, r3 is zero and the answer carries the calling partition's open.
+/// The answer clears r4 through r10. On success, r3 is zero. The answer
+/// then carries the calling partition's open and its regions, which take
+/// values of the partition's region counter.
 /// See [`cellgov_ps3_abi::lv1::gpu`] for the check order and r3 values.
 ///
 /// The model makes these assumptions:
@@ -117,18 +183,17 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - No lv1 image read shows the handler for `firmware`.
 /// - `sys.boot.gos` is 3.
 /// - `sys.lv1.rsxenable` is below 2 and the partition does not hold the GPU open. lv1 does not return from this call.
+/// - No source gives the region counter for `firmware`, or [`CounterDraw::place`] gives a region no address.
 pub(crate) fn open_gpu(
     request: &HypercallRequest,
     firmware: Option<&str>,
     settings: GpuSettings,
-    state: &GpuState,
+    groups: &GroupStates,
 ) -> HypercallDisposition {
-    if firmware
-        .filter(|fw| gpu_open_handler(fw).is_some())
-        .is_none()
-    {
+    let state = groups.gpu();
+    let Some(firmware) = firmware.filter(|fw| gpu_open_handler(fw).is_some()) else {
         return UNREAD_FIRMWARE.refusal(request);
-    }
+    };
     if settings.boot_mode > GPU_OPEN_BOOT_MODE_MAX {
         return lv1_answer(GPU_OPEN_BOOT_MODE_R3);
     }
@@ -144,11 +209,23 @@ pub(crate) fn open_gpu(
     if state.gpu_open().is_some() {
         return lv1_answer(GPU_OPEN_BUSY_R3);
     }
+    let (regions, counter) = match map_regions(groups, firmware) {
+        Ok(mapped) => mapped,
+        Err(unmodelled) => return unmodelled.refusal(request),
+    };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    answer.push_change(GpuChange::Opened(GpuOpen { r3: request.r(3) }));
+    answer.push_change(GpuChange::Opened {
+        open: GpuOpen { r3: request.r(3) },
+        regions,
+    });
+    answer.push_change(MemoryChange::CounterTaken(counter));
     HypercallDisposition::Answered(answer)
 }
 
 #[cfg(test)]
 #[path = "tests/open_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/open_console_tests.rs"]
+mod console_tests;

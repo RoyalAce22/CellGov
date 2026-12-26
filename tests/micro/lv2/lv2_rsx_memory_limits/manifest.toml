@@ -1,0 +1,18 @@
+[test]
+name = "lv2_rsx_memory_limits"
+
+# A hardware probe: how much of each GPU memory resource
+# sys_rsx_memory_allocate (668) gives a game. The kernel sends the third
+# to seventh arguments to lv1's gpu_memory_allocate, so each answer is
+# lv1's. The console capture is the answer; no emulator runs it.
+
+[observe]
+# 12 records of 8 big-endian u64: the five amounts that the call asked
+# for, then r3, the handle and the address: 768 bytes. ppu/main.c lists
+# the calls.
+memory_regions = [
+  { name = "result", addr = 0, size = 768 },
+]
+
+[expect]
+outcome = "completed"

@@ -5,10 +5,15 @@
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
 //! these facts.
 
+mod memory;
 mod open;
 mod settings;
 
-pub use self::{open::*, settings::*};
+pub use self::{memory::*, open::*, settings::*};
+
+#[cfg(test)]
+#[path = "tests/memory_tests.rs"]
+mod memory_tests;
 
 #[cfg(test)]
 #[path = "tests/open_tests.rs"]

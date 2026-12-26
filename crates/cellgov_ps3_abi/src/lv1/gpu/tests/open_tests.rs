@@ -3,18 +3,21 @@ use super::*;
 /// [OFW-4.93 lv1 a:0x20EC24-0x20EC30] `oris 0xffff; ori 0xffef` on 0;
 /// [OFW-4.93 lv1 a:0x20C69C-0x20C6A4] `li 0; oris 0xffff; ori 0xfffa`;
 /// [OFW-4.93 lv1 a:0x20C68C-0x20C694] `li 0; oris 0xffff; ori 0xfff7`;
-/// [OFW-4.93 lv1 a:0x20C5E0-0x20C5E8] `li 0; oris 0xffff; ori 0xffef`.
+/// [OFW-4.93 lv1 a:0x20C5E0-0x20C5E8] `li 0; oris 0xffff; ori 0xffef`;
+/// [OFW-4.93 lv1 a:0x20F010-0x20F018] `li 0; oris 0xffff; ori 0xffef`.
 #[test]
-fn each_gpu_open_check_r3_is_its_status_zero_extended() {
+fn each_gpu_check_r3_is_its_status_zero_extended() {
+    #[rustfmt::skip]
     let cases = [
-        (GPU_OPEN_BOOT_MODE_R3, 0x0000_0000_FFFF_FFEF),
-        (GPU_OPEN_DISABLED_R3, 0x0000_0000_FFFF_FFFA),
-        (GPU_OPEN_BUSY_R3, 0x0000_0000_FFFF_FFF7),
-        (GPU_OPEN_SLOT_R3, 0x0000_0000_FFFF_FFEF),
+        ("GPU_MEMORY_ALLOCATE_R3", GPU_MEMORY_ALLOCATE_R3, 0x0000_0000_FFFF_FFEF),
+        ("GPU_OPEN_BOOT_MODE_R3", GPU_OPEN_BOOT_MODE_R3, 0x0000_0000_FFFF_FFEF),
+        ("GPU_OPEN_BUSY_R3", GPU_OPEN_BUSY_R3, 0x0000_0000_FFFF_FFF7),
+        ("GPU_OPEN_DISABLED_R3", GPU_OPEN_DISABLED_R3, 0x0000_0000_FFFF_FFFA),
+        ("GPU_OPEN_SLOT_R3", GPU_OPEN_SLOT_R3, 0x0000_0000_FFFF_FFEF),
     ];
-    assert_eq!(cases.len(), 4);
-    for (r3, expected) in cases {
-        assert_eq!(r3, expected, "{r3:#x}");
+    assert_eq!(cases.len(), 5);
+    for (name, r3, expected) in cases {
+        assert_eq!(r3, expected, "{name}: {r3:#x}");
     }
 }
 

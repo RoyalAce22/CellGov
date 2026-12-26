@@ -2239,14 +2239,26 @@ lv1.get_rtc.the_reference_console_s_system_controller_protocol_version	4.93	lv1	
 lv1.get_rtc.the_reference_console_s_timebase_clock_word_is	4.93	lv1	0x372148	capture	current	none	The reference console's timebase clock word is 798.
 lv1.get_spe_irq_outlet.a_successful_call_returns_zero_in_r5_through	none	none	none	disasm	stated	none	A successful call returns zero in r5 through r10.
 lv1.get_virtual_uart_param.param5_peer_recv_buffer	4.93	lv1	0x2f37bc-0x2f3828	disasm	current	none	UART parameter 5 returns the peer endpoint's receive buffer size only when the peer exists and its reference count is nonzero.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.1	4.93	lv2_kernel	0x80000000000ea284-0x80000000000ea2e0	disasm	current	none	The handler of LV2 syscall 668 sends the call with its third to seventh arguments in r3 to r7.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.1	4.93	lv2_kernel	0x80000000000e8f84-0x80000000000e8f8c	disasm	current	none	The kernel sends the call with r3 = 0.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.2	4.93	lv2_kernel	0x800000000004e928	disasm	current	none	For a nonzero r3, the kernel calls the function at 0x800000000004E928 with a string.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.3	4.93	lv2_kernel	0x80000000000e8f90-0x80000000000e8fb8	disasm	current	none	The kernel's wrapper returns 0 for each r3.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.4	4.93	lv2_kernel	0x80000000000e9688-0x80000000000e9690	disasm	current	none	A second wrapper sends the call with the r3 of its caller.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_open.5	4.93	lv2_kernel	0x800000000026555c-0x8000000000265578	disasm	current	none	The kernel's subsystem init calls the wrapper that sends r3 = 0 before it calls the function at 0x8000000000038728.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_open.6	4.93	lv2_kernel	0x80000000000387a4-0x80000000000387c8	disasm	current	none	The function at 0x8000000000038728 calls the function that sends the type 0 `construct_logical_spe` call, once for each SPE index from 0.
 lv1.gpu.default_text.1	4.93	lv1	0x3573e0-0x3573ef	disasm	current	none	These TOC slots give the default text, 1632 bytes at 0x3B0D30.
 lv1.gpu.default_text.2	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	The text holds 60 lines.
 lv1.gpu.default_text.3	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	Line 12 gives `sys.lv1.rsxenable` the value `DEFAULT_RSX_ENABLE`, and line 13 gives `sys.lv1.rsxdebug` the value `DEFAULT_RSX_DEBUG`.
 lv1.gpu.default_text.4	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	No line names `sys.boot.gos`, `sys.ac.sd` or `sys.cellos.flags`.
+lv1.gpu.gpu_memory_allocate.1	4.93	lv1	0x20ec9c	disasm	current	none	The 4.93 row of `GPU_MEMORY_ALLOCATE_HANDLERS` holds the handler's address.
+lv1.gpu.gpu_memory_allocate.2	4.93	lv1	0x20ecb4-0x20ed30	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
+lv1.gpu.gpu_memory_allocate.3	4.93	lv1	0x20eed0-0x20eef8	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_MEMORY_ALLOCATE_R3`.
+lv1.gpu.gpu_memory_allocate.4	4.93	lv1	0x20eefc-0x20ef4c	disasm	current	none	For a size of 0, the handler uses the size of the device's local memory less `GPU_LOCAL_MEMORY_KEPT_BYTES`.
+lv1.gpu.gpu_memory_allocate.5	4.93	lv1	0x20ef70-0x20ef90	disasm	current	none	The handler calls the allocate function of the memory manager with the five inputs, and returns `GPU_MEMORY_ALLOCATE_R3` when that function gives no allocation.
+lv1.gpu.gpu_memory_allocate.6	4.93	lv1	0x20ef98-0x20efb0	disasm	current	none	The handler puts the handle at +8 of the allocation in the r4 slot, and the address at +16 in the r5 slot.
+lv1.gpu.gpu_memory_allocate.7	4.93	lv1	none	capture	current	none	The reference console gives one call of a game every unit of the r4 to r7 resources in `GPU_MEMORY_RESOURCES`.
+lv1.gpu.gpu_memory_allocate.8	4.93	lv1	none	capture	current	none	The reference console refuses a game's call for one unit more than all of any one resource, r4 to r7, in `GPU_MEMORY_RESOURCES`.
+lv1.gpu.gpu_memory_allocate.9	4.93	lv1	none	capture	current	none	The first two allocations of a game on the reference console get the handles of slots 1 and 2.
 lv1.gpu.gpu_object_table.1	4.93	lv1	0x352208	disasm	current	none	This TOC slot gives the table's address.
 lv1.gpu.gpu_object_table.2	4.93	lv1	0x363e68	disasm	current	none	The table is at 0x363E68.
 lv1.gpu.gpu_object_table.3	4.93	lv1	0x363e68-0x363ee7	disasm	current	none	The image holds 0 in each slot of the table.
@@ -2272,6 +2284,19 @@ lv1.gpu.gpu_open.8	4.93	lv1	0x20e974-0x20ead0	disasm	current	none	The handler ta
 lv1.gpu.gpu_open.9	4.93	lv1	0x20c548	disasm	current	none	The handler calls the open function with r3 and a word of the calling partition.
 lv1.gpu.gpu_state_word.1	4.93	lv1	0x20c6ac	disasm	current	none	The function at 0x20C6AC stores 0 in the state word on each of its returns.
 lv1.gpu.gpu_state_word.2	4.93	lv1	0x20e96c-0x20e970	disasm	current	none	The `gpu_open` handler stores 1 in the state word.
+lv1.gpu.memory_manager.1	4.93	lv1	0x20bf88-0x20bf94	disasm	current	none	The GPU object keeps the memory manager that the function at 0x2124A8 makes at +32.
+lv1.gpu.memory_manager.2	4.93	lv1	0x21250c-0x212530	disasm	current	none	The function at 0x2124A8 reads the GPU register at offset 0x100320.
+lv1.gpu.memory_manager.3	4.93	lv1	0x212594-0x2125d0	disasm	current	none	The function at 0x2124A8 gives the manager's constructor the register's value plus 1 as the size of the r4 resource, 15 as the count of r6 units and 8 as the count of r7 units.
+lv1.gpu.memory_manager.4	4.93	lv1	0x211c1c-0x211c48	disasm	current	none	The manager's constructor stores the units of the size, r4 and r5 as 0x100000, 1024 and 4096, and the size of the r5 resource as 0x300000.
+lv1.gpu.memory_manager.5	4.93	lv1	0x212188-0x212260	disasm	current	none	The allocate function gives no allocation when each of the 16 slots at +264 holds one, or when the size is not a multiple of its unit.
+lv1.gpu.memory_manager.6	4.93	lv1	0x212264-0x2122ec	disasm	current	none	The allocate function divides the size, r4 and r5 by their units, keeps the low 32 bits of each count, and takes one run from the unit map of each of the five resources.
+lv1.gpu.memory_manager.7	4.93	lv1	0x2122f0-0x212308	disasm	current	none	The allocate function makes an allocation only when each of the five unit maps gave a run.
+lv1.gpu.memory_manager.8	4.93	lv1	0x2123c0-0x212464	disasm	current	none	When a unit map gave no run, the allocate function gives back each run that it took and returns no allocation.
+lv1.gpu.memory_manager.9	4.93	lv1	0x21232c-0x2123b8	disasm	current	none	The allocation keeps the start and the end of its memory at +16 and +24, and of its r4 and r5 ranges, and a mask of its r6 and r7 units.
+lv1.gpu.memory_unit_map.1	4.93	lv1	0x21736c-0x217400	disasm	current	none	A unit map holds a base address, a count of units, a unit size and one bit for each unit, and its constructor sets the bits past the count.
+lv1.gpu.memory_unit_map.2	4.93	lv1	0x217574-0x2175f0	disasm	current	none	The take function of a unit map finds the first run of clear bits that is as long as the request.
+lv1.gpu.memory_unit_map.3	4.93	lv1	0x217624-0x21769c	disasm	current	none	The take function sets the bits of the run, and gives the base address plus the first unit times the unit size.
+lv1.gpu.memory_unit_map.4	4.93	lv1	0x21757c	disasm	current	none	For a request of 0 units, the take function gives the base address and sets no bit.
 lv1.gpu.open_function.1	4.93	lv1	0x20c578-0x20c58c	disasm	current	none	The open function looks up `sys.lv1.rsxenable` with no default.
 lv1.gpu.open_function.10	4.93	lv1	0x20c60c-0x20c61c	disasm	current	none	The open function allocates a GPU object of 456 bytes.
 lv1.gpu.open_function.11	4.93	lv1	0x20be10	disasm	current	none	When the allocation gives an object, the open function calls the constructor with the object, r3 and the partition's word.
@@ -2286,6 +2311,13 @@ lv1.gpu.open_function.6	4.93	lv1	0x35b4c4	disasm	current	none	The image holds `G
 lv1.gpu.open_function.7	4.93	lv1	0x20c5b0-0x20c5bc	disasm	current	none	An owner word other than `GPU_NO_OWNER` gets `GPU_OPEN_BUSY_R3`.
 lv1.gpu.open_function.8	4.93	lv1	0x20c5c4	disasm	current	none	The open function stores the partition's word in the owner word.
 lv1.gpu.open_function.9	4.93	lv1	0x20c5c0-0x20c5e8	disasm	current	none	A word not below `GPU_SLOTS`, or a slot of the GPU object table that holds an object, gets `GPU_OPEN_SLOT_R3`.
+lv1.gpu.open_regions.1	4.93	lv1	0x2dc00c-0x2dc024	disasm	current	none	The map function at 0x2DD46C takes the address of its region from the region function of the partition.
+lv1.gpu.open_regions.2	4.93	lv1	0x211b6c-0x211b98	disasm	current	none	The memory manager's constructor maps the local memory less `GPU_LOCAL_MEMORY_KEPT_BYTES` with the page shift 20.
+lv1.gpu.open_regions.3	4.93	lv1	0x211bd0-0x211c08	disasm	current	none	The memory manager's constructor then maps two areas with the page shift 12, whose sizes are those of rows 11 and 10 of the area table.
+lv1.gpu.open_regions.4	4.93	lv1	0x35bba0-0x35bbdf	disasm	current	none	Rows 11 and 10 of the area table hold the sizes 0xC000 and 0x40000.
+lv1.gpu.open_regions.5	4.93	lv1	0x21cc00-0x21cc34	disasm	current	none	The constructor of the object at +248 of the GPU object maps 0x20000 bytes from offset 0xC00000 of the GPU's registers.
+lv1.gpu.open_regions.6	4.93	lv1	0x20bf88-0x20c038	disasm	current	none	The constructor of the GPU object makes the memory manager before the object at +248.
+lv1.gpu.open_regions.7	4.93	lv1	none	image_search	current	none	Each other branch to the map function at 0x2DD46C lies in the function at 0x20B4B0 or the function at 0x21F6CC.
 lv1.gpu.settings_insert.1	4.93	lv1	0x2badc4	disasm	current	none	The insert function puts a name and its value in the first empty row from the name's first row. It compares no name.
 lv1.gpu.settings_load.1	4.93	lv1	0x2bb658	disasm	current	none	The load function fills the table from lv1's loader parameter block.
 lv1.gpu.settings_load.2	4.93	lv1	0x2bb66c-0x2bb694	disasm	current	none	The load function clears the table.

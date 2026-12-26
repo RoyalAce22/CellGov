@@ -1,21 +1,36 @@
 use super::*;
 use cellgov_mem::lanes::{contribution, LaneIndex};
 
-#[test]
-fn gpu_open_sync_term_lane_vector_golden() {
-    let lane = |field, value| contribution(LaneIndex::new(216, 0, field, 0), value);
-    let sum = lane(0, 1).wrapping_add(lane(1, 5));
+/// The state of an open with `r3`, whose regions are at the addresses 11
+/// to 14.
+fn opened(r3: u64) -> GpuState {
     let mut state = GpuState::default();
-    assert_eq!(state.sync_term(), 0);
-    state.apply(GpuChange::Opened(GpuOpen { r3: 5 }));
-    assert_eq!(state.sync_term(), sum);
+    state.apply(GpuChange::Opened {
+        open: GpuOpen { r3 },
+        regions: GpuRegions {
+            local_memory: 11,
+            lv1_area: 12,
+            kept_area: 13,
+            register_area: 14,
+        },
+    });
+    state
+}
+
+/// The sum of the lanes of object 0 of `source`, each a field and its
+/// value.
+fn object_term(source: u8, lanes: &[(u8, u64)]) -> u128 {
+    lanes.iter().fold(0, |sum, &(field, value)| {
+        sum.wrapping_add(contribution(LaneIndex::new(source, 0, field, 0), value))
+    })
 }
 
 #[test]
-fn an_open_with_r3_0_adds_a_term() {
-    let mut state = GpuState::default();
-    state.apply(GpuChange::Opened(GpuOpen { r3: 0 }));
-    let presence = contribution(LaneIndex::new(216, 0, 0, 0), 1);
-    assert_eq!(state.sync_term(), presence);
-    assert_ne!(state.sync_term(), 0);
+fn gpu_open_sync_term_lane_vector_golden() {
+    let regions = object_term(217, &[(0, 1), (1, 11), (2, 12), (3, 13), (4, 14)]);
+    assert_eq!(GpuState::default().sync_term(), 0);
+    let open = object_term(216, &[(0, 1), (1, 5)]);
+    assert_eq!(opened(5).sync_term(), open.wrapping_add(regions));
+    let presence = object_term(216, &[(0, 1)]);
+    assert_eq!(opened(0).sync_term(), presence.wrapping_add(regions));
 }

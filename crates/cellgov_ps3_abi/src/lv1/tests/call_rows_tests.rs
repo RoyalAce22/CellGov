@@ -85,6 +85,7 @@ const CALLS: &[CallRow] = &[
     call!(DISCONNECT_INTERRUPT_EVENT_RECEIVE_PORT, 198, "disconnect_interrupt_event_receive_port", 4, 0, Linux),
     call!(ENABLE_LOGICAL_SPE, 207, "enable_logical_spe", 2, 0, Linux),
     call!(GPU_OPEN, 210, "gpu_open", 1, 0, Linux),
+    call!(GPU_MEMORY_ALLOCATE, 214, "gpu_memory_allocate", 5, 2, Linux),
     call!(STORAGE_READ, 245, "storage_read", 6, 1, Linux),
     call!(STORAGE_WRITE, 246, "storage_write", 6, 1, Linux),
     call!(STORAGE_SEND_DEVICE_COMMAND, 248, "storage_send_device_command", 6, 1, Linux),

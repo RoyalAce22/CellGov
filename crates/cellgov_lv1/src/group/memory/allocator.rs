@@ -8,7 +8,8 @@
 //! - an allocated memory region;
 //! - a page table mapping;
 //! - a logical SPE's area and shadow page;
-//! - a device MMIO mapping.
+//! - a device MMIO mapping;
+//! - each of the four regions of the GPU open.
 //!
 //! The set also holds these regions, which CellGov does not hold:
 //! - The region at address 0 that the function's fixed path inserts. A
@@ -27,7 +28,8 @@
 //! every such call shares the counter and its value at the partition's
 //! start.
 //!
-//! Facts: `topic:lv1.memory.region_function`, `topic:lv1.memory.region_teardown`.
+//! Facts: `topic:lv1.memory.region_function`, `topic:lv1.memory.region_teardown`,
+//! `topic:lv1.gpu.open_regions`.
 
 use std::collections::BTreeSet;
 
@@ -36,6 +38,7 @@ use cellgov_ps3_abi::lv1::memory::{
 };
 
 use super::region::MemoryState;
+use crate::group::gpu::GpuRegions;
 use crate::group::state::GroupStates;
 
 /// The logical partition addresses of the counter regions that CellGov
@@ -61,13 +64,20 @@ impl HeldRegions {
         let spe = groups.spe().spes();
         let spes = spe.spes().values().flat_map(|spe| [spe.area, spe.shadow]);
         let mmio = groups.device_bus().mmio_mappings().map(|m| m.lpar_address);
+        let gpu = groups.gpu().regions().into_iter();
+        let gpu = gpu.flat_map(GpuRegions::addresses);
         let destroyed = spe
             .destroyed()
             .values()
             .flat_map(|spe| [spe.area, spe.shadow])
             .collect();
         Self {
-            held: allocated.chain(tables).chain(spes).chain(mmio).collect(),
+            held: allocated
+                .chain(tables)
+                .chain(spes)
+                .chain(mmio)
+                .chain(gpu)
+                .collect(),
             destroyed,
         }
     }
