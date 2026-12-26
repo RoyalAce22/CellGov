@@ -22,7 +22,7 @@ use super::reasons::{
 
 /// Binary format version for [`TraceRecord::RunIdentity`].
 /// A stream without an identity header uses format 1.
-pub const TRACE_FORMAT_VERSION: u32 = 11;
+pub const TRACE_FORMAT_VERSION: u32 = 12;
 
 /// The most console bytes one [`TraceRecord::HypervisorConsole`] record
 /// carries: the bytes one logical console send holds in r5 to r8.
@@ -334,6 +334,11 @@ pub enum TraceRecord {
     },
     /// A PPU thread took a PPE interrupt at its vector, at the end of a
     /// step.
+    ///
+    /// A mediated external interrupt gives this record when the thread takes
+    /// it. When CellGov's hypervisor then returns the thread to the
+    /// interrupted instruction, the thread enters no vector and keeps its
+    /// SRR0 and SRR1.
     InterruptDelivered {
         /// Unit that took the interrupt.
         unit: UnitId,
@@ -342,6 +347,10 @@ pub enum TraceRecord {
         vector: u64,
         /// The SRR0 the interrupt set.
         srr0: u64,
+        /// The SRR1 the interrupt set: the cause bits and the MSR copy.
+        srr1: u64,
+        /// PPE hardware thread of the unit, when the unit names one.
+        thread: Option<u8>,
         /// Guest-time clock of the unit when it took the interrupt.
         time: GuestTicks,
     },
@@ -453,7 +462,7 @@ impl TraceRecord {
             TAG_SPU_STATE_FULL => 1 + 8 * 3 + 16 + 4 + 1 + 4 + 1 + 8,
             TAG_SPU_REGISTERS => 1 + 8 + 8 + 1 + 16 * 16,
             TAG_UNSYNCED_CODE_FETCH => 1 + 8 + 8 + 4 + 8 + 8 + 8 + 1 + 1,
-            TAG_INTERRUPT_DELIVERED => 1 + 8 * 4,
+            TAG_INTERRUPT_DELIVERED => 1 + 8 * 4 + 1 + 1 + 8,
             TAG_HYPERCALL_ENTERED => 1 + 8 + 8 + 8 * 8 + 8 + 1 + 1 + 1 + 8,
             TAG_HYPERCALL_RETURNED => 1 + 8 + 8 + 8 * 7 + 1 + 1 + 8,
             TAG_HYPERVISOR_CONSOLE => 1 + 8 + 8 + 1 + CONSOLE_RECORD_BYTES,

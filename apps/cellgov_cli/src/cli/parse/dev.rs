@@ -138,7 +138,7 @@ pub(crate) struct RepositoryCensusArgs {
     #[arg(long, value_name = "DIR", default_value = "docs/reference/lv1")]
     pub output_dir: PathBuf,
     /// Stop the boot after this many runtime steps.
-    #[arg(long, value_name = "N", default_value_t = 1_000_000)]
+    #[arg(long, value_name = "N", default_value_t = 10_000_000)]
     pub max_steps: usize,
 }
 

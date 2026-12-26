@@ -37,6 +37,9 @@ impl ExecutionUnit for InterruptingUnit {
         result.local_diagnostics.interrupt = self.interrupt;
         result
     }
+    fn ppe_thread(&self) -> Option<u8> {
+        Some(1)
+    }
     fn snapshot(&self) {}
 }
 
@@ -70,11 +73,13 @@ fn delivered(
 }
 
 #[test]
-fn a_step_that_ends_at_an_interrupt_boundary_records_the_vector_srr0_and_tick() {
+fn a_step_that_ends_at_an_interrupt_boundary_records_the_interrupt_its_thread_and_tick() {
     let want = vec![TraceRecord::InterruptDelivered {
         unit: UnitId::new(0),
         vector: 0xC00,
         srr0: 0x0002_0004,
+        srr1: 0x8000_0000_0000_1000,
+        thread: Some(1),
         time: GuestTicks::new(7),
     }];
     let boundary = YieldReason::InterruptBoundary;

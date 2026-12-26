@@ -53,7 +53,7 @@ const RUN_FIRMWARE: &[&str] = &["1.50", "1.94", "3.70", "4.93"];
 
 /// The step cap of each run: the cap that `cellgov dev repository-census`
 /// takes by default for the boots that it logs.
-const MAX_STEPS: usize = 1_000_000;
+const MAX_STEPS: usize = 10_000_000;
 
 /// How an observed site disagrees with the census.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -78,6 +78,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         thread0: None,
         thread1: None,
         hypercall_sites: Default::default(),
+        progress: Default::default(),
     };
     assert_eq!(
         end_text(&boot),
@@ -212,6 +213,7 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
         thread0: Some(parked_at(0x100)),
         thread1: Some(parked_at(0x200)),
         hypercall_sites: Default::default(),
+        progress: Default::default(),
     };
     assert_eq!(
         census_rows("00", 10, &boot).expect("a pause is where CellGov stops the boot"),

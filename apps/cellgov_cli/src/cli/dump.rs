@@ -278,10 +278,14 @@ fn dump_trace(result: &ScenarioResult) -> Result<(), CommandError> {
                 unit,
                 vector,
                 srr0,
+                srr1,
+                thread,
                 time,
             } => {
+                let thread = thread.map_or_else(|| "-".to_owned(), |t| t.to_string());
                 println!(
-                    "{i:4}  InterruptDelivered unit={} vector=0x{vector:x} srr0=0x{srr0:016x} time={}",
+                    "{i:4}  InterruptDelivered unit={} vector=0x{vector:x} srr0=0x{srr0:016x} \
+                     srr1=0x{srr1:016x} thread={thread} time={}",
                     unit.raw(),
                     time.raw()
                 );

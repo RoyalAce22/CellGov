@@ -36,6 +36,7 @@ fn boot(
         thread0: None,
         thread1: None,
         hypercall_sites: Default::default(),
+        progress: Default::default(),
     }
 }
 
@@ -97,16 +98,18 @@ fn a_census_report_names_the_segment_service_or_why_there_is_none_and_each_refus
         String::from_utf8(out).expect("text")
     };
     let sources = "repository-census: no storage region has a sector source\n";
+    let progress = "repository-census: the kernel entered no process; the boot ran 0 instructions \
+                    and 0 guest ticks in 10 steps\n";
     assert_eq!(
         lines(&boot(99, None, vec![]), Some(&UNAVAILABLE)),
-        format!("{sources}repository-census: {UNAVAILABLE}\n")
+        format!("{sources}repository-census: {UNAVAILABLE}\n{progress}")
     );
     let no_key = refused(SegmentRefusal::NoKey);
     assert_eq!(
         lines(&boot(248, Some([0xAB; 32]), vec![no_key]), None),
         format!(
             "{sources}repository-census: the program segment service is {}\n\
-             repository-census: {no_key}\n",
+             repository-census: {no_key}\n{progress}",
             "ab".repeat(32)
         )
     );

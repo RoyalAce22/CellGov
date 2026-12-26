@@ -196,6 +196,7 @@ fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
         thread0: None,
         thread1: None,
         hypercall_sites: Default::default(),
+        progress: Default::default(),
     }
 }
 

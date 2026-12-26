@@ -377,6 +377,8 @@ impl Runtime {
             unit: unit_id,
             vector: interrupt.vector,
             srr0: interrupt.srr0,
+            srr1: interrupt.srr1,
+            thread: self.registry.get(unit_id).and_then(|u| u.ppe_thread()),
             time,
         });
     }

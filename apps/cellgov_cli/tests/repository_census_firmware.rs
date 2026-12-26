@@ -1,16 +1,26 @@
 //! Reproduces the committed repository read log by booting each logged
-//! firmware's stored kernel from the operator-owned installed firmware.
+//! firmware's stored kernel from the operator-owned installed firmware, and
+//! holds two boots of the 4.93 kernel against each other.
 //!
-//! With `CELLGOV_REGENERATE=1` set, the test writes the re-extracted
+//! With `CELLGOV_REGENERATE=1` set, the first test writes the re-extracted
 //! table over the committed one and compares nothing.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 
+use cellgov_boot::kernel::{
+    run_kernel_traced, run_kernel_with_services, FlashVolume, KernelRunStop, KernelServices,
+    SelfSegmentService,
+};
+use cellgov_boot::KeyVaultSource;
+use cellgov_install::keys::{KeyVault, KeyVaultError};
+use cellgov_install::self_image::{into_plaintext_elf, KeyPolicy};
 use cellgov_install::store::{ArtifactKind, InstallRecord, StoreLayout, DEFAULT_VFS_ROOT};
 use cellgov_lv1_archive::{self as archive, REPOSITORY_LOGGED_FIRMWARE, REPOSITORY_READ};
 use cellgov_testkit::scratch::scratch_labeled;
+use cellgov_trace::{TraceReader, TraceRecord};
 
 #[path = "common/installed_firmware.rs"]
 mod installed_firmware;
@@ -95,4 +105,85 @@ fn firmware_boots_reextract_byte_identical_repository_reads() {
         REPOSITORY_READ.file(),
         archive::REPOSITORY_REGENERATE
     );
+}
+
+struct OperatorVault(KeyVault);
+
+impl KeyVaultSource for OperatorVault {
+    fn vault_for(&self, _bytes: &[u8]) -> Result<&KeyVault, &KeyVaultError> {
+        Ok(&self.0)
+    }
+}
+
+/// The step cap of the boots that the test compares. The first process starts
+/// below it. A traced boot to the first refusal takes minutes.
+const MAX_STEPS: usize = 150_000;
+
+/// The word of `rfid`.
+const RFID: u32 = 0x4C00_0024;
+
+/// The word at the address `at` of the first segment of the kernel `elf`.
+fn kernel_word(elf: &[u8], at: u64) -> u32 {
+    let field = |at: usize| u64::from_be_bytes(*elf[at..].first_chunk().expect("a doubleword"));
+    // The first program header follows the ELF header.
+    let (offset, vaddr) = (field(0x48), field(0x50));
+    let at = usize::try_from(at - vaddr + offset).expect("an offset in the file");
+    u32::from_be_bytes(*elf[at..].first_chunk().expect("a word"))
+}
+
+#[test]
+fn two_boots_of_the_kernel_give_equal_records_and_state_and_enter_the_first_process_by_rfid() {
+    let store = installed_firmware::workspace_root().join(DEFAULT_VFS_ROOT);
+    // The error stays unprinted, so that a test log shows nothing of the
+    // operator's vault.
+    let vault = KeyVault::load_for_vfs(&store).unwrap_or_else(|_| panic!("the key vault"));
+    let tree = installed_firmware::dev_flash();
+    let kernel = tree.with_file_name("core_os").join("lv2_kernel.self");
+    let raw = std::fs::read(&kernel).unwrap_or_else(|e| panic!("{}: {e}", kernel.display()));
+    let elf = into_plaintext_elf(raw, &vault, KeyPolicy::AppOnly)
+        .unwrap_or_else(|e| panic!("decrypt {}: {e}", kernel.display()));
+    let segments = SelfSegmentService::new(&OperatorVault(vault))
+        .unwrap_or_else(|e| panic!("the segment service: {e}"));
+    let volume = FlashVolume::of_tree(&tree).unwrap_or_else(|e| panic!("the volume: {e}"));
+    let mut services = KernelServices {
+        dev_flash: Some(Arc::new(volume)),
+        ..KernelServices::default()
+    };
+    services.segments = Some(Arc::new(segments));
+
+    let fw = installed_firmware::TEST_FIRMWARE_VERSION;
+    let boot = || {
+        run_kernel_traced(&elf, fw, MAX_STEPS, &services)
+            .unwrap_or_else(|e| panic!("start the kernel: {e}"))
+    };
+    let first = boot();
+    let second = boot();
+    // The runs are too large to print.
+    assert!(first == second, "two boots differ");
+    let untraced = run_kernel_with_services(&elf, fw, MAX_STEPS, &services)
+        .unwrap_or_else(|e| panic!("start the kernel: {e}"));
+    assert!(first.run == untraced, "the records change the boot");
+    assert_eq!(first.run.stop, KernelRunStop::StepCap);
+
+    let process = first.run.progress.first_process.expect("a first process");
+    let from = process.from.expect("the address of the instruction");
+    assert_eq!(kernel_word(&elf, from), RFID, "0x{from:x}");
+    assert!(process.step < first.run.steps, "{process:?}");
+
+    let (mut calls, mut answers, mut interrupts) = (0, 0, 0);
+    for record in TraceReader::new(&first.records) {
+        match record.expect("a record") {
+            TraceRecord::HypercallEntered { .. } => calls += 1,
+            TraceRecord::HypercallReturned { .. } => answers += 1,
+            TraceRecord::InterruptDelivered { thread, .. } => {
+                assert!(thread.is_some(), "an interrupt of no hardware thread");
+                interrupts += 1;
+            }
+            _ => {}
+        }
+    }
+    // Only a refused call has no answer, and it ends a boot.
+    assert!(calls > 0);
+    assert_eq!(answers, calls);
+    assert!(interrupts > 0);
 }

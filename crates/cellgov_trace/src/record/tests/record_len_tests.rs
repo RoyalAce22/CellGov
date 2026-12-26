@@ -155,6 +155,8 @@ fn one_of_each() -> Vec<TraceRecord> {
             unit: UnitId::new(6),
             vector: 61,
             srr0: 62,
+            srr1: 62,
+            thread: Some(1),
             time: GuestTicks::new(63),
         },
         TraceRecord::HypercallEntered {

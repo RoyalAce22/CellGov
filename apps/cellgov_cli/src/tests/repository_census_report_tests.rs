@@ -1,10 +1,12 @@
-//! The lines of a census report: the sector sources of a run, and the write to
-//! stdout.
+//! The lines of a census report: the sector sources of a run, its first
+//! process and its work, and the write to stdout.
+
+use cellgov_boot::kernel::{FirstProcess, KernelProgress};
 
 use super::*;
 
 #[test]
-fn a_census_report_names_each_sector_source_and_refuses_a_closed_stdout() {
+fn a_census_report_names_each_sector_source_and_the_first_process_and_refuses_a_closed_stdout() {
     let boot = KernelRun {
         steps: 10,
         stop: KernelRunStop::StepCap,
@@ -17,8 +19,36 @@ fn a_census_report_names_each_sector_source_and_refuses_a_closed_stdout() {
         thread0: None,
         thread1: None,
         hypercall_sites: Default::default(),
+        progress: Default::default(),
     };
     assert_eq!(sources_text(&boot), "no storage region has a sector source");
+    let work = |instructions, ticks| KernelWork {
+        instructions,
+        ticks: cellgov_time::GuestTicks::new(ticks),
+    };
+    for (from, text) in [(Some(0x120), " from pc 0x0000000000000120"), (None, "")] {
+        let past_first_process = KernelRun {
+            progress: KernelProgress {
+                first_process: Some(FirstProcess {
+                    thread: 1,
+                    from,
+                    entry: 0x1_0230,
+                    step: 7,
+                    work: work(20, 30),
+                }),
+                at_stop: work(40, 50),
+            },
+            ..boot.clone()
+        };
+        assert_eq!(
+            progress_text(&past_first_process),
+            format!(
+                "hardware thread 1 entered the first process at 0x10230{text} in step 7, after \
+                 20 instructions and 30 guest ticks; the boot ran 40 instructions and 50 guest \
+                 ticks in 10 steps"
+            )
+        );
+    }
     let with_sources = KernelRun {
         sector_identities: vec![(3, 1, [0xAB; 32]), (4, 2, [0x01; 32])],
         ..boot

@@ -8,8 +8,8 @@ use std::sync::Arc;
 use cellgov_boot::kernel::{
     run_kernel_with_services, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess,
     DeviceOwnedCause, FlashVolume, FlashVolumeError, GpuAccess, GpuWindow, KernelPosition,
-    KernelRun, KernelRunError, KernelRunStop, KernelServices, SegmentServiceUnavailable,
-    SelfSegmentService, SpeAreaAccess, SpeAreaCause,
+    KernelRun, KernelRunError, KernelRunStop, KernelServices, KernelWork,
+    SegmentServiceUnavailable, SelfSegmentService, SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
@@ -283,6 +283,38 @@ fn sources_text(boot: &KernelRun) -> String {
         .join("; ")
 }
 
+/// Where `boot` entered its first process, and its work up to there and up to its stop.
+fn progress_text(boot: &KernelRun) -> String {
+    let work = |work: &KernelWork| {
+        format!(
+            "{} instructions and {} guest ticks",
+            work.instructions,
+            work.ticks.raw()
+        )
+    };
+    let first = match &boot.progress.first_process {
+        Some(first) => {
+            let from = match first.from {
+                Some(pc) => format!(" from pc 0x{pc:016x}"),
+                None => String::new(),
+            };
+            format!(
+                "hardware thread {} entered the first process at 0x{:x}{from} in step {}, after {}",
+                first.thread,
+                first.entry,
+                first.step,
+                work(&first.work)
+            )
+        }
+        None => "the kernel entered no process".to_string(),
+    };
+    format!(
+        "{first}; the boot ran {} in {} steps",
+        work(&boot.progress.at_stop),
+        boot.steps
+    )
+}
+
 /// Writes the report line `text` to `out`, the command's stdout.
 ///
 /// # Errors
@@ -443,6 +475,8 @@ fn emit(
 /// Writes the lines of [`emit`] for `boot` to `out`. `no_segments` says why the boot has no
 /// program segment service.
 ///
+/// The line of [`progress_text`] follows them.
+///
 /// # Errors
 ///
 /// Returns the error of [`write_line`].
@@ -465,7 +499,7 @@ fn write_inputs(
     for refused in &boot.refused_segments {
         write_line(&mut out, &refused.to_string())?;
     }
-    Ok(())
+    write_line(&mut out, &progress_text(boot))
 }
 
 /// Checks that the reads of `boot` do not depend on the keys or the memory of this host.

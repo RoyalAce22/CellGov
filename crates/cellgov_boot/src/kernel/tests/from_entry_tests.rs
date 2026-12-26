@@ -26,6 +26,9 @@ mod allocated;
 #[path = "from_entry_position_tests.rs"]
 mod position;
 
+#[path = "from_entry_progress_tests.rs"]
+mod progress;
+
 #[path = "from_entry_threads_tests.rs"]
 mod threads;
 

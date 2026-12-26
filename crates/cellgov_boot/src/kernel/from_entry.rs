@@ -31,6 +31,7 @@ use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey};
 use cellgov_ps3_abi::lv1::storage_device_read::{DEV_FLASH_REGION, FLASH_DEVICE_ID};
 use cellgov_time::Budget;
+use cellgov_trace::{TraceLevel, TraceWriter};
 
 use super::device_mmio::{
     declare_device_mmio, device_access, device_interrupt_routes, device_owned, DeviceMmioAccess,
@@ -38,6 +39,7 @@ use super::device_mmio::{
 };
 use super::gpu_access::{gpu_access, GpuAccess};
 use super::map::{map_kernel, KernelMapError};
+use super::progress::{problem_state_pc, FirstProcess, KernelProgress, KernelWork};
 use super::spe_area::{
     declare_spe_areas, open_spe_areas, refused_spe_area_access, spe_area_access, spe_area_regions,
     SpeAreaAccess,
@@ -184,6 +186,26 @@ pub struct KernelRun {
     /// number. A run keeps each pair of pc and number once, and keeps
     /// the call that a refusal stops.
     pub hypercall_sites: [BTreeSet<KernelHypercallSite>; 2],
+    /// The first process of the run, and the run's instructions and guest
+    /// ticks.
+    pub progress: KernelProgress,
+}
+
+/// What a traced kernel run from its entry produced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TracedKernelRun {
+    /// The run.
+    pub run: KernelRun,
+    /// The run's trace stream. Its header gives only the trace format. The
+    /// run's scheduling records follow it, in order. Among them are each
+    /// hypercall with its answer, and each interrupt that a hardware thread
+    /// took. A [`TraceReader`](cellgov_trace::TraceReader) decodes them.
+    pub records: Vec<u8>,
+    /// The hash of the committed memory when the run stopped.
+    pub memory_hash: u64,
+    /// The [`Runtime::sync_state_hash`] when the run stopped. Neither hash
+    /// covers the registers or the private memory of a unit.
+    pub sync_hash: u64,
 }
 
 /// One hardware thread's unit when a run from its entry stops.
@@ -269,6 +291,11 @@ impl Threads {
             .zip(self.0)
             .find(|&(_, id)| id == unit)
             .map(|(t, _)| t)
+    }
+
+    /// The work of `rt` so far.
+    fn work(&self, rt: &Runtime) -> KernelWork {
+        KernelWork::of(rt, self.0.iter().filter_map(|&unit| ppu_unit(rt, unit)))
     }
 }
 
@@ -458,17 +485,58 @@ pub fn run_kernel_with_services(
     Ok(run_started_kernel(&mut rt, firmware, threads))
 }
 
+/// The run of [`run_kernel_with_services`], with its records and the hashes
+/// of its last state.
+///
+/// The runtime hashes the committed state after each step, so this run is
+/// slower than the other one.
+///
+/// # Errors
+///
+/// Returns the errors of [`run_kernel_from_entry`].
+pub fn run_kernel_traced(
+    elf: &[u8],
+    firmware: &str,
+    step_cap: usize,
+    services: &KernelServices,
+) -> Result<TracedKernelRun, KernelRunError> {
+    // The PPU gives a hash record for each instruction, so the run keeps none.
+    let mut trace = TraceWriter::with_levels(&[TraceLevel::Scheduling]);
+    // A stream with no header reads as format 1. The ELF names no install.
+    trace.record_header(&cellgov_compare::RunIdentity::default().trace_header());
+    let (mut rt, threads) = start_kernel_with_trace(elf, firmware, step_cap, trace)?;
+    rt.set_mode(RuntimeMode::DeterminismCheck);
+    services.install(&mut rt);
+    let run = run_started_kernel(&mut rt, firmware, threads);
+    Ok(TracedKernelRun {
+        run,
+        records: rt.trace().bytes().to_vec(),
+        memory_hash: rt.committed_memory_hash(),
+        sync_hash: rt.sync_state_hash(),
+    })
+}
+
 /// The runtime of [`run_kernel_from_entry`] before its first step, with
-/// its two hardware threads.
+/// its two hardware threads. Its trace keeps the records of every level.
 pub(super) fn start_kernel(
     elf: &[u8],
     firmware: &str,
     step_cap: usize,
 ) -> Result<(Runtime, Threads), KernelRunError> {
+    start_kernel_with_trace(elf, firmware, step_cap, TraceWriter::new())
+}
+
+/// The runtime of [`start_kernel`], whose records go to `trace`.
+fn start_kernel_with_trace(
+    elf: &[u8],
+    firmware: &str,
+    step_cap: usize,
+    trace: TraceWriter,
+) -> Result<(Runtime, Threads), KernelRunError> {
     let entry = map_kernel(elf)?.entry;
     let partition = kernel_partition(firmware)?;
     let mem = real_mode_image(elf, partition.rm_limit(), firmware)?;
-    let mut rt = Runtime::new(mem, Budget::new(STEP_BUDGET), step_cap);
+    let mut rt = Runtime::with_trace_writer(mem, Budget::new(STEP_BUDGET), step_cap, trace);
     rt.set_mode(RuntimeMode::FaultDriven);
     rt.set_hypervisor_firmware(firmware);
     rt.set_spe_translator(super::spe_translation::translate);
@@ -484,7 +552,8 @@ pub(super) fn start_kernel(
 /// Runs `threads` in `rt` until the run stops.
 pub(super) fn run_started_kernel(rt: &mut Runtime, firmware: &str, threads: Threads) -> KernelRun {
     let mut trails = [KernelTrail::default(), KernelTrail::default()];
-    let stop = drive(rt, firmware, threads, &mut trails);
+    let mut first_process = None;
+    let stop = drive(rt, firmware, threads, &mut trails, &mut first_process);
     let hypercall_sites = trails
         .each_mut()
         .map(|t| std::mem::take(&mut t.hypercall_sites));
@@ -501,6 +570,10 @@ pub(super) fn run_started_kernel(rt: &mut Runtime, firmware: &str, threads: Thre
         thread0: position(rt, threads.0[0], trail0),
         thread1: position(rt, threads.0[1], trail1),
         hypercall_sites,
+        progress: KernelProgress {
+            first_process,
+            at_stop: threads.work(rt),
+        },
     }
 }
 
@@ -657,12 +730,16 @@ fn ppu_unit(rt: &Runtime, id: UnitId) -> Option<&PpuExecutionUnit> {
 /// - [`fault_stop`] gives the stop for a hardware thread;
 /// - [`KernelRunStop::UnitFault`] is the stop for another unit.
 ///
+/// `first_process` gets the kernel's entry into its first process, which
+/// does not stop the run.
+///
 /// The loop has no bound of its own: the runtime's step cap ends it.
 fn drive(
     rt: &mut Runtime,
     firmware: &str,
     threads: Threads,
     trails: &mut [KernelTrail; 2],
+    first_process: &mut Option<FirstProcess>,
 ) -> KernelRunStop {
     loop {
         let mut step = match rt.step() {
@@ -694,9 +771,20 @@ fn drive(
         if let Some(stop) = fault {
             return stop;
         }
-        let trail = thread.and_then(|t| trails.get_mut(usize::from(t)));
-        if let (Some(trail), Some(unit)) = (trail, ppu_unit(rt, step.unit)) {
+        let (Some(thread), Some(unit)) = (thread, ppu_unit(rt, step.unit)) else {
+            continue;
+        };
+        if let Some(trail) = trails.get_mut(usize::from(thread)) {
             trail.push_pc(unit.state().pc);
+        }
+        if let (None, Some(entry)) = (&first_process, problem_state_pc(unit)) {
+            *first_process = Some(FirstProcess {
+                thread,
+                from: step.result.local_diagnostics.pc,
+                entry,
+                step: rt.steps_taken(),
+                work: threads.work(rt),
+            });
         }
     }
 }

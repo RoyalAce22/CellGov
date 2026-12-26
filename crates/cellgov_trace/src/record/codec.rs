@@ -295,11 +295,16 @@ impl TraceRecord {
                 unit,
                 vector,
                 srr0,
+                srr1,
+                thread,
                 time,
             } => {
                 write_u64(buf, unit.raw());
                 write_u64(buf, *vector);
                 write_u64(buf, *srr0);
+                write_u64(buf, *srr1);
+                buf.push(u8::from(thread.is_some()));
+                buf.push(thread.unwrap_or(0));
                 write_u64(buf, time.raw());
             }
             TraceRecord::HypercallEntered { .. }
@@ -621,11 +626,16 @@ impl TraceRecord {
                 let unit = UnitId::new(read_u64(bytes, &mut pos)?);
                 let vector = read_u64(bytes, &mut pos)?;
                 let srr0 = read_u64(bytes, &mut pos)?;
+                let srr1 = read_u64(bytes, &mut pos)?;
+                let has_thread = read_bool(bytes, &mut pos)?;
+                let thread = read_u8(bytes, &mut pos)?;
                 let time = GuestTicks::new(read_u64(bytes, &mut pos)?);
                 TraceRecord::InterruptDelivered {
                     unit,
                     vector,
                     srr0,
+                    srr1,
+                    thread: has_thread.then_some(thread),
                     time,
                 }
             }
