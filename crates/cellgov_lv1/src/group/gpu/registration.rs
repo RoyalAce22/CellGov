@@ -10,6 +10,7 @@ use super::attribute;
 use super::context::{self, GpuContext};
 use super::control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
+use super::interrupt;
 use super::iomap;
 use super::memory::{self, GpuMemoryAllocation};
 use super::open::{self, GpuOpen, GpuRegions};
@@ -30,6 +31,7 @@ pub(crate) const GROUP: Group = Group {
         context::HYPERCALLS,
         iomap::HYPERCALLS,
         attribute::HYPERCALLS,
+        interrupt::HYPERCALLS,
     ],
     lanes: &[216..=231],
     hashed_surfaces: &[
@@ -64,7 +66,7 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Pending,
         },
         HashedSurface {
-            name: "the FIFO, flip status and display buffers of the GPU contexts",
+            name: "the FIFO, flip status, display buffers and interrupt causes of the GPU contexts",
             source: Some(GPU_CONTROL_SOURCE),
             stamp: Stamp::Pending,
         },
@@ -105,8 +107,9 @@ pub(crate) const GPU_IO_SEGMENT_SOURCE: u8 = 220;
 /// object per entry, keyed by [`io_page_key`].
 pub(crate) const GPU_IO_PAGE_SOURCE: u8 = 221;
 
-/// The lane source of the state that `gpu_context_attribute` keeps for
-/// the GPU contexts, one object per context, keyed by its slot.
+/// The lane source of the state that `gpu_context_attribute` and
+/// `gpu_context_intr` keep for the GPU contexts, one object per context,
+/// keyed by its slot.
 pub(crate) const GPU_CONTROL_SOURCE: u8 = 222;
 
 /// The lane source of the state that the contexts share: object 0 while
@@ -136,7 +139,8 @@ const IO_PAGE_BITS: u32 = 16;
 /// - the I/O segments that lv1 made for the contexts, and each I/O page
 ///   table entry that lv1 wrote in those segments;
 /// - what `gpu_context_attribute` changed, for each context and for the
-///   GPU.
+///   GPU;
+/// - the interrupt causes of each context.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
@@ -172,8 +176,8 @@ impl GpuState {
         &self.contexts
     }
 
-    /// What `gpu_context_attribute` keeps for each context, by slot. Each
-    /// slot of [`Self::contexts`] has an entry.
+    /// What `gpu_context_attribute` and `gpu_context_intr` keep for each
+    /// context, by slot. Each slot of [`Self::contexts`] has an entry.
     pub fn controls(&self) -> &BTreeMap<u32, GpuContextControl> {
         &self.controls
     }
@@ -211,9 +215,10 @@ impl GpuState {
 
     /// Applies `change` to the state.
     ///
-    /// A `gpu_context_attribute` answer names only an open, a context and
-    /// an index that the state holds. A change that names another one
-    /// fails a debug assertion, and a release build drops it.
+    /// An answer of `gpu_context_attribute` or `gpu_context_intr` names only
+    /// an open, a context and an index that the state holds. A change that
+    /// names another one fails a debug assertion, and a release build drops
+    /// it.
     pub(crate) fn apply(&mut self, change: GpuChange) {
         match change {
             GpuChange::Opened { open, regions } => {
@@ -253,6 +258,10 @@ impl GpuState {
                     control.and_then(|control| control.display_buffers.get_mut(id)),
                     buffer,
                 );
+            }
+            GpuChange::InterruptCausesSet { slot, causes } => {
+                let control = self.controls.get_mut(&slot);
+                store(control.map(|control| &mut control.interrupt_causes), causes);
             }
             GpuChange::FifoPausesSet(count) => {
                 let device = self.device.as_mut();
@@ -338,12 +347,12 @@ impl GpuState {
     }
 }
 
-/// Puts `value` in the part of the state that a `gpu_context_attribute`
-/// change names, or drops it when the state holds no such part.
+/// Puts `value` in the part of the state that a change names, or drops it
+/// when the state holds no such part.
 fn store<T>(part: Option<&mut T>, value: T) {
     debug_assert!(
         part.is_some(),
-        "an attribute change of a part that the state does not hold"
+        "a change of a part that the state does not hold"
     );
     if let Some(part) = part {
         *part = value;
@@ -406,6 +415,13 @@ pub enum GpuChange {
         id: usize,
         /// The buffer, or `None` when the call removed it.
         buffer: Option<GpuDisplayBuffer>,
+    },
+    /// The interrupt causes of a context changed.
+    InterruptCausesSet {
+        /// The slot of the context.
+        slot: u32,
+        /// The new causes, one bit for each cause.
+        causes: u32,
     },
     /// The call paused or resumed the FIFO. The value is the new count of
     /// pauses that no resume matched.

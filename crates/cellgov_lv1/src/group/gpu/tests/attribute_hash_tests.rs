@@ -71,6 +71,10 @@ fn an_attribute_change_sync_term_lane_vector_golden() {
                 (222, 2, 9, 3, 7), (222, 2, 10, 3, 8),
             ],
         ),
+        (
+            GpuChange::InterruptCausesSet { slot: 2, causes: 0x105 },
+            vec![], vec![(222, 2, 11, 0, 0x105)],
+        ),
         (GpuChange::FifoPausesSet(4), vec![], vec![(223, 0, 1, 0, 4)]),
         (
             GpuChange::FlipModeSet { head: 1, mode: 1 },

@@ -7,12 +7,13 @@
 
 mod attribute;
 mod context;
+mod interrupt;
 mod iomap;
 mod memory;
 mod open;
 mod settings;
 
-pub use self::{attribute::*, context::*, iomap::*, memory::*, open::*, settings::*};
+pub use self::{attribute::*, context::*, interrupt::*, iomap::*, memory::*, open::*, settings::*};
 
 #[cfg(test)]
 #[path = "tests/attribute_tests.rs"]

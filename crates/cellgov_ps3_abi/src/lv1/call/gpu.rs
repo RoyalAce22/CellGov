@@ -66,3 +66,12 @@ pub const GPU_CONTEXT_IOMAP: u64 = 221;
 /// [`crate::lv1::gpu::GPU_ATTRIBUTE_FIFO_SETUP`] and the operations after
 /// it.
 pub const GPU_CONTEXT_ATTRIBUTE: u64 = 225;
+
+/// `gpu_context_intr`: get the interrupt causes of a GPU context and clear
+/// them.
+/// - r3 is a context handle of [`GPU_CONTEXT_ALLOCATE`].
+///
+/// On success, r4 holds the causes, one bit for each cause. The lv1
+/// handler [OFW-4.93 lv1 a:0x20CB08] reads the input in this form; see
+/// [`crate::lv1::gpu::GPU_CONTEXT_INTR_R3`].
+pub const GPU_CONTEXT_INTR: u64 = 227;

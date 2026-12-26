@@ -2315,6 +2315,11 @@ lv1.gpu.gpu_context_allocate.5	4.93	lv1	0x20f9e0-0x20fa18	disasm	current	none	Th
 lv1.gpu.gpu_context_allocate.6	4.93	lv1	0x2151bc-0x215268	disasm	current	none	The context takes the first empty slot of a table of 16 contexts that all partitions share, and its handle comes from that slot.
 lv1.gpu.gpu_context_allocate.7	4.93	lv1	0x20fa40-0x20fa80	disasm	current	none	The handler returns the word at +8 of the context in r4, the address of the channel's control registers in r5, and the doublewords at +816, +200 and +216 in r6, r7 and r8.
 lv1.gpu.gpu_context_allocate.8	4.93	lv1	none	capture	current	none	The reference console gives the kernel's contexts in slots 0 and 1 units 0 and 1 of the register area, lv1's area and the kept area of the GPU open.
+lv1.gpu.gpu_context_intr.1	4.93	lv1	0x20cb08	disasm	current	none	The 4.93 row of `GPU_CONTEXT_INTR_HANDLERS` holds the handler's address.
+lv1.gpu.gpu_context_intr.2	4.93	lv1	0x20ccec-0x20cd44	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_CONTEXT_INTR_R3`.
+lv1.gpu.gpu_context_intr.3	4.93	lv1	0x20cd18-0x20cd38	disasm	current	none	The handler compares the low word of r3 with the handle of each context of the partition's GPU object, and returns `GPU_CONTEXT_INTR_R3` when no handle is equal.
+lv1.gpu.gpu_context_intr.4	4.93	lv1	0x20ce70-0x20ce84	disasm	current	none	The handler returns the word of the function at 0x212D24 in r4, zero-extended.
+lv1.gpu.gpu_context_intr.5	4.93	lv1	0x20cb08-0x20ced0	disasm	current	none	The handler does not read lv1's GPU state word.
 lv1.gpu.gpu_context_iomap.1	4.93	lv1	0x20d060	disasm	current	none	The 4.93 row of `GPU_CONTEXT_IOMAP_HANDLERS` holds the handler's address.
 lv1.gpu.gpu_context_iomap.10	4.93	lv1	0x20d060-0x20d4b0	disasm	current	none	The handler writes no return slot of r4 to r10.
 lv1.gpu.gpu_context_iomap.11	4.93	lv1	none	capture	current	none	The reference console maps a page of 1 MB at the offset 0xFF00000 of a game's I/O window, and refuses one at the offset 0x10000000.
@@ -2363,6 +2368,25 @@ lv1.gpu.gpu_open.8	4.93	lv1	0x20e974-0x20ead0	disasm	current	none	The handler ta
 lv1.gpu.gpu_open.9	4.93	lv1	0x20c548	disasm	current	none	The handler calls the open function with r3 and a word of the calling partition.
 lv1.gpu.gpu_state_word.1	4.93	lv1	0x20c6ac	disasm	current	none	The function at 0x20C6AC stores 0 in the state word on each of its returns.
 lv1.gpu.gpu_state_word.2	4.93	lv1	0x20e96c-0x20e970	disasm	current	none	The `gpu_open` handler stores 1 in the state word.
+lv1.gpu.interrupt_causes.1	4.93	lv1	0x212d24-0x212d38	disasm	current	none	The function at 0x212D24 returns the cause word at +4796 of the context's driver info block, and stores 0 there.
+lv1.gpu.interrupt_causes.10	4.93	lv1	0x21678c-0x2167a4	disasm	current	none	For a context whose byte at +480 is 0, the raise function sends the interrupt when the new cause word and the mask have a bit in common, which can be the bit of an earlier cause.
+lv1.gpu.interrupt_causes.11	4.93	lv1	0x216738-0x216748	disasm	current	none	For a context whose byte at +480 is not 0, the raise function sends the interrupt only when the mask has the bit of the new cause.
+lv1.gpu.interrupt_causes.12	4.93	lv1	0x2167a8-0x2167c8	disasm	current	none	The raise function sends the interrupt of a context with a call of the function at 0x2196A4, with the context's slot in r4 and 7 in r5.
+lv1.gpu.interrupt_causes.2	4.93	lv1	0x21363c-0x213658	disasm	current	none	The context constructor stores 0 in the cause word.
+lv1.gpu.interrupt_causes.3	4.93	lv1	0x21365c-0x213684	disasm	current	none	The context constructor stores a cause mask at +4800 of the driver info block: 0xFFFFFFFF when the byte at +480 of the context is 0, and 0 for each other value.
+lv1.gpu.interrupt_causes.4	4.93	lv1	0x2166f8-0x216778	disasm	current	none	The raise function at 0x2166F8 takes the bit index of a cause in r3 and a set of context slots in r4.
+lv1.gpu.interrupt_causes.5	4.93	lv1	0x21677c-0x2167a4	disasm	withdrawn	lv1.gpu.interrupt_causes.9	For a context whose byte at +480 is 0, the raise function sets the bit in the cause word before it reads the mask.
+lv1.gpu.interrupt_causes.6	4.93	lv1	0x216738-0x216748	disasm	current	none	For a context whose byte at +480 is not 0, the raise function sets the bit only when the mask has it.
+lv1.gpu.interrupt_causes.7	4.93	lv1	0x2167a8-0x2167c8	disasm	withdrawn	lv1.gpu.interrupt_causes.10	When the mask has the bit, the raise function calls the function at 0x2196A4 with the context's slot in r4 and 7 in r5.
+lv1.gpu.interrupt_causes.8	4.93	lv1	none	image_search	current	none	The image has eight direct branches to the raise function: at 0x21712C, 0x21E260, 0x221DD0, 0x224810, 0x224BC4, 0x224CC4, 0x224F64 and 0x22507C.
+lv1.gpu.interrupt_causes.9	4.93	lv1	0x21677c-0x2167a4	disasm	current	none	For a context whose byte at +480 is 0, the raise function sets the bit in the cause word for each value of the mask.
+lv1.gpu.interrupt_causes.cause_10	4.93	lv1	0x224f58-0x224f64	disasm	current	none	The branch at 0x224F64 raises the cause 10 plus the head for the slots 0 to 7.
+lv1.gpu.interrupt_causes.cause_2	4.93	lv1	0x2170ec-0x21712c	disasm	current	none	The function at 0x216FB0 raises the cause 2 for the slots 0 to 7.
+lv1.gpu.interrupt_causes.cause_3	4.93	lv1	0x224804-0x224810	disasm	current	none	The branches at 0x224810 and 0x224BC4 raise the cause 3 plus the head for the slots 0 to 7.
+lv1.gpu.interrupt_causes.cause_5	4.93	lv1	0x22506c-0x22507c	disasm	current	none	The branch at 0x22507C raises the cause 5 plus the head for the slots 0 to 7.
+lv1.gpu.interrupt_causes.cause_7	4.93	lv1	0x221d78-0x221dd0	disasm	current	none	For the methods 0xB00 and 0xB04, the function that holds the branch at 0x221DD0 stores a word at +4812 of the driver info block of the context and raises the cause 7 for that context.
+lv1.gpu.interrupt_causes.cause_8	4.93	lv1	0x21e1d8-0x21e260	disasm	current	none	When GPU register 0x400100 has the bit 0x01000000, the function at 0x21E06C raises the cause 8 for the slot in the low 9 bits of GPU register 0x3204.
+lv1.gpu.interrupt_causes.cause_head	4.93	lv1	0x224c60-0x224cc4	disasm	current	none	The function at 0x224BE8 adds 1 to a counter of the head in the driver info block of each context, and then raises the cause with the head's number for the slots 0 to 7.
 lv1.gpu.libgcm_s_calls_of_gpu_context_attribute.1	none	none	none	capture	current	none	After libgcm's init and before a flip, the flip status words 0 and 1 of a game's context hold 0x80000000 and the words 2 to 7 hold 0.
 lv1.gpu.libgcm_s_calls_of_gpu_context_attribute.2	4.93	none	none	disasm	current	none	libgcm's init sends the operation 1 with the I/O offset 0x1000 past the start of its command buffer in r5 and r6 and 0 in r7, and fails when the syscall's r3 is not 0.
 lv1.gpu.libgcm_s_calls_of_gpu_context_attribute.3	4.93	none	none	disasm	current	none	After the operation 1, libgcm's init sends the operation 0x10A with 0 in r6 and 0x80000000 in r7 for the flip status word 0 and then for the word 1.

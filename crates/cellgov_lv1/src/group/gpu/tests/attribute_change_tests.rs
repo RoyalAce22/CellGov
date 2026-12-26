@@ -1,7 +1,7 @@
 use super::*;
 
 /// Each change of a part that a state with no GPU open does not hold.
-fn changes_with_no_open() -> [GpuChange; 7] {
+fn changes_with_no_open() -> [GpuChange; 8] {
     let fifo = GpuFifoSetup {
         put: 1,
         get: 2,
@@ -25,6 +25,7 @@ fn changes_with_no_open() -> [GpuChange; 7] {
             id: 0,
             buffer: None,
         },
+        GpuChange::InterruptCausesSet { slot: 0, causes: 1 },
         GpuChange::FifoPausesSet(1),
         GpuChange::FlipModeSet { head: 0, mode: 1 },
         GpuChange::CursorSet {
@@ -108,7 +109,7 @@ fn a_change_of_a_part_that_the_state_does_not_hold_fails_a_debug_assertion() {
         let message = payload.downcast_ref::<&str>().expect("a literal message");
         assert!(
             [
-                "an attribute change of a part that the state does not hold",
+                "a change of a part that the state does not hold",
                 "a tile region with no GPU open",
             ]
             .contains(message),

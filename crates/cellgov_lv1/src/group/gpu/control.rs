@@ -1,4 +1,5 @@
-//! What `gpu_context_attribute` keeps for one GPU context.
+//! What `gpu_context_attribute` and `gpu_context_intr` keep for one GPU
+//! context.
 //!
 //! The guest will see these values through the control registers and the
 //! driver info block of the context. CellGov holds no storage for those
@@ -32,8 +33,8 @@ pub struct GpuDisplayBuffer {
     pub offset: u32,
 }
 
-/// The state that `gpu_context_attribute` changes for one context. The
-/// default value is the state of a new context.
+/// The state that `gpu_context_attribute` and `gpu_context_intr` change
+/// for one context. The default value is the state of a new context.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuContextControl {
     /// The last FIFO set-up, or `None` before the first one.
@@ -42,12 +43,17 @@ pub struct GpuContextControl {
     pub flip_status: [u32; GPU_FLIP_STATUS_WORDS],
     /// The registered display buffers, by id.
     pub display_buffers: [Option<GpuDisplayBuffer>; GPU_DISPLAY_BUFFERS],
+    /// The interrupt causes that no `gpu_context_intr` took, one bit for
+    /// each cause.
+    ///
+    /// Facts: `topic:lv1.gpu.interrupt_causes`.
+    pub interrupt_causes: u32,
 }
 
 /// Fields 1 to 4 are the presence, `PUT`, `GET` and `REF` of the FIFO
 /// set-up. Field 5 holds each flip status word by its index. Fields 6 to
 /// 10 hold the presence, width, height, pitch and offset of each display
-/// buffer by its id.
+/// buffer by its id. Field 11 holds the interrupt causes.
 impl LaneValue for GpuContextControl {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         if let Some(fifo) = self.fifo {
@@ -68,5 +74,6 @@ impl LaneValue for GpuContextControl {
                 lanes.lane(10, id, u64::from(buffer.offset));
             }
         }
+        lanes.lane(11, 0, u64::from(self.interrupt_causes));
     }
 }
