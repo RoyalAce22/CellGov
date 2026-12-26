@@ -3293,6 +3293,17 @@ lv1.ppe.start_msr.store	4.93	lv1	0x2e0e60-0x2e0ea0	disasm	current	none	The logic
 lv1.read_virtual_uart.a_uart_read_address_in_no_region_returns	4.93	lv1	0x2f443c-0x2f4444	disasm	current	none	A UART read address in no region returns 0x2FFFFFFFA.
 lv1.release_io_segment.kernel_call_site	4.93	lv2_kernel	0x800000000007ce34	disasm	current	none	The 4.93 kernel calls hypercall 117 `release_io_segment` with address space 0.
 lv1.release_io_segment.the_size_shift_of_i_o_address_space	4.93	none	none	capture	current	none	The size shift of I/O address space 0 is 35.
+lv1.repository.isolation_enable.activation_create	4.93	lv1	0x44e8ec-0x44e950	disasm	current	none	When the partition manager of `sysmgr_ss.fself` activates a partition, it creates the node `sys.lv1.iso_enbl` with the partition's id as the fourth key word.
+lv1.repository.isolation_enable.base_class_zero	4.93	lv1	0x44fdb8	disasm	current	none	The base constructor of the manager's partition objects stores 0 at +464.
+lv1.repository.isolation_enable.class_factory_pme	4.93	lv1	0x44eed8-0x44ef08	disasm	current	none	For the partition name `SCE_CELLOS_PME`, the manager runs a constructor that keeps the 0 of the base constructor at +464.
+lv1.repository.isolation_enable.class_factory_ps3	4.93	lv1	0x44eda8-0x44edf0	disasm	current	none	For the partition name `PS3_LPAR`, the manager runs the constructor at 0x4501A4.
+lv1.repository.isolation_enable.gate_clear_bit	4.93	lv1	0x31d878-0x31d890	disasm	current	none	The gate at 0x31D7D8 returns `LV1_DENIED_BY_POLICY`, zero-extended, when v1 of the node lacks a bit of its mask argument.
+lv1.repository.isolation_enable.gate_failed_read	4.93	lv1	0x31d85c-0x31d874	disasm	current	none	The gate at 0x31D7D8 returns `LV1_CONDITION_NOT_SATISFIED`, zero-extended, when its read of the node fails.
+lv1.repository.isolation_enable.ps2_classes_two	4.93	lv1	0x44ffa0-0x44ffc4	disasm	current	none	The constructors that the manager runs for the partition names `PS2_LPAR`, `PS2_GX_LPAR`, `PS2_SW_LPAR` and `PS2_NE_LPAR` store 2 at +464.
+lv1.repository.isolation_enable.ps3_class_three	4.93	lv1	0x450204-0x450210	disasm	current	none	The constructor at 0x4501A4 stores 3 at +464.
+lv1.repository.isolation_enable.shutdown_delete	4.93	lv1	0x44f338-0x44f384	disasm	current	none	When the manager shuts a partition down, it deletes the partition's node `sys.lv1.iso_enbl`.
+lv1.repository.isolation_enable.type_1_construct_test	4.93	lv1	0x31a678-0x31a6bc	disasm	current	none	The type 1 path of `construct_logical_spe` calls the gate at 0x31D7D8 with the mask 1, and returns a nonzero status.
+lv1.repository.isolation_enable.values	4.93	lv1	0x44e928-0x44e948	disasm	current	none	The manager creates the node with the doubleword at +464 of its partition object as v1, and 0 as v2.
 lv1.repository.spu_counts.array_words	4.93	lv2_kernel	0x8000000000038760-0x8000000000038788	disasm	current	none	The boot function that makes the type 0 SPEs gives the constructor of their array the low words of `bi.spun` and of `bi.spursvn` less `bi.spun`.
 lv1.repository.spu_counts.construct_loop	4.93	lv2_kernel	0x800000000003878c-0x80000000000387c8	disasm	current	none	The boot function makes one type 0 SPE for each index below the low word of `bi.spun`, and none when the low word is 0.
 lv1.repository.spu_counts.helper_failure	4.93	lv2_kernel	0x8000000000010d6c-0x8000000000010d88	disasm	current	none	The read helper of the two counts stores v1 and v2 when r3 is 0, and otherwise returns -1 and stores neither.

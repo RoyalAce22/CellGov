@@ -413,6 +413,7 @@ topic:lv1.partition.logical_ppe_id_of_the_gameos_partition	The logical PPE id of
 topic:lv1.partition.memory_call_thunk	The memory call thunk
 topic:lv1.partition.system_controller_read	The system controller read
 topic:lv1.partition.time_base_clock_global	The time-base clock global
+topic:lv1.repository.isolation_enable	The node `sys.lv1.iso_enbl.<n>`, which gates the isolated SPE calls of the partition n
 topic:lv1.repository.spu_counts	The 4.93 kernel's reads of `bi.spun` and `bi.spursvn`
 topic:lv1.spe	The logical SPE hypercalls.
 topic:lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe	The 4.93 kernel's calls of construct_logical_spe

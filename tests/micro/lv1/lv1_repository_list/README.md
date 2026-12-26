@@ -83,6 +83,15 @@ So the walk covered the whole list. A key of lpar 1 that `list.tsv`
 does not hold names no node on the reference console, on the day of
 the walk.
 
+A node's address can change after the walk, so check the key words
+before you use the values at an address of `list.tsv`. On 2026-12-22, a
+peek of the address of `sys.lv1.iso_enbl.2`, 0x159F50, found neither
+the split-order key nor the key words of that node. lv1's partition
+manager creates that node when it starts a partition, and deletes it
+when it shuts the partition down.
+
+Facts: `topic:lv1.repository.isolation_enable`.
+
 ## Served nodes
 
 ### `ss.param.update.status`
