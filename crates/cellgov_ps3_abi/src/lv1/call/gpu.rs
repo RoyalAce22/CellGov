@@ -19,6 +19,13 @@ pub const GPU_OPEN: u64 = 210;
 /// the inputs in this form; see [`crate::lv1::gpu::GPU_MEMORY_RESOURCES`].
 pub const GPU_MEMORY_ALLOCATE: u64 = 214;
 
+/// `gpu_memory_free`: free GPU local memory of the partition.
+/// - r3 is the handle of an allocation of [`GPU_MEMORY_ALLOCATE`].
+///
+/// The call has no output. The lv1 handler [OFW-4.93 lv1 a:0x20F174] reads
+/// the input in this form; see [`crate::lv1::gpu::GPU_MEMORY_FREE_R3`].
+pub const GPU_MEMORY_FREE: u64 = 216;
+
 /// `gpu_context_allocate`: allocate a GPU context for the partition.
 ///
 /// The inputs:

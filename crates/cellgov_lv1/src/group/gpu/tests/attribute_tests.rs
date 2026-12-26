@@ -124,11 +124,11 @@ pub(super) const fn words(high: u32, low: u32) -> u64 {
     (high as u64) << 32 | low as u64
 }
 
-/// [OFW-4.93 lv1 a:0x215474-0x2154C4] writes `PUT` at +0x40, `GET` at
-/// +0x44 and `REF` at +0x48; [OFW-4.93 lv1 a:0x210FDC-0x210FF8] merges a
-/// flip status word; [OFW-4.93 lv1 a:0x213D14-0x213D50] takes a display
-/// buffer at its limits; [OFW-4.93 lv1 a:0x213DE8-0x213E20] keeps it;
-/// [OFW-4.93 lv1 a:0x212DB0-0x212DB8] removes one.
+/// - [OFW-4.93 lv1 a:0x215474-0x2154C4] writes `PUT` at +0x40, `GET` at +0x44 and `REF` at +0x48.
+/// - [OFW-4.93 lv1 a:0x210FDC-0x210FF8] merges a flip status word.
+/// - [OFW-4.93 lv1 a:0x213D14-0x213D50] takes a display buffer at its limits.
+/// - [OFW-4.93 lv1 a:0x213DE8-0x213E20] keeps the display buffer.
+/// - [OFW-4.93 lv1 a:0x212DB0-0x212DB8] removes a display buffer.
 #[test]
 fn an_operation_on_a_context_changes_that_context_only() {
     let buffer = GpuDisplayBuffer {
@@ -231,13 +231,13 @@ fn an_operation_on_a_context_changes_that_context_only() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x21B354-0x21B360] raises the count;
-/// [OFW-4.93 lv1 a:0x21B714-0x21B730] lowers a nonzero count;
-/// [OFW-4.93 lv1 a:0x223560-0x22356C] keeps the flip mode;
-/// [OFW-4.93 lv1 a:0x223230-0x2233D0] starts a cursor;
-/// [OFW-4.93 lv1 a:0x2243F0-0x22446C] and
-/// [OFW-4.93 lv1 a:0x224474-0x2244B0] set its image and its position;
-/// [OFW-4.93 lv1 a:0x223D28-0x223D78] shows and hides it.
+/// - [OFW-4.93 lv1 a:0x21B354-0x21B360] raises the count.
+/// - [OFW-4.93 lv1 a:0x21B714-0x21B730] lowers a nonzero count.
+/// - [OFW-4.93 lv1 a:0x223560-0x22356C] keeps the flip mode.
+/// - [OFW-4.93 lv1 a:0x223230-0x2233D0] starts a cursor.
+/// - [OFW-4.93 lv1 a:0x2243F0-0x22446C] sets the image of the cursor.
+/// - [OFW-4.93 lv1 a:0x224474-0x2244B0] sets the position of the cursor.
+/// - [OFW-4.93 lv1 a:0x223D28-0x223D78] shows and hides the cursor.
 #[test]
 fn an_operation_on_the_shared_state_changes_the_pauses_or_one_head() {
     let head = |flip_mode, cursor| GpuHead { flip_mode, cursor };
@@ -314,10 +314,44 @@ fn an_operation_on_the_shared_state_changes_the_pauses_or_one_head() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x2163A8-0x2163E8] and
-/// [OFW-4.93 lv1 a:0x216698-0x2166B8] move the two bounds;
-/// [OFW-4.93 lv1 a:0x216418-0x21644C] gives the index;
-/// [OFW-4.93 lv1 a:0x214CF4-0x214D2C] makes the window of 512 MB.
+/// - [OFW-4.93 lv1 a:0x215328-0x215554] is the pair of a FIFO set-up.
+/// - [OFW-4.93 lv1 a:0x216414-0x2165DC] is the pair of a tile region.
+/// - [OFW-4.93 lv1 a:0x21FFA0-0x220008] is the pair of a buffer's release.
+/// - [OFW-4.93 lv1 a:0x213DCC-0x213EE0] releases the buffer that an id holds.
+/// - [OFW-4.93 lv1 a:0x212D88-0x212DB0] releases the buffer that it removes.
+/// - [OFW-4.93 lv1 a:0x21B714-0x21B734] keeps a pause count of 0.
+#[test]
+fn an_operation_that_pauses_and_resumes_the_fifo_wraps_the_greatest_count_to_0() {
+    const MAX: u32 = u32::MAX;
+    #[rustfmt::skip]
+    let cases = [
+        ("a FIFO set-up", 5, [SECOND, 1, 0, 0, 0, 0], 5),
+        ("a FIFO set-up", MAX, [SECOND, 1, 0, 0, 0, 0], 0),
+        ("a tile region", MAX, [SECOND, 0x300, 0, 0, 0, 0], 0),
+        ("a tile region that fails", MAX, [SECOND, 0x300, 4, 0, 0, 0], MAX),
+        ("a display buffer for a free id", MAX, [SECOND, 0x104, 0, words(16, 16), 0, 0], MAX),
+        ("a display buffer in place of another", MAX, [SECOND, 0x104, 1, words(16, 16), 0, 0], 0),
+        ("a display buffer that fails", MAX, [SECOND, 0x104, 1, words(4097, 1), 0, 0], MAX),
+        ("the removal of a display buffer", MAX, [SECOND, 0x105, 1, 0, 0, 0], 0),
+        ("the removal of no display buffer", MAX, [SECOND, 0x105, 0, 0, 0, 0], MAX),
+        ("a cursor part", MAX, [SECOND, 0x10B, 0, 1, 0, 0], MAX),
+        ("a flip status", MAX, [SECOND, 0x10A, 0, 0, 1, 0], MAX),
+        ("a flip mode", MAX, [0, 0x101, 0, 1, 0, 0], MAX),
+    ];
+    for (name, pauses, inputs, left) in cases {
+        let mut state = two_contexts();
+        run_all(&mut state, &[[SECOND, 0x104, 1, words(32, 32), 0, 0]]);
+        state.apply(GpuChange::FifoPausesSet(pauses));
+        run(&mut state, inputs);
+        let device = state.device().expect("an open");
+        assert_eq!(device.fifo_pauses, left, "{name} with {pauses} pauses");
+    }
+}
+
+/// - [OFW-4.93 lv1 a:0x2163A8-0x2163E8] and
+///   [OFW-4.93 lv1 a:0x216698-0x2166B8] move the two bounds.
+/// - [OFW-4.93 lv1 a:0x216418-0x21644C] gives the index.
+/// - [OFW-4.93 lv1 a:0x214CF4-0x214D2C] makes the window of 512 MB.
 #[test]
 fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
     let format = 0x4000_2000;
@@ -370,10 +404,10 @@ fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x210DD4-0x210DF4] checks the context first;
-/// [OFW-4.93 lv1 a:0x210E10-0x211170] compares r4 with each operation;
-/// [OFW-4.93 lv1 a:0x213D14-0x213D54] refuses a display buffer;
-/// [OFW-4.93 lv1 a:0x211120-0x211140] drops the r3 of that refusal.
+/// - [OFW-4.93 lv1 a:0x210DD4-0x210DF4] checks the context first.
+/// - [OFW-4.93 lv1 a:0x210E10-0x211170] compares r4 with each operation.
+/// - [OFW-4.93 lv1 a:0x213D14-0x213D54] refuses a display buffer.
+/// - [OFW-4.93 lv1 a:0x211120-0x211140] drops the r3 of that refusal.
 #[test]
 fn a_refused_call_gets_its_r3_and_changes_nothing() {
     let free = gpu_context_handle(2);
@@ -434,8 +468,6 @@ fn a_refused_call_gets_its_r3_and_changes_nothing() {
     assert_eq!(closed, GpuState::default());
 }
 
-/// The tables above call the handler itself, so they cannot show that the
-/// dispatch gives it the firmware and the GPU state.
 #[test]
 fn the_dispatch_answers_a_resume_after_the_open() {
     assert!(crate::answered_numbers().contains(&GPU_CONTEXT_ATTRIBUTE));

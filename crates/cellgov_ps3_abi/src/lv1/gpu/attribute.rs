@@ -3,7 +3,7 @@
 //!
 //! Some operations change one GPU context: its FIFO registers, its flip
 //! status words and its display buffers. The other operations change what
-//! the contexts share: the FIFO stop count, the two display heads and the
+//! the contexts share: the FIFO pause count, the two display heads and the
 //! tile regions of the local memory.
 //!
 //! Facts: `hcall:gpu_context_attribute`, `topic:lv1.gpu.attribute_operations`.
@@ -40,11 +40,11 @@ pub fn gpu_context_attribute_handler(
 /// `REF` values [OFW-4.93 lv1 a:0x2152D0-0x215554].
 pub const GPU_ATTRIBUTE_FIFO_SETUP: u32 = 0x1;
 
-/// The operation that stops the FIFO and raises the stop count
+/// The operation that pauses the FIFO and raises the pause count
 /// [OFW-4.93 lv1 a:0x21B354-0x21B414].
 pub const GPU_ATTRIBUTE_FIFO_PAUSE: u32 = 0x2;
 
-/// The operation that lowers the stop count and starts the FIFO at a count
+/// The operation that lowers the pause count and resumes the FIFO at a count
 /// of 0 [OFW-4.93 lv1 a:0x21B704-0x21B734].
 pub const GPU_ATTRIBUTE_FIFO_RESUME: u32 = 0x3;
 
@@ -68,9 +68,9 @@ pub const GPU_ATTRIBUTE_REMOVE_DISPLAY_BUFFER: u32 = 0x105;
 /// [OFW-4.93 lv1 a:0x210FC8-0x210FF8].
 pub const GPU_ATTRIBUTE_FLIP_STATUS: u32 = 0x10A;
 
-/// The operation that sets the hardware cursor of a head, one part for
-/// each [`GPU_CURSOR_INIT`] to [`GPU_CURSOR_FORMAT`]
-/// [OFW-4.93 lv1 a:0x22427C-0x224370].
+/// The operation that sets one part of the hardware cursor of a head
+/// [OFW-4.93 lv1 a:0x22427C-0x224370]. The r6 of the call names the part,
+/// one of [`GPU_CURSOR_INIT`] to [`GPU_CURSOR_FORMAT`].
 pub const GPU_ATTRIBUTE_CURSOR: u32 = 0x10B;
 
 /// The operation that shows or hides the hardware cursor of a head
@@ -105,10 +105,10 @@ pub const fn gpu_attribute_needs_no_context(operation: u32) -> bool {
 /// `LV1_ILLEGAL_PARAMETER_VALUE` (-17), zero-extended
 /// [OFW-4.93 lv1 a:0x210E80-0x210E88].
 ///
-/// The handler refuses each call without a GPU open. It refuses an r3 that
-/// names no context, unless [`gpu_attribute_needs_no_context`]. The other
-/// refusals come from the operations. For the two display buffer
-/// operations, the handler drops the function's r3 and returns 0
+/// The handler refuses each call without a GPU open. It also refuses an r3
+/// that names no context, unless [`gpu_attribute_needs_no_context`] is true
+/// for r4. The other refusals come from the operations. For the two display
+/// buffer operations, the handler returns 0 in place of the operation's r3
 /// [OFW-4.93 lv1 a:0x211120-0x211140] [OFW-4.93 lv1 a:0x21131C-0x21132C].
 pub const GPU_CONTEXT_ATTRIBUTE_R3: u64 = zero_extended(LV1_ILLEGAL_PARAMETER_VALUE);
 

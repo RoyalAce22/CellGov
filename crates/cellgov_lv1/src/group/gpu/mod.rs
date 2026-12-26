@@ -1,6 +1,6 @@
 //! The GPU hypercalls.
 //!
-//! The group answers `gpu_open`, `gpu_memory_allocate`,
+//! The group answers `gpu_open`, `gpu_memory_allocate`, `gpu_memory_free`,
 //! `gpu_context_allocate`, `gpu_context_free`, `gpu_context_iomap`,
 //! `gpu_context_attribute` and `gpu_context_intr` at 4.93.
 //!
@@ -14,6 +14,7 @@ mod device;
 mod interrupt;
 mod iomap;
 mod memory;
+mod memory_free;
 mod open;
 mod registration;
 

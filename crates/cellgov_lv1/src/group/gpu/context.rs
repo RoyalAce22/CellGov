@@ -16,6 +16,7 @@ use cellgov_ps3_abi::lv1::gpu::{
     GPU_REPORTS_BYTES,
 };
 
+use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
 use super::open::GpuRegions;
 use super::{GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
@@ -98,6 +99,10 @@ fn outputs(slot: u32, regions: GpuRegions) -> [u64; 5] {
 ///   is [`GPU_CONTEXT_ALLOCATE_R3`].
 /// - With a context in each slot, r3 is [`GPU_CONTEXT_ALLOCATE_FULL_R3`].
 ///
+/// With the GPU open, lv1 pauses the FIFO before it checks the call, and
+/// resumes it only after a success. A failure then leaves one more pause in
+/// the count.
+///
 /// The model makes these assumptions:
 /// - lv1's GPU state word holds 0. A nonzero word needs a `gpu_open` that
 ///   CellGov refuses.
@@ -126,14 +131,20 @@ pub(crate) fn allocate(
     if firmware.and_then(gpu_context_allocate_handler).is_none() {
         return UNREAD_FIRMWARE.refusal(request);
     }
-    let failed = |r3| HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []));
-    let memory_slot = gpu_memory_handle_slot(request.r(3));
-    let Some(regions) = state
-        .regions()
-        .filter(|_| state.memory_allocations().contains_key(&memory_slot))
-    else {
-        return failed(GPU_CONTEXT_ALLOCATE_R3);
+    let Some((device, regions)) = state.device().zip(state.regions()) else {
+        let answer = HypercallAnswer::lv1_status(GPU_CONTEXT_ALLOCATE_R3, []);
+        return HypercallDisposition::Answered(answer);
     };
+    let paused = pause_fifo(device.fifo_pauses);
+    let failed = |r3| {
+        let mut answer = HypercallAnswer::lv1_status(r3, []);
+        answer.push_change(GpuChange::FifoPausesSet(paused));
+        HypercallDisposition::Answered(answer)
+    };
+    let memory_slot = gpu_memory_handle_slot(request.r(3));
+    if !state.memory_allocations().contains_key(&memory_slot) {
+        return failed(GPU_CONTEXT_ALLOCATE_R3);
+    }
     let Some(slot) = free_slot(state.contexts()) else {
         return failed(GPU_CONTEXT_ALLOCATE_FULL_R3);
     };
@@ -145,6 +156,13 @@ pub(crate) fn allocate(
             system_mode: request.r(4),
         },
     });
+    // The constructor also pauses and resumes the FIFO in pairs, inside the
+    // pause of the handler. Each context gets the pair of its channel
+    // [OFW-4.93 lv1 a:0x21C280-0x21C2D8]. A later pair keeps the count that
+    // the first one leaves, so one pair stands for all of them.
+    answer.push_change(GpuChange::FifoPausesSet(resume_fifo(
+        pause_and_resume_fifo(paused),
+    )));
     HypercallDisposition::Answered(answer)
 }
 

@@ -11,12 +11,13 @@ mod context_free;
 mod interrupt;
 mod iomap;
 mod memory;
+mod memory_free;
 mod open;
 mod settings;
 
 pub use self::{
-    attribute::*, context::*, context_free::*, interrupt::*, iomap::*, memory::*, open::*,
-    settings::*,
+    attribute::*, context::*, context_free::*, interrupt::*, iomap::*, memory::*, memory_free::*,
+    open::*, settings::*,
 };
 
 #[cfg(test)]

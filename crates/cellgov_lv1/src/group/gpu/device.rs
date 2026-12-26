@@ -62,8 +62,9 @@ impl Default for GpuHead {
     }
 }
 
-/// The register values of one tile region.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The register values of one tile region. The default value is the region
+/// after a free of the memory allocation that held it: each register is 0.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GpuTile {
     /// The first step of the region in the high half, and the flags of the
     /// call in the low half. The region is off when bits 0 and 1 are 0.
@@ -86,6 +87,26 @@ impl LaneValue for GpuTile {
     }
 }
 
+/// The FIFO pause count `count` after one more pause. The count wraps at
+/// 32 bits [OFW-4.93 lv1 a:0x21B354-0x21B360].
+pub(super) const fn pause_fifo(count: u32) -> u32 {
+    count.wrapping_add(1)
+}
+
+/// The FIFO pause count `count` after a resume, which keeps a count of 0
+/// [OFW-4.93 lv1 a:0x21B714-0x21B734].
+pub(super) const fn resume_fifo(count: u32) -> u32 {
+    count.saturating_sub(1)
+}
+
+/// The FIFO pause count `count` after a pause and its resume.
+///
+/// The pause wraps a count of 2^32 - 1 to 0, and the resume then keeps 0.
+/// Each other count stays the same.
+pub(super) const fn pause_and_resume_fifo(count: u32) -> u32 {
+    resume_fifo(pause_fifo(count))
+}
+
 /// The state that the contexts of one GPU open share. The default value
 /// is the state after the open.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -95,8 +116,8 @@ pub struct GpuDevice {
     pub fifo_pauses: u32,
     /// The display heads.
     pub heads: [GpuHead; GPU_HEADS],
-    /// The tile regions that a call set, by the index of the GPU's
-    /// register.
+    /// The tile regions that a call set or cleared, by the index of the
+    /// GPU's register.
     pub tiles: BTreeMap<u32, GpuTile>,
 }
 

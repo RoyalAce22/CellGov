@@ -75,8 +75,15 @@ fn run(state: &mut GpuState, handle: u64, mode: u64) -> (u64, [u64; 5]) {
     (answer.r3, outputs[..5].try_into().expect("r4 to r8"))
 }
 
-/// [OFW-4.93 lv1 a:0x20FA40-0x20FA80] stores the five outputs.
-/// [OFW-4.93 lv1 a:0x20F9E0-0x20FA18] gives an open three contexts.
+/// `state` with a FIFO pause count of `pauses`.
+fn with_pauses(mut state: GpuState, pauses: u32) -> GpuState {
+    state.apply(GpuChange::FifoPausesSet(pauses));
+    state
+}
+
+/// - [OFW-4.93 lv1 a:0x20FA40-0x20FA80] stores the five outputs.
+/// - [OFW-4.93 lv1 a:0x20F9E0-0x20FA18] gives an open three contexts.
+/// - [OFW-4.93 lv1 a:0x20FA0C-0x20FA10] fails a fourth one with no resume.
 #[test]
 fn each_context_gets_the_next_unit_of_each_region_until_three_exist() {
     let mut state = opened(&[0]);
@@ -89,12 +96,33 @@ fn each_context_gets_the_next_unit_of_each_region_until_three_exist() {
     for expected in contexts {
         assert_eq!(run(&mut state, FIRST_MEMORY, 0x820), (0, expected));
     }
-    let full = state.clone();
+    let paused_once = with_pauses(state.clone(), 1);
     assert_eq!(
         run(&mut state, FIRST_MEMORY, 0x820),
         (GPU_CONTEXT_ALLOCATE_FULL_R3, [0; 5])
     );
-    assert_eq!(state, full);
+    assert_eq!(state, paused_once);
+}
+
+/// - [OFW-4.93 lv1 a:0x20F81C-0x20F820] pauses the FIFO.
+/// - [OFW-4.93 lv1 a:0x21C280-0x21C2D8] pauses and resumes in the constructor.
+/// - [OFW-4.93 lv1 a:0x20FA98-0x20FA9C] resumes the paused FIFO.
+/// - [OFW-4.93 lv1 a:0x21B714-0x21B734] keeps a pause count of 0.
+#[test]
+fn a_new_context_keeps_the_pause_count_unless_a_pause_wraps_it() {
+    let cases = [
+        (0, 0),
+        (2, 2),
+        (u32::MAX - 2, u32::MAX - 2),
+        (u32::MAX - 1, 0),
+        (u32::MAX, 0),
+    ];
+    for (pauses, left) in cases {
+        let mut state = with_pauses(opened(&[0]), pauses);
+        assert_eq!(run(&mut state, FIRST_MEMORY, 0x820).0, 0, "{pauses}");
+        let device = state.device().expect("an open");
+        assert_eq!(device.fifo_pauses, left, "{pauses}");
+    }
 }
 
 #[test]
@@ -109,38 +137,39 @@ fn a_context_keeps_its_memory_slot_and_its_whole_system_mode() {
     assert_eq!(state.contexts(), &BTreeMap::from([(0, kept)]));
 }
 
-/// [OFW-4.93 lv1 a:0x20F9A8-0x20F9AC] checks the GPU object;
-/// [OFW-4.93 lv1 a:0x20F9D8-0x20F9DC] checks the memory allocation;
-/// [OFW-4.93 lv1 a:0x20F9E0-0x20FA18] then searches for a free slot.
+/// - [OFW-4.93 lv1 a:0x20F7B8-0x20F820] pauses the FIFO of an open GPU.
+/// - [OFW-4.93 lv1 a:0x20F9A8-0x20F9AC] checks the GPU object.
+/// - [OFW-4.93 lv1 a:0x20F9D8-0x20F9DC] checks the memory allocation.
+/// - [OFW-4.93 lv1 a:0x20F9E0-0x20FA18] then searches for a free slot.
+/// - [OFW-4.93 lv1 a:0x20F860-0x20F964] fails the call with no resume.
 #[test]
-fn a_call_with_no_open_or_no_such_memory_gets_illegal_parameter() {
+fn a_call_with_no_such_memory_gets_illegal_parameter_and_leaves_a_pause() {
     let mut full = opened(&[0]);
     for _ in 0..3 {
         run(&mut full, FIRST_MEMORY, 0);
     }
+    let first = || opened(&[0]);
+    #[rustfmt::skip]
     let cases = [
-        ("no GPU open", GpuState::default(), FIRST_MEMORY),
-        ("no allocation", opened(&[]), FIRST_MEMORY),
-        ("the handle of a free slot", opened(&[0]), FIRST_MEMORY ^ 1),
+        ("no GPU open", GpuState::default(), FIRST_MEMORY, GpuState::default()),
+        ("no allocation", opened(&[]), FIRST_MEMORY, with_pauses(opened(&[]), 1)),
+        ("the handle of a free slot", first(), FIRST_MEMORY ^ 1, with_pauses(first(), 1)),
         (
-            "a handle past the last slot",
-            opened(&[0]),
-            FIRST_MEMORY ^ 16,
+            "a handle past the last slot, with 4 pauses",
+            with_pauses(first(), 4), FIRST_MEMORY ^ 16, with_pauses(first(), 5),
         ),
         (
             "a free slot's handle with each context held",
-            full,
-            FIRST_MEMORY ^ 1,
+            full.clone(), FIRST_MEMORY ^ 1, with_pauses(full, 1),
         ),
     ];
-    for (name, before, handle) in cases {
-        let mut state = before.clone();
+    for (name, mut state, handle, left) in cases {
         assert_eq!(
             run(&mut state, handle, 0x820),
             (GPU_CONTEXT_ALLOCATE_R3, [0; 5]),
             "{name}"
         );
-        assert_eq!(state, before, "{name}");
+        assert_eq!(state, left, "{name}");
     }
 }
 

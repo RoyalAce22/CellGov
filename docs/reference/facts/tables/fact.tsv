@@ -2258,6 +2258,8 @@ lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.2	4.93	lv2_kernel	0x80000000000
 lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.3	4.93	lv2_kernel	0x80000000000eb31c-0x80000000000eb3a0	disasm	current	none	The kernel's unmap function sends one call for each 1 MB of its range, with r5 = 0, the size 0x100000 and the flags 0x2000000000000000.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.4	4.93	lv2_kernel	none	capture	current	none	On the reference console at the XMB, the live context record holds an entry for each of the first 38 pages of its I/O window, and no other entry.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.1	4.93	lv2_kernel	0x80000000000ea284-0x80000000000ea2e0	disasm	current	none	The handler of LV2 syscall 668 sends the call with its third to seventh arguments in r3 to r7.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_free.1	4.93	lv2_kernel	0x80000000000ea214-0x80000000000ea224	disasm	current	none	The handler of LV2 syscall 669 sends the call with the low word of its first argument, zero-extended, in r3.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_free.2	4.93	lv2_kernel	0x80000000000eabbc-0x80000000000eac38	disasm	current	none	A second kernel function goes through the 8 words at +24 of its record in order, and sends the call with each nonzero word in r3 until a call or a kernel step before it fails.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.1	4.93	lv2_kernel	0x80000000000e8f84-0x80000000000e8f8c	disasm	current	none	The kernel sends the call with r3 = 0.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.2	4.93	lv2_kernel	0x800000000004e928	disasm	current	none	For a nonzero r3, the kernel calls the function at 0x800000000004E928 with a string.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.3	4.93	lv2_kernel	0x80000000000e8f90-0x80000000000e8fb8	disasm	current	none	The kernel's wrapper returns 0 for each r3.
@@ -2279,6 +2281,9 @@ lv1.gpu.attribute_operations.6	4.93	lv1	0x224178-0x224194	disasm	current	none	Th
 lv1.gpu.attribute_operations.7	4.93	lv1	0x215368-0x215440	disasm	current	none	When the channel is not the active one, the FIFO set-up function also clears the word at +72, and bits of the words at +16, +20 and +32, of the channel's saved state.
 lv1.gpu.attribute_operations.8	4.93	lv1	0x2235a8-0x223640	disasm	current	none	The flip mode function computes two durations from the display registers of the head and stores them at +160 and +176 of its object.
 lv1.gpu.attribute_operations.9	4.93	lv1	0x213e2c-0x213e80	disasm	current	none	The display buffer function makes a DMA object for the buffer, and enters it for the channel of each context.
+lv1.gpu.attribute_operations.fifo_pause_buffer	4.93	lv1	0x21ffa0-0x220008	disasm	current	none	For the buffer that the id already holds, the two display buffer operations call the release function of a DMA object, which raises the FIFO stop count by 1 and lowers it by 1.
+lv1.gpu.attribute_operations.fifo_pause_setup	4.93	lv1	0x215328-0x215554	disasm	current	none	The FIFO set-up function raises the FIFO stop count by 1 before its register writes and lowers it by 1 after them.
+lv1.gpu.attribute_operations.fifo_pause_tile	4.93	lv1	0x216414-0x2165dc	disasm	current	none	When the tile function refuses no argument, it raises the FIFO stop count by 1 before its register writes and lowers it by 1 after them.
 lv1.gpu.context_destructor.1	4.93	lv1	0x215c90-0x215cc0	disasm	current	none	The destructor clears the context's slot of the table that all partitions share.
 lv1.gpu.context_destructor.2	4.93	lv1	0x215878-0x215898	disasm	current	none	For a system mode with bit 0x400 clear, the destructor calls the I/O segment release function with the bus address at +48 of the context.
 lv1.gpu.context_destructor.3	4.93	lv1	0x215a38-0x215a68	disasm	current	none	For a system mode with bit 0x400 set, the destructor releases the I/O segment at +48 of the context, and the one at +56 only when the first release returned 0.
@@ -2319,6 +2324,8 @@ lv1.gpu.context_side_effects.6	4.93	lv1	0x214cf4-0x214d60	disasm	current	none	Fo
 lv1.gpu.context_side_effects.7	4.93	lv1	0x214f24-0x214f3c	disasm	current	none	For a system mode with bit 0x8 set, the context constructor clears bit 0x40 of the mode that the context keeps.
 lv1.gpu.context_side_effects.8	4.93	lv1	0x214f40-0x214f54	disasm	current	none	The context constructor calls the function at 0x21D224 with r4 = 0 for a kept system mode with bit 0x80 set, and with r4 = 1 for one with bit 0x200 set.
 lv1.gpu.context_side_effects.9	4.93	lv1	0x21d224-0x21d2b4	disasm	current	none	The function at 0x21D224 raises a count and sets bit 0x8000000 of the four GPU registers at offsets 0x407570 to 0x407588 for a nonzero r4, and lowers the count and clears the bit at a count of 0 for an r4 of 0.
+lv1.gpu.context_side_effects.fifo_pause_channel	4.93	lv1	0x21c280-0x21c2d8	disasm	current	none	For each system mode, the context constructor raises the FIFO stop count by 1 as it starts the channel, and then lowers it by 1 unless it is 0.
+lv1.gpu.context_side_effects.fifo_pause_mode	4.93	lv1	0x215004-0x215164	disasm	current	none	For each of the bits 0x80, 0x100 and 0x200 that is set in the kept system mode, the context constructor raises the FIFO stop count by 1 and lowers it by 1.
 lv1.gpu.default_text.1	4.93	lv1	0x3573e0-0x3573ef	disasm	current	none	These TOC slots give the default text, 1632 bytes at 0x3B0D30.
 lv1.gpu.default_text.2	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	The text holds 60 lines.
 lv1.gpu.default_text.3	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	Line 12 gives `sys.lv1.rsxenable` the value `DEFAULT_RSX_ENABLE`, and line 13 gives `sys.lv1.rsxdebug` the value `DEFAULT_RSX_DEBUG`.
@@ -2331,6 +2338,9 @@ lv1.gpu.gpu_context_allocate.5	4.93	lv1	0x20f9e0-0x20fa18	disasm	current	none	Th
 lv1.gpu.gpu_context_allocate.6	4.93	lv1	0x2151bc-0x215268	disasm	current	none	The context takes the first empty slot of a table of 16 contexts that all partitions share, and its handle comes from that slot.
 lv1.gpu.gpu_context_allocate.7	4.93	lv1	0x20fa40-0x20fa80	disasm	current	none	The handler returns the word at +8 of the context in r4, the address of the channel's control registers in r5, and the doublewords at +816, +200 and +216 in r6, r7 and r8.
 lv1.gpu.gpu_context_allocate.8	4.93	lv1	none	capture	current	none	The reference console gives the kernel's contexts in slots 0 and 1 units 0 and 1 of the register area, lv1's area and the kept area of the GPU open.
+lv1.gpu.gpu_context_allocate.fifo_pause	4.93	lv1	0x20f7b8-0x20f820	disasm	current	none	Before it checks the partition's GPU object and r3, the handler raises the FIFO stop count by 1, unless the GPU owner word is `GPU_NO_OWNER`.
+lv1.gpu.gpu_context_allocate.fifo_pause_kept	4.93	lv1	0x20f860-0x20f964	disasm	current	none	The paths that return `GPU_CONTEXT_ALLOCATE_R3` and `GPU_CONTEXT_ALLOCATE_FULL_R3` do not lower the FIFO stop count.
+lv1.gpu.gpu_context_allocate.fifo_resume	4.93	lv1	0x20fa98-0x20fa9c	disasm	current	none	After it stores the outputs of a new context, the handler lowers the FIFO stop count by 1 unless it is 0.
 lv1.gpu.gpu_context_free.1	4.93	lv1	0x20fd78	disasm	current	none	The 4.93 row of `GPU_CONTEXT_FREE_HANDLERS` holds the handler's address.
 lv1.gpu.gpu_context_free.2	4.93	lv1	0x20fd90-0x20fe04	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
 lv1.gpu.gpu_context_free.3	4.93	lv1	0x20ff68-0x20ffd0	disasm	current	none	Before it compares r3, the handler raises the FIFO stop count by 1, unless the GPU owner word is `GPU_NO_OWNER`.
@@ -2368,6 +2378,13 @@ lv1.gpu.gpu_memory_allocate.6	4.93	lv1	0x20ef98-0x20efb0	disasm	current	none	The
 lv1.gpu.gpu_memory_allocate.7	4.93	lv1	none	capture	current	none	The reference console gives one call of a game every unit of the r4 to r7 resources in `GPU_MEMORY_RESOURCES`.
 lv1.gpu.gpu_memory_allocate.8	4.93	lv1	none	capture	current	none	The reference console refuses a game's call for one unit more than all of any one resource, r4 to r7, in `GPU_MEMORY_RESOURCES`.
 lv1.gpu.gpu_memory_allocate.9	4.93	lv1	none	capture	current	none	The first two allocations of a game on the reference console get the handles of slots 1 and 2.
+lv1.gpu.gpu_memory_free.1	4.93	lv1	0x20f174	disasm	current	none	The 4.93 row of `GPU_MEMORY_FREE_HANDLERS` holds the handler's address.
+lv1.gpu.gpu_memory_free.2	4.93	lv1	0x20f18c-0x20f1e8	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
+lv1.gpu.gpu_memory_free.3	4.93	lv1	0x20f394-0x20f3b0	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_MEMORY_FREE_R3`.
+lv1.gpu.gpu_memory_free.4	4.93	lv1	0x20f3b4-0x20f3e4	disasm	current	none	The handler looks up the low word of r3 in the slots of the memory manager of the GPU owner's object, and returns `GPU_MEMORY_FREE_R3` when the word names no slot or an empty slot.
+lv1.gpu.gpu_memory_free.5	4.93	lv1	0x20f3e8-0x20f404	disasm	current	none	The handler returns `GPU_MEMORY_FREE_IN_USE_R3` when a context of the table that all partitions share uses the allocation.
+lv1.gpu.gpu_memory_free.6	4.93	lv1	0x20f568-0x20f578	disasm	current	none	The handler returns the r3 of the free function at 0x2126B0.
+lv1.gpu.gpu_memory_free.7	4.93	lv1	0x20f174-0x20f5b8	disasm	current	none	The handler writes no return slot of r4 to r10.
 lv1.gpu.gpu_object_table.1	4.93	lv1	0x352208	disasm	current	none	This TOC slot gives the table's address.
 lv1.gpu.gpu_object_table.2	4.93	lv1	0x363e68	disasm	current	none	The table is at 0x363E68.
 lv1.gpu.gpu_object_table.3	4.93	lv1	0x363e68-0x363ee7	disasm	current	none	The image holds 0 in each slot of the table.
@@ -2420,6 +2437,12 @@ lv1.gpu.libgcm_s_calls_of_gpu_context_attribute.5	4.93	none	none	capture	current
 lv1.gpu.libgcm_s_calls_of_gpu_context_attribute.6	4.93	sys/external/libgcm_sys.sprx	0x92cc-0x9338	disasm	current	none	libgcm's cursor init sends the operation 0x10D of the syscall with 1 in r5 and r6, for which the kernel sends the operation 0x10B with 1 in r6.
 lv1.gpu.libgcm_s_calls_of_gpu_context_attribute.7	4.93	sys/external/libgcm_sys.sprx	0x8f64-0x90dc	disasm	current	none	libgcm's cursor update sends these operations for the head 1, each only when it applies: 0x10C with 2 to hide the cursor, 0x10B with 4 for a new format, with 2 for a new image and with 3 for the position, and 0x10C with 1 to show the cursor.
 lv1.gpu.libgcm_s_calls_of_gpu_context_attribute.8	4.93	none	none	capture	current	none	The reference console gives a game 0 for libgcm's cursor init, and for its updates that set an image and a position, show the cursor and hide it.
+lv1.gpu.memory_free_function.1	4.93	lv1	0x212704	disasm	current	none	The free function raises the FIFO stop count by 1 before its register writes, and after them lowers it by 1 unless it is 0.
+lv1.gpu.memory_free_function.2	4.93	lv1	0x212708-0x2128f4	disasm	current	none	For each r6 unit of the allocation, the free function stores 0 in the registers of the tile region of that unit: the region, the limit, the pitch and the format.
+lv1.gpu.memory_free_function.3	4.93	lv1	0x21292c-0x212a18	disasm	current	none	For each r7 unit of the allocation, the free function stores 0 in the seven GPU registers from offset 0x400620 plus 28 times the unit.
+lv1.gpu.memory_free_function.4	4.93	lv1	0x212a34-0x212b94	disasm	current	none	The free function gives the run of each of the five resources back to its unit map.
+lv1.gpu.memory_free_function.5	4.93	lv1	0x212b98-0x212ba0	disasm	current	none	When the free function finds a unit of a run whose bit in the unit map is clear, it stops there, returns `LV1_NO_ENTRY`, zero-extended, and leaves the allocation in its slot.
+lv1.gpu.memory_free_function.6	4.93	lv1	0x212bd0-0x212bf0	disasm	current	none	After the five runs, the free function clears the slot of the allocation and returns 0.
 lv1.gpu.memory_manager.1	4.93	lv1	0x20bf88-0x20bf94	disasm	current	none	The GPU object keeps the memory manager that the function at 0x2124A8 makes at +32.
 lv1.gpu.memory_manager.2	4.93	lv1	0x21250c-0x212530	disasm	current	none	The function at 0x2124A8 reads the GPU register at offset 0x100320.
 lv1.gpu.memory_manager.3	4.93	lv1	0x212594-0x2125d0	disasm	current	none	The function at 0x2124A8 gives the manager's constructor the register's value plus 1 as the size of the r4 resource, 15 as the count of r6 units and 8 as the count of r7 units.
@@ -2433,6 +2456,7 @@ lv1.gpu.memory_unit_map.1	4.93	lv1	0x21736c-0x217400	disasm	current	none	A unit 
 lv1.gpu.memory_unit_map.2	4.93	lv1	0x217574-0x2175f0	disasm	current	none	The take function of a unit map finds the first run of clear bits that is as long as the request.
 lv1.gpu.memory_unit_map.3	4.93	lv1	0x217624-0x21769c	disasm	current	none	The take function sets the bits of the run, and gives the base address plus the first unit times the unit size.
 lv1.gpu.memory_unit_map.4	4.93	lv1	0x21757c	disasm	current	none	For a request of 0 units, the take function gives the base address and sets no bit.
+lv1.gpu.memory_unit_map.5	4.93	lv1	0x217454-0x217534	disasm	current	none	The give-back function of a unit map clears the bit of each unit of the run, and returns 0 after the last one.
 lv1.gpu.open_function.1	4.93	lv1	0x20c578-0x20c58c	disasm	current	none	The open function looks up `sys.lv1.rsxenable` with no default.
 lv1.gpu.open_function.10	4.93	lv1	0x20c60c-0x20c61c	disasm	current	none	The open function allocates a GPU object of 456 bytes.
 lv1.gpu.open_function.11	4.93	lv1	0x20be10	disasm	current	none	When the allocation gives an object, the open function calls the constructor with the object, r3 and the partition's word.

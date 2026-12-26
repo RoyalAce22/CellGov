@@ -14,6 +14,7 @@ use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 use super::interrupt;
 use super::iomap;
 use super::memory::{self, GpuMemoryAllocation};
+use super::memory_free;
 use super::open::{self, GpuOpen, GpuRegions};
 use crate::group::device_bus::{IoPage, IoPageTableEntry, IoSegment};
 use crate::group::state::StateChange;
@@ -29,6 +30,7 @@ pub(crate) const GROUP: Group = Group {
     hypercalls: &[
         open::HYPERCALLS,
         memory::HYPERCALLS,
+        memory_free::HYPERCALLS,
         context::HYPERCALLS,
         context_free::HYPERCALLS,
         iomap::HYPERCALLS,
@@ -234,6 +236,24 @@ impl GpuState {
         }
     }
 
+    /// Frees the memory allocation in slot `slot`; see
+    /// [`GpuChange::MemoryFreed`].
+    ///
+    /// Facts: `topic:lv1.gpu.memory_free_function`.
+    fn free_memory(&mut self, slot: u32) {
+        let allocation = self.memory.remove(&slot);
+        debug_assert!(
+            allocation.is_some(),
+            "a free of memory that the state does not hold"
+        );
+        if let (Some(allocation), Some(device)) = (allocation, &mut self.device) {
+            let tiles = allocation.shares[attribute::TILE_SHARE];
+            for index in tiles.first..tiles.first + tiles.units {
+                device.tiles.insert(index, GpuTile::default());
+            }
+        }
+    }
+
     /// Frees the context in slot `slot`; see [`GpuChange::ContextFreed`].
     fn free_context(&mut self, slot: u32) {
         let context = self.contexts.remove(&slot);
@@ -256,10 +276,11 @@ impl GpuState {
 
     /// Applies `change` to the state.
     ///
-    /// An answer of `gpu_context_free`, `gpu_context_attribute` or
-    /// `gpu_context_intr` names only an open, a context and an index that
-    /// the state holds. A change that names another one fails a debug
-    /// assertion, and a release build drops it.
+    /// An answer of `gpu_memory_free`, `gpu_context_free`,
+    /// `gpu_context_attribute` or `gpu_context_intr` names only an open, an
+    /// allocation, a context and an index that the state holds. A change
+    /// that names another one fails a debug assertion, and a release build
+    /// drops it.
     pub(crate) fn apply(&mut self, change: GpuChange) {
         match change {
             GpuChange::Opened { open, regions } => {
@@ -269,6 +290,7 @@ impl GpuState {
             GpuChange::MemoryAllocated { slot, allocation } => {
                 self.memory.insert(slot, allocation);
             }
+            GpuChange::MemoryFreed { slot } => self.free_memory(slot),
             GpuChange::ContextAllocated { slot, context } => {
                 self.contexts.insert(slot, context);
                 self.controls.insert(slot, GpuContextControl::default());
@@ -324,7 +346,6 @@ impl GpuState {
         }
     }
 
-    /// The display head `head` of the GPU open, if any.
     fn head_mut(&mut self, head: usize) -> Option<&mut GpuHead> {
         self.device.as_mut()?.heads.get_mut(head)
     }
@@ -418,6 +439,12 @@ pub enum GpuChange {
         slot: u32,
         /// The allocation.
         allocation: GpuMemoryAllocation,
+    },
+    /// The call freed a GPU memory allocation. The change also clears each
+    /// tile region that the allocation held.
+    MemoryFreed {
+        /// The slot of the allocation.
+        slot: u32,
     },
     /// The call allocated a GPU context. The change also makes the
     /// context's I/O segments, with no page mapped.

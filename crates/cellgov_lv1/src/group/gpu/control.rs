@@ -1,9 +1,10 @@
 //! What `gpu_context_attribute` and `gpu_context_intr` keep for one GPU
 //! context.
 //!
-//! The guest will see these values through the control registers and the
-//! driver info block of the context. CellGov holds no storage for those
-//! two regions, so this state is the one record of the writes.
+//! On the console, the FIFO values lie in the control registers of the
+//! context. The flip status words and the interrupt causes lie in its
+//! driver info block. CellGov holds no storage for those two regions, so
+//! this state is the one record of those writes.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::gpu::{GPU_DISPLAY_BUFFERS, GPU_FLIP_STATUS_WORDS};

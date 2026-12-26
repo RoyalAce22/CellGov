@@ -37,6 +37,7 @@ hcall:gpu_context_free	The gpu_context_free hypercall.
 hcall:gpu_context_intr	The gpu_context_intr hypercall.
 hcall:gpu_context_iomap	The gpu_context_iomap hypercall.
 hcall:gpu_memory_allocate	The gpu_memory_allocate hypercall.
+hcall:gpu_memory_free	The gpu_memory_free hypercall.
 hcall:gpu_open	The gpu_open hypercall.
 hcall:invalidate_htab_entries	The invalidate_htab_entries hypercall.
 hcall:logical_spu_set_run_timeout	The logical_spu_set_run_timeout hypercall.
@@ -338,6 +339,7 @@ topic:lv1.gpu.default_text	The default text
 topic:lv1.gpu.gpu_object_table	The GPU object table
 topic:lv1.gpu.gpu_state_word	The GPU state word
 topic:lv1.gpu.interrupt_causes	The interrupt causes of a GPU context
+topic:lv1.gpu.memory_free_function	The free function of the GPU memory manager
 topic:lv1.gpu.memory_manager	The GPU memory manager
 topic:lv1.gpu.memory_unit_map	The unit map of a GPU memory resource
 topic:lv1.gpu.open_function	The open function

@@ -3,12 +3,14 @@
 //!
 //! The handler answers the operations of the FIFO, the flip status, the
 //! flip mode, the display buffers, the cursor and the uncompressed tiles
-//! at 4.93. Each other operation that lv1 has is a refusal that names it.
+//! at 4.93, and [`GPU_ATTRIBUTE_NO_EFFECT`]. Each other operation that
+//! lv1 has is a refusal that names it.
 
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ATTRIBUTE;
 use cellgov_ps3_abi::lv1::gpu::*;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
+use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
 use super::{
     GpuChange, GpuContext, GpuCursor, GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead,
     GpuMemoryShare, GpuState, GpuTile,
@@ -50,10 +52,10 @@ const NO_CONTROL: UnmodelledError = UnmodelledError::new(
 /// The index of the tile units in the shares of a memory allocation.
 ///
 /// Facts: `lv1.gpu.memory_manager.9`.
-const TILE_SHARE: usize = 3;
+pub(super) const TILE_SHARE: usize = 3;
 
-/// The refusal of an operation that lv1 has and the model does not, or
-/// `None` for each other number.
+/// The refusal of an operation that lv1 has and the model does not answer,
+/// or `None` for each other number.
 ///
 /// The operations are [`GPU_ATTRIBUTE_OTHER_OPERATIONS`].
 fn unmodelled(operation: u32) -> Option<UnmodelledError> {
@@ -118,6 +120,8 @@ struct Target<'a> {
 }
 
 impl Target<'_> {
+    /// The memory allocation of the context.
+    ///
     /// lv1 gives an allocation whole steps of 1 MB, and the GPU has less
     /// than 4 GB, so both values fit in 32 bits.
     ///
@@ -153,8 +157,10 @@ impl Target<'_> {
         }))
     }
 
-    /// Registers a display buffer: r5 is the id, r6 the width over the
-    /// height and r7 the pitch over the offset.
+    /// Registers a display buffer. The registers hold these values:
+    /// - r5: the id;
+    /// - r6: the width in the high half and the height in the low half;
+    /// - r7: the pitch in the high half and the offset in the low half.
     ///
     /// lv1 checks the size with 4 bytes for each pixel and does not check
     /// the pitch. A buffer whose end is the end of the memory allocation
@@ -229,9 +235,12 @@ impl Target<'_> {
         Ok(Some(GpuChange::CursorSet { head, cursor }))
     }
 
-    /// Sets a tile region: r5 is the index of the region among those of
-    /// the context's memory allocation, r6 the first bound over the last
-    /// bound and r7 the pitch over the format.
+    /// Sets a tile region. The registers hold these values:
+    /// - r5: the index of the region among those of the context's memory
+    ///   allocation;
+    /// - r6: the first bound in the high half and the last bound in the low
+    ///   half;
+    /// - r7: the pitch in the high half and the format in the low half.
     ///
     /// lv1 checks the index and the first bound. It checks no other part
     /// of the region [OFW-4.93 lv1 a:0x2162B8-0x21630C].
@@ -298,8 +307,8 @@ fn flip_mode(request: &HypercallRequest, device: &GpuDevice) -> Outcome {
     Ok(Some(GpuChange::FlipModeSet { head, mode }))
 }
 
-/// Shows or hides the cursor of the head in r5. Only a cursor whose image
-/// a context set can show [OFW-4.93 lv1 a:0x223D28-0x223D30].
+/// Shows or hides the cursor of the head in r5. lv1 shows a cursor only
+/// when a context set its image [OFW-4.93 lv1 a:0x223D28-0x223D30].
 fn cursor_shown(request: &HypercallRequest, device: &GpuDevice) -> Outcome {
     let (head, GpuHead { mut cursor, .. }) = find_head(device, request.r(5))?;
     cursor.shown = match request.r(6) {
@@ -313,12 +322,12 @@ fn cursor_shown(request: &HypercallRequest, device: &GpuDevice) -> Outcome {
 /// Runs an operation that lv1 runs with or without a context.
 fn shared_operation(operation: u32, request: &HypercallRequest, device: &GpuDevice) -> Outcome {
     match operation {
-        GPU_ATTRIBUTE_FIFO_PAUSE => Ok(Some(GpuChange::FifoPausesSet(
-            device.fifo_pauses.wrapping_add(1),
-        ))),
-        GPU_ATTRIBUTE_FIFO_RESUME => Ok(Some(GpuChange::FifoPausesSet(
-            device.fifo_pauses.saturating_sub(1),
-        ))),
+        GPU_ATTRIBUTE_FIFO_PAUSE => Ok(Some(GpuChange::FifoPausesSet(pause_fifo(
+            device.fifo_pauses,
+        )))),
+        GPU_ATTRIBUTE_FIFO_RESUME => Ok(Some(GpuChange::FifoPausesSet(resume_fifo(
+            device.fifo_pauses,
+        )))),
         GPU_ATTRIBUTE_NO_EFFECT => Ok(None),
         GPU_ATTRIBUTE_FLIP_MODE => flip_mode(request, device),
         GPU_ATTRIBUTE_CURSOR_SHOWN => cursor_shown(request, device),
@@ -351,6 +360,26 @@ fn context_operation(
     }
 }
 
+/// Whether lv1 pauses and resumes the FIFO as it makes `change`.
+///
+/// For a display buffer, lv1 does so only to release the DMA object of the
+/// buffer that the id already holds.
+///
+/// Facts: `lv1.gpu.attribute_operations.fifo_pause_buffer`,
+/// `lv1.gpu.attribute_operations.fifo_pause_setup`,
+/// `lv1.gpu.attribute_operations.fifo_pause_tile`.
+fn pauses_and_resumes(change: &GpuChange, state: &GpuState) -> bool {
+    match change {
+        GpuChange::FifoSetUp { .. } | GpuChange::TileSet { .. } => true,
+        GpuChange::DisplayBufferSet { slot, id, .. } => state
+            .controls()
+            .get(slot)
+            .and_then(|control| control.display_buffers.get(*id))
+            .is_some_and(Option::is_some),
+        _ => false,
+    }
+}
+
 /// The error of an operation that the model does not answer: a refusal
 /// when lv1 has the operation, and lv1's own r3 when it has none.
 fn unlisted(operation: u32) -> OperationError {
@@ -362,11 +391,17 @@ fn unlisted(operation: u32) -> OperationError {
 
 /// Runs one operation of a GPU context (hypercall 225).
 ///
-/// On success, r3 is 0, and the answer carries the change. A refused
-/// argument gets [`GPU_CONTEXT_ATTRIBUTE_R3`], and an r4 that names no
-/// operation gets [`GPU_CONTEXT_ATTRIBUTE_UNKNOWN_R3`]. A refused argument
-/// of the two display buffer operations gets 0. The answer clears r4 to
-/// r10.
+/// On success, r3 is 0, and the answer carries the change. The answer
+/// clears r4 to r10.
+///
+/// The failures give these r3 values:
+/// - With no GPU open, r3 is [`GPU_CONTEXT_ATTRIBUTE_R3`].
+/// - With an r3 that names no context, r3 is [`GPU_CONTEXT_ATTRIBUTE_R3`],
+///   unless [`gpu_attribute_needs_no_context`] holds for r4.
+/// - After those two checks, an r4 that names no operation gets
+///   [`GPU_CONTEXT_ATTRIBUTE_UNKNOWN_R3`].
+/// - A refused argument gets [`GPU_CONTEXT_ATTRIBUTE_R3`], but a refused
+///   argument of the two display buffer operations gets 0.
 ///
 /// The model makes these assumptions:
 /// - lv1's GPU state word holds 0. A nonzero word needs a `gpu_open` that
@@ -384,7 +419,8 @@ fn unlisted(operation: u32) -> OperationError {
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - r4 is one of [`GPU_ATTRIBUTE_OTHER_OPERATIONS`];
+/// - the call passes the checks of the GPU open and of the context, and r4
+///   is one of [`GPU_ATTRIBUTE_OTHER_OPERATIONS`];
 /// - a tile region has a compressed format.
 ///
 /// Facts: `hcall:gpu_context_attribute`.
@@ -415,17 +451,21 @@ pub(crate) fn attribute(
     } else {
         return refused();
     };
-    match outcome {
-        Ok(change) => {
-            let mut answer = answered(zero_extended(LV1_SUCCESS));
-            if let Some(change) = change {
-                answer.push_change(change);
-            }
-            HypercallDisposition::Answered(answer)
+    let change = match outcome {
+        Ok(change) => change,
+        Err(OperationError::Failed(r3)) => return HypercallDisposition::Answered(answered(r3)),
+        Err(OperationError::Unmodelled(missing)) => return missing.refusal(request),
+    };
+    let mut answer = answered(zero_extended(LV1_SUCCESS));
+    if let Some(change) = change {
+        let paused = pauses_and_resumes(&change, state);
+        answer.push_change(change);
+        if paused {
+            let count = pause_and_resume_fifo(device.fifo_pauses);
+            answer.push_change(GpuChange::FifoPausesSet(count));
         }
-        Err(OperationError::Failed(r3)) => HypercallDisposition::Answered(answered(r3)),
-        Err(OperationError::Unmodelled(missing)) => missing.refusal(request),
     }
+    HypercallDisposition::Answered(answer)
 }
 
 #[cfg(test)]

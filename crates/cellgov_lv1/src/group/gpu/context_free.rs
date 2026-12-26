@@ -8,6 +8,7 @@ use cellgov_ps3_abi::lv1::gpu::{
     gpu_context_free_handler, gpu_context_handle_slot, GPU_CONTEXT_FREE_R3,
 };
 
+use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
 use super::{GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -63,21 +64,15 @@ pub(crate) fn free(
         return UNREAD_FIRMWARE.refusal(request);
     }
     let slot = gpu_context_handle_slot(request.r(3));
-    let paused = state
-        .device()
-        .map(|device| device.fifo_pauses.wrapping_add(1));
+    let paused = state.device().map(|device| pause_fifo(device.fifo_pauses));
     let (mut answer, pauses) = if state.contexts().contains_key(&slot) {
         let mut answer = HypercallAnswer::success([]);
         answer.push_change(GpuChange::ContextFreed { slot });
         // The destructor also pauses and resumes the FIFO, in pairs inside
         // the pause of the handler [OFW-4.93 lv1 a:0x215328-0x215554]. One
         // pair stands for all of them, because a later pair keeps the count
-        // that the first one leaves. A resume keeps a count that a pause
-        // wrapped to 0 [OFW-4.93 lv1 a:0x21B714-0x21B734].
-        let resumed = paused.map(|count| {
-            let destroyed = count.wrapping_add(1).saturating_sub(1);
-            destroyed.saturating_sub(1)
-        });
+        // that the first one leaves.
+        let resumed = paused.map(|count| resume_fifo(pause_and_resume_fifo(count)));
         (answer, resumed)
     } else {
         (HypercallAnswer::lv1_status(GPU_CONTEXT_FREE_R3, []), paused)
