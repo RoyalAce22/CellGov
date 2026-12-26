@@ -3149,6 +3149,14 @@ lv1.network.4_93_kernel_s_call_of_net_set_interrupt_status_indicator.2	4.93	lv2_
 lv1.network.4_93_kernel_s_call_of_net_set_interrupt_status_indicator.3	4.93	lv2_kernel	0x800000000007014c	disasm	current	none	The kernel function at 0x800000000007014C gives a logical partition address.
 lv1.network.4_93_kernel_s_call_of_net_set_interrupt_status_indicator.4	4.93	lv2_kernel	0x80000000000a3480-0x80000000000a3494	disasm	current	none	The kernel passes in r5 the logical partition address of the record's doubleword at +80.
 lv1.network.4_93_kernel_s_call_of_net_set_interrupt_status_indicator.5	4.93	lv2_kernel	0x80000000000a34f8-0x80000000000a3504	disasm	current	none	For an r3 other than 0, the kernel closes the device with `close_device` and returns the r3 to its caller.
+lv1.network.4_93_kernel_s_call_of_net_start_rx_dma.busy_wait	4.93	lv2_kernel	0x80000000000a5ab8-0x80000000000a5ac4	disasm	current	none	For an r3 of -9, the kernel calls the function at 0x8000000000013A6C with 100 in r3 before it sends the call again.
+lv1.network.4_93_kernel_s_call_of_net_start_rx_dma.call_site	4.93	lv2_kernel	0x80000000000a5aa8	disasm	current	none	The kernel's `sc` for the call is at 0x80000000000A5AA8.
+lv1.network.4_93_kernel_s_call_of_net_start_rx_dma.descriptor	4.93	lv2_kernel	0x80000000000a4fb8-0x80000000000a5050	disasm	current	none	The kernel makes 128 receive descriptors at a distance of 32 bytes, and clears the eight words of each.
+lv1.network.4_93_kernel_s_call_of_net_start_rx_dma.device_owned	4.93	lv2_kernel	0x80000000000a59c4-0x80000000000a5a48	disasm	current	none	Before the call, the kernel gives the high nibble 10 to the status word of each descriptor from the ring's index at +32 up to its index at +24.
+lv1.network.4_93_kernel_s_call_of_net_start_rx_dma.failure	4.93	lv2_kernel	0x80000000000a5ad4-0x80000000000a5b04	disasm	current	none	When no call gets an r3 of 0, the kernel's function returns 0x8001000C.
+lv1.network.4_93_kernel_s_call_of_net_start_rx_dma.first_descriptor	4.93	lv2_kernel	0x80000000000a5a5c-0x80000000000a5a7c	disasm	current	none	The kernel passes in r5 the zero-extended word at +24 of the descriptor record at the ring's index at +32.
+lv1.network.4_93_kernel_s_call_of_net_start_rx_dma.inputs	4.93	lv2_kernel	0x80000000000a5a90-0x80000000000a5aa4	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, and 0 in r6.
+lv1.network.4_93_kernel_s_call_of_net_start_rx_dma.retry	4.93	lv2_kernel	0x80000000000a5a84-0x80000000000a5ad0	disasm	current	none	The kernel sends the call up to 2000 times while r3 is not 0.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.1	4.93	lv2_kernel	0x80000000000a2868	disasm	current	none	The kernel's `sc` for the call is at 0x80000000000A2868.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.2	4.93	lv2_kernel	0x80000000000a2844-0x80000000000a2864	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, 4 in r5, the function's second argument (the selector) in r6, and 0 in r7 and r8.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.3	4.93	lv2_kernel	0x80000000000a286c-0x80000000000a2890	disasm	current	none	For an r3 of 0, the kernel's function keeps the low halfword of r4 and returns 0. For another r3 it returns 0x80010005.
@@ -3277,6 +3285,12 @@ lv1.network.net_set_interrupt_status_indicator.3	4.93	lv1	0x30829c-0x3082b0	disa
 lv1.network.net_set_interrupt_status_indicator.4	4.93	lv1	0x3083cc-0x3083e0	disasm	current	none	An r6 other than 0 gets `STATUS_INDICATOR_R6_R3`.
 lv1.network.net_set_interrupt_status_indicator.6	4.93	lv1	0xc08	disasm	current	none	The vector's entry zeroes the return slots.
 lv1.network.net_set_interrupt_status_indicator.return_slot	4.93	lv1	0x3083a8	disasm	current	none	The handler returns the r3 that it builds in r31, and writes no return slot.
+lv1.network.net_start_rx_dma.check_order	4.93	lv1	0x308864-0x308878	disasm	current	none	The handler checks the bus range (`RX_DMA_START_BUS_MAX`), the bus id (`RX_DMA_START_BUS`), the device id (`RX_DMA_START_DEVICE`), the state word and r6, in this order. The first failure is the answer.
+lv1.network.net_start_rx_dma.handler	4.93	lv1	0x3087cc	disasm	current	none	The 4.93 row of `RX_DMA_START_HANDLERS` holds the handler's address.
+lv1.network.net_start_rx_dma.lock	4.93	lv1	0x30887c-0x3088b8	disasm	current	none	For device 0 of bus 1, the handler takes the lock at +40 of the network device's global object and reads the object at +16 of it.
+lv1.network.net_start_rx_dma.return_slots	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot, and the vector's entry zeroes the return slots.
+lv1.network.net_start_rx_dma.start_call	4.93	lv1	0x3089c4-0x3089cc	disasm	current	none	A call that passes every check runs the start function with the 288-byte object at +24 of the device's object and r5.
+lv1.network.net_start_rx_dma.status	4.93	lv1	0x3089d0	disasm	current	none	The handler returns the low word of the start function's status, zero-extended.
 lv1.network.port_connect_function.1	4.93	lv1	0x245f34-0x245f84	disasm	current	none	The port connect function holds the connection's lock at +8.
 lv1.network.port_connect_function.10	4.93	lv1	0x246308-0x246310	disasm	current	none	An allocation failure gives `LV1_RESOURCE_SHORTAGE`.
 lv1.network.port_connect_function.11	4.93	lv1	0x2e2608-0x2e2618	disasm	current	none	`construct_event_receive_port` takes a reference on each port that it puts in the object table.
@@ -3310,6 +3324,13 @@ lv1.network.privilege_mask.1	4.93	lv1	0x309830-0x309868	disasm	current	none	The 
 lv1.network.privilege_mask.2	4.93	lv1	0x3096d4-0x309710	disasm	current	none	At each check, lv1 reads the mask from v1 of a node of lpar 1's repository. A missing node gives the mask 0.
 lv1.network.privilege_mask.3	4.93	lv1	0x329ab8-0x329ad4	disasm	current	none	The name of the node is `ios.net.eurus.lpar`.
 lv1.network.privilege_mask.4	none	none	none	capture	current	none	On the console, v1 of the node holds `NET_CONTROL_PRIVILEGE_MASK`.
+lv1.network.receive_dma_start_function.busy	4.93	lv1	0x2429e4-0x242a0c	disasm	current	none	The start function changes the word at +280 of the 288-byte object from 0 to 1, and returns -9 when the word is not 0.
+lv1.network.receive_dma_start_function.descriptor	4.93	lv1	0x242b24	disasm	current	none	The start function stores the low word of its second input in the controller's register at +2560, or at +2816 when the doubleword at +264 of the 288-byte object is 1.
+lv1.network.receive_dma_start_function.descriptor_unchecked	4.93	lv1	0x2429c8-0x242b24	disasm	current	none	The start function checks no bit of its second input, and reads no memory at that address.
+lv1.network.receive_dma_start_function.enable	4.93	lv1	0x242b28-0x242b30	disasm	current	none	The start function then sets bit 0 of the controller's register at +2564, or at +2820 when the doubleword at +264 of the 288-byte object is 1.
+lv1.network.receive_dma_start_function.entry	4.93	lv1	0x2429c8	disasm	current	none	The start function starts at 0x2429C8.
+lv1.network.receive_dma_start_function.running_word_clear	4.93	lv1	0x245578-0x245598	disasm	current	none	The function at 0x245418 stores 0 in the word at +280 of the 288-byte object when its third input has a bit of 0x410C000 set.
+lv1.network.receive_dma_start_function.status	4.93	lv1	0x242ad8	disasm	current	none	The start function returns 0 on each path past the test of the word at +280.
 lv1.network.registration.1	4.93	lv1	0x30848c-0x30849c	disasm	current	none	The device's doubleword at +48 holds the indicator's real address, and -1 when no indicator is set.
 lv1.network.registration.2	4.93	lv1	0x3084e0-0x3084fc	disasm	current	none	A call that passes every check keeps the region at +56 and the real address at +48 of the device.
 lv1.network.registration.3	4.93	lv1	0x308570-0x308574	disasm	current	none	The call adds 1 to the region's count at +192.
@@ -3436,6 +3457,8 @@ lv1.network.storage_disconnect.5	4.93	lv1	0x2559c4-0x2559f0	disasm	current	none	
 lv1.network.storage_disconnect.6	4.93	lv1	0x2559f4-0x255a04	disasm	current	none	The storage disconnect then unlinks the port from the handle, releases the port's list node, clears +2592 + 64 x slot of the device object, and returns 0.
 lv1.network.teardown_and_the_reopen.1	4.93	lv1	0x23e048-0x23e060	disasm	current	none	The teardown of `close_device` stores 0 in the mask at +32, -1 in the indicator at +48 and `TORN_DOWN_STATE_WORD` in the state word of the object at +16.
 lv1.network.teardown_and_the_reopen.10	4.93	lv1	0x353ef8-0x353efc	disasm	current	none	The global object is at the doubleword 0x3682B0.
+lv1.network.teardown_and_the_reopen.11	4.93	lv1	0x23e010-0x23e014	disasm	current	none	The teardown stops the receive DMA with the function at 0x24265C before it destroys the object at +24.
+lv1.network.teardown_and_the_reopen.12	4.93	lv1	0x242880-0x242884	disasm	current	none	The setup's callee stores 0 in the word at +280 of the new object at +24.
 lv1.network.teardown_and_the_reopen.2	4.93	lv1	0x23e024-0x23e044	disasm	current	none	The teardown destroys only the object at +24 of the object at +16.
 lv1.network.teardown_and_the_reopen.3	4.93	lv1	0x23e240-0x23e2f4	disasm	current	none	The close hook reads the doubleword at +16 of the global object and writes no field of the global object.
 lv1.network.teardown_and_the_reopen.4	4.93	lv1	0x23e33c-0x23e348	disasm	current	none	The open hook refuses only the state word 2.

@@ -8,6 +8,7 @@ mod indicator;
 mod interrupt_mask;
 mod interrupt_port;
 mod registration;
+mod rx_dma;
 mod state_word;
 mod storage_port;
 mod wake_on_lan;

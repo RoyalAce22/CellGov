@@ -56,8 +56,9 @@ fn each_later_surface_is_newer_than_the_surface_before_it() {
         (TORN_DOWN_SOURCE, INTERRUPT_MASK_SOURCE),
         (WAKE_ADDRESSES_SOURCE, TORN_DOWN_SOURCE),
         (IP_ADDRESS_SOURCE, TORN_DOWN_SOURCE),
+        (DMA_SOURCE, TORN_DOWN_SOURCE),
     ];
-    assert_eq!(cases.len(), 3);
+    assert_eq!(cases.len(), 4);
     for (source, before) in cases {
         let Stamp::Version(earlier) = stamp_of(before) else {
             panic!("source {source}: the surface of source {before} has no version");

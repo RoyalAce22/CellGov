@@ -18,7 +18,7 @@ fn emptied(list: WakeList, matches_all: bool) -> NetworkChange {
 }
 
 #[test]
-fn wake_address_and_ip_address_sync_term_lane_vector_golden() {
+fn wake_address_ip_address_and_rx_dma_sync_term_lane_vector_golden() {
     // The unicast slots are the objects 0 to 15 and the unicast mark is 16.
     // The multicast slots are 17 to 20 and the multicast mark is 21.
     let wake = |object, value| {
@@ -41,8 +41,13 @@ fn wake_address_and_ip_address_sync_term_lane_vector_golden() {
             contribution(LaneIndex::new(237, 0, 0, 0), 1)
                 .wrapping_add(contribution(LaneIndex::new(237, 0, 1, 0), 0xC0A8_0002)),
         ),
+        (
+            NetworkChange::RxDmaStarted(0xC004_0000),
+            contribution(LaneIndex::new(238, 0, 0, 0), 1)
+                .wrapping_add(contribution(LaneIndex::new(238, 0, 1, 0), 0xC004_0000)),
+        ),
     ];
-    assert_eq!(cases.len(), 5);
+    assert_eq!(cases.len(), 6);
     let mut all = 0u128;
     for (change, term) in &cases {
         assert_eq!(
@@ -53,7 +58,7 @@ fn wake_address_and_ip_address_sync_term_lane_vector_golden() {
         all = all.wrapping_add(*term);
     }
     // The marks come first, because each one frees the slots of its list.
-    let order = [1, 3, 0, 2, 4].map(|index: usize| cases[index].0.clone());
+    let order = [1, 3, 0, 2, 4, 5].map(|index: usize| cases[index].0.clone());
     assert_eq!(state(&order).sync_term(), all);
 }
 

@@ -4,6 +4,7 @@
 
 mod handlers;
 mod requests;
+mod rx_dma;
 mod wake_on_lan;
 
-pub use self::{handlers::*, requests::*, wake_on_lan::*};
+pub use self::{handlers::*, requests::*, rx_dma::*, wake_on_lan::*};

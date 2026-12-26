@@ -6,7 +6,7 @@ use cellgov_mem::scheme::{HashedSurface, Stamp};
 use cellgov_ps3_abi::lv1::network::{WakeList, TORN_DOWN_STATE_WORD};
 
 use super::wake_on_lan::{WakeAddresses, WakeListChange};
-use super::{control, disconnect_port, indicator, interrupt_mask, interrupt_port};
+use super::{control, disconnect_port, indicator, interrupt_mask, interrupt_port, rx_dma};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -23,6 +23,7 @@ pub(crate) const GROUP: Group = Group {
         disconnect_port::HYPERCALLS,
         control::HYPERCALLS,
         interrupt_mask::HYPERCALLS,
+        rx_dma::HYPERCALLS,
     ],
     lanes: &[232..=239],
     hashed_surfaces: &[
@@ -54,6 +55,11 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the network device's IPv4 address",
             source: Some(IP_ADDRESS_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
+            name: "the network device's running DMA",
+            source: Some(DMA_SOURCE),
             stamp: Stamp::Pending,
         },
     ],
@@ -88,6 +94,14 @@ pub(crate) const WAKE_ADDRESSES_SOURCE: u8 = 236;
 /// whose field 1 holds the address. An address of 0 adds no term.
 pub(crate) const IP_ADDRESS_SOURCE: u8 = 237;
 
+/// The lane source of the network device's running DMA. The object
+/// [`RX_DMA_OBJECT`] is the receive DMA. Its field 1 holds the bus address
+/// of the descriptor that the DMA started at. A stopped DMA adds no term.
+pub(crate) const DMA_SOURCE: u8 = 238;
+
+/// The object of [`DMA_SOURCE`] for the receive DMA.
+const RX_DMA_OBJECT: u64 = 0;
+
 /// The network device group's state.
 ///
 /// The state holds these values:
@@ -98,11 +112,13 @@ pub(crate) const IP_ADDRESS_SOURCE: u8 = 237;
 /// - whether lv1's teardown stored [`TORN_DOWN_STATE_WORD`] in the
 ///   device's state word after the last open;
 /// - the wake on LAN address lists;
-/// - the IPv4 address that the partition gave the device.
+/// - the IPv4 address that the partition gave the device;
+/// - the descriptor that the running receive DMA started at.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetworkState {
     wake_addresses: WakeAddresses,
     ip_address: u32,
+    rx_dma: Option<u32>,
     indicator: Option<u64>,
     interrupt_port: Option<u64>,
     interrupt_mask: Option<u64>,
@@ -151,6 +167,15 @@ impl NetworkState {
         self.ip_address
     }
 
+    /// The bus address of the descriptor that the running receive DMA
+    /// started at, or `None` when the receive DMA does not run.
+    ///
+    /// lv1's teardown at the close of the device stops the DMA
+    /// [OFW-4.93 lv1 a:0x23E010-0x23E014].
+    pub fn rx_dma(&self) -> Option<u32> {
+        self.rx_dma
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: NetworkChange) {
         match change {
@@ -160,11 +185,13 @@ impl NetworkState {
             NetworkChange::InterruptMaskSet(mask) => self.interrupt_mask = Some(mask),
             NetworkChange::WakeListChanged(list, change) => self.wake_addresses.apply(list, change),
             NetworkChange::IpAddressSet(address) => self.ip_address = address,
+            NetworkChange::RxDmaStarted(descriptor) => self.rx_dma = Some(descriptor),
             NetworkChange::SetUp => self.torn_down = false,
             NetworkChange::TornDown => {
                 self.indicator = None;
                 self.interrupt_port = None;
                 self.interrupt_mask = Some(0);
+                self.rx_dma = None;
                 self.torn_down = true;
             }
         }
@@ -192,12 +219,16 @@ impl NetworkState {
         } else {
             lanes::value_term(IP_ADDRESS_SOURCE, 0, &self.ip_address)
         };
+        let rx_dma = self.rx_dma.map_or(0, |descriptor| {
+            lanes::value_term(DMA_SOURCE, RX_DMA_OBJECT, &descriptor)
+        });
         indicator
             .wrapping_add(port)
             .wrapping_add(mask)
             .wrapping_add(state_word)
             .wrapping_add(self.wake_addresses.sync_term())
             .wrapping_add(ip_address)
+            .wrapping_add(rx_dma)
     }
 }
 
@@ -221,13 +252,21 @@ pub enum NetworkChange {
     WakeListChanged(WakeList, WakeListChange),
     /// The call gave the network device this IPv4 address.
     IpAddressSet(u32),
+    /// The call started the receive DMA at the descriptor at this bus
+    /// address.
+    RxDmaStarted(u32),
     /// lv1's open of the network device ran the device's setup. The setup
     /// stores 2 in the device's state word [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
     SetUp,
     /// lv1's close of the network device ran the device's teardown. The
-    /// device has no indicator and no interrupt port, its mask is 0, and
-    /// its state word is [`TORN_DOWN_STATE_WORD`]
-    /// [OFW-4.93 lv1 a:0x23E048-0x23E060] [OFW-4.93 lv1 a:0x23E0F8-0x23E108].
+    /// device then has these values:
+    /// - no receive DMA runs [OFW-4.93 lv1 a:0x23E010-0x23E014];
+    /// - no interrupt port is connected [OFW-4.93 lv1 a:0x23E018-0x23E020]
+    ///   [OFW-4.93 lv1 a:0x23E128-0x23E138];
+    /// - no indicator is set, and the mask is 0
+    ///   [OFW-4.93 lv1 a:0x23E048-0x23E060];
+    /// - the state word is [`TORN_DOWN_STATE_WORD`]
+    ///   [OFW-4.93 lv1 a:0x23E0F8-0x23E108].
     TornDown,
 }
 
