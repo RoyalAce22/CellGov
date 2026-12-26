@@ -18,8 +18,8 @@ pub struct SpeSlbHandler {
 /// The worker makes these checks in this order. The first failure is
 /// the answer:
 /// 1. A partition whose repository node `sys.lv1.iso_enbl` lacks bit 0
-///    gets the status of the gate. The node of the GameOS partition has
-///    the bit.
+///    fails lv1's first check, and the status of that check is the
+///    answer. The node of the GameOS partition has the bit.
 /// 2. An operation in r4 above [`SPE_SLB_INVALIDATE_ENTRY`] gets
 ///    [`SET_SPE_SLB_OPERATION_R3`].
 /// 3. An index in r5 at or above [`SPE_SLB_ENTRIES`] gets
@@ -32,10 +32,6 @@ pub struct SpeSlbHandler {
 /// SPE has no physical SPU, and each entry of its copy is 0. lv1 writes
 /// the copy to the SPU when it starts the SPE. r4 to r10 of the answer are
 /// 0 on each path.
-///
-/// The kernel makes the call for its type 2 SPEs, and for another SPE only
-/// when a word of its global state is at most 0xFF. Otherwise it writes
-/// the SLB registers itself.
 ///
 /// Facts: `hcall:set_slb_for_logical_spu`, `topic:lv1.repository.isolation_enable`.
 pub const SPE_SLB_HANDLERS: &[SpeSlbHandler] = &[SpeSlbHandler {

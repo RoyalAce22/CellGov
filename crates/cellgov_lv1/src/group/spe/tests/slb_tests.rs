@@ -44,9 +44,10 @@ fn held() -> Hypervisor {
     hv
 }
 
-/// The entries of two SPEs that are not the boot SPE, one with a lower spe
-/// id and one with a higher spe id, at an index that the boot SPE's calls
-/// use too.
+/// The entries of two SPEs other than the boot SPE, with a lower and a
+/// higher spe id.
+///
+/// Each entry has an index that the boot SPE's calls use too.
 fn other_entries() -> [SpeSlbEntry; 2] {
     [boot_spe().id - 1, boot_spe().id + 100].map(|spe| SpeSlbEntry {
         spe,
@@ -71,7 +72,7 @@ fn kept(hv: &Hypervisor) -> Vec<(u64, u64, u64)> {
 
 #[test]
 fn each_operation_changes_the_entries_that_lv1_changes_and_returns_0() {
-    // Entries 0 and 2 have one ESID and different class bits. Entry 7 is
+    // Entries 0 and 2 have the same ESID and different class bits. Entry 7 is
     // not valid, and holds reserved ESID bits, which lv1 stores unmasked.
     // lv1's method: [OFW-4.93 lv1 a:0x2FA0A0-0x2FA238].
     let first = (0, 0x3800_0000, 0x1230_0000_0400);
@@ -164,8 +165,9 @@ fn each_operation_changes_the_entries_that_lv1_changes_and_returns_0() {
 
 #[test]
 fn a_failed_check_gives_its_status_in_lv1_order_and_keeps_the_state() {
-    // The operation check, the index check and the lookup, in this order
-    // [OFW-4.93 lv1 a:0x31AD90-0x31AD9C] [OFW-4.93 lv1 a:0x31AEBC-0x31AEC8].
+    // lv1 makes the operation check, the index check and the lookup in this
+    // order [OFW-4.93 lv1 a:0x31AD90-0x31AD9C]
+    // [OFW-4.93 lv1 a:0x31AEBC-0x31AEC8].
     let mut hv = held();
     let type_0 = type_0_calls();
     let enabled = EnabledSpe {

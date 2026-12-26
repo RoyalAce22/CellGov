@@ -5,7 +5,7 @@ use crate::group::spe::{EnabledSpe, LogicalSpe, LogicalSpeState};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
 use cellgov_ps3_abi::lv1::spe::{
-    game_os_spe_call, GameOsSpeCall, LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_2,
+    game_os_spe_call, GameOsSpeCall, LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1, LOGICAL_SPE_TYPE_2,
 };
 use cellgov_time::GuestTicks;
 
@@ -220,41 +220,66 @@ fn the_busy_check_reads_the_flags_of_an_enabled_spe_and_not_its_types_flags() {
 }
 
 #[test]
-fn a_mask_bit_above_2_answers_minus_17_with_r4_marked_and_keeps_no_notifier() {
-    for mask in [0b1000, 0b1001, 1 << 32, 1 << 63, u64::MAX] {
-        assert_eq!(
-            call(
-                &request(boot_spe_id(), mask, boot_port_id()),
-                Some("4.93"),
-                &spes(boot_spe_id()),
-                &ports(boot_port_id()),
-            ),
-            answered(0x0000_0002_FFFF_FFEF, &[]),
-            "mask {mask:#x}"
-        );
+fn a_mask_bit_outside_the_types_mask_answers_minus_17_with_r4_marked_and_keeps_no_notifier() {
+    for (spe_type, accepted) in ACCEPTED_MASKS {
+        for mask in [
+            accepted + 1,
+            accepted + 2,
+            1 << 32,
+            1 << 63,
+            !accepted,
+            u64::MAX,
+        ] {
+            let mut held = LogicalSpeState::default();
+            held.construct(spe(boot_spe_id(), spe_type));
+            assert_eq!(
+                call(
+                    &request(boot_spe_id(), mask, boot_port_id()),
+                    Some("4.93"),
+                    &held,
+                    &ports(boot_port_id()),
+                ),
+                answered(0x0000_0002_FFFF_FFEF, &[]),
+                "type {spe_type}, mask {mask:#x}"
+            );
+        }
     }
 }
 
+/// Each SPE type with the doubleword that its worker stores at +160 of the
+/// SPE: type 0 [OFW-4.93 lv1 a:0x2FB844-0x2FB84C], type 1
+/// [OFW-4.93 lv1 a:0x3159C4-0x3159CC] and type 2
+/// [OFW-4.93 lv1 a:0x3187DC-0x3187E4].
+const ACCEPTED_MASKS: [(u64, u64); 3] = [
+    (LOGICAL_SPE_TYPE_0, 7),
+    (LOGICAL_SPE_TYPE_1, 7),
+    (LOGICAL_SPE_TYPE_2, 31),
+];
+
 #[test]
-fn each_mask_inside_the_type_1_mask_is_kept() {
-    for mask in 0..=7 {
-        assert_eq!(
-            call(
-                &request(boot_spe_id(), mask, boot_port_id()),
-                Some("4.93"),
-                &spes(boot_spe_id()),
-                &ports(boot_port_id()),
-            ),
-            answered(
-                0,
-                &[SpeChange::NotifierSet(TransitionNotifier {
-                    spe: boot_spe_id(),
-                    port: boot_port_id(),
-                    mask,
-                })]
-            ),
-            "mask {mask:#x}"
-        );
+fn each_mask_inside_the_types_mask_is_kept() {
+    for (spe_type, accepted) in ACCEPTED_MASKS {
+        for mask in 0..=accepted {
+            let mut held = LogicalSpeState::default();
+            held.construct(spe(boot_spe_id(), spe_type));
+            assert_eq!(
+                call(
+                    &request(boot_spe_id(), mask, boot_port_id()),
+                    Some("4.93"),
+                    &held,
+                    &ports(boot_port_id()),
+                ),
+                answered(
+                    0,
+                    &[SpeChange::NotifierSet(TransitionNotifier {
+                        spe: boot_spe_id(),
+                        port: boot_port_id(),
+                        mask,
+                    })]
+                ),
+                "type {spe_type}, mask {mask:#x}"
+            );
+        }
     }
 }
 
@@ -337,18 +362,18 @@ fn the_port_lookup_comes_before_the_mask_check() {
 }
 
 #[test]
-fn a_port_on_an_spe_that_is_not_type_1_is_refused() {
+fn a_port_on_an_spe_whose_accepted_mask_has_no_read_is_refused() {
+    // No guest call enables a type 3 SPE. The enabled +184 doubleword takes
+    // the call past the busy check.
     let what = "an SPE transition notifier call on an SPE whose type's accepted mask no read gives";
-    for spe_type in [0, 2] {
-        let mut held = LogicalSpeState::default();
-        held.construct(spe(boot_spe_id(), spe_type));
-        let r = request(boot_spe_id(), BOOT_MASK, boot_port_id());
-        assert_eq!(
-            call(&r, Some("4.93"), &held, &ports(boot_port_id())),
-            refused(&r, what),
-            "type {spe_type}"
-        );
-    }
+    let id = boot_spe_id();
+    let mut hv = crate::Hypervisor::new();
+    hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(boot_port_id() + 1);
+    hv.apply_change_unchecked(SpeChange::Constructed(spe(id, 3)).into());
+    hv.apply_change_unchecked(SpeChange::Enabled(EnabledSpe { spe: id, spu: 0 }).into());
+    let r = request(id, BOOT_MASK, boot_port_id());
+    assert_eq!(hv.dispatch(&r), refused(&r, what));
 }
 
 #[test]

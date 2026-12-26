@@ -10,8 +10,9 @@ use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::ENABLE_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
     enable_logical_spe_handler, logical_spe_constructed_flags, ENABLE_LOGICAL_SPE_BUSY_R3,
-    ENABLE_LOGICAL_SPE_NO_ENTRY_R3, ENABLE_LOGICAL_SPE_STATE, ENABLE_LOGICAL_SPE_WRONG_STATE_R3,
-    LOGICAL_SPE_ENABLED_STATUS, LOGICAL_SPE_TYPE_0_ENABLED_FLAGS,
+    ENABLE_LOGICAL_SPE_EVENTS, ENABLE_LOGICAL_SPE_NO_ENTRY_R3, ENABLE_LOGICAL_SPE_STATE,
+    ENABLE_LOGICAL_SPE_WRONG_STATE_R3, LOGICAL_SPE_ENABLED_STATUS,
+    LOGICAL_SPE_TYPE_0_ENABLED_FLAGS,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -149,7 +150,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - no read gives the doubleword at +192 of an SPE of that type;
 /// - r4 is an index that no console boot gave a type 0 SPE, because lv1's
 ///   count of physical SPUs is not known;
-/// - the SPE has a transition notifier, to which lv1 sends events;
+/// - the mask of the SPE's transition notifier has a bit of
+///   [`ENABLE_LOGICAL_SPE_EVENTS`], so lv1 sends an event to its port;
 /// - no storage holds the status doubleword.
 ///
 /// Facts: `topic:lv1.spe.enable_method_of_a_type_0_spe`,
@@ -206,10 +208,11 @@ pub(crate) fn enable(
     if group.enabled().holds_spu(spu) {
         return status(ENABLE_LOGICAL_SPE_BUSY_R3);
     }
-    if group.notifiers().notifiers().contains_key(&spe.id) {
+    let notifier = group.notifiers().notifiers().get(&spe.id);
+    if notifier.is_some_and(|notifier| notifier.mask & ENABLE_LOGICAL_SPE_EVENTS != 0) {
         return refuse(
             request,
-            "an SPE enable call on an SPE with a transition notifier, whose events CellGov does not send",
+            "an SPE enable call on an SPE whose transition notifier takes an event of the call, which CellGov does not send",
         );
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);

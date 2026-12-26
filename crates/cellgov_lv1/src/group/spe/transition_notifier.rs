@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::SET_SPE_TRANSITION_NOTIFIER;
 use cellgov_ps3_abi::lv1::spe::{
-    spe_transition_notifier_handler, LOGICAL_SPE_TYPE_1, LOGICAL_SPE_TYPE_1_TRANSITION_MASK,
+    logical_spe_transition_mask, spe_transition_notifier_handler,
     SET_SPE_TRANSITION_NOTIFIER_MASK_R3, SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3,
     SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3, SPE_CALL_BUSY_BITS,
 };
@@ -132,7 +132,7 @@ fn no_entry(r3: u64) -> HypercallDisposition {
 /// - r5 = 0: success, and the SPE has no notifier. lv1 does not read r4.
 /// - r5 names an SPE, an irq outlet, an address space, the logical PPE or
 ///   a released id: [`SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3`].
-/// - r4 has a bit that a type 1 SPE does not accept:
+/// - r4 has a bit that the SPE's type does not accept:
 ///   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`].
 /// - otherwise: success, and the SPE keeps the notifier.
 ///
@@ -150,10 +150,10 @@ fn no_entry(r3: u64) -> HypercallDisposition {
 /// - r5 is not 0 and names no object that CellGov holds;
 /// - r5 is 0 or names a port, and the SPE's type has no +184 doubleword
 ///   that a read gives;
-/// - r5 is not 0 and the SPE is not type 1, whose accepted mask no read
-///   gives.
+/// - r5 is not 0 and no read gives the mask that the SPE's type accepts.
 ///
-/// Facts: `hcall:set_spe_transition_notifier`.
+/// Facts: `hcall:set_spe_transition_notifier`,
+/// `topic:lv1.spe.transition_notifier_method`.
 pub(crate) fn set_notifier(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -209,14 +209,14 @@ pub(crate) fn set_notifier(
     if unread_gate {
         return gate_refusal();
     }
-    if spe.spe_type != LOGICAL_SPE_TYPE_1 {
+    let Some(accepted) = logical_spe_transition_mask(firmware, spe.spe_type) else {
         return refuse(
             request,
             "an SPE transition notifier call on an SPE whose type's accepted mask no read gives",
         );
-    }
+    };
     let mask = request.r(4);
-    if mask & !LOGICAL_SPE_TYPE_1_TRANSITION_MASK != 0 {
+    if mask & !accepted != 0 {
         return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
             SET_SPE_TRANSITION_NOTIFIER_MASK_R3,
             [],

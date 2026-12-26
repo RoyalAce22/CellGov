@@ -24,13 +24,9 @@ pub struct SpeTlbHandler {
 /// TLB_Invalidate_Entry of the SPU, and returns 0. r4 to r10 of the answer
 /// are 0 on each path.
 ///
-/// One write to that register invalidates one congruence class of the TLB
-/// [CBE-Handbook p:113].
-///
 /// Five kernel functions make the call, and none reads the status. Each
-/// one first waits until MFC_CNTL shows that the MFC command queue of the
-/// SPE is suspended. One function saves a context, two restore one, and
-/// two purge the queue after the call.
+/// one first waits until MFC_CNTL reports a suspended MFC command queue for
+/// the SPE.
 ///
 /// Facts: `hcall:invalidate_spe_tlb`.
 pub const SPE_TLB_HANDLERS: &[SpeTlbHandler] = &[SpeTlbHandler {

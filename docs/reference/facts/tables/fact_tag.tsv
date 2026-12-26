@@ -11107,6 +11107,7 @@ lv1.spe.spe_constructor_initial_list	hcall:destruct_logical_spe
 lv1.spe.spe_notifier_reference_release	hcall:destruct_logical_spe
 lv1.spe.spe_notifier_send_mask	hcall:set_spe_transition_notifier
 lv1.spe.spe_type0_object_word	hcall:construct_logical_spe
+lv1.spe.spe_type0_object_word	topic:lv1.spe.transition_notifier_method
 lv1.spe.spe_type1_teardown_slot	hcall:destruct_logical_spe
 lv1.spe.spe_virtual_teardown	hcall:destruct_logical_spe
 lv1.spe.start_method_of_a_type_1_spe.1	image:lv1
@@ -11161,6 +11162,12 @@ lv1.spe.transition_notifier_method.5	topic:lv1.spe.transition_notifier_method
 lv1.spe.transition_notifier_method.6	image:lv1
 lv1.spe.transition_notifier_method.6	topic:lv1.spe
 lv1.spe.transition_notifier_method.6	topic:lv1.spe.transition_notifier_method
+lv1.spe.transition_notifier_method.7	image:lv1
+lv1.spe.transition_notifier_method.7	topic:lv1.spe
+lv1.spe.transition_notifier_method.7	topic:lv1.spe.transition_notifier_method
+lv1.spe.transition_notifier_method.8	image:lv1
+lv1.spe.transition_notifier_method.8	topic:lv1.spe
+lv1.spe.transition_notifier_method.8	topic:lv1.spe.transition_notifier_method
 lv1.spe.translation_of_a_shadow_page.1	image:lv1
 lv1.spe.translation_of_a_shadow_page.1	topic:lv1.spe
 lv1.spe.translation_of_a_shadow_page.1	topic:lv1.spe.translation_of_a_shadow_page
@@ -11254,6 +11261,9 @@ lv1.spe.type_0_teardown.2	topic:lv1.spe.type_0_teardown
 lv1.spe.type_0_teardown.3	topic:lv1.spe.type_0_teardown
 lv1.spe.type_0_teardown.4	topic:lv1.spe.type_0_teardown
 lv1.spe.type_0_teardown.5	topic:lv1.spe.type_0_teardown
+lv1.spe.type_0_teardown.6	image:lv1
+lv1.spe.type_0_teardown.6	topic:lv1.spe
+lv1.spe.type_0_teardown.6	topic:lv1.spe.type_0_teardown
 lv1.spe.type_1_teardown_s_regions.1	image:lv1
 lv1.spe.type_1_teardown_s_regions.1	topic:lv1.spe
 lv1.spe.type_1_teardown_s_regions.1	topic:lv1.spe.type_1_teardown_s_regions

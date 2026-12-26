@@ -56,10 +56,19 @@ fn a_new_spe_of_each_type_passes_the_call_function() {
 }
 
 #[test]
-fn the_type_1_mask_accepts_the_kernels_boot_mask_and_no_bit_above_2() {
-    assert_eq!(LOGICAL_SPE_TYPE_1_TRANSITION_MASK, 7);
-    // The kernel passes 1 as the mask in its boot call
-    // [OFW-4.93 lv2_kernel a:0x800000000004f22c].
-    assert_eq!(1 & !LOGICAL_SPE_TYPE_1_TRANSITION_MASK, 0);
-    assert_ne!(0b1000 & !LOGICAL_SPE_TYPE_1_TRANSITION_MASK, 0);
+fn each_type_accepts_the_mask_that_its_worker_stores() {
+    // The workers store 7 for type 0 [OFW-4.93 lv1 a:0x2FB844-0x2FB84C],
+    // 7 for type 1 [OFW-4.93 lv1 a:0x3159C4-0x3159CC] and 31 for type 2
+    // [OFW-4.93 lv1 a:0x3187DC-0x3187E4].
+    let masks: Vec<Option<u64>> = (0..=3)
+        .map(|spe_type| logical_spe_transition_mask("4.93", spe_type))
+        .collect();
+    assert_eq!(masks, [Some(7), Some(7), Some(31), None]);
+    for spe_type in 0..=2 {
+        assert_eq!(
+            logical_spe_transition_mask("4.92", spe_type),
+            None,
+            "type {spe_type}"
+        );
+    }
 }

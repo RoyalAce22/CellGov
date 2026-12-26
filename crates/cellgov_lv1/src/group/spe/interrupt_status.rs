@@ -34,8 +34,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// with r5 to r10 cleared.
 ///
 /// For an SPE that no call enabled, r3 and r4 get 0, and no state changes.
-/// lv1's method gives the status 0 without
-/// [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`], and reads no register.
+/// Without [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`], lv1's method gives
+/// the status 0 and reads no register.
 ///
 /// When the call fails, lv1 returns one of these statuses in r3:
 /// - 0x0000_0002_FFFF_FFEF for a class above 2
@@ -44,10 +44,11 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   [OFW-4.93 lv1 a:0x2FEACC-0x2FEAD8].
 ///
 /// On a failure, r4 is the doubleword that earlier code on that thread
-/// left in a slot of lv1's stack. CellGov does not hold lv1's stack. The
-/// call is a refusal in these cases:
+/// left in a slot of lv1's stack. CellGov does not hold lv1's stack.
+///
+/// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - r4 is above 2, which lv1 refuses;
+/// - r4 is above 2, for which lv1's call fails;
 /// - r3 names no SPE that the hypervisor holds;
 /// - no read gives the doubleword at +184 of an SPE of that type;
 /// - `enable_logical_spe` gave the SPE a physical SPU. lv1 then reads that

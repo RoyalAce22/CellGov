@@ -46,8 +46,8 @@ fn held() -> Hypervisor {
 
 #[test]
 fn each_held_spe_gets_the_r3_of_its_type_and_enable_state_and_no_state_changes() {
-    // The +192 test of the handler [OFW-4.93 lv1 a:0x2FDC1C-0x2FDC2C] and
-    // the physical SPU test of the method [OFW-4.93 lv1 a:0x2FA5BC-0x2FA5D8].
+    // The handler tests +192 [OFW-4.93 lv1 a:0x2FDC1C-0x2FDC2C], and the
+    // method tests for a physical SPU [OFW-4.93 lv1 a:0x2FA5BC-0x2FA5D8].
     let calls = type_0_calls();
     let rows = [
         ("a type 1 SPE", boot_spe().id, 1, 0x1_FFFF_FFFA),

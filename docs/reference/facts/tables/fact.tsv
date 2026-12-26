@@ -4425,6 +4425,8 @@ lv1.spe.transition_notifier_method.3	4.93	lv1	0x2bed58-0x2bed6c	disasm	current	n
 lv1.spe.transition_notifier_method.4	4.93	lv1	0x2fa54c-0x2fa550	disasm	current	none	The method then stores the mask at +152 of the SPE, and returns 0.
 lv1.spe.transition_notifier_method.5	4.93	lv1	0x2fa680-0x2fa688	disasm	current	none	The SPE constructor sets +144, +152 and +160 to 0.
 lv1.spe.transition_notifier_method.6	4.93	lv1	0x2fa530-0x2fa550	disasm	current	none	A call with no port and the mask 0 stores 0 at +144 and +152, and removes a reference from the port of an earlier call.
+lv1.spe.transition_notifier_method.7	4.93	lv1	0x3159c4-0x3159cc	disasm	current	none	The type 1 worker stores 7 at +160 of the SPE.
+lv1.spe.transition_notifier_method.8	4.93	lv1	0x3187dc-0x3187e4	disasm	current	none	The type 2 worker stores 31 at +160 of the SPE.
 lv1.spe.translation_of_a_shadow_page.1	4.93	lv1	0x2d2510	disasm	current	none	`write_htab_entry` finds the region that holds an entry's page in the partition's regions.
 lv1.spe.translation_of_a_shadow_page.10	4.93	lv1	0x2ed5e0-0x2ed604	disasm	current	none	The handler gives `WRITE_HTAB_SHADOW_WRITABLE_R3` for the code 0x997997D2B58E3C03.
 lv1.spe.translation_of_a_shadow_page.11	4.93	lv1	0x2ff7e4-0x2ff7f0	disasm	current	none	The real address is the backing page's address plus the page's offset in the region.
@@ -4465,6 +4467,7 @@ lv1.spe.type_0_teardown.2	4.93	lv1	0x2fb454-0x2fb468	disasm	current	none	The typ
 lv1.spe.type_0_teardown.3	4.93	lv1	0x2fb46c-0x2fb47c	disasm	current	none	The type 0 teardown clears the SPE's transition notifier and drops its port reference.
 lv1.spe.type_0_teardown.4	4.93	lv1	0x2fb48c-0x2fb4a4	disasm	current	none	The type 0 teardown tears down the area and the shadow page's region with the two functions that the type 1 teardown calls.
 lv1.spe.type_0_teardown.5	4.93	lv1	0x2fb24c-0x2fb26c	disasm	current	none	The type 0 teardown gives back the SPE's SPU and stores -1 at +224.
+lv1.spe.type_0_teardown.6	4.93	lv1	0x2fb46c-0x2fb474	disasm	current	none	The type 0 teardown sends no event to the transition notifier: the functions that it calls before it stores 0 at +144 send none, and a send after that store returns early.
 lv1.spe.type_1_teardown_s_regions.1	4.93	lv1	0x315e0c-0x315e24	disasm	current	none	The type 1 teardown tears down the shadow page's region at +416 and the region at +408.
 lv1.spe.type_1_teardown_s_regions.2	4.93	lv1	0x2ff4ec	disasm	current	none	The type 1 worker gets the shadow page's region from the region constructor at the construct.
 lv1.spe.type_1_teardown_s_regions.3	4.93	lv1	0x2ff390	disasm	current	none	The type 1 teardown tears down the region at +416 through the function at 0x2FF390.

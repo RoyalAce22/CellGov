@@ -1,6 +1,7 @@
 use super::*;
 use crate::group::spe::{
     id_checks, EnabledSpe, EnabledSpeState, InterruptMask, LogicalSpe, RunTimeout, SpeSlbEntry,
+    TransitionNotifier,
 };
 use crate::{
     answered_numbers, EventReceivePort, Hypervisor, IrqStateBitmapKey, IrqStateBitmapRegistration,
@@ -326,7 +327,9 @@ fn a_type_0_spe_answers_0_with_a_type_1_spes_removals_and_an_enabled_one_clears_
     // [OFW-4.93 lv1 a:0x2FB454-0x2FB4E4]. The destroy
     // method around it is the one of a type 1 SPE.
     let call = id_checks::type_0_calls()[2];
-    for enabled in [false, true] {
+    let rows = [(false, false), (false, true), (true, false), (true, true)];
+    for (enabled, notified) in rows {
+        let row = format!("enabled {enabled}, notified {notified}");
         let mut hv = held();
         id_checks::hold_type_0_spes(&mut hv);
         if enabled {
@@ -336,10 +339,21 @@ fn a_type_0_spe_answers_0_with_a_type_1_spes_removals_and_an_enabled_one_clears_
             };
             hv.apply_change_unchecked(SpeChange::Enabled(spu).into());
         }
+        if notified {
+            let notifier = TransitionNotifier {
+                spe: call.id,
+                port: 4,
+                mask: 7,
+            };
+            hv.apply_change_unchecked(SpeChange::NotifierSet(notifier).into());
+        }
         let mut expected = HypercallAnswer::lv1_status(0, []);
         if enabled {
             let cleared = id_checks::status_write(&request(call.id), call.id, 0);
             expected.effects.push(cleared);
+        }
+        if notified {
+            expected.push_change(SpeChange::NotifierCleared(call.id));
         }
         expected.push_change(SpeChange::Destructed(call.id));
         expected.push_change(InterruptChange::IdReleased(call.id));
@@ -349,11 +363,12 @@ fn a_type_0_spe_answers_0_with_a_type_1_spes_removals_and_an_enabled_one_clears_
         assert_eq!(
             hv.dispatch_with(&request(call.id), &id_checks::shadow_pages()),
             HypercallDisposition::Answered(expected),
-            "enabled {enabled}"
+            "{row}"
         );
         let spe = hv.groups().spe();
-        assert!(spe.spes().spe(call.id).is_none(), "enabled {enabled}");
-        assert_eq!(spe.enabled(), &EnabledSpeState::default());
+        assert!(spe.spes().spe(call.id).is_none(), "{row}");
+        assert!(spe.notifiers().notifiers().is_empty(), "{row}");
+        assert_eq!(spe.enabled(), &EnabledSpeState::default(), "{row}");
     }
 }
 

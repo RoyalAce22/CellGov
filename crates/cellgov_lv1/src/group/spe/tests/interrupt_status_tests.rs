@@ -52,8 +52,9 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 
 #[test]
 fn an_spe_that_no_call_enabled_answers_status_0_for_each_class_and_changes_no_state() {
-    // The method stores 0 in the r4 slot and returns 0 without its bit of
-    // +184 [OFW-4.93 lv1 a:0x2FA46C-0x2FA48C] [OFW-4.93 lv1 a:0x2FA4C4-0x2FA4E4].
+    // Without the active bit of +184, the method stores 0 in the r4 slot and
+    // returns 0 [OFW-4.93 lv1 a:0x2FA46C-0x2FA48C]
+    // [OFW-4.93 lv1 a:0x2FA4C4-0x2FA4E4].
     let mut hv = held();
     let before = hv.clone();
     for id in [boot_spe().id, type_0_calls()[0].id] {

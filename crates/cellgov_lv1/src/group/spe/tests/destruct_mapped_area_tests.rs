@@ -43,8 +43,8 @@ fn a_destruct_clears_v_in_an_entry_that_maps_the_shadow_page_or_the_enabled_spes
     );
     let spe = hv.groups().spe().spes().spe(id).expect("the SPE");
     let shadow = spe.shadow_real;
-    // Each row: the SPE holds the SPU 2, the entry, and whether the call
-    // clears its V.
+    // Each row: whether the SPE holds the SPU 2; the entry's index,
+    // doubleword 0 and real address; and whether the call clears its V.
     let cases = [
         (true, 0, PTE_V, AREA, true),
         (true, last, PTE_V, AREA + 0x7_F000, true),

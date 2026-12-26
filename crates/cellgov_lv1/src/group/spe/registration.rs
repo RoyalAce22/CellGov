@@ -188,11 +188,11 @@ impl SpeState {
 pub enum SpeChange {
     /// The call constructed this logical SPE.
     Constructed(LogicalSpe),
-    /// The call destroyed the SPE with this spe id, with its run time
-    /// limit, interrupt masks and SLB entries, and took back its physical
-    /// SPU. The
-    /// state keeps the SPE's regions as destroyed. The interrupt group's
-    /// `InterruptChange::IdReleased` keeps the id as released.
+    /// The call destroyed the SPE with this spe id. It also removed the
+    /// SPE's run time limit, interrupt masks and SLB entries, and took back
+    /// its physical SPU. The state keeps the SPE's regions as destroyed.
+    /// The interrupt group's `InterruptChange::IdReleased` keeps the id as
+    /// released.
     Destructed(u64),
     /// The call gave an SPE this transition notifier.
     NotifierSet(TransitionNotifier),

@@ -1,6 +1,4 @@
-//! The logical SPE of a partition: the hypercalls that construct a
-//! logical SPE, get its irq outlets, and set its transition notifier,
-//! its run timeout and its interrupt masks.
+//! The logical SPE of a partition, and the hypercalls on it.
 //!
 //! A type 1 logical SPE is an object in the partition's object table.
 //! lv1 gives it two regions:
@@ -319,8 +317,8 @@ pub struct SpeTransitionNotifierHandler {
 ///    `construct_event_receive_port` constructs passes, and an irq outlet
 ///    fails.
 /// 3. A mask bit in r4 that the SPE does not accept gets
-///    [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`]. A type 1 SPE accepts
-///    [`LOGICAL_SPE_TYPE_1_TRANSITION_MASK`].
+///    [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`];
+///    [`logical_spe_transition_mask`] gives the bits that it accepts.
 ///
 /// A call that passes stores the port at +144 and the mask at +152 of
 /// the SPE. It adds a reference to the new port and removes one from the
@@ -402,8 +400,12 @@ pub fn spe_run_timeout_handler(firmware: &str) -> Option<&'static SpeRunTimeoutH
 }
 
 /// The r3 of `logical_spu_set_run_timeout` for an r3 that names an object
-/// of another class: `LV1_NO_ENTRY` (-6), with r3 marked
+/// other than a type 1 SPE: `LV1_NO_ENTRY` (-6), with r3 marked
 /// [OFW-4.93 lv1 a:0x31BC60-0x31BC6C].
+///
+/// Such an object is of another class, or is an SPE whose doubleword at
+/// +192 is not [`LOGICAL_SPE_TYPE_1_STATE`]
+/// [OFW-4.93 lv1 a:0x31BCFC-0x31BD0C].
 pub const SPE_RUN_TIMEOUT_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
 /// The handler of hypercall 207 in one firmware's lv1.
@@ -517,6 +519,14 @@ pub const LOGICAL_SPE_STATUS_OFFSET: u64 = 0xF00;
 /// [OFW-4.93 lv1 a:0x2F97D0-0x2F97D8].
 pub const LOGICAL_SPE_ENABLED_STATUS: u64 = 3;
 
+/// The transition events that `enable_logical_spe` sends to the SPE's
+/// transition notifier: 2 [OFW-4.93 lv1 a:0x2FBE74-0x2FBE78] and 4
+/// [OFW-4.93 lv1 a:0x2FBD14-0x2FBD34].
+///
+/// lv1 sends an event only when the notifier's mask shares a bit with it
+/// [OFW-4.93 lv1 a:0x2F9988-0x2F9998].
+pub const ENABLE_LOGICAL_SPE_EVENTS: u64 = 0b110;
+
 /// The handler of hypercall 54 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DestructLogicalSpeHandler {
@@ -568,10 +578,32 @@ pub const DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 /// [OFW-4.93 lv1 a:0x315DE8-0x315DFC].
 pub const DESTRUCT_LOGICAL_SPE_BUSY_BIT: u64 = 0x0000_0010_0000_0000;
 
+/// The mask bits that `set_spe_transition_notifier` accepts for a type 0
+/// SPE: the type 0 worker sets the doubleword at +160 of the SPE to 7
+/// [OFW-4.93 lv1 a:0x2FB844-0x2FB84C].
+pub const LOGICAL_SPE_TYPE_0_TRANSITION_MASK: u64 = 0b111;
+
 /// The mask bits that `set_spe_transition_notifier` accepts for a type 1
 /// SPE: the type 1 worker sets the doubleword at +160 of the SPE to 7
 /// [OFW-4.93 lv1 a:0x3159C4-0x3159CC].
 pub const LOGICAL_SPE_TYPE_1_TRANSITION_MASK: u64 = 0b111;
+
+/// The mask bits that `set_spe_transition_notifier` accepts for a type 2
+/// SPE: the type 2 worker sets the doubleword at +160 of the SPE to 31
+/// [OFW-4.93 lv1 a:0x3187DC-0x3187E4].
+pub const LOGICAL_SPE_TYPE_2_TRANSITION_MASK: u64 = 0b1_1111;
+
+/// The mask bits that `set_spe_transition_notifier` accepts for an SPE of
+/// the type `spe_type` at the firmware version `firmware`, or `None` when
+/// no read gives them.
+pub fn logical_spe_transition_mask(firmware: &str, spe_type: u64) -> Option<u64> {
+    match (firmware, spe_type) {
+        ("4.93", LOGICAL_SPE_TYPE_0) => Some(LOGICAL_SPE_TYPE_0_TRANSITION_MASK),
+        ("4.93", LOGICAL_SPE_TYPE_1) => Some(LOGICAL_SPE_TYPE_1_TRANSITION_MASK),
+        ("4.93", LOGICAL_SPE_TYPE_2) => Some(LOGICAL_SPE_TYPE_2_TRANSITION_MASK),
+        _ => None,
+    }
+}
 
 /// The r3 of `set_spe_transition_notifier` for a mask with a bit that the
 /// SPE does not accept: `LV1_ILLEGAL_PARAMETER_VALUE` (-17), with r4
@@ -720,11 +752,14 @@ pub const CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3: u64 = 0x0000_0002_FFFF_FFEF;
 /// [OFW-4.93 lv1 a:0x2FE128-0x2FE134].
 pub const CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
-/// The bit of the doubleword at +184 of an SPE without which the method
-/// of `clear_spe_interrupt_status` changes nothing
-/// [OFW-4.93 lv1 a:0x2FA2C0-0x2FA2D8], and the method of
-/// `get_spe_interrupt_status` gives the status 0
-/// [OFW-4.93 lv1 a:0x2FA46C-0x2FA48C] [OFW-4.93 lv1 a:0x2FA4E0-0x2FA4E4].
+/// The bit of the doubleword at +184 of an SPE that the methods of two
+/// calls test.
+///
+/// Without the bit:
+/// - the method of `clear_spe_interrupt_status` changes nothing
+///   [OFW-4.93 lv1 a:0x2FA2C0-0x2FA2D8];
+/// - the method of `get_spe_interrupt_status` gives the status 0
+///   [OFW-4.93 lv1 a:0x2FA46C-0x2FA48C] [OFW-4.93 lv1 a:0x2FA4E0-0x2FA4E4].
 pub const CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT: u64 = 0x0000_0001_0000_0000;
 
 /// The doubleword at +184 of a type 1 SPE after `construct_logical_spe`.

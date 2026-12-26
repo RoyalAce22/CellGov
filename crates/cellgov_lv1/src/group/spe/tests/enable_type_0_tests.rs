@@ -165,25 +165,39 @@ fn a_type_0_spe_with_no_storage_for_its_shadow_page_is_refused() {
 }
 
 #[test]
-fn a_type_0_spe_with_a_transition_notifier_is_refused() {
-    // The method sends the events 2 and 4 to the notifier
-    // [OFW-4.93 lv1 a:0x2FBE74-0x2FBE78] [OFW-4.93 lv1 a:0x2FBD14].
-    let mut hv = with_type_0_spes();
+fn a_type_0_spe_is_refused_only_when_its_notifier_takes_an_event_of_the_call() {
+    // The method sends the events 2 [OFW-4.93 lv1 a:0x2FBE74-0x2FBE78] and
+    // 4 [OFW-4.93 lv1 a:0x2FBD14-0x2FBD34], each only to a notifier whose
+    // mask shares a bit with it [OFW-4.93 lv1 a:0x2F9988-0x2F9998].
     let calls = type_0_calls();
-    let notifier = TransitionNotifier {
-        spe: calls[0].id,
-        port: 4,
-        mask: 1,
-    };
-    hv.apply_change_unchecked(SpeChange::NotifierSet(notifier).into());
-    let r = request(calls[0].id, 0);
-    assert_eq!(
-        dispatch(&mut hv, &r),
-        refused(
-            &r,
-            "an SPE enable call on an SPE with a transition notifier, whose events CellGov does not send"
-        )
-    );
-    let other = calls[1].id;
-    assert_eq!(dispatch(&mut hv, &request(other, 0)), enabled(other, 0));
+    let (id, other) = (calls[0].id, calls[1].id);
+    for (mask, sends) in [(0, false), (1, false), (2, true), (4, true), (7, true)] {
+        let mut hv = with_type_0_spes();
+        let notifier = TransitionNotifier {
+            spe: id,
+            port: 4,
+            mask,
+        };
+        hv.apply_change_unchecked(SpeChange::NotifierSet(notifier).into());
+        let r = request(id, 0);
+        let expected = if sends {
+            refused(
+                &r,
+                "an SPE enable call on an SPE whose transition notifier takes an event of the call, which CellGov does not send",
+            )
+        } else {
+            enabled(id, 0)
+        };
+        assert_eq!(dispatch(&mut hv, &r), expected, "mask {mask}");
+        assert_eq!(
+            hv.groups().spe().notifiers().notifiers().get(&id),
+            Some(&notifier),
+            "mask {mask}"
+        );
+        assert_eq!(
+            dispatch(&mut hv, &request(other, 1)),
+            enabled(other, 1),
+            "mask {mask}"
+        );
+    }
 }
