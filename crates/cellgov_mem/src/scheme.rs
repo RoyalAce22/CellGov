@@ -48,6 +48,11 @@ pub struct HashedSurface {
 /// hypercall group declares each hypervisor surface itself.
 pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
+        name: "the register state and the written local store bytes of each physical SPU's area",
+        source: Some(crate::lanes::source::SPU_AREA),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
         name: "the RSX 3D class's semaphore offset register, apart from the channel class's",
         source: Some(crate::lanes::source::RSX_SEM_OFFSET),
         stamp: Stamp::Version(47),

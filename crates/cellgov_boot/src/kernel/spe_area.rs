@@ -3,20 +3,38 @@
 //!
 //! After `enable_logical_spe`, the kernel maps the local store and the two
 //! register areas of a physical SPU, and accesses them with loads and
-//! stores. CellGov holds no SPU behind them. So the run declares each area
-//! an unmodelled span, and an access there stops the run with the SPU and
-//! the offset.
+//! stores. The run puts a stopped SPU unit behind each area. The runtime
+//! answers the parts of [`SPU_AREA_WINDOWS`], and the run declares the rest
+//! of the area unmodelled. An access that the model does not answer stops
+//! the run with the SPU, the offset and the cause.
 
+use cellgov_core::{
+    RefusedSpuAreaAccess, Runtime, RuntimeStep, SpuAreaError, SpuAreaRefusal, SPU_AREA_LABEL,
+    SPU_AREA_WINDOWS,
+};
 use cellgov_effects::FaultKind;
 use cellgov_exec::ExecutionStepResult;
-use cellgov_mem::{GuestMemory, MemError};
+use cellgov_mem::{GuestMemory, MemError, PageSize, Region, RegionAccess};
 use cellgov_ppu::FAULT_UNMODELLED_STORAGE;
 use cellgov_ps3_abi::lv1::spe::area::boot_spes;
 use cellgov_ps3_abi::lv1::spe::{enable_logical_spe_handler, LOGICAL_SPE_AREA_SIZE};
+use cellgov_spu::SpuExecutionUnit;
+
+/// Why CellGov stops at an access to the area of a physical SPU.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpeAreaCause {
+    /// CellGov models nothing at the first byte of the access that no
+    /// window answers.
+    Unmodelled,
+    /// The model of the area does not answer the access.
+    Refused(SpuAreaRefusal),
+}
 
 /// An access of a hardware thread to the area of a physical SPU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpeAreaAccess {
+    /// Why CellGov stops at the access.
+    pub cause: SpeAreaCause,
     /// The PPE hardware thread that made the access.
     pub thread: u8,
     /// The address of the instruction that made the access, when the
@@ -24,12 +42,14 @@ pub struct SpeAreaAccess {
     pub pc: Option<u64>,
     /// The physical SPU, by the index that `enable_logical_spe` takes.
     pub spu: u64,
-    /// The offset in the area of the first byte that the access reaches.
+    /// The offset in the area of the first byte that the stop is about.
     pub offset: u64,
     /// The real address of that byte.
     pub real: u64,
-    /// The effective address of that byte.
-    pub ea: u64,
+    /// The effective address of that byte, or `None` when the model
+    /// refused the access: the effect of the step holds only the real
+    /// address.
+    pub ea: Option<u64>,
 }
 
 /// Each physical SPU that `enable_logical_spe` can give at `firmware`, by
@@ -41,16 +61,54 @@ fn areas(firmware: &str) -> impl Iterator<Item = (u64, u64)> + '_ {
     (0..spus).filter_map(move |spu| Some((spu, boot_spes(firmware)?.area(spu)?)))
 }
 
-/// Declares the area of each physical SPU at `firmware` an unmodelled span
-/// of `mem`.
+/// A reserved region for each window of the areas at `firmware`, which
+/// [`open_spe_areas`] maps.
+pub(super) fn spe_area_regions(firmware: &str) -> impl Iterator<Item = Region> + '_ {
+    areas(firmware).flat_map(|(_, real)| {
+        SPU_AREA_WINDOWS.map(|(offset, len)| {
+            Region::with_access(
+                real + offset,
+                len as usize,
+                SPU_AREA_LABEL,
+                PageSize::Page4K,
+                RegionAccess::ReservedStrict,
+            )
+        })
+    })
+}
+
+/// Declares each part of the areas at `firmware` that no window holds an
+/// unmodelled span of `mem`.
 ///
 /// # Errors
 ///
-/// Returns the refusal of [`GuestMemory::declare_unmodelled`] when an area
-/// overlaps a region of `mem` or another span. The areas before it stay
+/// Returns the refusal of [`GuestMemory::declare_unmodelled`] when a part
+/// overlaps a region of `mem` or another span. The parts before it stay
 /// declared.
 pub(super) fn declare_spe_areas(mem: &mut GuestMemory, firmware: &str) -> Result<(), MemError> {
-    areas(firmware).try_for_each(|(_, real)| mem.declare_unmodelled(real, LOGICAL_SPE_AREA_SIZE))
+    for (_, real) in areas(firmware) {
+        let mut from = 0;
+        for (offset, len) in SPU_AREA_WINDOWS {
+            mem.declare_unmodelled(real + from, offset - from)?;
+            from = offset + len;
+        }
+        mem.declare_unmodelled(real + from, LOGICAL_SPE_AREA_SIZE - from)?;
+    }
+    Ok(())
+}
+
+/// Registers an SPU unit in `rt` for each area at `firmware`, and opens
+/// the area over it.
+///
+/// # Errors
+///
+/// Returns the refusal of [`Runtime::open_spu_area`], for example when the
+/// memory of `rt` lacks a region of [`spe_area_regions`].
+pub(super) fn open_spe_areas(rt: &mut Runtime, firmware: &str) -> Result<(), SpuAreaError> {
+    areas(firmware).try_for_each(|(spu, real)| {
+        let unit = rt.register_unit_with(SpuExecutionUnit::new);
+        rt.open_spu_area(spu, real, unit)
+    })
 }
 
 /// The access to a physical SPU's area that the fault `fault` of hardware
@@ -77,12 +135,39 @@ pub(super) fn spe_area_access(
         (offset < LOGICAL_SPE_AREA_SIZE).then_some((spu, offset))
     })?;
     Some(SpeAreaAccess {
+        cause: SpeAreaCause::Unmodelled,
         thread,
         pc: diag.pc,
         spu,
         offset,
         real,
-        ea,
+        ea: Some(ea),
+    })
+}
+
+/// The access of hardware thread `thread` in the uncommitted `step` of
+/// `rt` that the model of an area at `firmware` refuses, or `None`.
+pub(super) fn refused_spe_area_access(
+    rt: &Runtime,
+    firmware: &str,
+    thread: u8,
+    step: &RuntimeStep,
+) -> Option<SpeAreaAccess> {
+    let RefusedSpuAreaAccess {
+        pc,
+        spu,
+        offset,
+        refusal,
+    } = rt.refused_spu_area_access(step)?;
+    let (_, base) = areas(firmware).find(|&(index, _)| index == spu)?;
+    Some(SpeAreaAccess {
+        cause: SpeAreaCause::Refused(refusal),
+        thread,
+        pc,
+        spu,
+        offset,
+        real: base + offset,
+        ea: None,
     })
 }
 

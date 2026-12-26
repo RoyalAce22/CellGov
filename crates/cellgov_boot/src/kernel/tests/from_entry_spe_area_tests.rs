@@ -1,0 +1,361 @@
+//! Loads and stores of a supervisor program through the pages that
+//! `write_htab_entry` maps to a physical SPU's area.
+
+use std::collections::BTreeMap;
+
+use cellgov_core::SpuAreaRefusal;
+use cellgov_lv1::{EventReceivePort, InterruptChange};
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, SLB_VALID};
+use cellgov_ps3_abi::lv1::call::{
+    CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE, DESTRUCT_LOGICAL_SPE,
+    ENABLE_LOGICAL_SPE, SELECT_VIRTUAL_ADDRESS_SPACE, WRITE_HTAB_ENTRY,
+};
+use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
+use cellgov_ps3_abi::lv1::spe::game_os_spe_call;
+
+use super::page_table::{
+    hypercall, li, lis, mr, ori, oris, send_r8, vas_id, ESID_EA, STOP_CALL, VSID,
+};
+use super::*;
+use crate::kernel::from_entry::{run_started_kernel, start_kernel};
+use crate::kernel::{KernelRun, SpeAreaAccess, SpeAreaCause};
+
+/// The physical SPU of each test, and the real address of its area.
+const SPU: u32 = 3;
+const AREA: u64 = 0x200_0008_0000;
+
+/// The `sc` of the kernel's type 0 constructs.
+const TYPE_0_SC: u64 = 0x8000_0000_0003_56DC;
+
+/// The pages of the area that the program maps, by offset in the area. Page
+/// n of the list is at page n + 1 of the segment, and register 20 + n holds
+/// its effective address.
+const PAGES: [u32; 4] = [0, 0x4_4000, 0x6_3000, 0x6_4000];
+const LS: u32 = 20;
+const PROBLEM: u32 = 21;
+const MFC: u32 = 22;
+const CONTROL: u32 = 23;
+
+/// The I and G bits and the PP value 2 of a page table entry's second
+/// doubleword.
+const INHIBITED_READ_WRITE: u32 = 0x2A;
+
+fn d_form(opcode: u32, rt: u32, base: u32, offset: u32) -> u32 {
+    (opcode << 26) | (rt << 21) | (base << 16) | offset
+}
+fn lwz(rt: u32, base: u32, offset: u32) -> u32 {
+    d_form(32, rt, base, offset)
+}
+fn stw(rt: u32, base: u32, offset: u32) -> u32 {
+    d_form(36, rt, base, offset)
+}
+fn ld(rt: u32, base: u32, offset: u32) -> u32 {
+    d_form(58, rt, base, offset)
+}
+fn std(rt: u32, base: u32, offset: u32) -> u32 {
+    d_form(62, rt, base, offset)
+}
+
+/// A program that runs on from [`ENTRY`], with single instructions at the
+/// addresses of the kernel.
+struct Program {
+    code: Vec<u32>,
+    sites: BTreeMap<u64, u32>,
+}
+
+impl Program {
+    fn next(&self) -> u64 {
+        ENTRY + 4 * self.code.len() as u64
+    }
+
+    fn push(&mut self, code: impl IntoIterator<Item = u32>) {
+        self.code.extend(code);
+    }
+
+    /// Runs `insn` at the kernel address `site` and comes back. r31 holds
+    /// the return address, because a hypercall does not keep LR.
+    fn at_site(&mut self, site: u64, insn: u32) {
+        // bl next; mflr r31; addi r31, r31, 12
+        self.push([0x4800_0005, 0x7FE8_02A6, 0x3BFF_000C]);
+        let to_site = site.wrapping_sub(self.next()) as u32 & 0x03FF_FFFC;
+        self.push([0x4800_0000 | to_site]);
+        // The access; mtlr r31; blr
+        let site_code = [insn, 0x7FE8_03A6, 0x4E80_0020];
+        self.sites.extend((site..).step_by(4).zip(site_code));
+    }
+
+    /// Runs the load `insn` of r8 at `site`, or in line, and sends r8.
+    fn send_load(&mut self, site: Option<u64>, insn: u32) {
+        match site {
+            Some(site) => self.at_site(site, insn),
+            None => self.push([insn]),
+        }
+        self.push(send_r8());
+    }
+
+    fn elf(&self) -> Vec<u8> {
+        let mut words = self.code.clone();
+        if let Some((&last, _)) = self.sites.last_key_value() {
+            words.resize(((last - ENTRY) / 4 + 1) as usize, 0);
+        }
+        for (&at, &insn) in &self.sites {
+            words[((at - ENTRY) / 4) as usize] = insn;
+        }
+        kernel_elf(&words)
+    }
+
+    /// Constructs the next type 0 logical SPE of the kernel's boot, at the
+    /// kernel's `sc`.
+    fn construct(&mut self) {
+        self.push([
+            li(3, 12),
+            li(4, 12),
+            li(5, 12),
+            li(6, 12),
+            li(7, 12),
+            li(8, vas_id()),
+            li(9, 0),
+            li(11, CONSTRUCT_LOGICAL_SPE as u32),
+        ]);
+        self.at_site(TYPE_0_SC, SC_1);
+    }
+
+    /// Enables the last constructed SPE on [`SPU`], and writes the entry of
+    /// each page of [`PAGES`]. The construct's r6 is the area's address,
+    /// and its r9 is the SPE's id.
+    fn enable_and_map(&mut self) {
+        self.push([mr(25, 6), mr(26, 9), mr(3, 26), li(4, SPU)]);
+        self.push(hypercall(ENABLE_LOGICAL_SPE));
+        for (n, page) in (1..).zip(PAGES) {
+            self.push([
+                // addis r6, r25, high
+                0x3C00_0000 | (6 << 21) | (25 << 16) | (page >> 16),
+                // addi r6, r6, low
+                0x3800_0000 | (6 << 21) | (6 << 16) | (page & 0xFFFF),
+                ori(6, 6, INHIBITED_READ_WRITE),
+                lis(5, VSID >> 4),
+                ori(5, 5, ((VSID & 0xF) << 12) | 1),
+            ]);
+            self.write_entry(n);
+        }
+    }
+
+    /// Writes r5 and r6 to the entry of page `n` of the segment.
+    fn write_entry(&mut self, n: u32) {
+        self.push([li(3, 0), li(4, ((VSID ^ n) & 0x7FF) * 8)]);
+        self.push(hypercall(WRITE_HTAB_ENTRY));
+    }
+
+    /// Runs `access` in the state that [`Program::new`] leaves, and returns
+    /// its address.
+    fn last(&mut self, access: u32) -> u64 {
+        let at = self.next();
+        self.push([access]);
+        self.push(hypercall(STOP_CALL));
+        at
+    }
+
+    /// Selects the 4.93 kernel's address space, maps the segment and the
+    /// area's pages, and turns data translation on.
+    fn new() -> Self {
+        let mut program = Self {
+            code: vec![li(3, 0), li(4, 2), lis(5, 0x1014), SLDI_R5_32],
+            sites: BTreeMap::new(),
+        };
+        program.push(hypercall(CONSTRUCT_VIRTUAL_ADDRESS_SPACE));
+        program.push([li(3, vas_id())]);
+        program.push(hypercall(SELECT_VIRTUAL_ADDRESS_SPACE));
+        // slbmte r13, r12: ESID 0xC, valid, entry 0; VSID 0x123.
+        program.push([
+            li(12, 0),
+            oris(12, 12, ESID_EA | (SLB_VALID >> 16) as u32),
+            lis(13, VSID >> 4),
+            ori(13, 13, (VSID & 0xF) << 12),
+            0x7C00_0324 | (13 << 21) | (12 << 11),
+        ]);
+        program.construct();
+        program.enable_and_map();
+        for (register, n) in (LS..).zip(1..=PAGES.len() as u32) {
+            program.push([li(register, n << 12), oris(register, register, ESID_EA)]);
+        }
+        // mfmsr r8; mtmsrd r9; isync
+        program.push([
+            0x7C00_00A6 | (8 << 21),
+            ori(9, 8, MSR_DR as u32),
+            0x7C00_0164 | (9 << 21),
+            0x4C00_012C,
+        ]);
+        program
+    }
+
+    /// Runs the program with a port at each lower object id that the
+    /// kernel's boot holds before its first type 0 construct.
+    fn run(&self) -> KernelRun {
+        let (mut rt, threads) = start_kernel(&self.elf(), "4.93", 10_000).unwrap();
+        let first = game_os_spe_call("4.93", TYPE_0_SC).unwrap().id;
+        for id in GAME_OS_IO_IRQ_OUTLETS[0].first_object_id..first {
+            let port = InterruptChange::PortConstructed(EventReceivePort::new(id));
+            rt.apply_hypervisor_change_unchecked(port.into());
+        }
+        run_started_kernel(rt, "4.93", threads)
+    }
+}
+
+/// The stop at `offset` of the area, by the instruction at `pc`.
+fn stop(cause: SpeAreaCause, pc: u64, offset: u64, ea: Option<u64>) -> KernelRunStop {
+    KernelRunStop::SpeArea(SpeAreaAccess {
+        cause,
+        thread: 0,
+        pc: Some(pc),
+        spu: u64::from(SPU),
+        offset,
+        real: AREA + offset,
+        ea,
+    })
+}
+
+#[test]
+fn the_kernels_loads_get_the_local_store_and_the_registers_of_the_spu() {
+    const KERNEL: u64 = 0x8000_0000_0000_0000;
+    let mut program = Program::new();
+    program.push([lis(10, 0x1234), ori(10, 10, 0x5678), stw(10, LS, 0x104)]);
+    program.send_load(None, lwz(8, LS, 0x104));
+    // The run state and the MFC queues, as the kernel's function at
+    // 0x36B90 reads them.
+    program.send_load(Some(KERNEL + 0x3_6BD0), lwz(8, PROBLEM, 0x24));
+    program.send_load(Some(KERNEL + 0x3_6C38), ld(8, MFC, 0));
+    program.push([li(10, 1), std(10, MFC, 0)]);
+    program.send_load(Some(KERNEL + 0x3_6C70), ld(8, MFC, 0));
+    // sldi r10, r10, 32 of 8, and the purge bit.
+    program.push([
+        li(10, 8),
+        0x7800_07C6 | (10 << 21) | (10 << 16),
+        ori(10, 10, 0x8000),
+        std(10, MFC, 0),
+    ]);
+    program.send_load(Some(KERNEL + 0x3_6CAC), ld(8, MFC, 0));
+    program.push([li(10, 0), std(10, MFC, 0)]);
+    program.send_load(Some(KERNEL + 0x3_6CCC), ld(8, MFC, 0));
+    // The mailbox, the next PC and the configuration.
+    program.send_load(None, lwz(8, PROBLEM, 0x14));
+    program.push([li(10, 0x100), stw(10, PROBLEM, 0xC)]);
+    program.send_load(None, lwz(8, PROBLEM, 0x14));
+    program.push([li(10, 0x100), stw(10, PROBLEM, 0x34)]);
+    program.send_load(None, lwz(8, PROBLEM, 0x34));
+    program.push([li(10, 0), stw(10, PROBLEM, 0x1C)]);
+    program.push([li(10, 3), std(10, CONTROL, 0x78)]);
+    program.send_load(Some(KERNEL + 0x3_7204), ld(8, CONTROL, 0x78));
+    program.push(hypercall(STOP_CALL));
+
+    let run = program.run();
+    assert!(
+        matches!(run.stop, KernelRunStop::Refused(HypercallRefusal::Unmodelled { number, .. })
+            if number == STOP_CALL),
+        "{:x?} {:x?}",
+        run.stop,
+        run.thread0
+    );
+    let words: Vec<u64> = run
+        .console
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|word| u64::from_be_bytes(*word))
+        .collect();
+    // The capture `spu_raw_lifecycle` gives the mailbox words (39 and 41)
+    // and the configuration word (33). A stopped SPU's SPU_NPC reads back
+    // the address where it starts [CBEA p:95 s:8.5.3]. The MFC words are Q,
+    // Ss and Ps [CBEA p:228 s:15.10] [CBEA p:229 s:15.10].
+    let expected = [
+        0x1234_5678,
+        0,
+        0x4000,
+        0x4300,
+        0x300_4000,
+        0x4000,
+        0x400,
+        0x300,
+        0x100,
+        3,
+    ];
+    assert_eq!(words, expected, "{words:x?}");
+}
+
+#[test]
+fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
+    use SpeAreaCause::{Refused, Unmodelled};
+    let cases = [
+        (
+            ld(10, LS, 0x200),
+            0x200,
+            Refused(SpuAreaRefusal::UnwrittenLocalStore),
+        ),
+        (
+            lwz(10, PROBLEM, 0x24),
+            0x4_4024,
+            Refused(SpuAreaRefusal::UnknownBits(0xFFFF_FFFE)),
+        ),
+        (
+            stw(27, PROBLEM, 0x24),
+            0x4_4024,
+            Refused(SpuAreaRefusal::ReadOnly),
+        ),
+        (
+            stw(27, PROBLEM, 0x1C),
+            0x4_401C,
+            Refused(SpuAreaRefusal::RunRequest(1)),
+        ),
+        (
+            lwz(10, MFC, 0),
+            0x6_3000,
+            Refused(SpuAreaRefusal::PartialRegister),
+        ),
+        (
+            std(28, MFC, 0),
+            0x6_3000,
+            Refused(SpuAreaRefusal::StoreBits(0x2000)),
+        ),
+        // SPU_ChnlIndex.
+        (std(27, CONTROL, 0x60), 0x6_4060, Unmodelled),
+    ];
+    for (access, offset, cause) in cases {
+        let mut program = Program::new();
+        program.push([li(27, 1), li(28, 0x2001)]);
+        let at = program.last(access);
+        let ea = u64::from((ESID_EA << 16) | (4 << 12) | 0x60);
+        let expected = stop(cause, at, offset, (cause == Unmodelled).then_some(ea));
+        assert_eq!(program.run().stop, expected, "{access:#010x}");
+    }
+}
+
+#[test]
+fn an_spu_that_lv1_took_back_answers_no_later_spe() {
+    let mut program = Program::new();
+    program.push([stw(10, LS, 0)]);
+    // mfmsr r24; xori r24, r24, MSR_DR; mtmsrd r24; isync
+    program.push([
+        0x7C00_00A6 | (24 << 21),
+        0x6800_0000 | (24 << 21) | (24 << 16) | MSR_DR as u32,
+        0x7C00_0164 | (24 << 21),
+        0x4C00_012C,
+    ]);
+    for n in 1..=PAGES.len() as u32 {
+        program.push([li(5, 0), li(6, 0)]);
+        program.write_entry(n);
+    }
+    // The second SPE is there before the first goes, because no construct
+    // after a destruct gets an answer.
+    program.construct();
+    program.push([mr(27, 6), mr(28, 9), mr(3, 26)]);
+    program.push(hypercall(DESTRUCT_LOGICAL_SPE));
+    program.push([mr(6, 27), mr(9, 28)]);
+    program.enable_and_map();
+    program.push([
+        ori(9, 24, MSR_DR as u32),
+        0x7C00_0164 | (9 << 21),
+        0x4C00_012C,
+    ]);
+    let at = program.last(lwz(10, LS, 0));
+    let expected = stop(SpeAreaCause::Refused(SpuAreaRefusal::Released), at, 0, None);
+    assert_eq!(program.run().stop, expected);
+}

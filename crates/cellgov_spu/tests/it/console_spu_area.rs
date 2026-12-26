@@ -1,0 +1,89 @@
+//! The registers and the local store of a physical SPU's area read back as
+//! the console's Raw SPU window does. The captures `spu_raw_lifecycle`,
+//! `spu_raw_window_modes` and `spu_in_mbox_overrun` give the words.
+
+#![allow(
+    clippy::unwrap_used,
+    reason = "integration test: a panic on unexpected failure is the right behavior"
+)]
+
+use cellgov_core::Runtime;
+use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_STATUS_R};
+use cellgov_sync::MailboxId;
+
+use crate::spu_area::{commit, range, runtime, state, store, word, AREA, CONFIG, PROBLEM};
+use crate::support::words;
+
+const IN_MBOX: u64 = PROBLEM + 0x400C;
+const MBOX_STAT: u64 = PROBLEM + 0x4014;
+const STATUS: u64 = PROBLEM + 0x4024;
+const SIGNAL_1: u64 = PROBLEM + 0x1_400C;
+const SIGNAL_2: u64 = PROBLEM + 0x1_C00C;
+
+/// The word at `at` of the area, as a load gets it.
+fn read(rt: &Runtime, at: u64) -> u32 {
+    let bytes = rt.memory().read(range(at, 4)).unwrap();
+    u32::from_be_bytes(bytes[..].try_into().unwrap())
+}
+
+#[test]
+fn a_new_area_and_its_first_stores_read_back_as_the_raw_spu_window_does() {
+    let console = words("spu_raw_lifecycle");
+    let (mut rt, _) = runtime(vec![
+        store(CONFIG, &3u64.to_be_bytes()),
+        word(AREA + 0x3000, 0xCAFE_F00D),
+        word(IN_MBOX, 0x41),
+    ]);
+    assert_eq!(read(&rt, STATUS) & SPU_STATUS_R, console[38] & SPU_STATUS_R);
+    assert_eq!(read(&rt, MBOX_STAT), console[39]);
+    commit(&mut rt, 3);
+    // The low word of SPU_Cfg, which the configuration call gives.
+    assert_eq!(read(&rt, CONFIG + 4), console[33]);
+    assert_eq!(read(&rt, AREA + 0x3000), console[40]);
+    assert_eq!(read(&rt, MBOX_STAT), console[41]);
+}
+
+#[test]
+fn signal_stores_combine_as_the_consoles_configuration_1_does() {
+    let console = words("spu_raw_window_modes");
+    let effects = vec![
+        store(CONFIG, &1u64.to_be_bytes()),
+        word(SIGNAL_1, 0x1),
+        word(SIGNAL_1, 0x2),
+        word(SIGNAL_2, 0x10),
+        word(SIGNAL_2, 0x20),
+    ];
+    let count = effects.len();
+    let (mut rt, spu) = runtime(effects);
+    commit(&mut rt, count);
+    assert_eq!(read(&rt, CONFIG + 4), console[7]);
+    // The probe's SPU reads each channel once after the stores.
+    let signals = &state(&rt, spu).signals;
+    assert_eq!(
+        [signals[0].word, signals[1].word],
+        [console[21], console[22]]
+    );
+}
+
+#[test]
+fn a_store_to_a_full_inbound_mailbox_replaces_the_newest_message_as_on_the_console() {
+    let path = cellgov_micro_suite::required_capture!("spu_in_mbox_overrun", "observation.json");
+    let console = cellgov_compare::baseline::load(&path).unwrap();
+    let [counts, messages] = &console.memory_regions[..] else {
+        panic!("{} regions", console.memory_regions.len());
+    };
+    let words = |bytes: &[u8]| -> Vec<u32> {
+        let words = bytes.chunks_exact(4);
+        words
+            .map(|w| u32::from_be_bytes(w.try_into().unwrap()))
+            .collect()
+    };
+    let queued = words(&counts.data)[1];
+    let sent = [0x11, 0x22, 0x33, 0x44, 0x55];
+    let (mut rt, spu) = runtime(sent.map(|message| word(IN_MBOX, message)).into());
+    commit(&mut rt, sent.len());
+    let mailbox = rt.mailbox_registry().get(MailboxId::new(spu.raw()));
+    let held: Vec<u32> = mailbox.unwrap().iter().copied().collect();
+    assert_eq!(held, words(&messages.data));
+    assert_eq!(read(&rt, MBOX_STAT), (SPU_IN_MBOX_DEPTH - queued) << 8);
+}

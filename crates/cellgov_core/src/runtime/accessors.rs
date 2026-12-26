@@ -117,6 +117,13 @@ impl Runtime {
         &self.hypervisor
     }
 
+    /// Applies `change` to the hypervisor with no hypercall; see
+    /// `Hypervisor::apply_change_unchecked`.
+    #[cfg(feature = "test-support")]
+    pub fn apply_hypervisor_change_unchecked(&mut self, change: cellgov_lv1::StateChange) {
+        self.hypervisor.apply_change_unchecked(change);
+    }
+
     /// Makes CellGov's hypervisor answer repository reads and memory
     /// allocations for the firmware version `version`, such as `"4.93"`.
     /// Call it before the first step.

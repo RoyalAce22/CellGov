@@ -1181,6 +1181,28 @@ hw.rsx.semaphore_methods.1	`rsx_fifo_forms`
 hw.rsx.semaphore_methods.2	`rsx_fifo_forms`
 hw.rsx.semaphore_methods.3	`rsx_fifo_forms`
 hw.rsx.semaphore_offset_registers	`rsx_semaphore_offset_classes`
+hw.spu.area_readers.configuration	[OFW-4.93 lv2_kernel a:0x8000000000037204-0x800000000003720C]
+hw.spu.area_readers.initialize	[OFW-4.93 lv2_kernel a:0x8000000000036BD0-0x8000000000036CD8]
+hw.spu.area_readers.start	[OFW-4.93 lv2_kernel a:0x8000000000043CE4-0x8000000000043D2C]
+hw.spu.area_readers.stop	[OFW-4.93 lv2_kernel a:0x8000000000036718-0x8000000000036790]
+hw.spu.area_readers.suspend	[OFW-4.93 lv2_kernel a:0x80000000000378F8-0x800000000003793C]
+hw.spu.area_readers.suspend_and_purge	[OFW-4.93 lv2_kernel a:0x80000000000365FC-0x80000000000366AC]
+hw.spu.area_registers.configuration	`spu_raw_lifecycle`
+hw.spu.area_registers.new_mbox_stat	`spu_raw_lifecycle`
+hw.spu.area_reset.callers_at_boot	[OFW-4.93 lv1 a:0x3AFB10-0x3AFB18]
+hw.spu.area_reset.channel_counts	[OFW-4.93 lv1 a:0x2F89D0-0x2F8A34]
+hw.spu.area_reset.configuration	[OFW-4.93 lv1 a:0x3AF8CC-0x3AF8F8]
+hw.spu.area_reset.interrupt_mailbox	[OFW-4.93 lv1 a:0x3AF9A8-0x3AF9CC]
+hw.spu.area_reset.mfc_purge	[OFW-4.93 lv1 a:0x3AF900-0x3AF938]
+hw.spu.area_reset.mfc_resume	[OFW-4.93 lv1 a:0x3AF954-0x3AF974]
+hw.spu.area_reset.next_pc	[OFW-4.93 lv1 a:0x3AF8A0-0x3AF8B4]
+hw.spu.area_reset.run_state	[OFW-4.93 lv1 a:0x3AF868-0x3AF89C]
+hw.spu.area_reset.slb	[OFW-4.93 lv1 a:0x2F8A6C-0x2F8AC4]
+hw.spu.area_reset.take_back	[OFW-4.93 lv1 a:0x2F90B0-0x2F9210]
+hw.spu.area_reset.take_back_caller	[OFW-4.93 lv1 a:0x2FB4A0-0x2FB4AC]
+hw.spu.area_start.channels	[OFW-4.93 lv2_kernel a:0x8000000000036D18-0x8000000000036E50]
+hw.spu.area_start.proxy_command	[OFW-4.93 lv2_kernel a:0x8000000000036E90-0x8000000000036EE4]
+hw.spu.area_start.wait	[OFW-4.93 lv2_kernel a:0x8000000000036EE8-0x8000000000036F28]
 hw.spu.atomic_read.fault_address	`spu_mfc_getllar_unmapped`
 hw.spu.atomic_read.unmapped_page	`spu_mfc_getllar_unmapped`
 hw.spu.atomic_read.unmapped_segment	`spu_ea_bound`

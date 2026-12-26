@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use cellgov_boot::kernel::{
     run_kernel_from_entry, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess, DeviceOwnedCause,
-    KernelPosition, KernelRun, KernelRunError, KernelRunStop, SpeAreaAccess,
+    KernelPosition, KernelRun, KernelRunError, KernelRunStop, SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_lv1::HypercallRefusal;
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
@@ -172,13 +172,20 @@ fn spe_area_text(access: &SpeAreaAccess) -> String {
         Some(pc) => format!(" at pc 0x{pc:016x}"),
         None => String::new(),
     };
+    let ea = match access.ea {
+        Some(ea) => format!(" and EA 0x{ea:016x}"),
+        None => String::new(),
+    };
+    let why = match access.cause {
+        SpeAreaCause::Unmodelled => "no register there is modelled".to_owned(),
+        SpeAreaCause::Refused(refusal) => refusal.to_string(),
+    };
     format!(
-        "an access to offset 0x{:x} of the {part} of physical SPU {}, real address 0x{:x} and EA \
-         0x{:016x}, by hardware thread {}{at}, behind which CellGov holds no SPU",
+        "an access to offset 0x{:x} of the {part} of physical SPU {}, real address 0x{:x}{ea}, \
+         by hardware thread {}{at}: {why}",
         access.offset - base,
         access.spu,
         access.real,
-        access.ea,
         access.thread
     )
 }

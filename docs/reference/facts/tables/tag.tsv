@@ -215,6 +215,10 @@ topic:hw.rsx.command_headers	The command headers
 topic:hw.rsx.report_methods	The report methods
 topic:hw.rsx.semaphore_methods	The semaphore methods
 topic:hw.spu	Hardware facts about spu.
+topic:hw.spu.area_readers	The kernel's loads of an SPE's area and the bits they keep.
+topic:hw.spu.area_registers	The registers of an SPE's area that CellGov answers.
+topic:hw.spu.area_reset	lv1's reset of a physical SPU.
+topic:hw.spu.area_start	The kernel's start sequence of an SPU.
 topic:hw.spu.atomic_refusal	Fault responses to SPU atomic commands.
 topic:hw.spu.branch_costs	The branch costs
 topic:hw.spu.channel_retry	The channel retry

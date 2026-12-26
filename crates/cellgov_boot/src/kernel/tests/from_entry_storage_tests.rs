@@ -25,10 +25,17 @@ fn the_kernel_runs_real_address_space_holds_the_shadow_page_storage() {
 }
 
 #[test]
-fn the_kernel_runs_real_address_space_marks_a_physical_spus_area_as_unmodelled() {
-    // The area of SPE 6 of the chip [CBE-Handbook p:122 s:5.1].
-    let spans = memory().unmodelled_spans().to_vec();
-    assert!(spans.contains(&(0x200_0030_0000, 0x200_0038_0000)));
+fn the_kernel_runs_real_address_space_holds_a_physical_spus_area() {
+    // The area of SPE 6 of the chip [CBE-Handbook p:122 s:5.1]: its local
+    // store is a region, and the problem state area starts with the
+    // Multisource Synchronization register, which the run does not model
+    // [CBEA p:105 s:8.8.1].
+    let mem = memory();
+    assert!(mem
+        .regions()
+        .any(|r| (r.base(), r.size()) == (0x200_0030_0000, 0x4_0000)));
+    let starts: Vec<_> = mem.unmodelled_spans().iter().map(|span| span.0).collect();
+    assert!(starts.contains(&0x200_0034_0000), "{starts:x?}");
 }
 
 #[test]

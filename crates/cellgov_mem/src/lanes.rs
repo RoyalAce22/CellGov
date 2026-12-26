@@ -182,6 +182,9 @@ pub mod source {
     /// The inputs that commits queued for each unit's next step, one
     /// object per unit.
     pub const PENDING_UNIT_INPUT: u8 = 83;
+    /// The areas of the physical SPUs of a kernel run, one object per
+    /// physical SPU index.
+    pub const SPU_AREA: u8 = 84;
     /// Tags reserved for the hypervisor's hypercall groups.
     /// Each group in `cellgov_lv1` owns a disjoint range.
     pub const HYPERVISOR: [core::ops::RangeInclusive<u8>; 2] = [77..=82, 128..=255];

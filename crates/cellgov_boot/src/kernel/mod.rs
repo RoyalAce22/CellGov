@@ -21,7 +21,7 @@ pub use from_entry::{
     KernelRun, KernelRunError, KernelRunStop, RECENT_PCS,
 };
 pub use map::{KernelImage, KernelMapError};
-pub use spe_area::SpeAreaAccess;
+pub use spe_area::{SpeAreaAccess, SpeAreaCause};
 
 #[cfg(test)]
 #[path = "tests/map_tests.rs"]

@@ -32,6 +32,7 @@ mod process_spawn;
 mod raw_spu_window;
 mod snapshot;
 mod spaces;
+mod spu_area;
 mod spu_thread_stop;
 mod spu_user_event;
 mod spu_window;
@@ -54,6 +55,9 @@ pub use mfc_exception::MfcException;
 pub use observations::{StepIndex, StepObservations, StepToken};
 pub use snapshot::RuntimeSnapshot;
 pub use spaces::{AddressSpaceId, SpaceError};
+pub use spu_area::{
+    RefusedSpuAreaAccess, SpuAreaError, SpuAreaRefusal, SPU_AREA_LABEL, SPU_AREA_WINDOWS,
+};
 pub use spu_thread_stop::SpuThreadFailure;
 pub use state::Runtime;
 pub use tap::RuntimeTap;

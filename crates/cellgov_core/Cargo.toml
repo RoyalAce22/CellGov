@@ -37,9 +37,10 @@ cellgov_lv1 = { path = "../cellgov_lv1", features = ["test-support"] }
 
 [features]
 # `Runtime::commit_unchecked`: a commit with no step token, for tests that
-# commit a result they built. Test crates enable it through their
+# commit a result they built. `Runtime::apply_hypervisor_change_unchecked`:
+# the same for a hypervisor state. Test crates enable it through their
 # dev-dependencies; no shipped build does.
-test-support = []
+test-support = ["cellgov_lv1/test-support"]
 
 [[bench]]
 name = "core_bench"

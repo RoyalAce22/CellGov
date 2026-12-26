@@ -42,15 +42,29 @@ fn stop_at(fault: &PpuFault) -> KernelRunStop {
 }
 
 #[test]
-fn the_run_declares_the_area_of_each_of_the_kernels_six_spus_and_no_other() {
-    let mut spans = AREAS.map(|area| (area, area + 0x8_0000));
-    spans.sort_unstable();
+fn the_windows_and_the_spans_cover_the_areas_of_the_kernels_six_spus_and_no_other() {
+    let mut areas = AREAS.map(|area| (area, area + 0x8_0000)).to_vec();
+    areas.sort_unstable();
     // No source gives the areas of 4.92.
-    let cases: [(&str, &[(u64, u64)]); 2] = [("4.92", &[]), ("4.93", &spans)];
-    for (firmware, expected) in cases {
-        let mut mem = GuestMemory::new(0x1000);
+    for (firmware, expected) in [("4.92", vec![]), ("4.93", areas)] {
+        let regions: Vec<Region> = spe_area_regions(firmware).collect();
+        let mut parts: Vec<(u64, u64)> = regions
+            .iter()
+            .map(|r| (r.base(), r.base() + r.size()))
+            .collect();
+        let mut mem = GuestMemory::from_regions(regions).expect(firmware);
         declare_spe_areas(&mut mem, firmware).expect(firmware);
-        assert_eq!(mem.unmodelled_spans(), expected, "{firmware}");
+        parts.extend(mem.unmodelled_spans());
+        parts.sort_unstable();
+        let mut covered: Vec<(u64, u64)> = Vec::new();
+        for (start, end) in parts {
+            match covered.last_mut() {
+                // Two areas touch at a multiple of the area size.
+                Some(last) if last.1 == start && !start.is_multiple_of(0x8_0000) => last.1 = end,
+                _ => covered.push((start, end)),
+            }
+        }
+        assert_eq!(covered, expected, "{firmware}");
     }
 }
 
@@ -61,12 +75,13 @@ fn an_access_to_an_area_stops_with_the_spu_and_the_offset() {
             let real = area + offset;
             let stop = stop_at(&PpuFault::UnmodelledStorage { ea: EA, ra: real });
             let access = SpeAreaAccess {
+                cause: SpeAreaCause::Unmodelled,
                 thread: 1,
                 pc: Some(PC),
                 spu,
                 offset,
                 real,
-                ea: EA,
+                ea: Some(EA),
             };
             assert_eq!(stop, KernelRunStop::SpeArea(access));
         }

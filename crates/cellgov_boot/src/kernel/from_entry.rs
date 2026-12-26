@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, VecDeque};
 
-use cellgov_core::{Runtime, RuntimeMode, StepError, UnsettledHostWrite};
+use cellgov_core::{Runtime, RuntimeMode, SpuAreaError, StepError, UnsettledHostWrite};
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, UnitStatus};
@@ -35,7 +35,10 @@ use super::device_mmio::{
     DeviceMmioError, DeviceOwnedAccess,
 };
 use super::map::{map_kernel, KernelMapError};
-use super::spe_area::{declare_spe_areas, spe_area_access, SpeAreaAccess};
+use super::spe_area::{
+    declare_spe_areas, open_spe_areas, refused_spe_area_access, spe_area_access, spe_area_regions,
+    SpeAreaAccess,
+};
 use crate::diag::is_hypercall;
 
 /// The budget of one step of either unit.
@@ -99,9 +102,8 @@ pub enum KernelRunStop {
     /// A hardware thread reached a byte of guest memory that a device
     /// owns, so CellGov does not know the byte's value.
     DeviceOwned(DeviceOwnedAccess),
-    /// A hardware thread accessed the local store or a register of a
-    /// physical SPU. The console performs the access, and CellGov holds no
-    /// SPU there.
+    /// A hardware thread accessed the area of a physical SPU. The console
+    /// performs the access, and CellGov does not model it.
     SpeArea(SpeAreaAccess),
     /// lv1 paused every hardware thread, and no wake can come.
     ///
@@ -222,7 +224,7 @@ impl KernelTrail {
 
 /// The units of the two hardware threads, by thread.
 #[derive(Debug, Clone, Copy)]
-struct Threads([UnitId; 2]);
+pub(super) struct Threads([UnitId; 2]);
 
 impl Threads {
     /// The hardware thread whose unit is `unit`, or `None` for another
@@ -253,6 +255,12 @@ pub enum KernelRunError {
     DeviceMmio {
         /// Why the run did not declare it.
         source: DeviceMmioError,
+    },
+    /// The runtime opened no area of a physical SPU.
+    #[error("SPU area: {source}")]
+    SpuArea {
+        /// The runtime's account of the refusal.
+        source: SpuAreaError,
     },
     /// A segment's end passes the top of the address space.
     #[error("kernel segment at real address 0x{at:016x} with 0x{len:x} bytes overflows")]
@@ -365,12 +373,24 @@ pub enum KernelRunError {
 ///   at `firmware`;
 /// - the real-mode address space refuses a device MMIO span or word of
 ///   `firmware`;
-/// - no partition comes from the repository rows of `firmware`.
+/// - no partition comes from the repository rows of `firmware`;
+/// - the runtime opens no area for a physical SPU of `firmware`.
 pub fn run_kernel_from_entry(
     elf: &[u8],
     firmware: &str,
     step_cap: usize,
 ) -> Result<KernelRun, KernelRunError> {
+    let (rt, threads) = start_kernel(elf, firmware, step_cap)?;
+    Ok(run_started_kernel(rt, firmware, threads))
+}
+
+/// The runtime of [`run_kernel_from_entry`] before its first step, with
+/// its two hardware threads.
+pub(super) fn start_kernel(
+    elf: &[u8],
+    firmware: &str,
+    step_cap: usize,
+) -> Result<(Runtime, Threads), KernelRunError> {
     let entry = map_kernel(elf)?.entry;
     let partition = kernel_partition(firmware)?;
     let mem = real_mode_image(elf, partition.rm_limit(), firmware)?;
@@ -382,13 +402,19 @@ pub fn run_kernel_from_entry(
         register_thread(&mut rt, 0, entry, partition),
         register_thread(&mut rt, 1, VECTOR_SYSTEM_RESET_THREAD1, partition),
     ]);
+    open_spe_areas(&mut rt, firmware).map_err(|source| KernelRunError::SpuArea { source })?;
+    Ok((rt, threads))
+}
+
+/// Runs `threads` in `rt` until the run stops.
+pub(super) fn run_started_kernel(mut rt: Runtime, firmware: &str, threads: Threads) -> KernelRun {
     let mut trails = [KernelTrail::default(), KernelTrail::default()];
     let stop = drive(&mut rt, firmware, threads, &mut trails);
     let hypercall_sites = trails
         .each_mut()
         .map(|t| std::mem::take(&mut t.hypercall_sites));
     let [trail0, trail1] = trails;
-    Ok(KernelRun {
+    KernelRun {
         steps: rt.steps_taken(),
         stop,
         repository_reads: rt.hypervisor().repository_reads().to_vec(),
@@ -396,7 +422,7 @@ pub fn run_kernel_from_entry(
         thread0: position(&rt, threads.0[0], trail0),
         thread1: position(&rt, threads.0[1], trail1),
         hypercall_sites,
-    })
+    }
 }
 
 /// Routes the request line of each companion controller's register file at
@@ -572,6 +598,12 @@ fn drive(
             .fault
             .zip(thread)
             .map(|(fault, thread)| fault_stop(rt, firmware, thread, fault, &step.result));
+        // The run stops before the commit, so no refused store lands.
+        if let Some(access) =
+            thread.and_then(|thread| refused_spe_area_access(rt, firmware, thread, &step))
+        {
+            return KernelRunStop::SpeArea(access);
+        }
         if let Err(error) = rt.commit_step(&mut step) {
             return KernelRunStop::Commit(error.to_string());
         }
@@ -708,18 +740,21 @@ fn real_mode_image(
 ///   that `allocate_memory` creates;
 /// - an unmodelled span over each MMIO region of the devices at
 ///   `firmware`;
-/// - an unmodelled span over the area of each physical SPU at `firmware`.
+/// - a reserved region at each window of the area of each physical SPU at
+///   `firmware`, and an unmodelled span over the rest of the area.
 ///
 /// `rm_size` is the partition's real mode size, so each real-mode access
 /// that the partition admits finds memory.
 fn real_mode_memory(rm_size: u64, firmware: &str) -> Result<GuestMemory, KernelRunError> {
-    let mut mem = GuestMemory::from_regions(vec![
+    let mut regions = vec![
         Region::new(0, rm_size as usize, "lv2 real", PageSize::Page64K),
         page_table_storage(),
         shadow_storage(),
         allocated_storage(),
-    ])
-    .map_err(|source| KernelRunError::RealMode { source })?;
+    ];
+    regions.extend(spe_area_regions(firmware));
+    let mut mem =
+        GuestMemory::from_regions(regions).map_err(|source| KernelRunError::RealMode { source })?;
     declare_device_mmio(&mut mem, firmware)
         .map_err(|source| KernelRunError::DeviceMmio { source })?;
     declare_spe_areas(&mut mem, firmware).map_err(|source| KernelRunError::RealMode { source })?;

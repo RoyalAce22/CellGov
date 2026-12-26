@@ -186,6 +186,7 @@ impl Runtime {
         // reaches it only from there.
         if batch_applied {
             self.route_raw_spu_window_accesses(source_space, effects);
+            self.route_spu_area_stores(source_space, effects);
         }
 
         // Every caller stops the run at a batch that the pipeline refused,
