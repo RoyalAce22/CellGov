@@ -352,8 +352,8 @@ const EEPROM_HEADER: [u8; 16] = [0, 0, 0, 7, 0, 0, 0x60, 0, 0, 0, 0, 0x38, 0, 0,
 
 /// The 0x38 request bytes of request `id` for the EEPROM byte at `offset`,
 /// with `byte` at +48. For a read of 0x48C0A with the byte 0, the kernel
-/// sends these bytes in CellGov's boot: the two ids, the authority id that
-/// the caller gives and the EEPROM offset
+/// sends these bytes in CellGov's boot. They hold the two ids, the authority
+/// id that the caller gives and the EEPROM offset
 /// [OFW-4.93 lv2_kernel a:0x800000000004fadc-0x800000000004fafc].
 fn eeprom_request(id: u64, offset: u32, byte: u8) -> Vec<u8> {
     let mut bytes = vec![0u8; 0x38];
@@ -365,16 +365,17 @@ fn eeprom_request(id: u64, offset: u32, byte: u8) -> Vec<u8> {
     bytes
 }
 
-/// The reply to [`eeprom_request`]: status 0, the partition's id at +24,
-/// and `byte` at +48, where the kernel reads it
+/// The reply to [`eeprom_request`]: `status` at +16, the partition's id at
+/// +24, and `byte` at +48, where the kernel reads it
 /// [OFW-4.93 lv2_kernel a:0x8000000000221e2c-0x8000000000221e34].
 ///
 /// The status 0 of a read follows from the console capture
 /// `lv2_eeprom_flag_kept`.
 ///
 /// Facts: `lv1.uart.kernel_s_eeprom_request.console_flag`.
-fn eeprom_reply(id: u64, offset: u32, byte: u8) -> Vec<u8> {
+fn eeprom_reply(id: u64, offset: u32, status: u32, byte: u8) -> Vec<u8> {
     let mut body = eeprom_request(id, offset, byte);
+    body[16..20].copy_from_slice(&status.to_be_bytes());
     body[24..32].copy_from_slice(&PARTITION_ID.to_be_bytes());
     let header = [0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x38];
     [&header[..], &body].concat()
@@ -388,7 +389,7 @@ fn the_hypervisor_queues_the_reply_and_the_kernel_s_reads_take_it_in_order() {
         (
             EEPROM_HEADER,
             eeprom_request(0x600B, 0x48C0A, 0),
-            eeprom_reply(0x600B, 0x48C0A, 0xFF),
+            eeprom_reply(0x600B, 0x48C0A, 0, 0xFF),
         ),
     ] {
         exchange(&mut hypervisor(), &header, &body, &reply);

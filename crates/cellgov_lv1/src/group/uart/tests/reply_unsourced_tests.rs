@@ -88,6 +88,16 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
              dispatcher manager's port: no source gives a reply for this EEPROM offset",
         ),
         (
+            0x6000,
+            0x600C,
+            None,
+            Some(0x2F00),
+            EEPROM_OFFSET_PART,
+            "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: CellGov does not model the \
+             reply to request 0x600c for the EEPROM offset 0x02f00 of service 0x6000 on the \
+             dispatcher manager's port: no source gives a reply for this EEPROM offset",
+        ),
+        (
             0x19000,
             0x19003,
             Some(0x12),

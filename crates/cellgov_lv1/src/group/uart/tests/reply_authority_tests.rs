@@ -64,6 +64,7 @@ fn a_request_is_answered_for_each_authority_id_that_an_internal_rule_permits() {
         (0x6000, 0x600C, 0x38, KERNEL, true),
         (0x6000, 0x600C, 0x38, 0x1070_0003_0000_0001, true),
         (0x6000, 0x600C, 0x38, 0x1070_0003_FC00_0001, true),
+        (0x6000, 0x600C, 0x38, 0x1070_0003_FD00_0001, true),
         (0x6000, 0x600C, 0x38, 0x1070_0003_FE00_0001, false),
         (0x6000, 0x600C, 0x38, 0x1070_0003_FF00_0001, true),
         (0x6000, 0x600C, 0x38, 0x1070_0005_0100_0001, true),
@@ -85,7 +86,7 @@ fn a_request_is_answered_for_each_authority_id_that_an_internal_rule_permits() {
         (0x19000, 0x19004, 0x30, KERNEL, true),
         (0x19000, 0x19004, 0x30, u64::MAX, true),
     ];
-    assert_eq!(cases.len(), 38);
+    assert_eq!(cases.len(), 39);
     for (service, id, bytes, authority, answered) in cases {
         let (pending, body) = request(service, id, bytes, authority);
         let refusal = NoReply::Unsourced(Unsourced {

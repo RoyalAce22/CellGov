@@ -14,8 +14,7 @@
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_IDENTITY_DISPATCHER_REQUESTS`],
 //!   with the status of its row and the data bytes of a console identity;
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_EEPROM_DISPATCHER_REQUESTS`],
-//!   with the status of its row and the EEPROM byte that [`eeprom_reply`]
-//!   gives.
+//!   with the status and the EEPROM byte that [`eeprom_reply`] gives.
 //!
 //! Each row holds for the authority ids that it permits. lv1 checks the
 //! request's authority id before a service gets the request
@@ -217,7 +216,7 @@ fn served_reply(
         let reply = eeprom_reply(row, state.eeprom, body)?;
         return Ok(ServedReply {
             bytes: row.bytes,
-            status: row.status,
+            status: reply.status,
             data_offset: DISPATCHER_EEPROM_DATA_OFFSET,
             data: vec![reply.value],
             eeprom: reply.write,

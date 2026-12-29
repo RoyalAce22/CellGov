@@ -348,18 +348,16 @@ fn dispatcher_write(
 
 /// Answers the write that completes a dispatcher manager request.
 ///
-/// The dispatcher manager replies after the service answers, at a time that no image read gives.
-/// CellGov puts the reply in the port's receive buffer at this write.
+/// The dispatcher manager replies after the service answers, at a time that
+/// no image read gives. CellGov puts the reply in the port's receive buffer
+/// at this write.
 ///
-/// The port status step uses the new receive buffer length. If it succeeds,
-/// the answer clears the pending request and appends the reply.
-/// See [`shadow::status_step`]. The answer to a request that writes an
-/// EEPROM byte also carries that byte.
+/// [`reply_answer`] gives the answer for the reply. The answer to a request
+/// that writes an EEPROM byte also carries that byte.
 ///
 /// The call is a refusal in these cases, in this order:
 /// - [`reply::dispatcher_reply_with`] gives no reply;
-/// - the reply is more than the free bytes of the port's receive buffer;
-/// - the status step refuses.
+/// - [`reply_answer`] refuses.
 ///
 /// Facts: `topic:lv1.uart.write_function`.
 fn completing_write(

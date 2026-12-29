@@ -82,6 +82,8 @@ impl WrittenBytes {
 
 /// The reply fields of an EEPROM request.
 pub(super) struct EepromReply {
+    /// The status word.
+    pub(super) status: u32,
     /// The byte at [`DISPATCHER_EEPROM_DATA_OFFSET`] of the reply.
     pub(super) value: u8,
     /// The byte that the request writes.
@@ -91,12 +93,16 @@ pub(super) struct EepromReply {
 /// The reply fields of the request `body` of the table row `row`, after
 /// the bytes `written`.
 ///
+/// For an offset that `row` does not permit, the reply has the refused
+/// status of `row` and the byte of the request, and writes no byte.
+///
 /// # Errors
 ///
 /// Returns the [`Missing`] part in these cases:
-/// - `body` ends before the end of its EEPROM offset, or before the byte
-///   of a write;
-/// - the offset is not one of
+/// - `body` ends before the end of its EEPROM offset;
+/// - `body` ends before its byte, and the request writes a plain byte or its
+///   offset is not permitted;
+/// - `row` permits the offset, and it is not one of
 ///   [`cellgov_ps3_abi::lv1::uart::EEPROM_BYTES`].
 ///
 /// Returns [`Unserved::Unmodelled`] when the request writes a byte whose
@@ -111,6 +117,14 @@ pub(super) fn eeprom_reply(
         .and_then(|rest| rest.first_chunk())
         .ok_or(SIZE_PART)?;
     let offset = u32::from_be_bytes(*offset);
+    let sent = body.get(DISPATCHER_EEPROM_DATA_OFFSET).copied();
+    if !row.permits_offset(offset) {
+        return Ok(EepromReply {
+            status: row.refused_status,
+            value: sent.ok_or(SIZE_PART)?,
+            write: None,
+        });
+    }
     let byte = eeprom_byte(offset).ok_or(Missing {
         part: EEPROM_OFFSET_PART,
         authority: None,
@@ -118,6 +132,7 @@ pub(super) fn eeprom_reply(
     })?;
     match row.kind {
         EepromAccess::Read => Ok(EepromReply {
+            status: row.status,
             value: written.get(offset).unwrap_or(byte.value),
             write: None,
         }),
@@ -125,8 +140,9 @@ pub(super) fn eeprom_reply(
             Err(Unserved::Unmodelled(EEPROM_SECOND_EFFECT_REFUSAL))
         }
         EepromAccess::Write => {
-            let value = *body.get(DISPATCHER_EEPROM_DATA_OFFSET).ok_or(SIZE_PART)?;
+            let value = sent.ok_or(SIZE_PART)?;
             Ok(EepromReply {
+                status: row.status,
                 value,
                 write: Some(EepromWrite { offset, value }),
             })
