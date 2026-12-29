@@ -164,6 +164,29 @@ A run that ends at the step cap of `--max-steps` has its outcome at `INFO`,
 because the cap is a planned end. The end line of a census is at `INFO` for
 each kind of stop.
 
+The level says what a message means, and not on which stream the terminal shows
+it. Some messages on stderr are no warnings:
+
+- the output of `--prescan`, `CELLGOV_RUNGAME_PROFILE` and
+  `CELLGOV_BOOT_TRACE_MEM`, at `DEBUG`. But `prescan: skipped` is a `WARN`,
+  because the report is then missing;
+- the `BENCH_` lines with the counters of a module's start, at `INFO`. But a
+  `BENCH_` line that names the modules whose start failed is a `WARN`.
+
+In a boot with firmware, a title that imports from a library that no firmware
+module provides has a `WARN` for it, on stdout: a call to such an import reaches
+no function. A boot without firmware has no such `WARN`. In both boots, an
+`INFO` has the number of all the imports that reach no function.
+
+Two firmware modules can export the same library name. A boot that loads both
+keeps the library of the first module, and has an `INFO` for it. That choice is
+CellGov's own: no test on a console shows which of the two an import gets.
+
+A watch that does not record the calls to a NID of `CELLGOV_HLE_RETURN_WATCH` is
+at `WARN`, and a NID that it watches is at `DEBUG`. The watch looks for its NIDs
+only in the process that the boot starts. The log says nothing about them for a
+process that this one starts.
+
 ## What may not be in a line
 
 - **A control character.** It stands as an escape: `\r`, `\t`, `\x1b`,

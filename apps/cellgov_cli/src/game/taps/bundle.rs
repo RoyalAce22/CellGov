@@ -12,7 +12,7 @@ use cellgov_boot::taps::{
 };
 use cellgov_boot::{DebugTaps, NoTaps};
 
-use crate::boot_log::{err_line, warn_line, Level};
+use crate::boot_log::{err_line, Level};
 use crate::env_vars;
 
 use super::error::TapError;
@@ -116,14 +116,22 @@ fn label(watch: WatchKind) -> &'static str {
 }
 
 fn report(event: WatchEvent<'_>) {
+    let (level, line) = event_line(event);
+    err_line(level, &line);
+}
+
+/// The level of `event` in the boot log, and its line.
+fn event_line(event: WatchEvent<'_>) -> (Level, String) {
     match event {
-        WatchEvent::Bound(line) => {
-            err_line(Level::Debug, &format!("[cellgov] {HLE_LABEL}: {line}"));
-        }
-        WatchEvent::WriteFailed { watch, error } => warn_line(&format!(
-            "[cellgov] {}: write failed: {error}; the capture is truncated from here",
-            label(watch)
-        )),
+        WatchEvent::Bound(line) => (Level::Debug, format!("[cellgov] {HLE_LABEL}: {line}")),
+        WatchEvent::Unwatched(line) => (Level::Warn, format!("[cellgov] {HLE_LABEL}: {line}")),
+        WatchEvent::WriteFailed { watch, error } => (
+            Level::Warn,
+            format!(
+                "[cellgov] {}: write failed: {error}; the capture is truncated from here",
+                label(watch)
+            ),
+        ),
     }
 }
 

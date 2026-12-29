@@ -84,7 +84,7 @@ pub fn head(report: &str) -> [&str; 6] {
 /// # Panics
 ///
 /// Panics on a line that does not have the form of
-/// `docs/reference/boot_log.md`, and on a time before the one of the last
+/// `docs/reference/boot_log.md`, and on a time before the one of the previous
 /// record.
 pub fn messages(report: &str) -> Vec<(String, String)> {
     let mut messages: Vec<(String, String)> = Vec::new();

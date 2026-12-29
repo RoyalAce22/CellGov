@@ -138,7 +138,7 @@ fn the_guests_writes_between_two_messages_get_one_record_with_the_time_of_the_fi
     }
 }
 
-/// The length of a record of `a: ` and `text`, with its line end.
+/// The length of a record of `a: ` and `text` more bytes, with its line end.
 fn record_bytes(text: usize) -> usize {
     "    0.000000 INFO  a: \n".len() + text
 }

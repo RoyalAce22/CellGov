@@ -267,7 +267,6 @@ fn the_boot_run_bar_never_changes_what_stdout_says() {
         .min()
         .expect("the run of the first boot");
     let report = std::fs::read_to_string(first.join("CellGov.log")).expect("read the report");
-    // The log leaves out an empty line that sets a block apart.
     let mut messages = messages(&report);
     let tty = std::fs::read(first.join("TTY.log")).expect("read the guest's text");
     take_guest_prints(&mut messages, &tty);

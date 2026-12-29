@@ -20,7 +20,7 @@ use crate::diag::{
 use crate::sink::{tty_taken_since, tty_text};
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
 use crate::step_loop::{system_ipc_fields, system_ipc_keys, PcRing, SyscallRing};
-use crate::{BootSink, GuestStream};
+use crate::{BootSink, GuestStream, LineLevel};
 
 use super::tls::TlsArea;
 use super::types::PrxLoadInfo;
@@ -718,14 +718,16 @@ fn report_ipc_witness(rt: &Runtime, sink: &dyn BootSink, module: &str) {
     if ipc.is_silent() {
         return;
     }
-    sink.warn(&format!(
+    let counters = format!(
         "BENCH_SYSTEM_IPC_WITNESS_AT_MODULE_START: module={module} {}",
         system_ipc_fields(ipc)
-    ));
-    sink.warn(&format!(
+    );
+    sink.warn_at(LineLevel::Info, &counters);
+    let keys = format!(
         "BENCH_SYSTEM_IPC_KEYS_AT_MODULE_START: {}",
         system_ipc_keys(ipc).join(" ")
-    ));
+    );
+    sink.warn_at(LineLevel::Info, &keys);
 }
 
 /// Report the seeded-ring stall witnesses once the cellSysutil ring is
@@ -787,7 +789,7 @@ fn report_sysutil_seed_witness(
         .get(&0)
         .copied()
         .unwrap_or(0);
-    sink.warn(&format!(
+    let counters = format!(
         "BENCH_CELLSYSUTIL_SEED_WITNESS: module={} stalled={} steps={} ring_wakes={} \
          cond0_producer_waits={} slot0_producer_waits={} cond_signals={} \
          cond0_slot0_signals={}",
@@ -799,7 +801,8 @@ fn report_sysutil_seed_witness(
         slot0_producer_waits,
         host.observability().cond_signal_dispatches,
         cond0_slot0_signals,
-    ));
+    );
+    sink.warn_at(LineLevel::Info, &counters);
 }
 
 /// Note the twenty most-hit PCs with their instruction words.
@@ -887,6 +890,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/module_start_tty_tests.rs"]
 mod tty_tests;
+
+#[cfg(test)]
+#[path = "tests/module_start_witness_tests.rs"]
+mod witness_tests;
 
 #[cfg(test)]
 #[path = "tests/module_start_override_tests.rs"]

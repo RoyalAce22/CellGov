@@ -247,12 +247,13 @@ pub(super) fn build_instruction_shadow(
     if crate::env::parse_bool("CELLGOV_RUNGAME_PROFILE")? {
         let user_region_end = placement.user_region_end;
         let prx_region_end = placement.prx_region_end;
-        sink.warn(&format!(
+        let build_time = format!(
             "rungame_profile_shadow: {passes:?} shadow build over {shadow_extent} bytes took {:.2}ms \
              (alloc_floor=0x{alloc_floor:08x} user_region_end=0x{user_region_end:08x} \
              code_floor=0x{code_floor:08x} prx_region_end=0x{prx_region_end:08x})",
             t_shadow_start.elapsed().as_secs_f64() * 1000.0
-        ));
+        );
+        sink.warn_at(crate::LineLevel::Debug, &build_time);
     }
     Ok(Some(shadow))
 }

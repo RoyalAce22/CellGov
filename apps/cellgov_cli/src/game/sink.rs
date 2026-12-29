@@ -2,12 +2,21 @@
 
 use std::rc::Rc;
 
-use cellgov_boot::{BootSink, GuestStream};
+use cellgov_boot::{BootSink, GuestStream, LineLevel};
 
 use crate::boot_log::{err_line, out_line, warn_line, Level};
 use crate::guest_output::GuestOutput;
 
-/// Writes a boot's warnings to stderr and its other lines to stdout.
+fn log_level(level: LineLevel) -> Level {
+    match level {
+        LineLevel::Warn => Level::Warn,
+        LineLevel::Info => Level::Info,
+        LineLevel::Debug => Level::Debug,
+    }
+}
+
+/// Writes a boot's stream of warnings to stderr, and its stream of notes to
+/// stdout.
 struct ConsoleSink {
     guest: Rc<GuestOutput>,
 }
@@ -27,6 +36,14 @@ impl BootSink for ConsoleSink {
 
     fn trace(&self, line: &str) {
         out_line(Level::Trace, line);
+    }
+
+    fn note_at(&self, level: LineLevel, line: &str) {
+        out_line(log_level(level), line);
+    }
+
+    fn warn_at(&self, level: LineLevel, line: &str) {
+        err_line(log_level(level), line);
     }
 
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
@@ -55,6 +72,14 @@ impl BootSink for StderrSink {
 
     fn trace(&self, line: &str) {
         err_line(Level::Trace, line);
+    }
+
+    fn note_at(&self, level: LineLevel, line: &str) {
+        err_line(log_level(level), line);
+    }
+
+    fn warn_at(&self, level: LineLevel, line: &str) {
+        err_line(log_level(level), line);
     }
 
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {

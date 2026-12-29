@@ -8,7 +8,7 @@ use cellgov_ppu::instruction::PpuInstruction;
 use cellgov_ppu::state::PpuState;
 
 use super::wire::*;
-use super::{HleWatch, HleWatchSpec, RAW_PC_ID_BIT};
+use super::{Binding, HleWatch, HleWatchSpec, RAW_PC_ID_BIT};
 use crate::taps::RecordFile;
 
 fn spec(nids: &[u32], raw_pcs: &[(u32, &str)]) -> HleWatchSpec {
@@ -283,12 +283,10 @@ fn a_nid_one_library_exports_resolves_through_its_opd() {
     let lines = w.bind(&exports(&[("libA", 0xAA, 0x9000)]), |opd| {
         (opd == 0x9000).then_some(ENTRY_PC as u32)
     });
-    assert_eq!(lines.len(), 1);
-    assert!(
-        lines[0].starts_with("resolved NID 0x000000aa"),
-        "{}",
-        lines[0]
-    );
+    let [Binding::Watched(line)] = &lines[..] else {
+        panic!("{lines:?}");
+    };
+    assert!(line.starts_with("resolved NID 0x000000aa"), "{line}");
 
     w.dispatch(
         UnitId::new(0),
@@ -300,20 +298,39 @@ fn a_nid_one_library_exports_resolves_through_its_opd() {
 }
 
 #[test]
-fn a_nid_several_libraries_export_stays_unwatched() {
-    let spec = spec(&[0xAA], &[]);
-    let mut w = watch(&spec);
-    let lines = w.bind(
-        &exports(&[("_cellAudio", 0xAA, 0x9000), ("cellAudio", 0xAA, 0x9100)]),
-        |_| Some(ENTRY_PC as u32),
-    );
-    assert!(lines[0].contains("_cellAudio, cellAudio"), "{}", lines[0]);
-    w.dispatch(
-        UnitId::new(0),
-        &PpuInstruction::Consumed,
-        &at(ENTRY_PC, RETURN_PC),
-    );
-    assert!(w.into_inner().is_empty());
+fn a_nid_with_no_single_mapped_entry_stays_unwatched() {
+    let entry = Some(ENTRY_PC as u32);
+    type Set<'a> = &'a [(&'a str, u32, u32)];
+    let rows: [(Set<'_>, Option<u32>, &str); 3] = [
+        (
+            &[("libA", 0xAA, 0x9000)],
+            None,
+            "NID 0x000000aa OPD at 0x00009000 not mapped",
+        ),
+        (
+            &[("_cellAudio", 0xAA, 0x9000), ("cellAudio", 0xAA, 0x9100)],
+            entry,
+            "NID 0x000000aa is exported by 2 libraries (_cellAudio, cellAudio); it names no \
+             single function, so it is not watched",
+        ),
+        (
+            &[("libA", 0xBB, 0x9000)],
+            entry,
+            "NID 0x000000aa not present in firmware export table",
+        ),
+    ];
+    for (set, code, line) in rows {
+        let spec = spec(&[0xAA], &[]);
+        let mut w = watch(&spec);
+        let bindings = w.bind(&exports(set), |_| code);
+        assert_eq!(bindings, [Binding::Unwatched(line.to_string())], "{line}");
+        w.dispatch(
+            UnitId::new(0),
+            &PpuInstruction::Consumed,
+            &at(ENTRY_PC, RETURN_PC),
+        );
+        assert!(w.into_inner().is_empty(), "{line}");
+    }
 }
 
 #[test]
@@ -324,11 +341,12 @@ fn a_nid_resolves_once_across_firmware_sets() {
     let same = w.bind(&exports(&[("libA", 0xAA, 0x9000)]), |_| Some(0x1000));
     assert!(same.is_empty(), "{same:?}");
     let moved = w.bind(&exports(&[("libA", 0xAA, 0x9000)]), |_| Some(0x2000));
-    assert_eq!(moved.len(), 1, "{moved:?}");
+    let [Binding::Unwatched(line)] = &moved[..] else {
+        panic!("{moved:?}");
+    };
     assert!(
-        moved[0].contains("0x00001000") && moved[0].contains("0x00002000 is not watched"),
-        "{}",
-        moved[0]
+        line.contains("0x00001000") && line.contains("0x00002000 is not watched"),
+        "{line}"
     );
     let kinds: Vec<u8> = records(&w.into_inner()).iter().map(|(k, _)| *k).collect();
     assert_eq!(kinds, vec![KIND_RESOLUTION]);

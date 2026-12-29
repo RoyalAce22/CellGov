@@ -23,6 +23,17 @@ pub enum GuestStream {
     },
 }
 
+/// What a line means to the reader of a log, whatever its stream is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineLevel {
+    /// Something is not right, and the boot continues.
+    Warn,
+    /// What a boot reports with no diagnostic option.
+    Info,
+    /// What a diagnostic option asked for.
+    Debug,
+}
+
 /// Where a boot writes its narration.
 ///
 /// Cross-module contract:
@@ -45,6 +56,18 @@ pub trait BootSink {
     /// One line of the trace of the steps. By default, a note.
     fn trace(&self, line: &str) {
         self.note(line);
+    }
+
+    /// A line on the stream of [`Self::note`] with its own level in a log.
+    /// By default, a note.
+    fn note_at(&self, _level: LineLevel, line: &str) {
+        self.note(line);
+    }
+
+    /// A line on the stream of [`Self::warn`] with its own level in a log.
+    /// By default, a warning.
+    fn warn_at(&self, _level: LineLevel, line: &str) {
+        self.warn(line);
     }
 
     /// The next bytes that the guest sent to `stream`.

@@ -219,6 +219,20 @@ impl HleWatchSpec {
     }
 }
 
+/// What [`HleWatch::bind`] reports about one NID, with the line that says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Binding {
+    /// The watch records the calls to the entry that this set gives the NID.
+    Watched(String),
+    /// The watch records no call to the NID in this set, because the NID:
+    ///
+    /// - is in no library of the set;
+    /// - is in several libraries;
+    /// - has an OPD that is not mapped;
+    /// - stays at the entry of an earlier set.
+    Unwatched(String),
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 enum WatchKey {
     Nid(u32),
@@ -489,7 +503,7 @@ impl<W: Write> HleWatch<W> {
 }
 
 impl<W: Write> HleWatch<W> {
-    /// Resolve the watched NIDs against a bound firmware set, and return the lines to report.
+    /// Resolve the watched NIDs against a bound firmware set, and return what to report.
     ///
     /// `exports` maps library -> NID -> OPD address, and `opd_code`
     /// reads the code address that an OPD holds. A NID that several
@@ -501,8 +515,8 @@ impl<W: Write> HleWatch<W> {
         &mut self,
         exports: &BTreeMap<String, BTreeMap<u32, u32>>,
         opd_code: impl Fn(u32) -> Option<u32>,
-    ) -> Vec<String> {
-        let mut lines = Vec::new();
+    ) -> Vec<Binding> {
+        let mut bindings = Vec::new();
         let mut tried = BTreeSet::new();
         for nid in self.watched_nids.clone() {
             if !tried.insert(nid) {
@@ -518,46 +532,48 @@ impl<W: Write> HleWatch<W> {
                     _ => None,
                 };
                 if let Some(entry_pc) = moved {
-                    lines.push(format!(
+                    bindings.push(Binding::Unwatched(format!(
                         "NID 0x{nid:08x} stays watched at 0x{first:08x}, where an \
                          earlier firmware set bound it; this set's entry \
                          0x{entry_pc:08x} is not watched"
-                    ));
+                    )));
                 }
                 continue;
             }
             let (library, opd) = match hits.as_slice() {
                 [] => {
-                    lines.push(format!(
+                    bindings.push(Binding::Unwatched(format!(
                         "NID 0x{nid:08x} not present in firmware export table"
-                    ));
+                    )));
                     continue;
                 }
                 [one] => *one,
                 several => {
                     let libs: Vec<&str> = several.iter().map(|(ns, _)| *ns).collect();
-                    lines.push(format!(
+                    bindings.push(Binding::Unwatched(format!(
                         "NID 0x{nid:08x} is exported by {} libraries ({}); it names no \
                          single function, so it is not watched",
                         libs.len(),
                         libs.join(", ")
-                    ));
+                    )));
                     continue;
                 }
             };
             let Some(entry_pc) = opd_code(opd) else {
-                lines.push(format!("NID 0x{nid:08x} OPD at 0x{opd:08x} not mapped"));
+                bindings.push(Binding::Unwatched(format!(
+                    "NID 0x{nid:08x} OPD at 0x{opd:08x} not mapped"
+                )));
                 continue;
             };
             let name = cellgov_ps3_abi::nid::lookup(nid)
                 .map(|(_, fname)| fname)
                 .unwrap_or(library);
             self.resolve_nid(nid, name, entry_pc);
-            lines.push(format!(
+            bindings.push(Binding::Watched(format!(
                 "resolved NID 0x{nid:08x} ({name}) entry_pc=0x{entry_pc:08x}"
-            ));
+            )));
         }
-        lines
+        bindings
     }
 }
 

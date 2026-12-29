@@ -285,8 +285,8 @@ fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) 
     counters
 }
 
-/// The level of the `outcome:` message. A step cap, also the default one of
-/// `--max-steps`, is the planned end of a run and no failure.
+/// The level of the `outcome:` message. A step cap is a planned end of a run,
+/// so it is at [`Level::Info`], also for the default `--max-steps`.
 fn outcome_level(outcome: BootOutcome) -> Level {
     match outcome {
         BootOutcome::Fault | BootOutcome::TimeOverflow => Level::Error,

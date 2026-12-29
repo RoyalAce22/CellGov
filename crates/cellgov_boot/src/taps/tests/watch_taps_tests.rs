@@ -25,6 +25,7 @@ fn collecting() -> (WatchReporter, Rc<RefCell<Vec<String>>>) {
     let report: WatchReporter = Rc::new(move |event: WatchEvent<'_>| {
         sink.borrow_mut().push(match event {
             WatchEvent::Bound(line) => format!("bound {line}"),
+            WatchEvent::Unwatched(line) => format!("unwatched {line}"),
             WatchEvent::WriteFailed { watch, error } => format!("failed {watch:?} {error}"),
         });
     });
@@ -167,7 +168,7 @@ fn binding_reports_each_line_after_a_resolution_write_failure() {
     );
     assert_eq!(
         seen[2],
-        "bound NID 0x000000bb not present in firmware export table"
+        "unwatched NID 0x000000bb not present in firmware export table"
     );
 }
 

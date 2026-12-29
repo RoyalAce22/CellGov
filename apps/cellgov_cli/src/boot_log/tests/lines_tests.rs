@@ -85,6 +85,8 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     out_block(Level::Debug, &block);
     err_block(Level::Error, &block[..2]);
     err_block(Level::Error, &block[..1]);
+    let sink = crate::game::console_sink(std::rc::Rc::new(GuestOutput::muted()));
+    sink.note_at(cellgov_boot::LineLevel::Warn, "log test: at a level");
     guest.write(GuestStream::LogicalConsole, b"lv2(2): \x1b\r\n");
     guest.write(GuestStream::LogicalConsole, b"part");
     let run = runs(&dir).pop().expect("a run folder");
@@ -107,6 +109,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
         "DEBUG log test: one\n",
         "|   | log test\n",
         "ERROR log test: one\n",
+        "WARN  log test: at a level\n",
         "DEBUG guest: 11 bytes at 0 of TTY.log\n",
         "WARN  log test: refused\n",
         "DEBUG guest: 4 bytes at 11 of TTY.log\n",

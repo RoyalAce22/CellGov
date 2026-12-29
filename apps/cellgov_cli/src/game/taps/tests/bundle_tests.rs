@@ -1,7 +1,10 @@
 //! Two watches naming one capture are refused before either file
-//! exists.
+//! exists, and each event has its level in the boot log.
 
-use super::open;
+use super::{event_line, open};
+use cellgov_boot::taps::{WatchEvent, WatchKind};
+
+use crate::boot_log::Level;
 use crate::game::taps::error::TapError;
 use crate::game::taps::specs::{parse_sample, parse_store};
 
@@ -31,4 +34,32 @@ fn two_watches_naming_one_capture_are_refused_before_either_file_exists() {
         "{err}"
     );
     assert!(!path.exists(), "no capture is created");
+}
+
+#[test]
+fn an_event_that_loses_records_is_a_warning_and_a_resolved_nid_is_debug_output() {
+    let error = std::io::Error::other("disk full");
+    let rows = [
+        (
+            WatchEvent::Bound("resolved"),
+            Level::Debug,
+            "[cellgov] hle-return-watch: resolved",
+        ),
+        (
+            WatchEvent::Unwatched("not present"),
+            Level::Warn,
+            "[cellgov] hle-return-watch: not present",
+        ),
+        (
+            WatchEvent::WriteFailed {
+                watch: WatchKind::Store,
+                error: &error,
+            },
+            Level::Warn,
+            "[cellgov] store-watch: write failed: disk full; the capture is truncated from here",
+        ),
+    ];
+    for (event, level, line) in rows {
+        assert_eq!(event_line(event), (level, line.to_string()));
+    }
 }

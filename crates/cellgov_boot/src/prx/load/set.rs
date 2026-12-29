@@ -7,7 +7,7 @@ use cellgov_ppu::prx_loader::{ClosureSelection, FirmwareExportTable, FirmwareIma
 
 use crate::prx::got::{patch_got_atomic, GotPatchStats};
 use crate::prx::types::{HostLinkMaps, PrxLoadInfo, UnresolvedRequesters, VerifiedFirmware};
-use crate::{BootSink, KeyVaultSource};
+use crate::{BootSink, KeyVaultSource, LineLevel};
 
 use super::base::{page_align_up_u64, resolve_prx_base};
 use super::discover::{verify_against_manifest, FirmwareCandidates};
@@ -207,9 +207,10 @@ fn select_and_report(
         sink.note(&format!("prx: pruned {path}: {reason}"));
     }
     for ns in &selection.unprovided_roots {
-        sink.note(&format!(
-            "prx: title imports namespace {ns:?}: no firmware module provides it"
-        ));
+        // A call to one of these imports reaches no function.
+        let unprovided =
+            format!("prx: title imports namespace {ns:?}: no firmware module provides it");
+        sink.note_at(LineLevel::Warn, &unprovided);
     }
     for (stem, path) in &candidates.internal_paths {
         if selection.selected.contains(path) {

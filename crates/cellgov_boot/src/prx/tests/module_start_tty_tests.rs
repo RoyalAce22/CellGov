@@ -91,22 +91,29 @@ const STORE_THEN_WRITE: [u32; 10] = [
     0x4E80_0020, // blr
 ];
 
-#[test]
-fn text_stored_in_the_step_of_its_write_reaches_the_sink_before_the_count_covers_it() {
+/// Runs `code` as the module_start of the module `name` in a runtime that
+/// `prepare` changes first. The code must return.
+pub(super) fn run_code(
+    name: &str,
+    code: &[u32],
+    prepare: impl FnOnce(&mut Runtime),
+    sink: Rc<dyn BootSink>,
+) {
     // No unit holds this id, so only the module_start unit runs.
     let owner = UnitId::new(7);
     let mut mem = GuestMemory::new(0x4_0000);
-    for (word, addr) in STORE_THEN_WRITE.iter().zip((ENTRY..).step_by(4)) {
+    for (word, addr) in code.iter().zip((ENTRY..).step_by(4)) {
         let range = ByteRange::new(GuestAddr::new(addr), 4).unwrap();
         mem.apply_commit(range, &word.to_be_bytes()).unwrap();
     }
-    mem.declare_code(ENTRY, 4 * STORE_THEN_WRITE.len() as u64);
+    mem.declare_code(ENTRY, 4 * code.len() as u64);
     mem.unmap_below(ENTRY);
     mem.restrict_fetch();
-    // The budget lets the store and the `sc` run in one step. Memory then
-    // holds the text only from the start of that step's commit to the store of
-    // the count.
+    // The budget lets the store of `STORE_THEN_WRITE` and its `sc` run in one
+    // step. Memory then holds the text only from the start of that step's
+    // commit to the store of the count.
     let mut rt = Runtime::new(mem, Budget::new(256), 1_000);
+    prepare(&mut rt);
     rt.lv2_host_mut().seed_primary_ppu_thread(
         owner,
         PpuThreadAttrs {
@@ -118,7 +125,6 @@ fn text_stored_in_the_step_of_its_write_reaches_the_sink_before_the_count_covers
             tls_base: TLS as u32,
         },
     );
-    let sink = Rc::new(GuestText::default());
     let env = ModuleStartEnv {
         space: AddressSpaceId::BOOT,
         thread_owner: owner,
@@ -128,7 +134,7 @@ fn text_stored_in_the_step_of_its_write_reaches_the_sink_before_the_count_covers
         break_pc: None,
         dump_mem_fault_ranges: Vec::new(),
         run_hle_stubbed: false,
-        sink: sink.clone(),
+        sink,
         ppu_tap: None,
         profile_mode: false,
     };
@@ -137,8 +143,8 @@ fn text_stored_in_the_step_of_its_write_reaches_the_sink_before_the_count_covers
         toc: ENTRY + 0x8000,
     };
     let module = PrxLoadInfo {
-        name: "tty_probe".to_string(),
-        stem: "tty_probe".to_string(),
+        name: name.to_string(),
+        stem: name.to_string(),
         base: ENTRY,
         data_end: TLS,
         toc: opd.toc,
@@ -148,6 +154,12 @@ fn text_stored_in_the_step_of_its_write_reaches_the_sink_before_the_count_covers
     };
     let outcome = run_module_start(&mut rt, &module, &env).expect("the module_start returns");
     assert!(matches!(outcome, ModuleStartOutcome::Completed { .. }));
+}
+
+#[test]
+fn text_stored_in_the_step_of_its_write_reaches_the_sink_before_the_count_covers_it() {
+    let sink = Rc::new(GuestText::default());
+    run_code("tty_probe", &STORE_THEN_WRITE, |_| {}, sink.clone());
     let texts: Vec<_> = sink.0.borrow().iter().map(|(_, b)| b.clone()).collect();
     assert_eq!(texts, [b"hey\n"]);
 }

@@ -114,11 +114,12 @@ pub(super) fn load_image(
         .ok_or(ImageError::SizeOverflow { required_size })?;
     let mem_size = game_size.max(min_for_kernel);
     if crate::env::parse_bool("CELLGOV_BOOT_TRACE_MEM").map_err(ImageError::from)? {
-        sink.warn(&format!(
+        let sizes = format!(
             "boot: required_size=0x{required_size:x} game_size=0x{game_size:x} \
              floor=0x{min_for_kernel:x} mem_size=0x{mem_size:x} ({:.2} GiB)",
             mem_size as f64 / (1024.0 * 1024.0 * 1024.0),
-        ));
+        );
+        sink.warn_at(crate::LineLevel::Debug, &sizes);
     }
     let mut state = cellgov_ppu::state::PpuState::new();
     check_strict_reserved_vs_rsx_mirror(execution.strict_reserved, title.manifest.rsx_mirror())?;
@@ -254,7 +255,7 @@ fn emit_prescan_report(elf_data: &[u8], elf_path: &str, sink: &dyn crate::BootSi
         }
     };
     for line in crate::prescan_format::format_prescan_report(&report, &coverage, elf_path) {
-        sink.warn(&line);
+        sink.warn_at(crate::LineLevel::Debug, &line);
     }
 }
 

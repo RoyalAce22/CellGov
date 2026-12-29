@@ -12,7 +12,7 @@ use cellgov_ppu::instruction::PpuInstruction;
 use cellgov_ppu::state::PpuState;
 use cellgov_ppu::PpuTap;
 
-use super::hle_watch::HleWatch;
+use super::hle_watch::{Binding, HleWatch};
 use super::store_watch::StoreWatch;
 use super::value_sample::ValueSample;
 use super::DebugTaps;
@@ -31,10 +31,11 @@ pub enum WatchKind {
 /// What a running watch reports to the program that installed it.
 #[derive(Debug)]
 pub enum WatchEvent<'a> {
-    /// One line of binding the HLE watch's NIDs against a firmware set:
-    /// a NID resolved, missing, exported by several libraries, behind an
-    /// unmapped OPD, or kept at an earlier set's entry.
+    /// The line of a NID that the HLE watch resolved against a firmware set.
     Bound(&'a str),
+    /// The line of a NID that the HLE watch does not record in a firmware
+    /// set. See [`Binding::Unwatched`].
+    Unwatched(&'a str),
     /// A watch's capture refused a record. The capture ends there; the
     /// run goes on.
     WriteFailed {
@@ -185,12 +186,15 @@ impl<W: Write + 'static> DebugTaps for WatchTaps<W> {
             return;
         };
         let mut hle = hle.borrow_mut();
-        let lines = hle.bind(exports, |opd| opd_code(mem, opd));
+        let bindings = hle.bind(exports, |opd| opd_code(mem, opd));
         // A resolution record is written while the set binds, before
         // the lines that report it.
         report_failure(&self.report, WatchKind::HleReturn, hle.take_write_failure());
-        for line in &lines {
-            (self.report)(WatchEvent::Bound(line));
+        for binding in &bindings {
+            (self.report)(match binding {
+                Binding::Watched(line) => WatchEvent::Bound(line),
+                Binding::Unwatched(line) => WatchEvent::Unwatched(line),
+            });
         }
     }
 }

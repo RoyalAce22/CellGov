@@ -28,7 +28,7 @@ pub mod value_sample;
 mod watch_taps;
 
 pub use debug_taps::{DebugTaps, NoTaps};
-pub use hle_watch::{HleWatch, HleWatchSpec};
+pub use hle_watch::{Binding, HleWatch, HleWatchSpec};
 pub use record_file::RecordFile;
 pub use state_hash_census::{CensusReport, StateHashCensus, WithPpuTap};
 pub use store_watch::{StoreWatch, StoreWatchSpec};

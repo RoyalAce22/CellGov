@@ -329,8 +329,14 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
         "--dump-mem-boot",
         "10000",
         "--profile",
+        "--prescan",
         "--budget",
         "1",
+    ];
+    let debug_on_stderr = [
+        "boot: required_size=",
+        "prescan: walked ",
+        "rungame_profile_shadow: ",
     ];
     let rows: [LevelRow<'_>; 4] = [
         (
@@ -360,6 +366,10 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("DEBUG", "[cellgov] hle-return-watch active: "),
                 ("DEBUG", "[cellgov] store-watch active: "),
                 ("DEBUG", "[cellgov] value-sample active: "),
+                ("DEBUG", debug_on_stderr[0]),
+                ("DEBUG", debug_on_stderr[1]),
+                ("DEBUG", debug_on_stderr[2]),
+                ("WARN", "[cellgov] hle-return-watch: NID 0x000000aa not "),
                 ("TRACE", "[   1] u0 PC=0x00010000"),
             ],
         ),
@@ -385,8 +395,8 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
     let (returns, stores, samples) = (capture("returns"), capture("stores"), capture("samples"));
     for (row, eboot, flags, code, outcome, expected) in rows {
         std::fs::write(store.root.join(EBOOT), eboot).expect("write the executable");
-        // The synthetic firmware has no module. Without it, the boot has no
-        // firmware to compare with the declared version.
+        // The synthetic firmware has no module, so a boot that runs code takes
+        // no firmware. The refused boot keeps it, for the version warning.
         let without = [
             ("CELLGOV_NO_FIRMWARE_DIR", Path::new("1")),
             ("CELLGOV_HLE_RETURN_WATCH_PCS", Path::new("10000=entry")),
@@ -395,11 +405,21 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             ("CELLGOV_STORE_WATCH_PATH", stores.as_path()),
             ("CELLGOV_VALUE_SAMPLE", Path::new("10000:4")),
             ("CELLGOV_VALUE_SAMPLE_PATH", samples.as_path()),
+            ("CELLGOV_HLE_RETURN_WATCH", Path::new("aa")),
+            ("CELLGOV_BOOT_TRACE_MEM", Path::new("1")),
+            // This one prints a host time, as `--profile` does.
+            ("CELLGOV_RUNGAME_PROFILE", Path::new("1")),
         ];
-        let variables = if code == 1 { &[][..] } else { &without[..] };
+        let variables = match (code, flags.contains(&"--profile")) {
+            (1, _) => &[][..],
+            (_, true) => &without[..],
+            (_, false) => &without[..without.len() - 1],
+        };
         let boot = |flags: &[&str]| store.boot_in(flags, variables);
         let (logged_code, stdout, stderr) = boot(flags);
         assert_eq!(logged_code, code, "{row}: {stderr}");
+        let moved = |line: &str| debug_on_stderr.iter().any(|start| line.starts_with(start));
+        assert!(!stdout.lines().any(moved), "{row}: {stdout}");
         // `--profile` prints host times.
         if !flags.contains(&"--profile") {
             let unlogged = boot(&[flags, &["--no-log"]].concat());

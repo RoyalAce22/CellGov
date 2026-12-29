@@ -15,3 +15,7 @@ pub use set::{
 #[cfg(test)]
 #[path = "tests/load_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/unprovided_namespace_tests.rs"]
+mod unprovided_namespace_tests;
