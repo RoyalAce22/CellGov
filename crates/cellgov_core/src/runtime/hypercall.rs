@@ -85,6 +85,11 @@ impl Runtime {
         let disposition = self
             .hypervisor
             .dispatch_signalling(&request, caller, storage, &msrs, &running);
+        // get_rtc gives the guest a time base that lv1 read, so no later read
+        // of a unit can be below it.
+        if let Some(read) = self.hypervisor.groups().partition().clock_read() {
+            self.time_base = self.time_base.max(read.time_base);
+        }
         if self.mode != RuntimeMode::FaultDriven {
             self.trace.record(&TraceRecord::HypercallEntered {
                 unit: source,

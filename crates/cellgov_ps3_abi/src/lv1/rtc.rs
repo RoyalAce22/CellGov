@@ -25,8 +25,8 @@
 //! - [`LV1_HARDWARE_ERROR`](super::status::LV1_HARDWARE_ERROR).
 //!
 //! The clock word counts seconds, from about 2000-01-01 00:00:00 UTC. No
-//! source gives the word at time base 0, or shows what the set path of
-//! GameOS does to it.
+//! source shows what the set path of GameOS does to it. CellGov chooses
+//! the word at time base 0 ([`CLOCK_WORD_ORIGIN`]).
 //!
 //! Facts: `hcall:get_rtc`, `topic:lv1.partition.system_controller_read`,
 //! `topic:lv1.partition.clock_word`.
@@ -102,6 +102,24 @@ pub const LV1_TIME_BASE_CLOCK: u64 = CELL_PPU_TIMEBASE_HZ / 100_000;
 pub const fn lv1_milliseconds(time_base: u64) -> u64 {
     let divisor = (LV1_TIME_BASE_CLOCK * 100).cast_signed();
     (time_base.cast_signed() / divisor).cast_unsigned()
+}
+
+/// The clock word at time base 0: CellGov's choice.
+///
+/// The word of a console is that console's own clock, so no source gives
+/// one value. No host clock reaches the guest through the word.
+pub const CLOCK_WORD_ORIGIN: u32 = 0;
+
+/// The clock word that a read at the time base `time_base` gives:
+/// [`CLOCK_WORD_ORIGIN`] plus the whole seconds of `time_base`.
+///
+/// lv1 loads 32 bits of the reply as the word
+/// [OFW-4.93 lv1 a:0x2F7924-0x2F792C], so the count wraps after 2^32
+/// seconds.
+///
+/// Facts: `topic:lv1.partition.clock_word`.
+pub const fn clock_word(time_base: u64) -> u32 {
+    CLOCK_WORD_ORIGIN.wrapping_add((time_base / CELL_PPU_TIMEBASE_HZ) as u32)
 }
 
 #[cfg(test)]

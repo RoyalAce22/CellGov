@@ -11267,6 +11267,15 @@ lv1.partition.get_rtc.11	topic:lv1.partition
 lv1.partition.get_rtc.12	hcall:get_rtc
 lv1.partition.get_rtc.12	image:lv1
 lv1.partition.get_rtc.12	topic:lv1.partition
+lv1.partition.get_rtc.13	hcall:get_rtc
+lv1.partition.get_rtc.13	image:lv1
+lv1.partition.get_rtc.13	topic:lv1.partition.clock_word
+lv1.partition.get_rtc.14	hcall:get_rtc
+lv1.partition.get_rtc.14	image:lv1
+lv1.partition.get_rtc.14	topic:lv1.partition
+lv1.partition.get_rtc.15	hcall:get_rtc
+lv1.partition.get_rtc.15	image:lv1
+lv1.partition.get_rtc.15	topic:lv1.partition
 lv1.partition.get_rtc.2	hcall:get_rtc
 lv1.partition.get_rtc.2	image:lv1
 lv1.partition.get_rtc.2	topic:lv1.partition

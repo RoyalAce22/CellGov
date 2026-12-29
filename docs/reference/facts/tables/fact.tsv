@@ -4391,6 +4391,9 @@ lv1.partition.get_rtc.1	4.93	lv1	0x2f75b8	disasm	current	none	The 4.93 row of `G
 lv1.partition.get_rtc.10	4.93	lv1	0x2f7764-0x2f7770	disasm	current	none	The handler stores the millisecond clock of the read when the send returns, before it checks the request or the reply.
 lv1.partition.get_rtc.11	4.93	lv1	0x373e28-0x373e3f	disasm	current	none	The kept pair and the millisecond clock of the last read are zero in the image.
 lv1.partition.get_rtc.12	4.93	lv1	0x358aa8-0x358abf	disasm	current	none	The TOC slots that locate the kept pair and the millisecond clock of the last read have no reader other than the handler.
+lv1.partition.get_rtc.13	4.93	lv1	0x2f7924-0x2f792c	disasm	current	none	The handler loads the clock word as 32 bits of the reply and keeps it as a doubleword.
+lv1.partition.get_rtc.14	4.93	lv1	0x2f767c-0x2f7684	disasm	current	none	The handler compares the difference of the two millisecond clocks with `GET_RTC_KEPT_MS` as an unsigned value.
+lv1.partition.get_rtc.15	4.93	lv1	0x2f77b0-0x2f77b8	disasm	current	none	The handler repeats its time base read while the low word of the value is 0.
 lv1.partition.get_rtc.2	4.93	lv1	0x2f7648-0x2f765c	disasm	current	none	The handler first tests the protocol version global. A version other than 1 returns 0 in r3, r4 and r5.
 lv1.partition.get_rtc.3	4.93	lv1	0x35b448-0x35b44f	disasm	current	none	The image holds -1 in the protocol version global.
 lv1.partition.get_rtc.4	4.93	lv1	0x20a120-0x20a188	disasm	current	none	At -1, the test first puts the value of lv1's setting `sys.syscon.protocol_version` in the global, or 0 when the lookup fails. It then tests that value.

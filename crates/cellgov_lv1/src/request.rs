@@ -57,10 +57,19 @@ impl HypercallRequest {
     /// - the time base of [`Self::tick`];
     /// - [`Self::time_base`], so the read never trails a read before it.
     ///
+    /// lv1 repeats a read whose low word is 0
+    /// [OFW-4.93 lv1 a:0x2F77B0-0x2F77B8]. For such a time base, this method
+    /// returns the next one.
+    ///
     /// [CBE-Handbook p:376 s:13.2.2] A value read from the TB register is never below an earlier read, except at the wrap from 2^64 - 1 to 0.
     pub fn read_time_base(&self) -> u64 {
-        PPU_TIME_BASE_ORIGIN
+        let time_base = PPU_TIME_BASE_ORIGIN
             .wrapping_add(cellgov_time::ticks_to_tb(self.tick.raw()))
-            .max(self.time_base)
+            .max(self.time_base);
+        if time_base as u32 == 0 {
+            time_base + 1
+        } else {
+            time_base
+        }
     }
 }

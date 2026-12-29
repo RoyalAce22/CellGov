@@ -59,3 +59,19 @@ fn the_millisecond_clock_steps_each_79800_time_base_ticks() {
         assert_eq!(lv1_milliseconds(time_base), ms, "time base {time_base}");
     }
 }
+
+#[test]
+fn the_clock_word_counts_whole_seconds_in_32_bits() {
+    // The word at time base 0 is CellGov's choice. Linux gives the unit
+    // (`struct os_area_params` in `arch/powerpc/platforms/ps3/os-area.c`).
+    for (time_base, word) in [
+        (0, 0),
+        (79_799_999, 0),
+        (79_800_000, 1),
+        (3600 * 79_800_000 + 1, 3600),
+        ((1 << 32) * 79_800_000 - 1, u32::MAX),
+        ((1 << 32) * 79_800_000, 0),
+    ] {
+        assert_eq!(clock_word(time_base), word, "time base {time_base}");
+    }
+}

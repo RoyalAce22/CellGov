@@ -4,7 +4,8 @@
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
 use super::dabr::{self, DabrSetting, DabrState};
-use super::{console, partition_id, ppe, repository, rtc, shutdown};
+use super::rtc::{self, ClockRead};
+use super::{console, partition_id, ppe, repository, shutdown};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -25,23 +26,34 @@ pub(crate) const GROUP: Group = Group {
         shutdown::HYPERCALLS,
     ],
     lanes: &[160..=175],
-    hashed_surfaces: &[HashedSurface {
-        name: "the DABR and DABRX values that set_dabr set for each PPE hardware thread",
-        source: Some(DABR_SOURCE),
-        stamp: Stamp::Version(49),
-    }],
+    hashed_surfaces: &[
+        HashedSurface {
+            name: "the DABR and DABRX values that set_dabr set for each PPE hardware thread",
+            source: Some(DABR_SOURCE),
+            stamp: Stamp::Version(49),
+        },
+        HashedSurface {
+            name: "the clock word and the time base of the last system controller clock read",
+            source: Some(CLOCK_READ_SOURCE),
+            stamp: Stamp::Pending,
+        },
+    ],
 };
 
 /// The lane source of the DABR and DABRX values, one object per PPE
 /// hardware thread, keyed by its thread number.
 pub(crate) const DABR_SOURCE: u8 = 160;
 
+/// The lane source of the last clock read, one object with the key 0.
+pub(crate) const CLOCK_READ_SOURCE: u8 = 161;
+
 /// The partition group's state: the DABR and DABRX values of each
-/// thread. The repository, the logical console and the real-time clock
-/// keep no guest state.
+/// thread, and the last read of the real-time clock. The repository and
+/// the logical console keep no guest state.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PartitionState {
     dabrs: DabrState,
+    clock_read: Option<ClockRead>,
 }
 
 impl PartitionState {
@@ -50,16 +62,24 @@ impl PartitionState {
         &self.dabrs
     }
 
+    /// The last read of the system controller's clock, or `None` before
+    /// the first one.
+    pub fn clock_read(&self) -> Option<ClockRead> {
+        self.clock_read
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: PartitionChange) {
         match change {
             PartitionChange::DabrSet(setting) => self.dabrs.set(setting),
+            PartitionChange::ClockRead(read) => self.clock_read = Some(read),
         }
     }
 
     /// The sync-state terms of the state.
     pub fn sync_term(&self) -> u128 {
-        self.dabrs.sync_term()
+        let clock_read = self.clock_read.map_or(0, |read| read.sync_term());
+        self.dabrs.sync_term().wrapping_add(clock_read)
     }
 }
 
@@ -68,6 +88,8 @@ impl PartitionState {
 pub enum PartitionChange {
     /// The call set the DABR and DABRX of a thread.
     DabrSet(DabrSetting),
+    /// The call read the system controller's clock.
+    ClockRead(ClockRead),
 }
 
 impl From<PartitionChange> for StateChange {
@@ -79,3 +101,7 @@ impl From<PartitionChange> for StateChange {
 #[cfg(test)]
 #[path = "tests/dabr_hash_tests.rs"]
 mod hash_tests;
+
+#[cfg(test)]
+#[path = "tests/rtc_hash_tests.rs"]
+mod rtc_hash_tests;
