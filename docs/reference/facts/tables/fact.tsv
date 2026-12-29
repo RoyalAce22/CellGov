@@ -6731,3 +6731,13 @@ testing.translation.refinement	none	none	none	document	current	none	A target ref
 testing.translation.sampled_test	none	none	none	document	current	none	Testing compares the program's results against known answers for selected inputs.
 testing.translation.validation	none	none	none	document	current	none	Translation validation checks each translation against its source program.
 testing.triage.output_patterns	none	none	none	document	current	none	Ad hoc triage can filter out test cases whose output shows known failure patterns.
+vsh.av.cec_ids_2_17	2.17	vsh/module/vshmw.sprx	0x2a3e30-0x2a4688	disasm	current	none	The command objects that the `vsh/module/vshmw.sprx` of 2.17 constructs hold none of the ids 0xA0001 to 0xA0004.
+vsh.av.packet_sizes_2_17	2.17	vsh/module/vshmw.sprx	none	disasm	stated	none	Apart from 0x10001, the `vsh/module/vshmw.sprx` of 2.17 queues each command that it shares with the 4.93 `vsh.self` and that a `PS3AV_PKT_` constant sizes at the size of that constant.
+vsh.av.version_2_17	2.17	vsh/module/vshmw.sprx	0x267010-0x267018	disasm	current	none	The `vsh/module/vshmw.sprx` of 2.17 stores `PS3AV_VERSION` as the first `u16` of each AV command.
+vsh.av.video_cs_size_2_17	2.17	vsh/module/vshmw.sprx	0x26c6cc-0x26c6d4	disasm	current	none	The `vsh/module/vshmw.sprx` of 2.17 queues the command 0x10001 as a 20-byte packet.
+vsh.eeprom.byte_48c42	4.93	vsh/module/vsh.self	0xcbc30-0xcbc5c	disasm	current	none	`vsh.self` reads EEPROM byte 0x48C42 into a byte that holds 0xFF before the read, and sets a flag only when the byte is 3 or 4.
+vsh.eeprom.word_48c18	4.93	vsh/module/vsh.self	0xd13e8-0xd140c	disasm	current	none	`vsh.self` reads the word at EEPROM offsets 0x48C18 to 0x48C1B, and writes the number that the routine at 0xCBD78 gives when the word differs from it.
+vsh.eeprom.word_48c1c	4.93	vsh/module/vsh.self	0xd13bc-0xd13e4	disasm	current	none	`vsh.self` reads the word at EEPROM offsets 0x48C1C to 0x48C1F, and writes 0 back when the word is not 0.
+vsh.rtc.retry	4.93	vsh/module/vsh.self	0x47b44c-0x47b478	disasm	current	none	The time routine of `vsh.self` calls syscall 119, and on the error 0x8001002B sends the update manager request 0x3001 and calls syscall 119 again.
+vsh.rtc.saved_setting	4.93	vsh/module/vsh.self	0x47b48c-0x47b4a0	disasm	current	none	The time routine of `vsh.self` adds a saved 64-bit setting to the word that syscall 119 gives.
+vsh.rtc.zero_setting	4.93	vsh/module/vsh.self	0x47b47c-0x47b4dc	disasm	current	none	When the first syscall 119 fails or the saved setting is 0, the time routine of `vsh.self` takes 2012-01-01 in place of the sum.

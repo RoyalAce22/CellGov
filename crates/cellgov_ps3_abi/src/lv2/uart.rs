@@ -1,7 +1,7 @@
 //! Packet layouts and command ids for the system controller's AV manager over virtual UART.
 //!
-//! A value marked "firmware reading" is one that the code of `vsh/module/vshmw.sprx` in 2.17 and
-//! `vsh/module/vsh.self` in 4.93 stores or tests.
+//! A firmware tag cites the code of `vsh/module/vsh.self` that stores or tests a value.
+//! "vsh" is that program.
 //! Values marked unestablished lack a direct AV manager observation.
 //! The `lv2_uart_get_params` capture establishes the ring sizes.
 //!
@@ -23,20 +23,20 @@ pub const SYS_UART_MAX_TRANSFER: u64 = 0x20000;
 /// Unestablished: vsh uses no big-op send.
 pub const SYS_UART_CHUNK: u64 = 0x1000;
 
-/// Protocol version every command header must carry. Firmware reading:
-/// the header routine stores 0x0205 as the first `u16` of every
-/// command, in 2.17 and 4.93 alike.
+/// Protocol version every command header must carry. The header routine
+/// of vsh stores it as the first `u16` of every command
+/// [OFW-4.93 vsh/module/vsh.self a:0x5DABE0-0x5DABE8].
 pub const PS3AV_VERSION: u16 = 0x205;
 
 /// `mode` for `sys_uart_receive` / `sys_uart_send`: transfer without
 /// blocking, in 4 KiB chunks. vsh never passes it.
 pub const SYS_UART_MODE_NOT_BLOCKING_BIG_OP: u32 = 0;
-/// `mode`: block until the whole transfer completes. Firmware reading:
-/// vsh's reader thread receives (368) in this mode.
+/// `mode`: block until the whole transfer completes. vsh receives (368)
+/// in this mode [OFW-4.93 vsh/module/vsh.self a:0x5DEDB0-0x5DEDBC].
 pub const SYS_UART_MODE_BLOCKING_BIG_OP: u32 = 1;
-/// `mode` (send only): accept the buffer whole or refuse it. Firmware
-/// reading: vsh sends (369) in this mode and treats a short count as a
-/// failure.
+/// `mode` (send only): accept the buffer whole or refuse it. vsh sends
+/// (369) in this mode and treats a short count as a failure
+/// [OFW-4.93 vsh/module/vsh.self a:0x5DED64-0x5DED94].
 pub const SYS_UART_MODE_NOT_BLOCKING_OP: u32 = 2;
 
 /// Size of the command header in bytes.
@@ -45,11 +45,12 @@ pub const SYS_UART_MODE_NOT_BLOCKING_OP: u32 = 2;
 ///
 /// Facts: `lv2.uart.command_length`.
 pub const PS3AV_HEADER_LEN: usize = 8;
-/// Reply header: the command header plus a `status u32`. Firmware
-/// reading: vsh reads the status at +8 and a reply body from +12.
+/// Reply header: the command header plus a `status u32`. vsh reads the
+/// status at +8 [OFW-4.93 vsh/module/vsh.self a:0x5DAB8C] and a reply
+/// body from +12 [OFW-4.93 vsh/module/vsh.self a:0x5E0130].
 pub const PS3AV_REPLY_HEADER_LEN: usize = 12;
-/// Set on a reply's cid. Firmware reading: vsh matches a reply to its
-/// command by the cid with this bit cleared.
+/// Set on a reply's cid. vsh matches a reply to its command by the cid
+/// with this bit cleared [OFW-4.93 vsh/module/vsh.self a:0x5DC40C-0x5DC424].
 pub const PS3AV_REPLY_BIT: u32 = 0x8000_0000;
 /// `length` value the AV manager treats as a corrupt packet
 /// [OFW-4.93 lv1 a:0x43A5BC-0x43A5F0]. vsh neither sends nor tests it.
@@ -59,9 +60,16 @@ pub const PS3AV_LENGTH_POISON: u16 = 0xFFFC;
 /// cid the corrupt-packet reply carries [OFW-4.93 lv1 a:0x43A5E0-0x43A5E8].
 pub const PS3AV_CID_POISON_REPLY: u32 = 0xDEAD;
 
-// Command ids. Firmware reading: vsh builds a command with each id
-// below in 2.17 and 4.93, except where a line says otherwise. The names
-// are not in the firmware; each is the name the id carries elsewhere.
+// Command ids. vsh builds a command with each id below, except where a
+// line says otherwise. The names are not in the firmware; each is the
+// name the id carries elsewhere.
+// - Its table of command objects holds most ids
+//   [OFW-4.93 vsh/module/vsh.self a:0x5D760C-0x5D7DD4].
+// - A routine builds `AV_SET_CC_CODE`
+//   [OFW-4.93 vsh/module/vsh.self a:0x5E2608-0x5E2610].
+// - A routine computes `AUDIO_INACTIVE` from `AUDIO_ACTIVE`
+//   [OFW-4.93 vsh/module/vsh.self a:0x5E524C-0x5E5280].
+
 /// PS3AV command id `AV_INIT`.
 pub const PS3AV_CID_AV_INIT: u32 = 0x0000_0001;
 /// PS3AV command id `AV_FIN`.
@@ -146,14 +154,15 @@ pub const PS3AV_CID_AUDIO_CTRL: u32 = 0x0200_0007;
 /// PS3AV command id `AVB_PARAM`.
 pub const PS3AV_CID_AVB_PARAM: u32 = 0x0400_0001;
 
-// Events. Firmware reading: vsh sends any cid whose top byte is 0x10
-// down its event path, and compares only PLUGGED. The other event ids
-// are unestablished.
+// Events. vsh sends any cid whose top byte is 0x10 down its event path
+// [OFW-4.93 vsh/module/vsh.self a:0x5DC05C-0x5DC084]. It compares only
+// PLUGGED. The other event ids are unestablished.
+
 /// Event the AV manager pushes into the stream: `UNPLUGGED`.
 pub const PS3AV_CID_EVENT_UNPLUGGED: u32 = 0x1000_0001;
-/// Event the AV manager pushes into the stream: `PLUGGED`. Firmware
-/// reading: vsh compares it exactly and reads the event's monitor info
-/// from +8.
+/// Event the AV manager pushes into the stream: `PLUGGED`. vsh compares
+/// it exactly and reads the event's monitor info from +8
+/// [OFW-4.93 vsh/module/vsh.self a:0x5DB454-0x5DB498].
 pub const PS3AV_CID_EVENT_PLUGGED: u32 = 0x1000_0002;
 /// Event the AV manager pushes into the stream: `HDCP_DONE`.
 pub const PS3AV_CID_EVENT_HDCP_DONE: u32 = 0x1000_0003;
@@ -168,15 +177,17 @@ pub const PS3AV_CID_EVENT_HDCP_ERROR: u32 = 0x1000_0006;
 /// whose port byte is not 0.
 pub const PS3AV_CID_EVENT_HDMI_1_BIT: u32 = 0x0001_0000;
 
-// Reply status codes. Firmware reading: vsh's status routine handles
-// 0 to 0x13, maps any higher status to one error, and takes SUCCESS and
-// NO_SEL both as success. It groups the rest as follows:
+// Reply status codes. vsh's status routine handles 0 to 0x13, maps any
+// higher status to one error, and takes SUCCESS and NO_SEL both as
+// success [OFW-4.93 vsh/module/vsh.self a:0x5DAA50-0x5DAB74]. It groups
+// the rest as follows:
 // - RECEIVE_VUART_ERROR and SYSCON_COMMUNICATE_FAIL share an error;
 // - so do FAILURE and UNSUPPORTED_COMMAND;
 // - so do INVALID_VIDEO_PARAM and INVALID_AV_PARAM;
 // - so do INVALID_AUDIO_PARAM and UNSUPPORTED_HDMI_MODE;
 // - every other status has its own.
 // That fixes the range and the grouping; the names are inferred from it.
+
 /// Reply status `SUCCESS`.
 pub const PS3AV_STATUS_SUCCESS: u32 = 0x00;
 /// Reply status `RECEIVE_VUART_ERROR`.
@@ -218,10 +229,14 @@ pub const PS3AV_STATUS_UNSUPPORTED_HDMI_MODE: u32 = 0x12;
 /// Reply status `NO_SYNC_HEAD`.
 pub const PS3AV_STATUS_NO_SYNC_HEAD: u32 = 0x13;
 
-// AV ports as the packets name them. Firmware reading: vsh maps each of
-// the six to its own per-port slot, bounds the port at SPDIF_1, sends
-// ADD_SIGNAL_CTL, SET_CGMS_WSS and SET_MACROVISION for AVMULTI_0 only,
-// and sends AUDIO_MUTE only for the two S/PDIF ports.
+// AV ports as the packets name them.
+// - vsh maps each of the six to its own per-port slot and bounds the
+//   port at SPDIF_1 [OFW-4.93 vsh/module/vsh.self a:0x5E2F38-0x5E2F60].
+// - It puts AVMULTI_0 in ADD_SIGNAL_CTL
+//   [OFW-4.93 vsh/module/vsh.self a:0x5E235C-0x5E2364].
+// - It sends AUDIO_MUTE only for the two S/PDIF ports
+//   [OFW-4.93 vsh/module/vsh.self a:0x5E5170-0x5E517C].
+
 /// AV port `HDMI_0` as the packets name it.
 pub const PS3AV_AVPORT_HDMI_0: u16 = 0x00;
 /// AV port `HDMI_1` as the packets name it.
@@ -235,9 +250,13 @@ pub const PS3AV_AVPORT_SPDIF_0: u16 = 0x20;
 /// AV port `SPDIF_1` as the packets name it.
 pub const PS3AV_AVPORT_SPDIF_1: u16 = 0x21;
 
-// Video heads. Firmware reading: VIDEO_MODE carries head 0 or 1, and vsh
-// sends the second mode for the other head. Which head is HDMI is
-// inferred.
+// Video heads. When vsh builds a VIDEO_MODE, it tests the head for 0 and 1
+// [OFW-4.93 vsh/module/vsh.self a:0x5E7300-0x5E7324], but it sends the
+// packet for a higher head too. For some modes it sends two packets
+// [OFW-4.93 vsh/module/vsh.self a:0x5E74D4-0x5E74E8], the second with the
+// other head [OFW-4.93 vsh/module/vsh.self a:0x5E7404-0x5E7428]. Which
+// head is HDMI is inferred.
+
 /// Video head `A_HDMI`.
 pub const PS3AV_HEAD_A_HDMI: u32 = 0;
 /// Video head `B_ANALOG`.
@@ -260,9 +279,11 @@ pub const PS3AV_EVENT_BIT_HDCP_TOPOLOGY: u32 = 0x20;
 /// AV_INIT with this bit expects a 4-byte reply body.
 pub const PS3AV_EVENT_BIT_UNK: u32 = 0x8000_0000;
 
-// HDMI behaviour modes (AV_HDMI_MODE). Firmware reading: the mode is
-// one byte at +8 followed by three zero bytes; the values are
+// HDMI behaviour modes (AV_HDMI_MODE). The mode is one byte at +8
+// followed by three zero bytes
+// [OFW-4.93 vsh/module/vsh.self a:0x5E2248-0x5E2284]. The values are
 // unestablished, since vsh copies the byte from its own caller.
+
 /// HDMI behaviour mode `HDCP_OFF`.
 pub const PS3AV_HDMI_BEHAVIOR_HDCP_OFF: u8 = 0x01;
 /// HDMI behaviour mode `DVI`.
@@ -299,9 +320,9 @@ pub const PS3AV_RESBIT_1280X720P: u32 = 0x0004;
 pub const PS3AV_RESBIT_1920X1080I: u32 = 0x0008;
 /// Resolution bit `1920X1080P` in a monitor descriptor.
 pub const PS3AV_RESBIT_1920X1080P: u32 = 0x4000;
-/// Colorimetry flag `XVYCC_601` in a monitor descriptor. Firmware
-/// reading: vsh tests the colorimetry byte under mask 0x3, the two
-/// xvYCC flags together.
+/// Colorimetry flag `XVYCC_601` in a monitor descriptor. vsh tests the
+/// colorimetry byte under mask 0x3, the two xvYCC flags together
+/// [OFW-4.93 vsh/module/vsh.self a:0x5DB4F8-0x5DB504].
 pub const PS3AV_COLORIMETRY_XVYCC_601: u8 = 1;
 /// Colorimetry flag `XVYCC_709` in a monitor descriptor; tested with
 /// [`PS3AV_COLORIMETRY_XVYCC_601`].
@@ -312,14 +333,18 @@ pub const PS3AV_COLORIMETRY_MD0: u8 = 1 << 4;
 pub const PS3AV_COLORIMETRY_MD1: u8 = 1 << 5;
 /// Colorimetry flag `MD2` in a monitor descriptor.
 pub const PS3AV_COLORIMETRY_MD2: u8 = 1 << 6;
-/// Monitor descriptor flag `PS3AV_CS_SUPPORTED`. Firmware reading: vsh
-/// tests this bit of the RGB and YUV 4:4:4 colour-space bytes.
+/// Monitor descriptor flag `PS3AV_CS_SUPPORTED`. vsh tests this bit of
+/// the RGB [OFW-4.93 vsh/module/vsh.self a:0x5DB4AC-0x5DB4B8] and YUV
+/// 4:4:4 [OFW-4.93 vsh/module/vsh.self a:0x5DB4D4-0x5DB4DC] colour-space
+/// bytes.
 pub const PS3AV_CS_SUPPORTED: u8 = 1;
 /// Monitor descriptor flag `PS3AV_RGB_SELECTABLE_QUANTIZATION_RANGE`.
-/// Firmware reading: vsh tests this bit of the RGB colour-space byte.
+/// vsh tests this bit of the RGB colour-space byte
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E2EF0-0x5E2EFC].
 pub const PS3AV_RGB_SELECTABLE_QUANTIZATION_RANGE: u8 = 8;
-/// Monitor descriptor flag `PS3AV_12BIT_COLOR`. Firmware reading: vsh
-/// tests this bit of the RGB and YUV 4:4:4 colour-space bytes.
+/// Monitor descriptor flag `PS3AV_12BIT_COLOR`. vsh tests this bit of
+/// the RGB [OFW-4.93 vsh/module/vsh.self a:0x5DB4C0] and YUV 4:4:4
+/// [OFW-4.93 vsh/module/vsh.self a:0x5DB4E4] colour-space bytes.
 pub const PS3AV_12BIT_COLOR: u8 = 16;
 /// Monitor descriptor bound `AUDIO_BLK_MAX`.
 pub const PS3AV_MON_INFO_AUDIO_BLK_MAX: usize = 16;
@@ -516,69 +541,90 @@ pub const PS3AV_AUDIO_PORT_SPDIF_1: u32 = 1 << 21;
 
 // Fixed packet sizes the parser checks a command against (header
 // included); a command whose size is data-dependent or unchecked is
-// absent here. Firmware reading: each is the size vsh queues for that
-// command, in 2.17 and 4.93 alike, except where a line says otherwise.
-/// Size of the `AV_INIT` command packet, header included.
+// absent here. Each is the size vsh queues for that command, except where
+// a line says otherwise. A line's tag cites the call that queues it.
+/// Size of the `AV_INIT` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E01D0-0x5E01E0].
 pub const PS3AV_PKT_AV_INIT_LEN: usize = 12;
-/// Size of the `GET_MONITOR_INFO` command packet, header included.
+/// Size of the `GET_MONITOR_INFO` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E3630-0x5E363C].
 pub const PS3AV_PKT_GET_MONITOR_INFO_LEN: usize = 12;
-/// Size of the `GET_BKSV` command packet, header included.
+/// Size of the `GET_BKSV` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E3C4C-0x5E3C58].
 pub const PS3AV_PKT_GET_BKSV_LEN: usize = 12;
-/// Size of the `ENABLE_EVENT` command packet, header included.
+/// Size of the `ENABLE_EVENT` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E036C-0x5E0378].
 pub const PS3AV_PKT_ENABLE_EVENT_LEN: usize = 12;
-/// Size of the `AV_AUDIO_MUTE` command packet, header included.
+/// Size of the `AV_AUDIO_MUTE` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E0790-0x5E07C0].
 pub const PS3AV_PKT_AV_AUDIO_MUTE_LEN: usize = 12;
 /// Size of the `NULL_CMD` command packet, header included.
 /// Unestablished: vsh never builds the command.
 pub const PS3AV_PKT_NULL_CMD_LEN: usize = 12;
-/// Size of the `VIDEO_DISABLE_SIG` command packet, header included.
+/// Size of the `VIDEO_DISABLE_SIG` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E403C-0x5E4054].
 pub const PS3AV_PKT_VIDEO_DISABLE_SIG_LEN: usize = 12;
-/// Size of the `YTRAPCONTROL` command packet, header included.
+/// Size of the `YTRAPCONTROL` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E418C-0x5E4198].
 pub const PS3AV_PKT_YTRAPCONTROL_LEN: usize = 12;
-/// Size of the `ACP_CTRL` command packet, header included.
+/// Size of the `ACP_CTRL` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E056C-0x5E0580].
 pub const PS3AV_PKT_ACP_CTRL_LEN: usize = 12;
-/// Size of the `SET_ACP_PACKET` command packet, header included.
+/// Size of the `SET_ACP_PACKET` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E068C-0x5E0694].
 pub const PS3AV_PKT_SET_ACP_PACKET_LEN: usize = 44;
-/// Size of the `ADD_SIGNAL_CTL` command packet, header included.
+/// Size of the `ADD_SIGNAL_CTL` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E2398-0x5E23A4].
 pub const PS3AV_PKT_ADD_SIGNAL_CTL_LEN: usize = 12;
-/// Size of the `SET_CGMS_WSS` command packet, header included.
+/// Size of the `SET_CGMS_WSS` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E28C0-0x5E28D8].
 pub const PS3AV_PKT_SET_CGMS_WSS_LEN: usize = 16;
-/// Size of the `SET_HDMI_MODE` command packet, header included.
+/// Size of the `SET_HDMI_MODE` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E2270-0x5E2288].
 pub const PS3AV_PKT_SET_HDMI_MODE_LEN: usize = 12;
-/// Size of the `VIDEO_FORMAT` command packet, header included.
+/// Size of the `VIDEO_FORMAT` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E7AEC-0x5E7B70].
 pub const PS3AV_PKT_VIDEO_FORMAT_LEN: usize = 20;
-/// Size of the `VIDEO_ROUTE` command packet, header included.
+/// Size of the `VIDEO_ROUTE` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E68B4-0x5E68BC].
 pub const PS3AV_PKT_VIDEO_ROUTE_LEN: usize = 24;
-/// Size of the `VIDEO_PITCH` command packet, header included.
+/// Size of the `VIDEO_PITCH` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E6084-0x5E6094].
 pub const PS3AV_PKT_VIDEO_PITCH_LEN: usize = 16;
-/// Size of the `AUDIO_MODE` command packet, header included.
+/// Size of the `AUDIO_MODE` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E4FA4-0x5E4FC8].
 pub const PS3AV_PKT_AUDIO_MODE_LEN: usize = 68;
-/// Size of the `AUDIO_SET_ACTIVE` command packet, header included.
+/// Size of the `AUDIO_SET_ACTIVE` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E52B0-0x5E52BC].
 pub const PS3AV_PKT_AUDIO_SET_ACTIVE_LEN: usize = 12;
-/// Size of the `AUDIO_SPDIF_BIT` command packet, header included.
+/// Size of the `AUDIO_SPDIF_BIT` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E5A80-0x5E5A84].
 pub const PS3AV_PKT_AUDIO_SPDIF_BIT_LEN: usize = 64;
-/// Size of the `AUDIO_CTRL` command packet, header included.
+/// Size of the `AUDIO_CTRL` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E58FC-0x5E5900].
 pub const PS3AV_PKT_AUDIO_CTRL_LEN: usize = 28;
 /// Size of the `INC_AVSET` command packet, header included: the AVB_PARAM
 /// head, ahead of its sub-packets. vsh's AVB_PARAM with every count zero
-/// is this long.
+/// is this long [OFW-4.93 vsh/module/vsh.self a:0x5DA330-0x5DA348].
 pub const PS3AV_PKT_INC_AVSET_LEN: usize = 16;
-/// Size of the `VIDEO_MODE` command packet, header included.
+/// Size of the `VIDEO_MODE` command packet, header included
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E7424-0x5E7428].
 pub const PS3AV_PKT_VIDEO_MODE_LEN: usize = 48;
-/// Size of the `AV_VIDEO_CS` command packet, header included.
-///
-/// Unestablished, and the firmware reading disagrees if cid 0x10001 is
-/// this command: vsh queues that cid as a 20-byte packet. No firmware
-/// string names the cid.
+/// Size of the `AV_VIDEO_CS` command packet, header included. vsh queues
+/// cid 0x10001 at this size
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E1184-0x5E118C]; that the cid is
+/// this command is inferred.
 pub const PS3AV_PKT_AV_VIDEO_CS_LEN: usize = 24;
 /// Size of the `AV_AUDIO_PARAM` command packet, header included. vsh
-/// queues cid 0x20001 at this size; that the cid is this command is
-/// inferred.
+/// queues cid 0x20001 at this size
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E2098-0x5E20A0]; that the cid is
+/// this command is inferred.
 pub const PS3AV_PKT_AV_AUDIO_PARAM_LEN: usize = 32;
 
 // Reply body sizes.
-/// Length of the `AV_INIT` reply body. Firmware reading: vsh requires
-/// exactly this length before it reads the body.
+/// Length of the `AV_INIT` reply body. vsh requires exactly this length
+/// before it reads the body
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E0100-0x5E0110].
 pub const PS3AV_REPLY_AV_INIT_LEN: usize = 4;
 /// Length of the `GET_HW_CONF` reply body. Unestablished: vsh checks no
 /// length and reads three `u16` from the body's first six bytes.
@@ -592,9 +638,9 @@ pub const PS3AV_REPLY_VIDEO_GET_HW_CONF_LEN: usize = 4;
 /// Length of the `GET_CEC_CONFIG` reply body. Unestablished: the command
 /// is 4.93's, and its reply handler is not read.
 pub const PS3AV_REPLY_GET_CEC_CONFIG_LEN: usize = 4;
-/// `ps3av_pkt_get_bksv_reply` ahead of its KSV array. Firmware reading:
-/// vsh reads the port at body +0 and the count at +4, refuses more than
-/// 16, and takes the 5-byte KSVs from +8.
+/// `ps3av_pkt_get_bksv_reply` ahead of its KSV array. vsh reads the port
+/// at body +0 and the count at +4, refuses more than 16, and takes the
+/// 5-byte KSVs from +8 [OFW-4.93 vsh/module/vsh.self a:0x5E389C-0x5E390C].
 pub const PS3AV_REPLY_GET_BKSV_HEAD_LEN: usize = 8;
 /// `ps3av_pkt_hdmi_hdcp_done_event` ahead of its KSV array.
 /// Unestablished: vsh does not parse HDCP events.

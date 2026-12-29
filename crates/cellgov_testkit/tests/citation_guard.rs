@@ -8,8 +8,8 @@
 //! - `[WEB-KEY s:SECTION]`. The key is a row of [`WEB_SOURCES`], the only place
 //!   that may hold a raw psdevwiki or Wayback link.
 //! - `[OFW-<version> <image> a:<addr>[-<addr>]]`. The version is a row of the PUP
-//!   table. The image is `lv1`, `lv2_kernel` or the `dev_flash` path of a module.
-//!   The address is the one that `cellgov dev disasm` prints, inside a loaded
+//!   table. The image is `lv1`, `lv2_kernel` or the `dev_flash` path of a module
+//!   or of a program in [`PROGRAMS`]. The address is the one that `cellgov dev disasm` prints, inside a loaded
 //!   segment of that image.
 //!
 //! The guard checks whole paragraphs for untagged firmware citations, so it also
@@ -205,6 +205,36 @@ const FIRMWARE_KEY: &str = "OFW-";
 /// The CoreOS images a firmware citation may name besides a module.
 const CORE_OS_IMAGES: &[&str] = &["lv1", "lv2_kernel"];
 
+/// The `dev_flash` paths of the `.self` programs that a citation may name,
+/// each with the first and the last firmware version that ships it.
+///
+/// [`MODULE_TABLE`] lists no program. Each range comes from the installed
+/// tree of each version in [`PUP_TABLE`].
+const PROGRAMS: &[(&str, &str, &str)] = &[
+    ("bdplayer/bdj.self", "1.02", "4.93"),
+    ("bdplayer/bdp_BDMV.self", "1.02", "4.93"),
+    ("bdplayer/bdp_BDVD.self", "1.02", "4.93"),
+    ("sys/internal/sys_audio.self", "1.02", "4.93"),
+    ("sys/internal/sys_init_osd.self", "1.02", "4.93"),
+    ("sys/internal/sys_tsma.self", "1.02", "2.36"),
+    ("vsh/module/mcore.self", "1.02", "4.93"),
+    ("vsh/module/mcore_tk.self", "2.50", "4.93"),
+    ("vsh/module/mgvideo.self", "1.02", "4.93"),
+    ("vsh/module/onicore_child.self", "1.02", "4.93"),
+    ("vsh/module/swagner.self", "3.00", "4.93"),
+    ("vsh/module/swreset.self", "3.00", "4.93"),
+    ("vsh/module/vsh.self", "1.02", "4.93"),
+];
+
+/// Whether [`PROGRAMS`] says that firmware `version` ships `image`. A
+/// version has one digit, a period and two digits, so text order is
+/// version order.
+fn ships_program(version: &str, image: &str) -> bool {
+    PROGRAMS
+        .iter()
+        .any(|&(path, first, last)| path == image && first <= version && version <= last)
+}
+
 /// The archive tables the guard checks a firmware citation against,
 /// relative to the workspace root: the PUP of each firmware version, and every
 /// module the extraction scanned in each PUP.
@@ -297,7 +327,10 @@ fn check_firmware_tag(body: &str) -> Option<Fault> {
     let Some(modules) = firmware_modules().get(version) else {
         return Some(Fault::UnknownFirmware(version.to_string()));
     };
-    if !CORE_OS_IMAGES.contains(&image) && !modules.contains(image) {
+    if !CORE_OS_IMAGES.contains(&image)
+        && !modules.contains(image)
+        && !ships_program(version, image)
+    {
         return Some(Fault::UnknownImage {
             firmware: version.to_string(),
             image: image.to_string(),
@@ -359,6 +392,11 @@ const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
     ("2.01", "lv1", LV1_2_00),
     ("2.10", "lv1", LV1_2_10),
     ("2.17", "lv1", LV1_2_10),
+    (
+        "2.17",
+        "vsh/module/vshmw.sprx",
+        &[(0x0, 0x30_4E90), (0x30_4E90, 0x5_3678)],
+    ),
     ("2.20", "lv1", LV1_2_20),
     ("2.43", "lv2_kernel", &[(0x8000_0000_0000_0000, 0x43_F3D8)]),
     ("3.15", "lv1", LV1_3_15),
@@ -368,6 +406,11 @@ const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
     ("4.92", "lv2_kernel", LV2_KERNEL_4_92),
     ("4.93", "lv1", LV1_4_93),
     ("4.93", "lv2_kernel", LV2_KERNEL_4_92),
+    (
+        "4.93",
+        "vsh/module/vsh.self",
+        &[(0x1_0000, 0x6A_BEA8), (0x6C_0000, 0x9_1548)],
+    ),
     (
         "4.93",
         "sys/external/libgcm_sys.sprx",
@@ -910,13 +953,6 @@ fn plain_firmware_citations(source: &str, markdown: bool) -> Vec<(usize, String)
     found
 }
 
-/// The files, relative to the workspace root, whose firmware readings
-/// still wait for their tags. The readings are of `vsh.self`, which the
-/// image list cannot name yet. Their addresses need a disassembly that
-/// the operator has not allowed yet. The tree scan reports no plain
-/// citation in these files. It reports a row whose file has none left.
-const OWED_FIRMWARE_READINGS: &[&str] = &["crates/cellgov_ps3_abi/src/lv2/uart.rs"];
-
 const FACT_CITATION_TABLE: &str = "docs/reference/facts/tables/fact_citation.tsv";
 
 fn scanned_files(root: &Path) -> Vec<PathBuf> {
@@ -1403,6 +1439,43 @@ fn a_firmware_tag_needs_a_known_version_a_shipped_image_and_a_forward_address() 
                 image: "vsh/module/game_plugin.sprx".to_string(),
             }),
         ),
+        (
+            "program",
+            "/// [OFW-4.93 vsh/module/vsh.self a:0x10000]",
+            None,
+        ),
+        (
+            "program",
+            "/// [OFW-2.36 sys/internal/sys_tsma.self a:0x0]",
+            Some(Fault::UnrangedImage {
+                firmware: "2.36".to_string(),
+                image: "sys/internal/sys_tsma.self".to_string(),
+            }),
+        ),
+        (
+            "program",
+            "/// [OFW-2.50 sys/internal/sys_tsma.self a:0x0]",
+            Some(Fault::UnknownImage {
+                firmware: "2.50".to_string(),
+                image: "sys/internal/sys_tsma.self".to_string(),
+            }),
+        ),
+        (
+            "program",
+            "/// [OFW-2.36 vsh/module/mcore_tk.self a:0x0]",
+            Some(Fault::UnknownImage {
+                firmware: "2.36".to_string(),
+                image: "vsh/module/mcore_tk.self".to_string(),
+            }),
+        ),
+        (
+            "program",
+            "/// [OFW-2.50 vsh/module/mcore_tk.self a:0x0]",
+            Some(Fault::UnrangedImage {
+                firmware: "2.50".to_string(),
+                image: "vsh/module/mcore_tk.self".to_string(),
+            }),
+        ),
         ("address", "/// [OFW-4.93 lv1 a:0x2ea35c]", None),
         (
             "address",
@@ -1522,6 +1595,7 @@ fn a_firmware_tag_needs_a_known_version_a_shipped_image_and_a_forward_address() 
         "version",
         "core image",
         "module",
+        "program",
         "address",
         "window",
         "shape",
@@ -1820,7 +1894,6 @@ fn every_citation_names_a_known_document_and_a_page_in_its_grammar() {
     let files = scanned_files(root);
     let mut valid = 0usize;
     let mut facts_valid = 0usize;
-    let mut owed_seen = 0usize;
     let mut violations = Vec::new();
     for file in &files {
         let source = fs::read_to_string(file)
@@ -1839,28 +1912,11 @@ fn every_citation_names_a_known_document_and_a_page_in_its_grammar() {
             facts_valid += valid_in_file;
         }
         let markdown = file.extension().is_some_and(|e| e == "md");
-        let plain = plain_firmware_citations(&source, markdown);
-        if OWED_FIRMWARE_READINGS.iter().any(|f| shown == Path::new(f)) {
-            owed_seen += 1;
-            if plain.is_empty() {
-                violations.push(format!(
-                    "  {}  has no plain firmware citation left; remove its \
-                     OWED_FIRMWARE_READINGS row\n",
-                    shown.display()
-                ));
-            }
-            continue;
-        }
-        for (n, form) in plain {
+        for (n, form) in plain_firmware_citations(&source, markdown) {
             let fault = Fault::PlainFirmwareCitation(form);
             violations.push(format!("  {}:{n}  {fault:?}\n", shown.display()));
         }
     }
-    assert_eq!(
-        owed_seen,
-        OWED_FIRMWARE_READINGS.len(),
-        "an OWED_FIRMWARE_READINGS row names no scanned file"
-    );
     violations.sort();
     assert!(
         valid >= MIN_VALID_CITATIONS,
