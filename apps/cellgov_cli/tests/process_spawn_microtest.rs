@@ -8,6 +8,16 @@
 //! missing fixture is a hard error rather than a skip. Build with
 //! tests/micro/lv2/process_spawn_wait/build.sh in any ps3dev+PSL1GHT
 //! toolchain container -- requirements are in that script's header.
+//!
+//! Neither the `ci` workflow nor the pre-push gate runs this target: it
+//! needs the key vault. These two run it, and also the CLI boot of the same
+//! probe in the `microtests` target:
+//! - `bash .github/ci.sh data`, which a person runs;
+//! - `.github/external-data.sh`, the script of the private external-data
+//!   workflow.
+//!
+//! This harness does not fence the low addresses of a process as a boot
+//! does. So only the CLI boot sees a probe that uses an unmapped address.
 
 use cellgov_core::{AddressSpaceId, Runtime, SpawnedProcessImage, StepError};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
@@ -24,7 +34,8 @@ const CHILD_SELF: &str = "child.self";
 // Covers the ELF's user region plus the SYS_PROCESS_PARAM segment
 // at 0x1000_0000 (same sizing as cellgov_ppu's microtest harness).
 const MEM_SIZE: usize = 0x1002_0000;
-const RESULT_ADDR: u64 = 0x100;
+/// The fixed address both programs of [`PROBE`] store to.
+const RESULT_ADDR: u64 = 0x1001_8000;
 const EXPECTED_PID: u32 = cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID + 0x100;
 const CHILD_MAGIC: u32 = 0x600D_F00D;
 

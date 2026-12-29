@@ -26,7 +26,11 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define RESULT_ADDR 0x100
+/* A fixed address inside the 64 KiB page of the data segment, past the
+ * data: each process maps it, and nothing below the text is mapped.
+ * child.c, manifest.toml and process_spawn_microtest.rs use the same
+ * address. */
+#define RESULT_ADDR 0x10018000
 #define MAX_POLLS   2000000u
 
 /* The console build (package_ps3.sh) defines CGOV_PS3_USRDIR: webMAN
@@ -55,9 +59,8 @@ static unsigned long long spawn_block[5] __attribute__((aligned(16)));
 static struct TestResult result;
 
 /* The copy at RESULT_ADDR is for CellGov's observation of the parent's
- * space. The console build (CGOV_OUT_FILE defined) skips it: 0x100 is
- * not mapped in a console process, and the frame file carries the
- * result there. */
+ * space. The console build (CGOV_OUT_FILE defined) skips it: the frame
+ * file carries the result there. */
 static void publish(const struct TestResult *r)
 {
 #ifndef CGOV_OUT_FILE

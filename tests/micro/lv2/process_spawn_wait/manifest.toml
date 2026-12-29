@@ -17,14 +17,22 @@ name = "process_spawn_wait"
 # `installed-firmware-tests` features on (ELFs are gitignored; build
 # via build.sh in the tests/micro/support/toolchain image -- see the
 # requirements comment in that script).
+#
+# Neither the `ci` workflow nor the pre-push gate boots this probe: they
+# have no key vault. Two runs boot this case and the
+# process_spawn_microtest target: `bash .github/ci.sh data`, by hand on
+# the operator's machine, and `.github/external-data.sh`, the script of
+# the private external-data workflow. Run the first after a change to
+# this probe, to the spawn loader or to the address-space layout of a
+# booted process.
 
 [observe]
-# Parent TestResult at 0x100 (parent space):
+# Parent TestResult at 0x10018000 (parent space):
 #   status + pid + spawn_rc + polls
 # The parent emits the same 16 bytes as its whole CGOV payload, so a
 # runner that reads the frame finds them at payload offset 0.
 memory_regions = [
-  { name = "result", addr = 256, size = 16, payload_offset = 0 },
+  { name = "result", addr = 0x10018000, size = 16, payload_offset = 0 },
 ]
 
 [expect]

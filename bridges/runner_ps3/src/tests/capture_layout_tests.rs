@@ -56,7 +56,7 @@ fn the_spawn_microtest_converts_from_a_frame_of_its_sixteen_byte_result() {
     bytes.extend(1..=16u8);
     std::fs::write(&frame, &bytes).expect("frame");
     let observation = frame_to_observation(&frame, &manifest, "4.93").expect("converts");
-    assert_eq!(observation.memory_regions[0].addr, 256);
+    assert_eq!(observation.memory_regions[0].addr, 0x1001_8000);
     assert_eq!(
         observation.memory_regions[0].data,
         (1..=16u8).collect::<Vec<_>>()

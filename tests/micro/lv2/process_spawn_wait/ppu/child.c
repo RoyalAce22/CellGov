@@ -14,7 +14,9 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define MAGIC_ADDR 0x100
+/* The parent's RESULT_ADDR, so the two processes use one numeric
+ * address. */
+#define MAGIC_ADDR 0x10018000
 #define MAGIC      0x600DF00Du
 
 /* The thread is joined below, so it is created joinable: a join of a
@@ -63,7 +65,7 @@ int main(void)
     s32 ret;
 
     /* The console child (build.sh defines CGOV_PS3_USRDIR for it) skips
-     * the store: 0x100 is not mapped in a console process. */
+     * the store: no runner reads the child's space on the console. */
 #ifndef CGOV_PS3_USRDIR
     *magic = MAGIC;
 #else
