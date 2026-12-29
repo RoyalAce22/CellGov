@@ -109,12 +109,12 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the second regions that lv1 made beside the partition's storage regions",
             source: Some(STORAGE_PAIR_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(54),
         },
         HashedSurface {
             name: "the blocks that hold the second regions, in the order of lv1's list",
             source: Some(STORAGE_PAIR_BLOCK_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(54),
         },
     ],
 };

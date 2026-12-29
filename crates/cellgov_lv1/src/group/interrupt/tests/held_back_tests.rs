@@ -5,9 +5,10 @@ use crate::group::interrupt::InterruptChange;
 use crate::group::spe::segment_completion::fixture::{Inverts, World, OUTLET, PORT};
 use crate::group::state::StateChange;
 use crate::{
-    install_gpu_memory, DeviceBusChange, DisplayEvent, GpuChange, GpuContext, GpuDisplay, GpuFlips,
-    GpuOpen, GpuRegions, HypercallRefusal, PausedThread, RunningThreads, SavedMsrs, StorageChange,
-    StorageDevicePort, StorageRequest, StorageRequestKind, GPU_LV1_AREA_BASE,
+    install_gpu_memory, DeviceBusChange, DeviceCommand, DisplayEvent, GpuChange, GpuContext,
+    GpuDisplay, GpuFlips, GpuOpen, GpuRegions, HypercallRefusal, PausedThread, RunningThreads,
+    SavedMsrs, StorageChange, StorageDevicePort, StorageRequest, StorageRequestKind,
+    GPU_LV1_AREA_BASE,
 };
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, DmaView, GuestAddr, OwnedBytes, RegisterStore, RegisterWord};
@@ -18,6 +19,10 @@ use cellgov_ps3_abi::lv1::call::{
 use cellgov_ps3_abi::lv1::end_of_interrupt::END_OF_INTERRUPT_NOT_PENDING_R3;
 use cellgov_ps3_abi::lv1::gpu::{GPU_CONTEXT_CAUSES_MASKED, GPU_DRIVER_INFO_CAUSE_MASK};
 use cellgov_ps3_abi::lv1::interrupt::IRQ_STATE_BITMAP_ALIGNMENT_R3;
+use cellgov_ps3_abi::lv1::storage_command::{
+    CONTROLLER_QUERY_COMMAND, CONTROLLER_QUERY_DATA_BYTES,
+};
+use cellgov_ps3_abi::lv1::storage_packet::DRIVE_DEVICE_ID;
 
 /// The address of another interrupt state bitmap than the one that thread 1
 /// of a [`World`] has.
@@ -27,12 +32,15 @@ const OTHER_BITMAP: u64 = 0x36_9300;
 const OUTLET_PLUG: u64 = 9;
 const PORT_PLUG: u64 = 10;
 
-/// The outlet of a GPU context, the port of a storage device, and their plugs.
+/// The outlet of a GPU context, the ports of the disk and the drive, and their
+/// plugs.
 const GPU_OUTLET: u64 = 28;
 const GPU_PLUG: u64 = 11;
 const DISK: u64 = 3;
 const DISK_PORT: u64 = 29;
 const DISK_PLUG: u64 = 12;
+const DRIVE_PORT: u64 = 30;
+const DRIVE_PLUG: u64 = 13;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Event {
@@ -41,6 +49,9 @@ enum Event {
     Disk,
     /// A disk request that lv1 already completed.
     DiskCompleted,
+    Drive,
+    /// A command of the drive that lv1 already completed.
+    DriveCompleted,
     SegmentStep,
 }
 
@@ -66,6 +77,7 @@ fn world(event: Event, after: u64, masked: bool) -> World {
     let mut changes: Vec<StateChange> = vec![
         InterruptChange::OutletPlugConnect(on(GPU_OUTLET, GPU_PLUG)).into(),
         InterruptChange::PlugConnect(on(DISK_PORT, DISK_PLUG)).into(),
+        InterruptChange::PlugConnect(on(DRIVE_PORT, DRIVE_PLUG)).into(),
         GpuChange::Opened {
             open: GpuOpen { r3: 0 },
             regions: GpuRegions {
@@ -94,6 +106,11 @@ fn world(event: Event, after: u64, masked: bool) -> World {
             port: DISK_PORT,
         })
         .into(),
+        DeviceBusChange::StorageDevicePortConnected(StorageDevicePort {
+            device: DRIVE_DEVICE_ID,
+            port: DRIVE_PORT,
+        })
+        .into(),
     ];
     changes.push(match event {
         Event::Display => GpuChange::DisplayEventDue(Some(due)).into(),
@@ -102,6 +119,23 @@ fn world(event: Event, after: u64, masked: bool) -> World {
             flips.heads[1].timer = Some(due);
             flips.heads[1].waits_for_timer = true;
             GpuChange::FlipsSet(flips).into()
+        }
+        Event::Drive | Event::DriveCompleted => {
+            StorageChange::DeviceCommandStarted(DeviceCommand {
+                device: DRIVE_DEVICE_ID,
+                tag: 0,
+                command: CONTROLLER_QUERY_COMMAND,
+                data: 0x1_8000,
+                data_bytes: CONTROLLER_QUERY_DATA_BYTES,
+                data_address: 0x1_8000,
+                block: 0,
+                block_bytes: 0,
+                due,
+                completion: (event == Event::DriveCompleted).then_some(0),
+                caller: UnitId::new(1),
+                pc: 0,
+            })
+            .into()
         }
         Event::Disk | Event::DiskCompleted | Event::SegmentStep => {
             StorageChange::DeviceRequested(StorageRequest {
@@ -142,6 +176,7 @@ fn a_call_after_the_time_of_an_event_on_its_plug_is_refused_by_name() {
         (Event::Display, &[GPU_PLUG][..]),
         (Event::FlipTimer, &[GPU_PLUG]),
         (Event::Disk, &[DISK_PLUG]),
+        (Event::Drive, &[DRIVE_PLUG]),
         (Event::SegmentStep, &[OUTLET_PLUG, PORT_PLUG]),
     ];
     // Each row: the call, its r5 when that is no plug, its r3 with no event
@@ -225,6 +260,22 @@ fn a_call_whose_end_a_due_event_does_not_change_is_answered() {
             NONE,
             DISCONNECT_IRQ_PLUG_EXT,
             DISK_PLUG,
+            None,
+        ),
+        (
+            Event::Drive,
+            false,
+            NONE,
+            DISCONNECT_IRQ_PLUG_EXT,
+            DISK_PLUG,
+            None,
+        ),
+        (
+            Event::DriveCompleted,
+            false,
+            NONE,
+            DISCONNECT_IRQ_PLUG_EXT,
+            DRIVE_PLUG,
             None,
         ),
         (

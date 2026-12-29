@@ -16,7 +16,8 @@
 //!
 //! The events are:
 //! - a display event and the end of a flip timer;
-//! - the completion of a disk request;
+//! - the completion of a request of the disk or a command of the Blu-ray
+//!   drive;
 //! - a step of a type 1 SPE's program segment request.
 //!
 //! A mask update for a running thread, such as the caller, is no refusal. The
@@ -70,10 +71,8 @@ fn signalled_by_due_events(
 ) -> Result<Vec<u64>, UnmodelledError> {
     let groups = input.groups;
     let mut ids = signalled_by_due_steps(tick, input.firmware, groups);
-    let waiting = (groups.storage().disk_requests()).filter(|read| read.completion.is_none());
-    let ports = waiting
-        .filter(|read| read.due <= tick)
-        .filter_map(|read| groups.device_bus().storage_device_port(read.device));
+    let ports = (groups.storage().devices_due(tick))
+        .filter_map(|device| groups.device_bus().storage_device_port(device));
     ids.extend(ports.map(|port| port.port));
     let gpu = groups.gpu();
     let causes = due_causes(tick, gpu, input.storage);

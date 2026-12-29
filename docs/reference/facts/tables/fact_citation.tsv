@@ -7498,10 +7498,10 @@ lv1.storage.packet_command.reply_dispatch	[OFW-4.93 lv1 a:0x2654F8-0x26555C]
 lv1.storage.packet_command.sense_packet	[OFW-4.93 lv1 a:0x265560-0x2655C8]
 lv1.storage.packet_command.sense_request	[OFW-4.93 lv1 a:0x2656E0-0x2656E8]
 lv1.storage.packet_command.sense_status	[OFW-4.93 lv1 a:0x263F04-0x263F38]
-lv1.storage.packet_command.shell_block	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0x5176F0-0x517720
-lv1.storage.packet_command.shell_failure	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0x517728-0x517754
-lv1.storage.packet_command.shell_packet	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0x5176C8-0x517700
-lv1.storage.packet_command.shell_retries	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0x5107C8-0x510818
+lv1.storage.packet_command.shell_block	[OFW-4.93 vsh/module/vsh.self a:0x517698-0x517720]
+lv1.storage.packet_command.shell_failure	[OFW-4.93 vsh/module/vsh.self a:0x517728-0x517754]
+lv1.storage.packet_command.shell_packet	[OFW-4.93 vsh/module/vsh.self a:0x517694-0x517700]
+lv1.storage.packet_command.shell_retries	[OFW-4.93 vsh/module/vsh.self a:0x5107C8-0x510818]
 lv1.storage.packet_command.start	[OFW-4.93 lv1 a:0x272564-0x27257C]
 lv1.storage.partition_one_notification_tag	`NOTIFY_REQUEST_CAPTURE`
 lv1.storage.read_queued_event_type	[OFW-4.93 lv1 a:0x2592E4-0x25974C]
@@ -9133,7 +9133,9 @@ lv2.ufs.mount.mount_write	[OFW-4.93 lv2_kernel a:0x80000000002CB190-0x8000000000
 lv2.ufs.mount.probe_flags	[OFW-4.93 lv2_kernel a:0x80000000002BC074-0x80000000002BC0B4]
 lv2.ufs.mount.probe_fragment	[OFW-4.93 lv2_kernel a:0x80000000002BC0C0-0x80000000002BC0E4]
 lv2.ufs.mount.probe_read	[OFW-4.93 lv2_kernel a:0x80000000002BC070-0x80000000002BC0B4]
-lv2.ufs.mount.shell_arguments	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0xDA0F8-0xDA15C
+lv2.ufs.mount.shell_arguments	[OFW-4.93 vsh/module/vsh.self a:0xD11C4-0xD11CC]
+lv2.ufs.mount.shell_arguments	[OFW-4.93 vsh/module/vsh.self a:0xDA0B0-0xDA0E0]
+lv2.ufs.mount.shell_arguments	[OFW-4.93 vsh/module/vsh.self a:0xDA0F8-0xDA15C]
 lv2.ufs.mount.soft_updates	[OFW-4.93 lv2_kernel a:0x80000000002CB16C-0x80000000002CB204]
 lv2.ufs.mount.summaries	[OFW-4.93 lv2_kernel a:0x80000000002CAD3C-0x80000000002CAD80]
 lv2.ufs.mount.summary_area	[OFW-4.93 lv2_kernel a:0x80000000002CAC4C-0x80000000002CAC7C]
@@ -9145,15 +9147,16 @@ lv2.ufs.mount.type_name	[OFW-4.93 lv2_kernel a:0x80000000002980E4-0x800000000029
 lv2.ufs.mount.unclean	[OFW-4.93 lv2_kernel a:0x80000000002CA90C-0x80000000002CA974]
 lv2.ufs.shell_check.clean_byte	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x2524C-0x25250]
 lv2.ufs.shell_check.clean_byte	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x253D8-0x253E4]
-lv2.ufs.shell_check.command	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0xD9E78-0xD9EC8
+lv2.ufs.shell_check.command	[OFW-4.93 vsh/module/vsh.self a:0xD11A4-0xD11CC]
+lv2.ufs.shell_check.command	[OFW-4.93 vsh/module/vsh.self a:0xD9E78-0xD9EC8]
 lv2.ufs.shell_check.full_check	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x251E4-0x251F4]
 lv2.ufs.shell_check.full_check	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x2540C-0x25410]
 lv2.ufs.shell_check.group_end	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x29A9C-0x29AA4]
 lv2.ufs.shell_check.last_copy	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x2A998-0x2A9F4]
 lv2.ufs.shell_check.last_copy	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x2AA00-0x2AA0C]
 lv2.ufs.shell_check.last_copy	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x2AB50-0x2AC8C]
-lv2.ufs.shell_check.mounted_result	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0xD11AC-0xD11CC
-lv2.ufs.shell_check.mounted_result	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0xD9ECC-0xD9F48
+lv2.ufs.shell_check.mounted_result	[OFW-4.93 vsh/module/vsh.self a:0xD11AC-0xD11CC]
+lv2.ufs.shell_check.mounted_result	[OFW-4.93 vsh/module/vsh.self a:0xD9ECC-0xD9F48]
 lv2.ufs.shell_check.no_superblock	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x251A0-0x251AC]
 lv2.ufs.shell_check.soft_updates	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x251F8-0x25200]
 lv2.ufs.shell_check.soft_updates	[OFW-4.93 sys/internal/libfs_utility.sprx a:0x25400-0x25404]

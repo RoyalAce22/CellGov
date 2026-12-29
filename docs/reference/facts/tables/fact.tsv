@@ -5514,10 +5514,10 @@ lv1.storage.packet_command.reply_dispatch	4.93	lv1	0x2654f8-0x26555c	disasm	curr
 lv1.storage.packet_command.sense_packet	4.93	lv1	0x265560-0x2655c8	disasm	current	none	The code at 0x265560 sets the word at +112 of the request to 1 and sends the REQUEST SENSE packet as a request of type 2.
 lv1.storage.packet_command.sense_request	4.93	lv1	0x2656e0-0x2656e8	disasm	current	none	When the error word of a packet is not 0, the code at 0x26568C goes to 0x265560, which starts a REQUEST SENSE.
 lv1.storage.packet_command.sense_status	4.93	lv1	0x263f04-0x263f38	disasm	current	none	The status is 0x02000000 with the sense key in bits 16 to 19, the additional sense code in bits 8 to 15 and its qualifier in bits 0 to 7.
-lv1.storage.packet_command.shell_block	none	none	none	outside	current	none	The packet block of the shell has a packet length of 12, one block of 8 bytes, the protocol 3 and the direction 1.
-lv1.storage.packet_command.shell_failure	none	none	none	outside	current	none	The shell gives each failure of the command, also each lv1 status other than 0, the one result 0x8003120C.
-lv1.storage.packet_command.shell_packet	none	none	none	outside	current	none	The first packet of the shell is REPORT KEY, A4h, with the key class E0h, the key format 3 and an allocation length of 8.
-lv1.storage.packet_command.shell_retries	none	none	none	outside	current	none	The shell sends a failed REPORT KEY three more times, 3 seconds apart, and then goes on.
+lv1.storage.packet_command.shell_block	4.93	vsh/module/vsh.self	0x517698-0x517720	disasm	current	none	The packet block of the shell has a packet length of 12, one block of 8 bytes, the protocol 3 and the direction 1.
+lv1.storage.packet_command.shell_failure	4.93	vsh/module/vsh.self	0x517728-0x517754	disasm	current	none	The shell gives each failure of the command, also each lv1 status other than 0, the one result 0x8003120C.
+lv1.storage.packet_command.shell_packet	4.93	vsh/module/vsh.self	0x517694-0x517700	disasm	current	none	The first packet of the shell is REPORT KEY, A4h, with the key class E0h, the key format 3 and an allocation length of 8.
+lv1.storage.packet_command.shell_retries	4.93	vsh/module/vsh.self	0x5107c8-0x510818	disasm	current	none	The shell sends a failed REPORT KEY three more times, 3 seconds apart, and then goes on.
 lv1.storage.packet_command.start	4.93	lv1	0x272564-0x27257c	disasm	current	none	The case gives the logical partition address of the data, the partition and the block to the controller function at 0x26154C.
 lv1.storage.partition_one_notification_tag	4.93	lv1	none	capture	current	none	After boot, partition 1's notification request holds tag 0 in the reference capture.
 lv1.storage.read_queued_event_type	4.93	lv1	0x2592e4-0x25974c	disasm	current	none	The notification read reports an event from the open record's queue as a type-2 buffer.
@@ -6796,7 +6796,7 @@ lv2.ufs.mount.mount_write	4.93	lv2_kernel	0x80000000002cb190-0x80000000002cb1a8	
 lv2.ufs.mount.probe_flags	4.93	lv2_kernel	0x80000000002bc074-0x80000000002bc0b4	disasm	current	none	The UFS mount method passes 0 as the flags of its first read of the block device.
 lv2.ufs.mount.probe_fragment	4.93	lv2_kernel	0x80000000002bc0c0-0x80000000002bc0e4	disasm	current	none	When the word at +52 of that block is 2048, the UFS mount method takes 512-byte sectors.
 lv2.ufs.mount.probe_read	4.93	lv2_kernel	0x80000000002bc070-0x80000000002bc0b4	disasm	current	none	Before it mounts, the UFS mount method calls slot 0 of the block device with the offset 0x14000 and the length 4096.
-lv2.ufs.mount.shell_arguments	none	none	none	outside	current	none	The shell mounts `/dev_hdd0` with the device `CELL_FS_IOS:PATA1_HDD_DRIVE`, the number 0 and the type `CELL_FS_UFS`.
+lv2.ufs.mount.shell_arguments	4.93	vsh/module/vsh.self	0xda0f8-0xda15c	disasm	current	none	The shell mounts `/dev_hdd0` with the device `CELL_FS_IOS:PATA1_HDD_DRIVE`, the number 0 and the type `CELL_FS_UFS`.
 lv2.ufs.mount.soft_updates	4.93	lv2_kernel	0x80000000002cb16c-0x80000000002cb204	disasm	current	none	A writable UFS mount calls the function at 0x80000000001feec0 when the flags at +1312 have bit 0x2 set.
 lv2.ufs.mount.summaries	4.93	lv2_kernel	0x80000000002cad3c-0x80000000002cad80	disasm	current	none	The UFS mount reads the cylinder group summaries, whose size is the word at +156, from the fragment at +1096.
 lv2.ufs.mount.summary_area	4.93	lv2_kernel	0x80000000002cac4c-0x80000000002cac7c	disasm	current	none	The UFS mount gives 0x80010038 when the size at +156 and 5 bytes for each cylinder group are together more than 0x20000 bytes.
@@ -6806,11 +6806,11 @@ lv2.ufs.mount.superblock_update	4.93	lv2_kernel	0x80000000002c8718-0x80000000002
 lv2.ufs.mount.type_name	4.93	lv2_kernel	0x80000000002980e4-0x80000000002980f4	disasm	current	none	The kernel registers a file system type with the name `CELL_FS_UFS`.
 lv2.ufs.mount.unclean	4.93	lv2_kernel	0x80000000002ca90c-0x80000000002ca974	disasm	current	none	A writable UFS mount with no force option gives 0x80010009 for a volume whose byte at +209 is 0, unless the flags at +1312 have bit 0x2 set and bit 0x4 clear.
 lv2.ufs.shell_check.clean_byte	4.93	sys/internal/libfs_utility.sprx	0x253d8-0x253e4	disasm	current	none	`fsck_cfs -F` gives 7 for a file system that is not mounted when the byte at +209 of its superblock is 1.
-lv2.ufs.shell_check.command	none	none	none	outside	current	none	The shell calls `fsck_cfs -F hdd0` before it mounts `/dev_hdd0`.
+lv2.ufs.shell_check.command	4.93	vsh/module/vsh.self	0xd9e78-0xd9ec8	disasm	current	none	The shell calls `fsck_cfs -F hdd0` before it mounts `/dev_hdd0`.
 lv2.ufs.shell_check.full_check	4.93	sys/internal/libfs_utility.sprx	0x251e4-0x251f4	disasm	current	none	`fsck_cfs -F` gives 4 when the flags at +1312 have bit 0x4 set.
 lv2.ufs.shell_check.group_end	4.93	sys/internal/libfs_utility.sprx	0x29a9c-0x29aa4	disasm	current	none	The check marks no fragment as free after the end of a cylinder group.
 lv2.ufs.shell_check.last_copy	4.93	sys/internal/libfs_utility.sprx	0x2a998-0x2a9f4	disasm	current	none	The check compares 21 words of the superblock with those of the copy in the last cylinder group.
-lv2.ufs.shell_check.mounted_result	none	none	none	outside	current	none	The shell mounts `/dev_hdd0` only when `fsck_cfs -F hdd0` gives 0 or 7.
+lv2.ufs.shell_check.mounted_result	4.93	vsh/module/vsh.self	0xd9ecc-0xd9f48	disasm	current	none	The shell mounts `/dev_hdd0` only when `fsck_cfs -F hdd0` gives 0 or 7.
 lv2.ufs.shell_check.no_superblock	4.93	sys/internal/libfs_utility.sprx	0x251a0-0x251ac	disasm	current	none	`fsck_cfs -F` gives 3 when it finds no superblock.
 lv2.ufs.shell_check.soft_updates	4.93	sys/internal/libfs_utility.sprx	0x251f8-0x25200	disasm	current	none	`fsck_cfs -F` gives 5 when the flags at +1312 have bit 0x2 clear.
 lv2.ufs.shell_check.superblock	4.93	sys/internal/libfs_utility.sprx	0x2a924-0x2a938	disasm	current	none	The check takes a superblock with the magic 0x19540119 when the doubleword at +1000 is its place in bytes, the word at +44 is more than 0 and the word at +48 is more than 4095.

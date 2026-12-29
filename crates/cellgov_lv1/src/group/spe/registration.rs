@@ -95,7 +95,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "each interrupt class whose physical SPU sent its packet",
             source: Some(LOGICAL_SPE_SENT_INTERRUPT_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(54),
         },
     ],
 };

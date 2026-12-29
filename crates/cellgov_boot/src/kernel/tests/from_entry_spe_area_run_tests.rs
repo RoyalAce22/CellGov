@@ -6,7 +6,10 @@ use cellgov_ps3_abi::hw::spu::{
     SPU_NPC_OFFSET, SPU_RD_IN_MBOX, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
 };
 use cellgov_ps3_abi::hw::spu_area::{SPU_CHNL_CNT_OFFSET, SPU_CHNL_INDEX_OFFSET};
-use cellgov_ps3_abi::lv1::call::SET_SPE_INTERRUPT_MASK;
+use cellgov_ps3_abi::lv1::call::{
+    CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, END_OF_INTERRUPT_EXT, SET_SPE_INTERRUPT_MASK,
+};
+use cellgov_ps3_abi::lv1::end_of_interrupt::END_OF_INTERRUPT_NOT_PENDING_R3;
 
 use super::*;
 
@@ -363,4 +366,183 @@ fn a_kernel_store_that_empties_the_mailbox_sends_the_masked_threshold_interrupt(
     let outlets = game_os_spe_call("4.93", TYPE_0_SC).unwrap().outlets;
     let pending = outlets.map(|outlet| ports.is_pending(outlet));
     assert_eq!(pending, [false, false, true]);
+}
+
+/// The offset of the class 2 status in the SPE's shadow page.
+const SHADOW_STATUS_2: u32 = 0x150;
+
+/// The class 2 status bits M and B: a message in the outbound interrupt
+/// mailbox, and an empty inbound mailbox [CBEA p:276 s:21.7.3].
+const MAILBOX: u32 = 0x1;
+const MAILBOX_AND_THRESHOLD: u64 = 0x11;
+const THRESHOLD_ONLY: u64 = 0x10;
+
+/// The mask that the kernel sets for class 2: H, S and M.
+const KERNEL_MASK: u32 = 7;
+
+/// The plug of the class 2 outlet, and the high half of the real address of
+/// the interrupt state bitmap. The mask of the bitmap stays 0.
+const PLUG: u32 = 20;
+const BITMAP_HIGH: u32 = 0x1;
+
+/// The register that holds the address of the shadow page.
+const SHADOW: u32 = 30;
+
+impl Program {
+    /// Connects the class 2 outlet of the SPE to [`PLUG`] of thread 0.
+    fn connect_class_2(&mut self) {
+        let outlet = game_os_spe_call("4.93", TYPE_0_SC).unwrap().outlets[2];
+        self.push([li(3, 1), li(4, 0), lis(5, BITMAP_HIGH)]);
+        self.push(hypercall(CONFIGURE_IRQ_STATE_BITMAP));
+        self.push([li(3, 1), li(4, 0), li(5, PLUG)]);
+        self.push([li(6, u32::try_from(outlet).unwrap()), li(7, 0)]);
+        self.push(hypercall(CONNECT_IRQ_PLUG_EXT));
+        self.send_r3();
+    }
+
+    fn send_r3(&mut self) {
+        self.push([mr(8, 3)]);
+        self.push(send_r8());
+    }
+
+    fn mask_class_2(&mut self, mask: u32) {
+        self.push([mr(3, 26), li(4, 2), li(5, mask)]);
+        self.push(hypercall(SET_SPE_INTERRUPT_MASK));
+    }
+
+    /// Clears M, and sends the status in the shadow page.
+    fn clear_mailbox_bit(&mut self) {
+        self.push([mr(3, 26), li(4, 2), li(5, MAILBOX), li(6, 0)]);
+        self.push(hypercall(CLEAR_SPE_INTERRUPT_STATUS));
+        self.send_load(None, ld(8, SHADOW, SHADOW_STATUS_2));
+    }
+
+    /// Ends the interrupt of the class 2 outlet, and sends r3: 0 for an
+    /// outlet that held an event.
+    fn end_interrupt(&mut self) {
+        self.push([li(3, 1), li(4, 0), li(5, PLUG)]);
+        self.push(hypercall(END_OF_INTERRUPT_EXT));
+        self.send_r3();
+    }
+
+    /// Runs an SPU program that writes `messages` to its interrupt mailbox,
+    /// with the class 2 outlet on a plug and the kernel's mask. The kernel
+    /// then ends the interrupt of the first message with the mask 0, so the
+    /// outlet holds no event while the message waits.
+    fn with_ended_mailbox_interrupt(messages: &[u32]) -> Self {
+        let mut program = Self::new();
+        program.push([li(SHADOW, SHADOW_PAGE << 12), oris(SHADOW, SHADOW, ESID_EA)]);
+        program.connect_class_2();
+        program.mask_class_2(KERNEL_MASK);
+        let sends = messages
+            .iter()
+            .flat_map(|&message| spu_send(SPU_WR_OUT_INTR_MBOX, message));
+        let code: Vec<u32> = sends.chain([SPU_LOOP]).collect();
+        program.start_spu(&code);
+        program.wait_for_interrupt_message();
+        program.mask_class_2(0);
+        program.end_interrupt();
+        program.end_interrupt();
+        // The SPU sent its packet for this status already, so the mask sends
+        // none [CBEA p:273 s:21.7].
+        program.mask_class_2(KERNEL_MASK);
+        program.end_interrupt();
+        program
+    }
+}
+
+/// The words of [`Program::with_ended_mailbox_interrupt`]: the connect, the
+/// end of the first interrupt, and two ends with no event.
+const ENDED: [u64; 4] = [
+    0,
+    0,
+    END_OF_INTERRUPT_NOT_PENDING_R3,
+    END_OF_INTERRUPT_NOT_PENDING_R3,
+];
+
+/// One order of the kernel's loads, clears and ends while the SPU runs the
+/// program of [`Program::with_ended_mailbox_interrupt`].
+struct MailboxOrder {
+    name: &'static str,
+    messages: &'static [u32],
+    kernel: fn(&mut Program),
+    /// The words after [`ENDED`].
+    words: &'static [u64],
+}
+
+fn clear_then_end(program: &mut Program) {
+    program.clear_mailbox_bit();
+    program.end_interrupt();
+}
+
+/// The first load lets the SPU write its second message before the clear.
+fn load_twice_around_a_clear(program: &mut Program) {
+    let load = ld(8, CONTROL, OUT_INTR_MBOX);
+    program.send_load(None, load);
+    program.wait_for_interrupt_message();
+    program.clear_mailbox_bit();
+    program.end_interrupt();
+    program.send_load(None, load);
+    program.clear_mailbox_bit();
+}
+
+fn load_and_clear_then_end(program: &mut Program) {
+    // The outlet holds the event of the message again.
+    program.clear_mailbox_bit();
+    program.send_load(None, ld(8, CONTROL, OUT_INTR_MBOX));
+    program.clear_mailbox_bit();
+    program.end_interrupt();
+    program.end_interrupt();
+}
+
+fn clear_then_end_three_times(program: &mut Program) {
+    program.clear_mailbox_bit();
+    // Each end finds the event that the one before it gave.
+    for _ in 0..3 {
+        program.end_interrupt();
+    }
+}
+
+#[test]
+fn each_order_of_load_clear_and_end_gives_the_outlet_the_events_of_the_mailbox() {
+    let rows = [
+        MailboxOrder {
+            name: "a clear before the load keeps the bit and sends again",
+            messages: &[0x22],
+            kernel: clear_then_end,
+            words: &[MAILBOX_AND_THRESHOLD, 0],
+        },
+        MailboxOrder {
+            name: "a second message between the load and the clear keeps the bit",
+            messages: &[0x22, 0x33],
+            kernel: load_twice_around_a_clear,
+            words: &[0x22, MAILBOX_AND_THRESHOLD, 0, 0x33, THRESHOLD_ONLY],
+        },
+        MailboxOrder {
+            name: "an end after the load and the clear gives no event",
+            messages: &[0x22],
+            kernel: load_and_clear_then_end,
+            words: &[
+                MAILBOX_AND_THRESHOLD,
+                0x22,
+                THRESHOLD_ONLY,
+                0,
+                END_OF_INTERRUPT_NOT_PENDING_R3,
+            ],
+        },
+        MailboxOrder {
+            name: "an end while the message waits gives another event",
+            messages: &[0x22],
+            kernel: clear_then_end_three_times,
+            words: &[MAILBOX_AND_THRESHOLD, 0, 0, 0],
+        },
+    ];
+    for row in rows {
+        let mut program = Program::with_ended_mailbox_interrupt(row.messages);
+        (row.kernel)(&mut program);
+        let (words, _) = program.words();
+        let (ended, after) = words.split_at(ENDED.len());
+        assert_eq!(ended, ENDED, "{}: {words:x?}", row.name);
+        assert_eq!(after, row.words, "{}: {words:x?}", row.name);
+    }
 }

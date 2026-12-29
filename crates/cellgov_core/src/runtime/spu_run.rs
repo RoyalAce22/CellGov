@@ -13,10 +13,11 @@
 //!    bit, and so does a store of the kernel that empties the mailbox.
 //!
 //! The commit of a hypercall sends nothing here. A hypercall makes an
-//! interrupt due when it stores a mask over a status that is already set.
-//! The answer of the hypercall owns that interrupt, and this module marks
-//! it as sent. The same commit holds no store of the kernel to an area. The
-//! PPU ends its step at a store that reaches a mapped window, in
+//! interrupt due when it stores to the mask or the status register of a
+//! class, and the two registers then share a bit. The answer of the
+//! hypercall owns that interrupt, and this module marks it as sent. The
+//! same commit holds no store of the kernel to an area. The PPU ends its
+//! step at a store that reaches a mapped window, in
 //! `PpuExecutionUnit::ends_after`, so a later `sc` runs in its own step.
 //!
 //! CellGov chose these times, and no source gives them:

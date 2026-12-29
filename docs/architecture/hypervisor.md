@@ -31,9 +31,9 @@ The families follow `cellgov_lv1::group`:
   and time;
 - the device bus, and the storage, GPU and network devices;
 - the logical SPEs (`cellgov_ps3_abi::lv1::spe`);
-- the virtual UART and the two lv1 services that answer the kernel's
-  requests, the system manager (port 2) and the dispatcher manager (port
-  10) (`cellgov_ps3_abi::lv1::uart`).
+- the virtual UART and the three lv1 services that answer the requests on
+  its service ports, the AV manager (port 0), the system manager (port 2)
+  and the dispatcher manager (port 10) (`cellgov_ps3_abi::lv1::uart`).
 
 The hypervisor also adds to each answer the external interrupts that
 the call causes, and tests a thread's take of a mediated external
@@ -46,8 +46,8 @@ and its state.
 - **Effects only.** A handler is a pure function of the request, the
   firmware version, the group states and the caller's real address
   space. It writes no guest state. Its answer is r3, the output
-  registers, memory writes and page table loads, which the runtime
-  applies as effects, and a list of state changes, which the
+  registers, memory writes, which can leave bytes with no known value,
+  and page table loads, which the runtime applies as effects, and a list of state changes, which the
   hypervisor applies. A case that the hypervisor cannot answer is a
   typed refusal that stops the run, never a guessed value.
 - **One answer order.** lv1's own `sc` vector answers first, then the
@@ -58,7 +58,9 @@ and its state.
   a console capture, or for a repository node a private backup of
   the console's system controller EEPROM. A value that lv1's own state decides, such as an
   object id that the partition's other objects decide, comes from a
-  capture of the GameOS kernel's call, never from an image read.
+  capture of the GameOS kernel's call, never from an image read. The
+  values of the hardware that CellGov declares, such as its display, its
+  Blu-ray drive and its disk, are CellGov's choice.
 - **Keyed by firmware.** A fact holds for the firmware versions whose
   images show it. A lookup for a version with no reading gives `None`,
   and the handler refuses rather than reuse another version's value.
@@ -69,8 +71,8 @@ and its state.
   and CellGov gives 0 in them.
 - **lv1's processes are not modelled.** The peers of the service ports
   run in lv1's own processes. CellGov holds their replies to the
-  kernel's requests as captured facts, and models no event that a
-  service raises on its own.
+  partition's requests as facts, and models no event that a service
+  raises on its own.
 
 The firmware readings are of the 4.93 `lv1.self` and `lv2_kernel.self`,
 decrypted offline.

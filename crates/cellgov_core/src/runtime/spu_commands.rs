@@ -5,8 +5,11 @@
 //! the runtime's queue of MFC transfers.
 //!
 //! CellGov does not run some commands. The runtime keeps the first command
-//! that it does not run, and refuses every later step. The same holds for a
-//! queued command in the cases of [`SpuMfcStop`].
+//! that it does not run, and refuses every later step. A queued command
+//! stops the run in the same way in these cases:
+//! - lv1 takes the SPU back ([`SpuMfcStop::TakenBack`]);
+//! - a hypercall writes bytes that no source gives over the main storage
+//!   that the command reads ([`SpuMfcStop::UnsourcedMainStorage`]).
 //!
 //! The translation of a command sets the R bit of its page table entry, and
 //! the C bit for a put. CellGov chose to charge no guest time for that

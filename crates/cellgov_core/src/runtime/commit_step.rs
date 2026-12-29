@@ -337,14 +337,17 @@ impl Runtime {
         outcome
     }
 
-    /// Gives the batch's stores from `space` to the areas of SPUs, and
-    /// returns the events that the commit fired ahead of them.
+    /// Gives the batch's stores and loads from `space` to the areas of SPUs,
+    /// and returns the events that the commit fired ahead of them.
     ///
     /// An event due by the commit's tick, also one due at that tick, comes
-    /// before the batch's stores to the area of an SPU. The store that ends
-    /// an SPU event then also ends one that a transfer raised during the
-    /// step. If an event latches a run-stopping refusal, the stores reach no
-    /// SPU.
+    /// before these accesses of the batch to the area of an SPU:
+    /// - a store;
+    /// - a load that takes a message of an outbound mailbox.
+    ///
+    /// The store that ends an SPU event then also ends one that a transfer
+    /// raised during the step. If an event latches a run-stopping refusal,
+    /// no access of the batch reaches an SPU.
     #[inline]
     fn route_spu_area_stores_after_due_events(
         &mut self,
@@ -367,14 +370,16 @@ impl Runtime {
     ///
     /// The commit calls it in two cases:
     /// - before it dispatches a system call or a hypercall;
-    /// - before it gives a store to the SPU behind an area.
+    /// - before it gives the SPU behind an area a store, or a load that takes
+    ///   a message of an outbound mailbox.
     ///
     /// An event due by the commit's tick takes effect at its own tick, so
-    /// the call or the store sees its result. For example, a paused thread
-    /// whose decrementer deadline came first is running when the dispatch
-    /// raises its plug. The commit's writes already landed, so a waiter whose
-    /// reservation they cleared resumes at this commit's tick. An SPE also
-    /// takes, at this tick, a segment command that those writes queued.
+    /// the call, the store or the load sees its result. For example, a paused
+    /// thread whose decrementer deadline came first is running when the
+    /// dispatch raises its plug. The commit's writes already landed, so a
+    /// waiter whose reservation they cleared resumes at this commit's tick. An
+    /// SPE also takes, at this tick, a segment command that those writes
+    /// queued.
     ///
     /// An event stays due while the clock of another runnable unit is before
     /// it. CellGov's hypervisor then refuses these calls:

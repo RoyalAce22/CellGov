@@ -65,12 +65,12 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the EEPROM bytes that the partition changed through the update manager",
             source: Some(EEPROM_BYTE_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(54),
         },
         HashedSurface {
             name: "the bytes that the AV manager's reply buffer keeps",
             source: Some(AV_REPLY_BUFFER_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(54),
         },
     ],
 };

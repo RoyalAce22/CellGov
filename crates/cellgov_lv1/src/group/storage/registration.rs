@@ -67,7 +67,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the buffers, the due time and the status of a device command",
             source: Some(DEVICE_COMMAND_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(54),
         },
         HashedSurface {
             name: "the requests that the disk holds for the partition",
@@ -82,7 +82,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the command block and the data address of an ATA command that the disk holds",
             source: Some(STORAGE_REQUEST_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(54),
         },
         HashedSurface {
             name: "the sectors that the partition wrote",
@@ -429,6 +429,20 @@ impl StorageState {
         let disk = self.next_disk_request().map(|request| request.due);
         let drive = self.next_device_command().map(|command| command.due);
         disk.into_iter().chain(drive).min()
+    }
+
+    /// The device id of each request and command that waits and is due by
+    /// `tick`. An id can come more than once.
+    pub(crate) fn devices_due(&self, tick: GuestTicks) -> impl Iterator<Item = u64> + '_ {
+        let disk = self
+            .waiting_disk_requests()
+            .map(|request| (request.device, request.due));
+        let drive = self
+            .waiting_commands()
+            .map(|command| (command.device, command.due));
+        disk.chain(drive)
+            .filter(move |&(_, due)| due <= tick)
+            .map(|(device, _)| device)
     }
 
     /// Each request that the disk holds, in tag order.

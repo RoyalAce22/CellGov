@@ -164,7 +164,7 @@ fn an_spu_sends_one_interrupt_of_a_masked_status_until_a_store_to_the_status_reg
 }
 
 #[test]
-fn the_mask_store_of_a_hypercall_counts_as_sent_and_each_other_commit_sends() {
+fn an_interrupt_that_a_hypercall_makes_due_counts_as_sent_and_each_other_commit_sends() {
     let mut rt = runtime_with_spe(SPE);
     let spu = rt.spu_areas.0[&SPU].unit;
     let ppu = rt.register_unit_with(|id| FakeIsaUnit::new(id, vec![]));
@@ -177,8 +177,8 @@ fn the_mask_store_of_a_hypercall_counts_as_sent_and_each_other_commit_sends() {
     rt.hypervisor
         .apply_change_unchecked(SpeChange::InterruptMaskSet(mask).into());
     // The runtime names no firmware, so no source gives the outlet, and a
-    // send is a refusal. The commit of the mask store sends nothing, and
-    // the later step of the SPU sends no second interrupt.
+    // send is a refusal. The commit of the hypercall sends nothing, and the
+    // later step of the SPU sends no second interrupt.
     for (source, hypercall) in [(ppu, true), (spu, false)] {
         rt.follow_spu_areas(source, hypercall);
         assert_eq!(rt.landed_refusal(), None, "{source:?}");

@@ -35,7 +35,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the clock word and the time base of the last system controller clock read",
             source: Some(CLOCK_READ_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(54),
         },
     ],
 };

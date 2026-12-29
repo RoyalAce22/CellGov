@@ -51,9 +51,9 @@ ls -la "$OUT"/parent.elf "$OUT"/child.elf "$OUT"/child.self
 
 # The console package carries its own child: the same program built
 # with CGOV_PS3_USRDIR, the macro package_ps3.sh gives the parent's
-# console relink, so it skips the store to the fixed address 0x100 that
-# a console process cannot write. The reference child.self above is
-# untouched.
+# console relink, so it skips the store to the fixed address 0x10018000:
+# no runner reads the child's space on the console. The reference
+# child.self above is untouched.
 echo "=== Building the console child ==="
 mkdir -p "$OUT/ps3_child"
 ${PPU_PREFIX}-gcc \

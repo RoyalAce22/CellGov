@@ -3,11 +3,14 @@
 use super::*;
 use cellgov_lv1::DeviceCommand;
 
+#[path = "storage_completion_drive_held_back_tests.rs"]
+mod held_back;
+
 const DRIVE: u64 = 2;
 
-#[test]
-fn a_due_drive_query_lands_its_words_and_wakes_the_paused_thread() {
-    let mut rt = runtime_with_request(5_000);
+/// Connects [`DEVICE_PORT`] to the drive, and sends the drive a query that is
+/// due at `due`.
+fn send_query(rt: &mut Runtime, due: u64) {
     let query = DeviceCommand {
         device: DRIVE,
         tag: 0,
@@ -17,7 +20,7 @@ fn a_due_drive_query_lands_its_words_and_wakes_the_paused_thread() {
         data_address: BUFFER,
         block: 0,
         block_bytes: 0,
-        due: GuestTicks::new(1_000),
+        due: GuestTicks::new(due),
         completion: None,
         caller: CALLER,
         pc: READ_SC,
@@ -33,6 +36,12 @@ fn a_due_drive_query_lands_its_words_and_wakes_the_paused_thread() {
     for change in changes {
         rt.hypervisor.apply_change_unchecked(change);
     }
+}
+
+#[test]
+fn a_due_drive_query_lands_its_words_and_wakes_the_paused_thread() {
+    let mut rt = runtime_with_request(5_000);
+    send_query(&mut rt, 1_000);
     let data = ByteRange::new(GuestAddr::new(BUFFER), 12).expect("the data");
     rt.memory
         .apply_commit(data, &[0xFF; 12])

@@ -23,8 +23,9 @@ eight-step deterministic loop:
    enqueue, reservations, wakes, block transitions, RSX flip
    requests) in emission order.
 6. If the batch stores to the area of a physical SPU (its local store
-   or its registers), or if the yield reason was `Syscall`, fire the
-   events due by the commit's tick. Then give the stores to the SPU, and
+   or its registers), or takes a message of its outbound mailbox with a
+   load, or if the yield reason was `Syscall`, fire the events due by the
+   commit's tick. Then give the stores and that load to the SPU, and
    dispatch the unit's syscall through `Lv2Host`, or its hypercall
    through CellGov's hypervisor in `cellgov_lv1`.
 7. Advance the commit epoch, then fire the due events in the order that
@@ -39,18 +40,18 @@ The loop with its fault and fast-path exits:
 ```mermaid
 flowchart TD
   sel["1. scheduler selects a runnable unit"] --> allb{"every unit Blocked?"}
-  allb -->|"yes, a wake source is pending"| warp["time-warp to the tick of the next DMA / segment / display / disk / timer event and fire the due events in order"] --> sel
+  allb -->|"yes, a wake source is pending"| warp["time-warp to the tick of the next DMA / segment / display / storage / timer event and fire the due events in order"] --> sel
   allb -->|"yes, none pending"| stall["StepError::AllBlocked"]
   allb -->|no| budget["2. grant Budget"] --> run["3. run_until_yield, effects into the Vec"]
   run --> fault{"fault?"}
   fault -->|yes| discard["batch discarded: snapshot restored, unit Faulted"] --> sel
-  fault -->|no| triv{"trivial step? (no effects, no syscall, no DMA, no timer wake, no RSX work, no segment, display or disk event due, unit is no SPU with a problem-state window)"}
+  fault -->|no| triv{"trivial step? (no effects, no syscall, no DMA, no timer wake, no RSX work, no segment, display or storage event due, unit is no SPU with a problem-state window)"}
   triv -->|yes| fast["advance epoch + notify_yielded only"] --> sel
   triv -->|no| val["4. validate effects, stage SharedWriteIntent"]
   val -->|rejected| discard
   val -->|ok| drain["5. drain staging atomically, apply effects in emission order"]
-  drain --> sc{"store to an SPU's area, or yield reason Syscall?"}
-  sc -->|yes| lv2["6. fire due events; stores reach the SPU; Lv2Host or hypervisor dispatch of a syscall"] --> epoch
+  drain --> sc{"store to an SPU's area, load of its mailbox, or yield reason Syscall?"}
+  sc -->|yes| lv2["6. fire due events; stores and that load reach the SPU; Lv2Host or hypervisor dispatch of a syscall"] --> epoch
   sc -->|no| epoch["7. advance epoch; fire due events in order: DMA completions, external interrupts, look for a segment command, timer wakes; settle finished unit; RSX advance"]
   epoch --> rec["8. emit commit records, notify scheduler"] --> sel
 ```
@@ -69,7 +70,7 @@ of its console progress per guest millisecond.
 - **Effects only.** A unit publishes guest-visible state only as
   `Effect` packets in its batch. The runtime itself lands writes that
   belong to no unit's step (a DMA completion, a step of a program
-  segment request, a display event, a disk completion, the RSX advance
+  segment request, a display event, a storage completion, the RSX advance
   pass) as host writes, and traces each one. It shows the local store
   and the registers of an SPU in the SPU's problem-state window the
   same way.
@@ -100,18 +101,18 @@ of its console progress per guest millisecond.
   1. the DMA completions;
   2. the external interrupts: the step of a program segment request,
      then the end of a flip timer or the display event, then the
-     completion of a disk request;
+     completion of a disk request, or else of a Blu-ray drive command;
   3. the timer wakes, after every event of item 2 at that tick.
 
   Before the timer wakes, the runtime looks for the next segment command
   of an SPE that waits for one, because a transfer or a sector can queue
   it. lv1 drains its external interrupts before it tests the
   decrementer. CellGov chose the other parts of the order.
-- **Stores to an SPU's area.** A store to the area of a physical SPU
-  takes effect after every event that the commit fires up to its own
-  tick, that tick included, as a system call does. If such an event
-  stops the run, the store reaches no SPU and the runtime dispatches no
-  call.
+- **Stores to an SPU's area.** A store to the area of a physical SPU,
+  or a load that takes a message of its outbound mailbox, takes effect
+  after every event that the commit fires up to its own tick, that tick
+  included, as a system call does. If such an event stops the run, the
+  access reaches no SPU and the runtime dispatches no call.
 - **Liveness is visible.** When every unit is `Blocked`, the runtime
   warps time to the next pending wake source. It returns
   `StepError::AllBlocked` when no wake source remains, or when only

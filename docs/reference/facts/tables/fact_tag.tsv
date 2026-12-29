@@ -14248,12 +14248,16 @@ lv1.storage.packet_command.sense_request	topic:lv1.storage.packet_command
 lv1.storage.packet_command.sense_status	image:lv1
 lv1.storage.packet_command.sense_status	topic:lv1.storage
 lv1.storage.packet_command.sense_status	topic:lv1.storage.packet_command
+lv1.storage.packet_command.shell_block	image:vsh/module/vsh.self
 lv1.storage.packet_command.shell_block	topic:lv1.storage
 lv1.storage.packet_command.shell_block	topic:lv1.storage.packet_command
+lv1.storage.packet_command.shell_failure	image:vsh/module/vsh.self
 lv1.storage.packet_command.shell_failure	topic:lv1.storage
 lv1.storage.packet_command.shell_failure	topic:lv1.storage.packet_command
+lv1.storage.packet_command.shell_packet	image:vsh/module/vsh.self
 lv1.storage.packet_command.shell_packet	topic:lv1.storage
 lv1.storage.packet_command.shell_packet	topic:lv1.storage.packet_command
+lv1.storage.packet_command.shell_retries	image:vsh/module/vsh.self
 lv1.storage.packet_command.shell_retries	topic:lv1.storage
 lv1.storage.packet_command.shell_retries	topic:lv1.storage.packet_command
 lv1.storage.packet_command.start	image:lv1
@@ -17045,6 +17049,7 @@ lv2.ufs.mount.probe_fragment	image:lv2_kernel
 lv2.ufs.mount.probe_fragment	topic:lv2.ufs.mount
 lv2.ufs.mount.probe_read	image:lv2_kernel
 lv2.ufs.mount.probe_read	topic:lv2.ufs.mount
+lv2.ufs.mount.shell_arguments	image:vsh/module/vsh.self
 lv2.ufs.mount.shell_arguments	topic:lv2.ufs.mount
 lv2.ufs.mount.soft_updates	image:lv2_kernel
 lv2.ufs.mount.soft_updates	topic:lv2.ufs.mount
@@ -17063,10 +17068,12 @@ lv2.ufs.mount.type_name	topic:lv2.ufs.mount
 lv2.ufs.mount.unclean	image:lv2_kernel
 lv2.ufs.mount.unclean	topic:lv2.ufs.mount
 lv2.ufs.shell_check.clean_byte	topic:lv2.ufs.shell_check
+lv2.ufs.shell_check.command	image:vsh/module/vsh.self
 lv2.ufs.shell_check.command	topic:lv2.ufs.shell_check
 lv2.ufs.shell_check.full_check	topic:lv2.ufs.shell_check
 lv2.ufs.shell_check.group_end	topic:lv2.ufs.shell_check
 lv2.ufs.shell_check.last_copy	topic:lv2.ufs.shell_check
+lv2.ufs.shell_check.mounted_result	image:vsh/module/vsh.self
 lv2.ufs.shell_check.mounted_result	topic:lv2.ufs.shell_check
 lv2.ufs.shell_check.no_superblock	topic:lv2.ufs.shell_check
 lv2.ufs.shell_check.soft_updates	topic:lv2.ufs.shell_check

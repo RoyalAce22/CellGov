@@ -498,8 +498,8 @@ pub(super) struct SpuArea {
     /// The kernel started the SPU, with a store or with a proxy command.
     pub(super) started: bool,
     /// The SPU sent an interrupt of each class after the last store to the
-    /// status register of the class. The interrupt of a mask store counts
-    /// also; the answer of the hypercall owns it.
+    /// status register of the class. An interrupt that a hypercall makes due
+    /// counts also; the answer of the hypercall owns it.
     pub(super) packets: [bool; INT_STAT_OFFSETS.len()],
 }
 
