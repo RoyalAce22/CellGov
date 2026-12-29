@@ -377,9 +377,11 @@ impl Runtime {
     /// takes, at this tick, a segment command that those writes queued.
     ///
     /// An event stays due while the clock of another runnable unit is before
-    /// it. For a display event or the end of a flip timer, CellGov's
-    /// hypervisor then refuses a GPU call that changes what the event reads or
-    /// writes.
+    /// it. CellGov's hypervisor then refuses these calls:
+    /// - for a display event or the end of a flip timer, a GPU call that
+    ///   changes what the event reads or writes;
+    /// - an interrupt call on a plug or a thread that a device event can
+    ///   reach, when the event would change how the call ends.
     fn fire_events_due_by_commit(&mut self) -> FiredEvents {
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);

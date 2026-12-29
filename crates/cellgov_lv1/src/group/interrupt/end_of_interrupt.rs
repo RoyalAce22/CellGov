@@ -30,8 +30,7 @@ use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::bitmap::IrqStateBitmapKey;
-use super::raise;
-use super::{InterruptChange, InterruptGroupState};
+use super::{held_back, raise, InterruptChange, InterruptGroupState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::device_line::DeviceLines;
 use crate::group::gpu::display_event::{outlets_with_a_cause, signal};
@@ -49,18 +48,20 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "end_of_interrupt_ext",
     cost: None,
     handler: |request, input| {
-        end_of_interrupt(
-            request,
-            input.firmware,
-            &EndState {
-                spe: input.groups.spe(),
-                interrupt: input.groups.interrupt(),
-                uart: input.groups.uart(),
-                gpu: input.groups.gpu(),
-                storage: input.storage,
-                lines: input.lines,
-            },
-        )
+        held_back::end_of_interrupt(request, input).unwrap_or_else(|| {
+            end_of_interrupt(
+                request,
+                input.firmware,
+                &EndState {
+                    spe: input.groups.spe(),
+                    interrupt: input.groups.interrupt(),
+                    uart: input.groups.uart(),
+                    gpu: input.groups.gpu(),
+                    storage: input.storage,
+                    lines: input.lines,
+                },
+            )
+        })
     },
 }];
 
@@ -116,7 +117,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - each event that the outlet's node list gives; see [`raise::event`].
 ///   An event reads the state after the clear and the earlier events.
 ///
-/// The call is a refusal in these cases:
+/// The registered handler also refuses some calls while an event is due; see
+/// [`held_back::end_of_interrupt`]. This function is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the logical PPE id for `firmware`;
 /// - the plug holds a device interrupt's outlet, and the request line of

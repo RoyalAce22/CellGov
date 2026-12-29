@@ -12,6 +12,7 @@
 pub(crate) mod bitmap;
 pub(crate) mod end_of_interrupt;
 pub(crate) mod event_port;
+mod held_back;
 pub(crate) mod io_irq_outlet;
 pub(crate) mod irq_plug;
 pub(crate) mod mask;

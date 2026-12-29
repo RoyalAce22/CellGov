@@ -31,7 +31,7 @@ use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::{
-    InterruptChange, IRQ_STATE_BITMAP_SOURCE, IRQ_STATE_BITMAP_STORAGE_SOURCE,
+    held_back, InterruptChange, IRQ_STATE_BITMAP_SOURCE, IRQ_STATE_BITMAP_STORAGE_SOURCE,
     IRQ_STATUS_SHADOW_SOURCE,
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
@@ -45,13 +45,19 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "configure_irq_state_bitmap",
     cost: None,
     handler: |request, input| {
-        configure_bitmap(
+        let given = configure_bitmap(
             request,
             input.firmware,
             input.groups.interrupt().bitmaps(),
             input.groups.memory().regions(),
             input.storage,
-        )
+        );
+        match &given {
+            HypercallDisposition::Answered(answer) if !answer.changes.is_empty() => {
+                held_back::bitmap_registration(request, input).unwrap_or(given)
+            }
+            _ => given,
+        }
     },
 }];
 
@@ -304,7 +310,8 @@ fn in_one_page(offset: u64, page_size_exp: u8) -> bool {
 /// - each region that `allocate_memory` created with no flag. For such a
 ///   region, the answer also carries the bitmap's real address.
 ///
-/// The call is a refusal in these cases:
+/// The registered handler also refuses some calls while an event is due; see
+/// [`held_back::bitmap_registration`]. This function is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the logical PPE id for `firmware`;
 /// - r5 is 0 and a thread of the PPE holds a bitmap, which the call

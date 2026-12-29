@@ -19,7 +19,8 @@ use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu::PPU_TIME_BASE_ORIGIN;
 use cellgov_ps3_abi::lv1::gpu::{
     GPU_CONTEXT_CAUSES_MASKED, GPU_DISPLAY_PERIOD_TIME_BASE, GPU_DRIVEN_OUTPUT,
-    GPU_DRIVER_INFO_CAUSES, GPU_DRIVER_INFO_CAUSE_MASK, GPU_HEADS, GPU_HEAD_BLOCK, GPU_HEAD_EVENTS,
+    GPU_DRIVER_INFO_CAUSES, GPU_DRIVER_INFO_CAUSE_MASK, GPU_FLIP_NONE, GPU_HEADS, GPU_HEAD_BLOCK,
+    GPU_HEAD_EVENTS,
 };
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
@@ -116,6 +117,39 @@ pub(super) fn event_head(state: &GpuState) -> Option<usize> {
         .find(|&head| outputs[head] == GPU_DRIVEN_OUTPUT)
 }
 
+/// The guest time at which the flip that waits for the display event of `head`
+/// at `event` completes. The value is `None` when no flip waits for the event,
+/// or when guest time cannot reach the end of the flip's timer.
+///
+/// The flip completes at the event, or at the end of the first timer of either
+/// head after it. When the model refuses the event, the function gives the
+/// time of the event, which is the earliest time that the flip can complete.
+///
+/// Facts: `lv1.gpu.flips.function`, `lv1.gpu.flips.timer_end`.
+pub(crate) fn waiting_flip_end(
+    head: usize,
+    event: GuestTicks,
+    state: &GpuState,
+    memory: &GuestMemory,
+) -> Option<GuestTicks> {
+    if state.flips().heads[head].next == GPU_FLIP_NONE {
+        return None;
+    }
+    // The time base reaches only the changes that this function drops.
+    let Ok(done) = flip::at_display_event(head, event, 0, state, memory) else {
+        return Some(event);
+    };
+    if !done.causes.is_empty() {
+        return Some(event);
+    }
+    let after = done.changes.iter().find_map(|change| match change {
+        GpuChange::FlipsSet(flips) => Some(flips),
+        _ => None,
+    })?;
+    let timers = after.heads.iter().filter_map(|flip| flip.timer);
+    timers.filter(|&end| end > event).min()
+}
+
 /// Adds what lv1 counts in the block of each context for an event of `head`
 /// at `time_base`.
 ///
@@ -171,7 +205,7 @@ fn cause_word(slot: u32, state: &GpuState, memory: &GuestMemory) -> Result<u32, 
 /// gives the irq outlets that lv1 then signals.
 ///
 /// Facts: `topic:lv1.gpu.interrupt_causes`.
-pub(super) fn raise_causes(
+pub(crate) fn raise_causes(
     raised: &[u32],
     state: &GpuState,
     memory: &GuestMemory,
