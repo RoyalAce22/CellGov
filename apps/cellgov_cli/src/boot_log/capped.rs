@@ -4,14 +4,17 @@ use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::Path;
+use std::time::Duration;
+
+use super::record::{one_line, record, Level};
 
 /// The most bytes of one log file, so that a guest that prints in a loop
-/// cannot fill the disk. A cut [`Report`] also gets two marker lines and its
-/// last lines.
+/// cannot fill the disk. A cut [`Report`] also gets two records about the cut
+/// and its last records.
 pub(super) const FILE_BYTES: u64 = 64 << 20;
 
-/// The most bytes of the last lines that a cut [`Report`] still gets at its
-/// end, with their line ends.
+/// The most bytes of the last records that a cut [`Report`] still gets at its
+/// end.
 pub(super) const TAIL_BYTES: usize = 64 << 10;
 
 /// What a write did.
@@ -68,22 +71,25 @@ impl CappedFile {
     }
 }
 
-/// The command's own lines. Past the cap, it keeps the last lines in memory,
-/// because the end of a boot says how the boot stopped.
+/// The command's own messages, after a head. Past the cap, it keeps the last
+/// records in memory, because the end of a boot says how the boot stopped.
 #[derive(Debug)]
 pub(super) struct Report {
     file: CappedFile,
     cap: u64,
-    /// The lines from the cut one on, or `None` while the file takes lines.
+    /// The records from the first one past the cap on, or `None` while the file
+    /// takes records.
     tail: Option<Tail>,
 }
 
 #[derive(Debug, Default)]
 struct Tail {
-    lines: VecDeque<String>,
+    records: VecDeque<(Duration, String)>,
     bytes: usize,
-    /// How many lines left `lines` for newer ones.
+    /// How many records left `records` for newer ones.
     missing: u64,
+    /// The time of the last one that left.
+    missing_until: Duration,
 }
 
 impl Report {
@@ -100,31 +106,49 @@ impl Report {
         })
     }
 
-    /// Adds `text` as a line.
+    /// Adds `text` as a line of the head, with no columns.
     ///
     /// # Errors
     ///
     /// Returns the host's error one time, if it refuses the line.
-    pub(super) fn line(&mut self, text: &str) -> io::Result<()> {
+    pub(super) fn head(&mut self, text: &str) -> io::Result<()> {
+        self.take(Duration::ZERO, format!("{}\n", one_line(text)))
+    }
+
+    /// Adds the record of the message `text`, written `at` this time after the
+    /// start of the run.
+    ///
+    /// # Errors
+    ///
+    /// Returns the host's error one time, if it refuses the record.
+    pub(super) fn message(&mut self, at: Duration, level: Level, text: &str) -> io::Result<()> {
+        self.take(at, record(at, level, text))
+    }
+
+    /// Writes `text`, or cuts the file before it if it does not fit.
+    fn take(&mut self, at: Duration, text: String) -> io::Result<()> {
         if let Some(tail) = &mut self.tail {
-            tail.push(text);
+            tail.push(at, text);
             return Ok(());
         }
-        match self.file.write(format!("{text}\n").as_bytes()) {
-            Wrote::All | Wrote::Nothing => Ok(()),
-            Wrote::Refused(error) => Err(error),
-            Wrote::Cut => {
-                self.tail.insert(Tail::default()).push(text);
-                let cap = self.cap;
-                self.file.file.write_all(
-                    format!("\n-- cut: this file holds the first {cap} bytes of the lines --\n")
-                        .as_bytes(),
-                )
+        if !self.file.ended && text.len() as u64 > self.file.left {
+            let notice = format!("boot log: cut: this file has a limit of {} bytes", self.cap);
+            let notice = record(at, Level::Warn, &notice);
+            if let Err(error) = self.file.file.write_all(notice.as_bytes()) {
+                // With a tail, `end` would write to the refused file again.
+                self.file.ended = true;
+                return Err(error);
             }
+            self.tail.insert(Tail::default()).push(at, text);
+            return Ok(());
+        }
+        match self.file.write(text.as_bytes()) {
+            Wrote::All | Wrote::Cut | Wrote::Nothing => Ok(()),
+            Wrote::Refused(error) => Err(error),
         }
     }
 
-    /// Ends a cut file with the last lines.
+    /// Ends a cut file with the last records.
     ///
     /// # Errors
     ///
@@ -133,26 +157,27 @@ impl Report {
         let Some(tail) = self.tail.take() else {
             return Ok(());
         };
-        let mut text = format!("-- {} lines are missing here --\n", tail.missing);
-        for line in &tail.lines {
-            text.push_str(line);
-            text.push('\n');
+        let mut text = String::new();
+        if tail.missing > 0 {
+            let notice = format!("boot log: cut: {} records are missing here", tail.missing);
+            text = record(tail.missing_until, Level::Warn, &notice);
         }
+        text.extend(tail.records.into_iter().map(|(_, record)| record));
         self.file.file.write_all(text.as_bytes())
     }
 }
 
 impl Tail {
-    fn push(&mut self, text: &str) {
-        // The line end counts too, so that empty lines have a bound.
-        self.bytes += text.len() + 1;
-        self.lines.push_back(text.to_string());
+    fn push(&mut self, at: Duration, record: String) {
+        self.bytes += record.len();
+        self.records.push_back((at, record));
         while self.bytes > TAIL_BYTES {
-            let Some(old) = self.lines.pop_front() else {
+            let Some((at, old)) = self.records.pop_front() else {
                 break;
             };
-            self.bytes -= old.len() + 1;
+            self.bytes -= old.len();
             self.missing += 1;
+            self.missing_until = at;
         }
     }
 }

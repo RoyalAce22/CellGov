@@ -26,8 +26,8 @@ pub enum GuestStream {
 /// Where a boot writes its narration.
 ///
 /// Cross-module contract:
-/// - [`Self::note`] and [`Self::warn`] receive a line with no terminator,
-///   and the implementation supplies one.
+/// - Each method except [`Self::guest_text`] receives a line with no
+///   terminator, and the implementation supplies one.
 /// - [`Self::guest_text`] receives the guest's bytes unchanged. They can
 ///   end mid-line, and they can hold control bytes of a terminal.
 pub trait BootSink {
@@ -36,6 +36,16 @@ pub trait BootSink {
 
     /// An anomaly the boot survived.
     fn warn(&self, line: &str);
+
+    /// What a diagnostic option asked for. By default, a note.
+    fn debug(&self, line: &str) {
+        self.note(line);
+    }
+
+    /// One line of the trace of the steps. By default, a note.
+    fn trace(&self, line: &str) {
+        self.note(line);
+    }
 
     /// The next bytes that the guest sent to `stream`.
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]);

@@ -4,13 +4,18 @@
 //! host refuses gives a warning, and the boot goes on. The log is host
 //! output: nothing reads it back.
 //!
-//! The copy of a line hides the directories of the host and the identity of
-//! a console. The terminal shows the whole line.
+//! The copy of a message starts with its time and its [`Level`], and it hides
+//! the directories of the host and the identity of a console. The terminal
+//! shows the message as it is.
 
 mod capped;
 mod folder;
 #[macro_use]
 mod lines;
 mod mask;
+mod record;
 
-pub(crate) use lines::{close, copy, err_line, hold, open, out_line, TtyLog};
+pub(crate) use lines::{
+    close, copy, err_block, err_line, hold, open, out_block, out_line, warn_line, TtyLog,
+};
+pub(crate) use record::Level;

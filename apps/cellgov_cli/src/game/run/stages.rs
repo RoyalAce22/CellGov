@@ -20,6 +20,7 @@ use cellgov_core::{AddressSpaceId, Runtime};
 use super::artifacts::{save_artifacts, RunError, RunFacts};
 use super::options::{RunArtifacts, RunExecution, RunReporting};
 use super::report::{self, InsnPair, RunSpans, FREQUENCY_ROWS};
+use crate::boot_log::{err_block, err_line, out_block, out_line, Level};
 use crate::game::sink::warn_first_invariant_break;
 
 /// Terminal-state summary from [`run_game`].
@@ -66,7 +67,7 @@ pub fn run_game(
         ..
     } = prepared;
     if reporting.profile {
-        report::print_out(&report::startup_timing_lines(&timings));
+        out_block(Level::Debug, &report::startup_timing_lines(&timings));
     }
 
     let loop_out = drive_step_loop(&mut rt, title, &child_init, &reporting, &sink)?;
@@ -78,17 +79,16 @@ pub fn run_game(
 
     let counters = report_outcome(&mut rt, &loop_out, sink.as_ref());
     if let Some(timing) = &loop_out.timing {
-        report::print_out(&report::step_profile_lines(
-            timing,
-            loop_out.t_loop,
-            loop_out.steps,
-        ));
+        out_block(
+            Level::Debug,
+            &report::step_profile_lines(timing, loop_out.t_loop, loop_out.steps),
+        );
     }
     if reporting.boot.profile_pairs {
         report_unit_profiles(&mut rt);
     }
     if let Some(census) = &census {
-        report::print_out(&report::census_lines(&census.report()));
+        out_block(Level::Debug, &report::census_lines(&census.report()));
     }
 
     save_artifacts(
@@ -107,7 +107,7 @@ pub fn run_game(
     guest_output?;
 
     if let Some(line) = spans.line(loop_out.steps, dirty_pages) {
-        eprintln!("{line}");
+        err_line(Level::Debug, &line);
     }
 
     Ok(RunSummary {
@@ -265,9 +265,14 @@ fn drive_step_loop(
 
 fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) -> RunAnomalies {
     let counters = RunAnomalies::read(rt, loop_out.tty_oob_dropped, loop_out.tty_bogus_fd);
-    println!("outcome: {}", loop_out.outcome);
+    out_line(
+        outcome_level(loop_out.boot_outcome),
+        &format!("outcome: {}", loop_out.outcome),
+    );
     println!("steps: {}", loop_out.steps);
-    report::print_out(&report::anomaly_lines(&counters));
+    for line in report::anomaly_lines(&counters) {
+        out_line(Level::Warn, &line);
+    }
     warn_first_invariant_break(rt, sink);
     report_hle_summary(&loop_out.hle_calls, sink);
     report_insn_coverage(&loop_out.insn_coverage, sink);
@@ -277,15 +282,30 @@ fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) 
     counters
 }
 
+/// The level of the `outcome:` message. A step cap, also the default one of
+/// `--max-steps`, is the planned end of a run and no failure.
+fn outcome_level(outcome: BootOutcome) -> Level {
+    match outcome {
+        BootOutcome::Fault | BootOutcome::TimeOverflow => Level::Error,
+        BootOutcome::ProcessExit
+        | BootOutcome::MaxSteps
+        | BootOutcome::RsxWriteCheckpoint
+        | BootOutcome::PcReached(_) => Level::Info,
+    }
+}
+
 /// Report the per-unit instruction and adjacent-pair tallies the
 /// `--profile-pairs` units collected.
 fn report_unit_profiles(rt: &mut Runtime) {
     for (id, unit) in rt.units_mut() {
-        report::print_err(&report::frequency_block(
-            &format!("unit {}: instruction frequency", id.raw()),
-            &unit.drain_profile_insns(),
-            FREQUENCY_ROWS,
-        ));
+        err_block(
+            Level::Debug,
+            &report::frequency_block(
+                &format!("unit {}: instruction frequency", id.raw()),
+                &unit.drain_profile_insns(),
+                FREQUENCY_ROWS,
+            ),
+        );
     }
     for (id, unit) in rt.units_mut() {
         let rows: Vec<(InsnPair, u64)> = unit
@@ -293,11 +313,14 @@ fn report_unit_profiles(rt: &mut Runtime) {
             .into_iter()
             .map(|((a, b), count)| (InsnPair(a, b), count))
             .collect();
-        report::print_err(&report::frequency_block(
-            &format!("unit {}: adjacent pair frequency", id.raw()),
-            &rows,
-            FREQUENCY_ROWS,
-        ));
+        err_block(
+            Level::Debug,
+            &report::frequency_block(
+                &format!("unit {}: adjacent pair frequency", id.raw()),
+                &rows,
+                FREQUENCY_ROWS,
+            ),
+        );
     }
 }
 

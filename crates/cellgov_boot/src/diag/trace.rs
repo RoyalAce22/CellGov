@@ -22,7 +22,7 @@ pub(crate) fn report_trace_line(
         let raw = fetch_raw_at(mem, pc)
             .map(|w| format!("0x{w:08x}"))
             .unwrap_or_else(|| "<unmapped>".to_string());
-        sink.note(&format!(
+        sink.trace(&format!(
             "[{steps:>4}] u{} PC=0x{pc:08x}  raw={raw}  yr={:?}",
             unit.raw(),
             result.yield_reason
@@ -32,14 +32,14 @@ pub(crate) fn report_trace_line(
         return;
     };
     if is_hypercall(result) {
-        sink.note(&format!("       -> hypercall {}", args[0]));
+        sink.trace(&format!("       -> hypercall {}", args[0]));
     } else if args[0] >= 0x10000 {
         let idx = (args[0] - 0x10000) as u32;
-        sink.note(&format!("       -> HLE #{idx}: {}", format_hle_idx(idx)));
+        sink.trace(&format!("       -> HLE #{idx}: {}", format_hle_idx(idx)));
     } else if args[0] == cellgov_ps3_abi::lv2::syscall::TTY_WRITE {
         report_trace_tty(mem, args, sink);
     } else {
-        sink.note(&format!("       -> LV2 syscall {}", args[0]));
+        sink.trace(&format!("       -> LV2 syscall {}", args[0]));
     }
 }
 
@@ -54,14 +54,14 @@ fn report_trace_tty(mem: &cellgov_mem::GuestMemory, args: &[u64; 9], sink: &dyn 
     let full = cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(buf), len)
         .and_then(|r| mem.read(r));
     if full.is_some() {
-        sink.note(&format!("       -> LV2 tty_write ({len} bytes)"));
+        sink.trace(&format!("       -> LV2 tty_write ({len} bytes)"));
         return;
     }
     match longest_readable_prefix(mem, buf, len) {
         Some((n, bytes)) => {
             let text = ascii_safe_preview(&bytes);
-            sink.note(&format!("       -> tty (partial {n}/{len}): {text}"));
+            sink.trace(&format!("       -> tty (partial {n}/{len}): {text}"));
         }
-        None => sink.note(&format!("       -> LV2 tty_write (oob, 0/{len} readable)")),
+        None => sink.trace(&format!("       -> LV2 tty_write (oob, 0/{len} readable)")),
     }
 }

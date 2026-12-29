@@ -254,7 +254,9 @@ fn operand_profile_report(rt: &Runtime) -> ProfileReport {
             Ok(mem) => report.merge(report_units(units, mem)),
             Err(e) => {
                 let retired: u64 = units.iter().map(|u| u.operand_profile().retired()).sum();
-                eprintln!("save-operand-profile: {retired} retirements left out: {e}");
+                crate::boot_log::warn_line(&format!(
+                    "save-operand-profile: {retired} retirements left out: {e}"
+                ));
             }
         }
     }

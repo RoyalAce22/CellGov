@@ -58,7 +58,7 @@ fn anchor_steps_under(root: &Path, content_id: &str, cell: &CellKey) -> Option<u
         Ok(anchor) => anchor.map(|summary| summary.steps),
         // Direct runs report malformed anchors here because they have no anchor gate.
         Err(e) => {
-            eprintln!("anchor: {e}; the bar counts with no finish line");
+            crate::boot_log::warn_line(&format!("anchor: {e}; the bar counts with no finish line"));
             None
         }
     }

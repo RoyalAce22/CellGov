@@ -1,0 +1,91 @@
+# The format of a boot log
+
+`boot run` and `dev repository-census` write `CellGov.log` for each boot.
+[The guide on running](../guides/running.md#the-log-of-each-boot) says where
+the file is and how to turn it off. This page describes its lines, for a
+person who reads a log and for a script that takes one apart.
+
+```text
+CellGov 0.0.0 commit 3f2a91c7e
+started 2026-12-25 20:37:18 UTC
+command: cellgov boot run --title example --max-steps 1000000
+    0.000312 INFO  elf: <vfs>/dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN
+    0.012907 WARN  warning: base declares system version 03.4000, and the selected firmware 1.00 is older
+   12.004410 ERROR outcome: FAULT at step 6: DATA_STORAGE store
+             |   registers:
+             |     r0 =0x0000000000010234  r1 =0x000000003fffef80
+```
+
+## The head
+
+The first lines are the head: the version, the start time in UTC and the
+command line. The log of a census also names the firmware and the kernel
+there. A line of the head has no columns. The first record ends the head.
+
+## A record
+
+A record is one message of CellGov:
+
+| Column | Contents |
+| --- | --- |
+| Time | The seconds between the start of the run and the write of the message, with six decimals. The host's monotonic clock gives it. It is host time and says nothing about the time of the guest. It fills 12 characters with spaces on the left, and a run longer than 99999 seconds makes it wider. |
+| Level | One of the five levels below, filled with spaces to five characters. |
+| Text | A source and the message. |
+
+One space stands between two columns. The times never decrease from one record
+to the next.
+
+The source is the first word or the first two words of the text, up to a
+colon: `elf:`, `boot run:`. Its words have only ASCII letters, digits, `_`, `-`
+and `.`, and a space or the end of the line follows the colon. If a message
+names no source, the log adds `debug:` at `DEBUG`, `trace:` at `TRACE` and
+`boot:` at the other levels. So `mem[0x10000]: unmapped` becomes
+`debug: mem[0x10000]: unmapped`. A message with no text has no source.
+
+A message can have more than one line. Each further line starts with 13 spaces
+and `|`, then a space and the line. An empty line ends at the `|`. Each line
+after the head that does not start like this is a new record. A block that the command prints, such as the
+profile of a run, is one record without the empty lines around it. Some
+reports print each of their lines as a message of its own, for example the
+instruction coverage.
+
+## The levels
+
+| Level | Meaning | Example |
+| --- | --- | --- |
+| `ERROR` | The boot or the command failed. | `outcome: FAULT at step 6`, or the error that ends the command |
+| `WARN` | Something is not right, and the boot goes on. | `warning: base declares system version 03.4000, and the selected firmware 1.00 is older` |
+| `INFO` | What each boot reports. | `steps: 1000000` |
+| `DEBUG` | What a debug flag asked for. | the bytes of `--dump-mem-boot`, the block of `--profile` |
+| `TRACE` | The steps of the guest, from `--trace`. A step with a system call or a hypercall has a second record. | `[   6] u0 PC=0x00010234  raw=0x90030000  yr=Fault` |
+
+A run that ends at the step cap of `--max-steps` has its outcome at `INFO`,
+because the cap is a planned end. The end line of a census is at `INFO` for
+each kind of stop.
+
+## What may not be in a line
+
+- **A control character.** It stands as an escape: `\r`, `\t`, `\x1b`,
+  `\u{85}`. The two line separators of Unicode are escaped too. A backslash
+  that the message has stays as it is.
+- **A directory of the host, or the identity of a console.** The guide lists
+  [what stands in their place](../guides/running.md#the-log-of-each-boot).
+- **The guest's text as the guest prints it.** `TTY.log` has it. Two messages
+  quote a short part of it: the outcome of a guest that ended its process has
+  the last text that the guest wrote, and `--trace` has the readable part of a
+  text that is not whole in guest memory. The log masks no console identity
+  that is written as bytes in such a part.
+
+## A log that was cut
+
+`CellGov.log` takes 64 MiB. A record that does not fit is not in it in part.
+These records say what is missing:
+
+```text
+  812.550031 WARN  boot log: cut: this file has a limit of 67108864 bytes
+  979.120442 WARN  boot log: cut: 5120 records are missing here
+```
+
+The first one stands where the file is full. When the boot ends by itself, the
+second one and up to 64 KiB of the last records follow. If no record is
+missing, the second one is not there.

@@ -84,7 +84,7 @@ pub(in crate::cli) fn try_resolve_composition(
         eprintln!("{line}");
     }
     for line in banner::render_firmware_notes(&composition.understated_firmware) {
-        eprintln!("{line}");
+        crate::boot_log::warn_line(&line);
     }
     // The parent process reads this line to identify the composition.
     match composition.identity.render_sentinel_line() {

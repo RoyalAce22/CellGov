@@ -71,7 +71,7 @@ pub(super) fn apply_patch_bytes(
 pub(super) fn dump_boot_memory(rt: &Runtime, addrs: &[u64], sink: &dyn crate::BootSink) {
     for &addr in addrs {
         match cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(addr), 32) {
-            None => sink.note(&format!("mem[0x{addr:x}]: invalid address range")),
+            None => sink.debug(&format!("mem[0x{addr:x}]: invalid address range")),
             Some(r) => match rt.memory().read(r) {
                 Some(slice) => {
                     let label = crate::diag::region_label_at(rt.memory(), addr, 32);
@@ -79,9 +79,9 @@ pub(super) fn dump_boot_memory(rt: &Runtime, addrs: &[u64], sink: &dyn crate::Bo
                     for b in slice.iter() {
                         line.push_str(&format!(" {b:02x}"));
                     }
-                    sink.note(&line);
+                    sink.debug(&line);
                 }
-                None => sink.note(&format!("mem[0x{addr:x}]: unmapped")),
+                None => sink.debug(&format!("mem[0x{addr:x}]: unmapped")),
             },
         }
     }

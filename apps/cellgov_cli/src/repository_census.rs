@@ -370,7 +370,7 @@ fn progress_text(boot: &KernelRun) -> String {
 /// its reader closed the pipe.
 fn write_line(mut out: impl std::io::Write, text: &str) -> Result<(), RepositoryCensusError> {
     let line = format!("repository-census: {text}");
-    crate::boot_log::copy(&line);
+    crate::boot_log::copy(crate::boot_log::Level::Info, &line);
     writeln!(out, "{line}").map_err(|source| RepositoryCensusError::Stdout { source })
 }
 

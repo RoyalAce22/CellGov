@@ -213,18 +213,6 @@ impl RunSpans {
     }
 }
 
-pub(super) fn print_out(lines: &[String]) {
-    for line in lines {
-        println!("{line}");
-    }
-}
-
-pub(super) fn print_err(lines: &[String]) {
-    for line in lines {
-        eprintln!("{line}");
-    }
-}
-
 #[cfg(test)]
 #[path = "tests/report_tests.rs"]
 mod tests;

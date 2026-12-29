@@ -61,7 +61,11 @@ millisecond, and the process id. The names sort by the start time.
 | File | Contents |
 | --- | --- |
 | `TTY.log` | The bytes that the guest prints, unchanged. |
-| `CellGov.log` | The CellGov version and commit, the start time, the command line, and each line that the command prints, up to the stop. The guest's text, the moving progress bar of a terminal and the message of a panic are not in it. |
+| `CellGov.log` | The CellGov version and commit, the start time, the command line, and each message that the command prints, up to the stop. The moving progress bar of a terminal and the message of a panic are not in it, and neither is the guest's text, except for the last text of a guest that ended its process and what `--trace` quotes. |
+
+In `CellGov.log`, each message has the time since the start of the run and a
+level such as `INFO` or `ERROR`. The terminal shows neither.
+[The format of a boot log](../reference/boot_log.md) describes both.
 
 The commit does not show uncommitted changes, and a debug build names no
 commit.
@@ -105,7 +109,7 @@ because its boot may still be starting. A new boot removes only files that a
 boot wrote. A file of your own in a run folder stays, and so does that folder.
 
 Each file holds the first 64 MiB. `CellGov.log` says where it was cut, and a
-boot that ends by itself then adds up to 64 KiB of its last lines. If
+boot that ends by itself then adds up to 64 KiB of its last messages. If
 `TTY.log` is cut, `CellGov.log` says so. A folder that cannot be written gives
 a warning, and the boot goes on.
 

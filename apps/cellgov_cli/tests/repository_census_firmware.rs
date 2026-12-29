@@ -22,6 +22,9 @@ use cellgov_lv1_archive::{self as archive, REPOSITORY_LOGGED_FIRMWARE, REPOSITOR
 use cellgov_testkit::scratch::scratch_labeled;
 use cellgov_trace::{TraceReader, TraceRecord};
 
+#[path = "common/boot_log_messages.rs"]
+mod boot_log_messages;
+
 #[path = "common/installed_firmware.rs"]
 mod installed_firmware;
 
@@ -125,8 +128,9 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             &output.display().to_string(),
             &format!("<tmp>/{scratch_name}"),
         );
-        let lines: Vec<_> = report.lines().skip(5).collect();
-        assert_eq!(lines, printed.lines().collect::<Vec<_>>());
+        let logged = boot_log_messages::messages(&report, 5);
+        let printed = printed.lines().map(|line| ("INFO".into(), line.into()));
+        assert_eq!(logged, printed.collect::<Vec<(String, String)>>());
 
         // The volume refuses a name that starts with a full stop. The refusal
         // comes after the check of the kernel, and it adds no log.

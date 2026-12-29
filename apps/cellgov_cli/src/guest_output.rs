@@ -299,7 +299,7 @@ impl<W: Write> GuestReceiver for RawFile<W> {
             let path = self.path.clone();
             let error = GuestOutputError::Write { path, source };
             let notice = format!("{error}; the file is truncated from here");
-            crate::boot_log::copy(&notice);
+            crate::boot_log::copy(crate::boot_log::Level::Warn, &notice);
             // `finish` still returns the refusal if stderr is closed.
             let _ = self.notice.write_all(format!("{notice}\n").as_bytes());
             self.refused = Some(error);

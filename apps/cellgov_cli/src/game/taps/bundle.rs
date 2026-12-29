@@ -12,6 +12,7 @@ use cellgov_boot::taps::{
 };
 use cellgov_boot::{DebugTaps, NoTaps};
 
+use crate::boot_log::{err_line, warn_line, Level};
 use crate::env_vars;
 
 use super::error::TapError;
@@ -116,11 +117,13 @@ fn label(watch: WatchKind) -> &'static str {
 
 fn report(event: WatchEvent<'_>) {
     match event {
-        WatchEvent::Bound(line) => eprintln!("[cellgov] {HLE_LABEL}: {line}"),
-        WatchEvent::WriteFailed { watch, error } => eprintln!(
+        WatchEvent::Bound(line) => {
+            err_line(Level::Debug, &format!("[cellgov] {HLE_LABEL}: {line}"));
+        }
+        WatchEvent::WriteFailed { watch, error } => warn_line(&format!(
             "[cellgov] {}: write failed: {error}; the capture is truncated from here",
             label(watch)
-        ),
+        )),
     }
 }
 
@@ -153,12 +156,13 @@ fn open(
     let hle = match hle {
         Some(spec) => {
             let out = create(HLE_LABEL, &spec.path, &spec.header())?;
-            eprintln!(
+            let active = format!(
                 "[cellgov] hle-return-watch active: {} NID(s), {} raw PC(s), path={}",
                 spec.nids.len(),
                 spec.raw_pcs.len(),
                 spec.path.display()
             );
+            err_line(Level::Debug, &active);
             let mut watch = HleWatch::new(&spec, out);
             if let Some(error) = watch.take_write_failure() {
                 report(WatchEvent::WriteFailed {
@@ -173,12 +177,13 @@ fn open(
     let store = match store {
         Some(spec) => {
             let out = create(STORE_LABEL, &spec.path, &spec.header())?;
-            eprintln!(
+            let active = format!(
                 "[cellgov] store-watch active: addr=0x{:x} len=0x{:x} path={}",
                 spec.addr,
                 spec.len,
                 spec.path.display()
             );
+            err_line(Level::Debug, &active);
             Some(StoreWatch::new(&spec, out))
         }
         None => None,
@@ -186,13 +191,14 @@ fn open(
     let sample = match sample {
         Some(spec) => {
             let out = create(SAMPLE_LABEL, &spec.path, &spec.header())?;
-            eprintln!(
+            let active = format!(
                 "[cellgov] value-sample active: addr=0x{:x} width={} stride={} path={}",
                 spec.addr,
                 spec.width,
                 spec.stride,
                 spec.path.display()
             );
+            err_line(Level::Debug, &active);
             Some(ValueSample::new(&spec, out))
         }
         None => None,

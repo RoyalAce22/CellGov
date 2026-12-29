@@ -5,6 +5,10 @@ use std::path::{Path, PathBuf};
 
 use super::boot_firmware_floor_warning::{Store, FIRMWARE, TITLE_ID};
 
+#[path = "../common/boot_log_messages.rs"]
+mod boot_log_messages;
+use boot_log_messages::messages;
+
 /// The executable of the title, below the store.
 const EBOOT: &str = "dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN";
 
@@ -82,10 +86,11 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
     let report = std::fs::read_to_string(&files[0]).expect("read the report");
     let command = report.lines().nth(2).expect("a command line");
     assert!(command.contains(" boot run --title-manifest "), "{report}");
+    let messages = messages(&report, 3);
     for line in stderr.lines().chain(stdout.lines()) {
         let line = masked(line, &store.root, "<vfs>");
         assert!(
-            report.lines().any(|l| l == line),
+            messages.iter().any(|(_, text)| *text == line),
             "no line {line:?}:\n{report}"
         );
     }
@@ -102,6 +107,106 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
     assert_eq!(runs[0], first);
     let kept = std::fs::read_to_string(&files[0]).expect("read the first report again");
     assert_eq!(kept, report);
+}
+
+/// The level and the start of each message that a log must have one time.
+type Levels<'a> = &'a [(&'a str, &'a str)];
+
+/// The name of a case, its executable, its flags, its exit code and its levels.
+type LevelRow<'a> = (&'a str, &'a [u8], &'a [&'a str], i32, Levels<'a>);
+
+#[test]
+fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
+    // Primary opcode 0 is no instruction of the PPU.
+    let mut fault = endless_loop();
+    let code = fault.len() - 4;
+    fault[code..].fill(0);
+    let traced = [
+        "--trace",
+        "--dump-mem-boot",
+        "10000",
+        "--profile",
+        "--budget",
+        "1",
+    ];
+    let rows: [LevelRow<'_>; 3] = [
+        (
+            "an executable that the boot refuses",
+            b"\x7fELF",
+            &[],
+            1,
+            &[
+                ("INFO", "BENCH_BOOT_INPUTS_RESOLVED: "),
+                ("WARN", "warning: base declares system version "),
+                ("INFO", "boot run: title = "),
+                ("ERROR", "boot run: failed to parse ELF"),
+            ],
+        ),
+        (
+            "a boot with diagnostics",
+            &endless_loop(),
+            &traced,
+            11,
+            &[
+                ("INFO", "steps: 1"),
+                ("INFO", "outcome: "),
+                ("DEBUG", "mem[0x10000]"),
+                ("DEBUG", "startup timing:\n  file read"),
+                ("DEBUG", "[cellgov] hle-return-watch active: "),
+                ("DEBUG", "[cellgov] store-watch active: "),
+                ("DEBUG", "[cellgov] value-sample active: "),
+                ("TRACE", "[   1] u0 PC=0x00010000"),
+            ],
+        ),
+        (
+            "a fault",
+            &fault,
+            &["--budget", "1"],
+            10,
+            &[("INFO", "steps: "), ("ERROR", "outcome: ")],
+        ),
+    ];
+    let store = Store::new("boot_log_levels", Some("03.4000"));
+    let capture = |name: &str| store.root.join(name);
+    let (returns, stores, samples) = (capture("returns"), capture("stores"), capture("samples"));
+    for (row, eboot, flags, code, expected) in rows {
+        std::fs::write(store.root.join(EBOOT), eboot).expect("write the executable");
+        // The synthetic firmware has no module. Without it, the boot has no
+        // firmware to compare with the declared version.
+        let without = [
+            ("CELLGOV_NO_FIRMWARE_DIR", Path::new("1")),
+            ("CELLGOV_HLE_RETURN_WATCH_PCS", Path::new("10000=entry")),
+            ("CELLGOV_HLE_RETURN_WATCH_PATH", returns.as_path()),
+            ("CELLGOV_STORE_WATCH", Path::new("10000:4")),
+            ("CELLGOV_STORE_WATCH_PATH", stores.as_path()),
+            ("CELLGOV_VALUE_SAMPLE", Path::new("10000:4")),
+            ("CELLGOV_VALUE_SAMPLE_PATH", samples.as_path()),
+        ];
+        let variables = if code == 1 { &[][..] } else { &without[..] };
+        let boot = |flags: &[&str]| store.boot_in(flags, variables);
+        let (logged_code, stdout, stderr) = boot(flags);
+        assert_eq!(logged_code, code, "{row}: {stderr}");
+        // `--profile` prints host times.
+        if !flags.contains(&"--profile") {
+            let unlogged = boot(&[flags, &["--no-log"]].concat());
+            assert_eq!((logged_code, stdout, stderr), unlogged, "{row}");
+        }
+
+        let run = entries(&store.root.join("log")).pop().expect("a run");
+        let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+        let messages = messages(&report, 3);
+        for (level, start) in expected {
+            let found: Vec<&str> = messages
+                .iter()
+                .filter(|(_, text)| text.starts_with(start))
+                .map(|(level, _)| level.as_str())
+                .collect();
+            assert_eq!(found, [*level], "{row}: {start:?}:\n{report}");
+        }
+        let errors = messages.iter().filter(|(level, _)| level == "ERROR");
+        let expected = expected.iter().filter(|(level, _)| *level == "ERROR");
+        assert_eq!(errors.count(), expected.count(), "{row}:\n{report}");
+    }
 }
 
 #[test]

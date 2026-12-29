@@ -18,6 +18,10 @@ use cellgov_compare::BootSummary;
 use cellgov_testkit::scratch::scratch_labeled;
 use registry::{boot_anchor_path, titles, workspace_root, TitleUnderTest};
 
+#[path = "common/boot_log_messages.rs"]
+mod boot_log_messages;
+use boot_log_messages::messages;
+
 #[path = "common/registry.rs"]
 mod registry;
 
@@ -263,13 +267,20 @@ fn the_boot_run_bar_never_changes_what_stdout_says() {
         .min()
         .expect("the run of the first boot");
     let report = std::fs::read_to_string(first.join("CellGov.log")).expect("read the report");
-    let mut logged: Vec<&str> = report.lines().skip(3).collect();
+    // The log leaves out an empty line that sets a block apart.
+    let messages = messages(&report, 3);
+    let mut logged: Vec<&str> = messages
+        .iter()
+        .flat_map(|(_, text)| text.lines())
+        .filter(|line| !line.is_empty())
+        .collect();
     let mut printed: Vec<&str> = with_bar
         .run
         .stderr
         .lines()
         .filter(|line| !line.starts_with("guest: "))
         .chain(with_bar.run.stdout.lines())
+        .filter(|line| !line.is_empty())
         .collect();
     logged.sort_unstable();
     printed.sort_unstable();

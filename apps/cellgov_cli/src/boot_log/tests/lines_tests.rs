@@ -6,6 +6,9 @@ use super::*;
 use crate::cli::parse::{try_parse, BootCommand, Command, DevCommand};
 use crate::guest_output::GuestOutput;
 
+/// The least time between the hold and the open of a log.
+const HOLD: Duration = Duration::from_millis(50);
+
 /// The run folders of `log_dir`, oldest first.
 fn runs(log_dir: &Path) -> Vec<PathBuf> {
     let mut runs: Vec<PathBuf> = std::fs::read_dir(log_dir)
@@ -20,15 +23,24 @@ fn runs(log_dir: &Path) -> Vec<PathBuf> {
 fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     // Only this test opens the log of the process. Other tests of the process
     // can print while it is open, so each line of this one has a mark.
+    const COLUMNS: usize = "    0.000000 INFO  ".len();
     let own = |report: &str| -> Vec<String> {
-        let lines = report.lines().filter(|line| line.starts_with("log test: "));
-        lines.map(str::to_string).collect()
+        let texts = report.split_inclusive('\n').filter_map(|line| {
+            let text = line.get(COLUMNS..)?;
+            let own = text.starts_with("log test: ") || text == "log test\n";
+            own.then(|| line["    0.000000 ".len()..].to_string())
+        });
+        texts.collect()
+    };
+    let times = |report: &str| -> Vec<f64> {
+        let times = report.lines().skip(4).filter_map(|line| line.get(..12));
+        times.filter_map(|time| time.trim().parse().ok()).collect()
     };
     let scratch = scratch_labeled("boot_log_lines");
     let dir = scratch.join("log");
 
     // A command with no log.
-    err_line("log test: before");
+    warn_line("log test: before");
     assert!(open(&dir, &scratch, &[]).is_none());
     assert!(!dir.exists());
 
@@ -37,15 +49,21 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     std::fs::write(&file, "").expect("write a file");
     hold();
     assert!(open(&file, &scratch, &[]).is_none());
-    out_line("log test: no log takes this");
+    out_line(Level::Info, "log test: no log takes this");
     close();
 
     hold();
-    eprintln!("log test: held {}", dir.display());
+    warn_line(&format!("log test: held {}", dir.display()));
+    std::thread::sleep(HOLD);
     let header = [format!("firmware: 4.93 {}", dir.display())];
     let tty = open(&dir, &scratch, &header).expect("open the log");
     let guest = GuestOutput::muted().with_log(Some(tty));
     println!("log test: outcome {}", dir.display());
+    eprintln!("log test: more");
+    let block = ["", "log test: one", "  | log test", ""].map(str::to_string);
+    out_block(Level::Debug, &block);
+    err_block(Level::Error, &block[..2]);
+    err_block(Level::Error, &block[..1]);
     guest.write(GuestStream::LogicalConsole, b"lv2(2): \x1b\r\n");
     guest.write(GuestStream::LogicalConsole, b"part");
     let run = runs(&dir).pop().expect("a run folder");
@@ -60,10 +78,29 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     assert!(lines[1].starts_with("started "), "{report}");
     assert!(lines[2].starts_with("command: cellgov"), "{report}");
     assert_eq!(lines[3], "firmware: 4.93 <vfs>/log");
-    let printed = ["log test: held <vfs>/log", "log test: outcome <vfs>/log"];
+    let printed = [
+        "WARN  log test: held <vfs>/log\n",
+        "INFO  log test: outcome <vfs>/log\n",
+        "INFO  log test: more\n",
+        "DEBUG log test: one\n",
+        "|   | log test\n",
+        "ERROR log test: one\n",
+    ];
     assert_eq!(own(&report), printed);
+    let times = times(&report);
+    assert!(times.is_sorted(), "{report}");
+    // The time counts from the hold, which came before the sleep.
+    assert!(times.last() >= Some(&HOLD.as_secs_f64()), "{report}");
+    // A held message keeps the time of its print, from before the sleep.
+    let time_of = |text: &str| -> f64 {
+        let line = report.lines().find(|line| line.contains(text));
+        let time = line.and_then(|line| line.get(..12)).expect("a record");
+        time.trim().parse().expect("a time")
+    };
+    let waited = time_of("log test: outcome") - time_of("log test: held");
+    assert!(waited >= HOLD.as_secs_f64() / 2.0, "{report}");
     close();
-    err_line("log test: after");
+    err_line(Level::Error, "log test: after");
     let after = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
     assert_eq!(own(&after), printed);
     let files = runs(&run);
@@ -73,9 +110,9 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
 #[test]
 fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
     let scratch = scratch_labeled("boot_log_no_file");
-    let now = SystemTime::now();
+    let now = Start::now();
     // The second file exists, so the host refuses to create it.
-    let folder = RunFolder::create(&scratch, now, 1).expect("create the run");
+    let folder = RunFolder::create(&scratch, now.date, 1).expect("create the run");
     std::fs::write(folder.path.join(REPORT_FILE), "").expect("write a file");
     let mask = Mask::of_process(&scratch);
     let refused = fill(folder, mask, &[], &[], now).expect_err("the report file is there");

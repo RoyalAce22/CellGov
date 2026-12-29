@@ -94,7 +94,9 @@ pub(super) fn print(rt: &Runtime) {
     let gates = parse(&CAPABILITY_GATE, GATE_TSV).and_then(|table| gate_rows(&table));
     let (Ok(names), Ok(gates), Ok(callers)) = (parse(&NAME, NAME_TSV), gates, callers) else {
         debug_assert!(false, "committed LV2 report archives must parse");
-        eprintln!("unmodelled_syscall_report_error: committed LV2 archive did not parse");
+        crate::boot_log::warn_line(
+            "unmodelled_syscall_report_error: committed LV2 archive did not parse",
+        );
         return;
     };
     let names = name_rows(&names);
@@ -113,7 +115,7 @@ pub(super) fn print(rt: &Runtime) {
                     false,
                     "unmodelled syscall report serialization failed: {error}"
                 );
-                eprintln!("unmodelled_syscall_report_error: {error}");
+                crate::boot_log::warn_line(&format!("unmodelled_syscall_report_error: {error}"));
             }
         }
     }

@@ -99,7 +99,7 @@ pub(crate) fn report(error: CommandError) -> Option<CommandExitCode> {
         return None;
     }
     cellgov_terminal::progress::release_terminal();
-    eprintln!("{error}");
+    crate::boot_log::err_line(crate::boot_log::Level::Error, &error.to_string());
     error.code()
 }
 
