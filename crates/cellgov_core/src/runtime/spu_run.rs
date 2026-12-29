@@ -6,7 +6,8 @@
 //!    instructions wrote and the registers that its step changed. An MFC
 //!    command that the step queued changes `MFC_CNTL`.
 //! 2. A step that stopped the unit sets the interrupt status bit of the
-//!    stop.
+//!    stop. A step that wrote the outbound interrupt mailbox sets the
+//!    mailbox bit of class 2.
 //! 3. Each class sends its interrupt when its status shares a bit with the
 //!    mask that lv1 keeps for the class. The step of an SPU sets a status
 //!    bit, and so does a store of the kernel that empties the mailbox.
@@ -143,10 +144,12 @@ impl Runtime {
             return;
         }
         self.show_spu_stores(spu, unit);
-        let translated = self
-            .registry
-            .get_mut(unit)
-            .and_then(|unit| unit.take_mfc_address());
+        let translated = self.registry.get_mut(unit).and_then(|unit| {
+            // The message itself holds the mailbox bit of the class 2 status
+            // at 1, so the pulse has no other use.
+            unit.take_out_intr_mbox_interrupt();
+            unit.take_mfc_address()
+        });
         // A stopped SPU takes no step, so this step made the stop.
         let stop = self.unit_stop_registers(unit).map(|stop| stop.status);
         let counts_0 = [MFC_RD_TAG_STAT, SPU_RD_IN_MBOX]

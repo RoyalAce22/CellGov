@@ -1,5 +1,6 @@
 //! The channel access registers in the area of a physical SPU:
-//! `SPU_ChnlIndex`, `SPU_ChnlCnt` and `SPU_ChnlData`.
+//! `SPU_ChnlIndex`, `SPU_ChnlCnt` and `SPU_ChnlData`. Also the loads of
+//! `SPU_Out_Mbox` and `SPU_Out_Intr_Mbox`, which free a channel.
 //!
 //! `SPU_ChnlIndex` selects a channel, and the other two registers reach its
 //! count and its data. The SPU unit behind the area holds the channels, and
@@ -13,6 +14,9 @@
 //! CellGov chose these times, and no source gives them:
 //! - A store takes effect at the end of its step, after each event due by
 //!   then.
+//! - A load of an outbound mailbox takes the message at the end of its step,
+//!   after each event due by then. An SPU that waits to write the mailbox
+//!   runs on from the end of that step.
 //! - A queued event that is later than the clock of a runnable unit comes
 //!   after the store. So does a decrementer event of an SPU that waits, if it
 //!   is also later than the SPU's clock.
@@ -73,6 +77,26 @@ impl ChannelHalf {
         match self {
             Self::Count => ChannelPort::Count(channel),
             Self::Data => ChannelPort::Data(channel),
+        }
+    }
+}
+
+/// One of the two mailboxes that the SPU writes and the kernel reads. Each
+/// holds one message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum OutboundMailbox {
+    /// The mailbox of `SPU_Out_Mbox`.
+    Message,
+    /// The mailbox of `SPU_Out_Intr_Mbox`.
+    Interrupt,
+}
+
+impl OutboundMailbox {
+    /// The channel that the SPU writes.
+    fn channel(self) -> u8 {
+        match self {
+            Self::Message => SPU_WR_OUT_MBOX,
+            Self::Interrupt => SPU_WR_OUT_INTR_MBOX,
         }
     }
 }
@@ -350,6 +374,47 @@ impl Runtime {
             area.channels.past_oldest = true;
             self.project_spu_area(spu);
         }
+    }
+
+    /// The message that `mailbox` of `unit` holds.
+    pub(super) fn spu_outbound_message(
+        &self,
+        unit: UnitId,
+        mailbox: OutboundMailbox,
+    ) -> Option<u32> {
+        let held = self.registry.get(unit)?.out_mailboxes()?;
+        match mailbox {
+            OutboundMailbox::Message => held.out_mbox,
+            OutboundMailbox::Interrupt => held.out_intr_mbox,
+        }
+    }
+
+    /// Takes the message that a committed load read from `mailbox` of `spu`.
+    /// This raises the event of the freed channel, and wakes an SPU that
+    /// waits to write it.
+    ///
+    /// The caller checked the load with [`Self::refused_spu_area_access`].
+    /// The runtime logs a load of an empty mailbox as a broken invariant.
+    ///
+    /// [CBEA p:98 s:8.6.1] [CBEA p:231 s:15.12] a read of the register sets the mailbox available event.
+    pub(super) fn take_spu_outbound_message(&mut self, spu: u64, mailbox: OutboundMailbox) {
+        let Some(unit) = self.spu_areas.0.get(&spu).map(|area| area.unit) else {
+            return;
+        };
+        self.note_problem_state_access(unit);
+        let taken = match mailbox {
+            OutboundMailbox::Message => self.read_unit_out_mbox(unit),
+            OutboundMailbox::Interrupt => self.read_unit_out_intr_mbox(unit),
+        };
+        if !matches!(taken, Ok(Some(_))) {
+            self.lv2_host.log_invariant_break(
+                "runtime.spu_area_mailbox_load_refused",
+                format_args!("physical SPU {spu} gave a load of {mailbox:?} {taken:?}"),
+            );
+            return;
+        }
+        self.raise_spu_channel_events(spu, Some(mailbox.channel()));
+        self.project_spu_area(spu);
     }
 
     /// Brings the channels of `spu` up to `tick`: the counts that its MFC

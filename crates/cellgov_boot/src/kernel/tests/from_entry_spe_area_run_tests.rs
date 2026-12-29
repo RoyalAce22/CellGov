@@ -2,7 +2,9 @@
 //! SPE, starts it, stops it and reads what it left.
 
 use cellgov_mem::{ByteRange, GuestAddr};
-use cellgov_ps3_abi::hw::spu::{SPU_NPC_OFFSET, SPU_RD_IN_MBOX};
+use cellgov_ps3_abi::hw::spu::{
+    SPU_NPC_OFFSET, SPU_RD_IN_MBOX, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+};
 use cellgov_ps3_abi::hw::spu_area::{SPU_CHNL_CNT_OFFSET, SPU_CHNL_INDEX_OFFSET};
 use cellgov_ps3_abi::lv1::call::SET_SPE_INTERRUPT_MASK;
 
@@ -11,7 +13,12 @@ use super::*;
 /// The local store address where each SPU program starts.
 pub(super) const START: u32 = 0x100;
 
+/// The offset of `SPU_Out_Intr_Mbox` in the page of [`CONTROL`]
+/// [CBEA p:231 s:15.12].
+const OUT_INTR_MBOX: u32 = 0;
+
 /// The offsets of the problem state registers in the page of [`PROBLEM`].
+const OUT_MBOX: u32 = 0x4;
 const IN_MBOX: u32 = 0xC;
 const MBOX_STAT: u32 = 0x14;
 const RUN_CNTL: u32 = 0x1C;
@@ -80,6 +87,16 @@ impl Program {
         self.push([0x4082_0000 | back]);
     }
 
+    /// Loads `SPU_Mbox_Stat` until the outbound interrupt mailbox holds a
+    /// message. Bits 8:15 count it [CBEA p:100 s:8.6.3].
+    fn wait_for_interrupt_message(&mut self) {
+        let again = self.next();
+        // lwz; andis. r9, r8, 1; beq again
+        self.push([lwz(8, PROBLEM, MBOX_STAT), 0x7509_0001]);
+        let back = again.wrapping_sub(self.next()) as u32 & 0xFFFC;
+        self.push([0x4182_0000 | back]);
+    }
+
     /// The words that the program sent to the console, and the runtime where
     /// it stops.
     fn words(mut self) -> (Vec<u64>, Runtime) {
@@ -111,9 +128,83 @@ fn a_started_spu_runs_to_its_stop_and_shows_its_status_and_its_bytes() {
     assert_eq!(words, expected, "{words:x?}");
 }
 
+/// The writes of `message` to `channel` of the SPU.
+fn spu_send(channel: u8, message: u32) -> [u32; 2] {
+    [spu_il(3, message), spu_wrch(channel, 3)]
+}
+
+/// A program whose SPU writes both outbound mailboxes, and then waits to
+/// write the first one again. It sends each message and the counts.
+fn takes_each_message() -> Program {
+    let mut program = Program::new();
+    let code = [
+        &spu_send(SPU_WR_OUT_MBOX, 0x11)[..],
+        &spu_send(SPU_WR_OUT_INTR_MBOX, 0x22),
+        &spu_send(SPU_WR_OUT_MBOX, 0x33),
+        &[SPU_STOP],
+    ];
+    program.start_spu(&code.concat());
+    program.wait_for_interrupt_message();
+    let counts = lwz(8, PROBLEM, MBOX_STAT);
+    program.send_load(None, counts);
+    program.send_load(None, lwz(8, PROBLEM, OUT_MBOX));
+    // The load frees the mailbox, so the SPU writes its last message and
+    // stops.
+    program.wait_for_stop();
+    program.send_load(None, counts);
+    program.send_load(None, lwz(8, PROBLEM, OUT_MBOX));
+    program.send_load(None, counts);
+    program.send_load(None, ld(8, CONTROL, OUT_INTR_MBOX));
+    program.send_load(None, counts);
+    program
+}
+
+#[test]
+fn the_kernel_takes_each_outbound_message_once_and_sees_the_counts_fall_to_0() {
+    let (words, _) = takes_each_message().words();
+    // [CBEA p:100 s:8.6.3] Bits 8:15 and 24:31 count the messages, and bits
+    // 16:23 count the four free inbound entries.
+    let expected = [0x1_0401, 0x11, 0x1_0401, 0x33, 0x1_0400, 0x22, 0x400];
+    assert_eq!(words, expected, "{words:x?}");
+}
+
+#[test]
+fn a_message_in_the_interrupt_mailbox_sends_the_masked_mailbox_interrupt() {
+    const SHADOW: u32 = 30;
+    let copy = ld(8, SHADOW, 0x150);
+    let mut program = Program::new();
+    program.push([li(SHADOW, SHADOW_PAGE << 12), oris(SHADOW, SHADOW, ESID_EA)]);
+    // The mask that the kernel sets for class 2: H, S and M.
+    program.push([mr(3, 26), li(4, 2), li(5, 7)]);
+    program.push(hypercall(SET_SPE_INTERRUPT_MASK));
+    program.send_load(None, copy);
+    let [message, write] = spu_send(SPU_WR_OUT_INTR_MBOX, 0x22);
+    program.start_spu(&[message, write, SPU_LOOP]);
+    program.wait_for_interrupt_message();
+    program.send_load(None, copy);
+    program.send_load(None, ld(8, CONTROL, OUT_INTR_MBOX));
+    program.push([mr(3, 26), li(4, 2), li(5, 1), li(6, 0)]);
+    program.push(hypercall(CLEAR_SPE_INTERRUPT_STATUS));
+    program.send_load(None, copy);
+    let (words, rt) = program.words();
+    // M, and the threshold bit B of an empty inbound mailbox
+    // [CBEA p:276 s:21.7.3].
+    assert_eq!(words, [0, 0x11, 0x22, 0x10], "{words:x?}");
+
+    let ports = rt.hypervisor().groups().interrupt().ports();
+    let outlets = game_os_spe_call("4.93", TYPE_0_SC).unwrap().outlets;
+    let pending = outlets.map(|outlet| ports.is_pending(outlet));
+    assert_eq!(pending, [false, false, true]);
+}
+
 #[test]
 fn two_runs_of_the_same_program_give_the_same_state() {
-    for program in [super::command::gets_and_puts, stores_and_stops] {
+    let programs = [
+        super::command::gets_and_puts,
+        stores_and_stops,
+        takes_each_message,
+    ];
+    for program in programs {
         let [first, second] = [(); 2].map(|()| {
             let (words, rt) = program().words();
             let hashes = [

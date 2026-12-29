@@ -52,6 +52,8 @@ const APPLICATION: usize = raw_spu::CLASS_APPLICATION as usize;
 /// lv1's reset clears each register. After it, the model sets only these
 /// bits:
 /// - the mailbox threshold bit of class 2;
+/// - the mailbox bit of class 2, when the SPU writes its outbound
+///   interrupt mailbox;
 /// - the data storage bit of class 1, when lv1 stores a bit to
 ///   `MFC_DSISR`;
 /// - the bit of each stop of the SPU, in class 0 or class 2.
@@ -68,6 +70,17 @@ impl InterruptStatus {
     fn sample_mailbox(&mut self, empty: bool) {
         if empty {
             self.0[APPLICATION] |= raw_spu::INT_STAT_MAILBOX_THRESHOLD;
+        }
+    }
+
+    /// Sets the mailbox bit while the outbound interrupt mailbox holds a
+    /// message. The bit then stays set until a store clears it.
+    ///
+    /// [CBEA p:268 s:21.5.3] The bit is set whenever the channel count is below its maximum.
+    /// [CBEA p:269 s:21.5.3] The condition is a level, so it sets the bit again after a clear.
+    fn sample_outbound_interrupt_mailbox(&mut self, holds: bool) {
+        if holds {
+            self.0[APPLICATION] |= raw_spu::INT_STAT_MAILBOX;
         }
     }
 
@@ -191,6 +204,13 @@ impl Runtime {
         let inbound = self.mailbox_registry.get(MailboxId::new(area.unit.raw()));
         area.interrupts
             .sample_mailbox(inbound.is_some_and(|mailbox| mailbox.is_empty()));
+        let outbound = self
+            .registry
+            .get(area.unit)
+            .and_then(|unit| unit.out_mailboxes());
+        area.interrupts.sample_outbound_interrupt_mailbox(
+            outbound.is_some_and(|held| held.out_intr_mbox.is_some()),
+        );
         area.interrupts.sample_data_storage(area.mfc_dsisr);
         area.privilege_1_words().collect()
     }

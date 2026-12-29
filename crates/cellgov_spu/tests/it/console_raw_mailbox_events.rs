@@ -2,15 +2,20 @@
 //! `spu_raw_mailbox_events` probe where the reference console does:
 //!
 //! - A new SPU starts with Le pending, and with Me and A clear.
-//! - Each event rises when the PPU reads its full outbound mailbox.
+//! - Each event rises when the PPU reads its full outbound mailbox. The
+//!   read is a Raw SPU call, or a load of the area of a physical SPU.
 //!
 //! The words come from the probe's console capture.
 
 use cellgov_core::Runtime;
+use cellgov_effects::Effect;
+use cellgov_event::UnitId;
+use cellgov_exec::UnitStatus;
 use cellgov_mem::GuestMemory;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::spu_area::{self, commit, range, word, AREA, OUT_INTR_MBOX, OUT_MBOX, PROBLEM};
 use crate::support::{run_to_stop, spu};
 
 /// `tests/micro/spu/spu_raw_mailbox_events/spu/main.S` as the SPU assembler
@@ -132,17 +137,55 @@ fn the_probe_raises_the_consoles_mailbox_events() {
     rt.write_unit_npc(unit, 0x200).expect("the SPU is stopped");
     rt.restart_unit(unit).expect("the SPU restarts");
     run_to_stop(&mut rt, unit, 20);
+    assert_stored_words(&rt, unit, &console_words);
+}
 
-    let ls = &spu(&rt, unit).state().ls;
+#[test]
+fn loads_of_an_area_raise_the_consoles_mailbox_events() {
+    let console_words = console_words();
+    let program = BLOCKS.iter().flat_map(|&(base, insns)| {
+        let at = (AREA + base as u64..).step_by(4);
+        at.zip(insns).map(|(at, &insn)| word(at, insn))
+    });
+    let mut effects: Vec<Effect> = program.collect();
+    let program_stores = effects.len();
+    let accessor = UnitId::new(0);
+    let loads = [Some((OUT_MBOX, 4)), Some((OUT_INTR_MBOX, 8)), None];
+    for ((entry, _), load) in BLOCKS.into_iter().zip(loads) {
+        let (npc, run_cntl) = (PROBLEM + 0x4034, PROBLEM + 0x401C);
+        effects.extend([word(npc, entry as u32), word(run_cntl, 1)]);
+        effects.extend(load.map(|(at, len)| Effect::SharedReadIntent {
+            range: range(at, len),
+            source: accessor,
+        }));
+    }
+    let (mut rt, unit) = spu_area::runtime(effects);
+    commit(&mut rt, program_stores);
+    for (status, load) in console_words[4..7].iter().zip(loads) {
+        commit(&mut rt, 2);
+        rt.set_unit_status_override(accessor, UnitStatus::Blocked);
+        run_to_stop(&mut rt, unit, 30);
+        rt.clear_unit_status_override(accessor);
+        let shown = rt.memory().read(range(PROBLEM + 0x4024, 4));
+        assert_eq!(shown.expect("SPU_Status")[..], status.to_be_bytes());
+        commit(&mut rt, usize::from(load.is_some()));
+    }
+    assert_stored_words(&rt, unit, &console_words);
+}
+
+/// Asserts that `unit` stored the words that the console's SPU stored.
+#[track_caller]
+fn assert_stored_words(rt: &Runtime, unit: UnitId, console_words: &[u32]) {
+    let ls = &spu(rt, unit).state().ls;
     let cellgov: Vec<u32> = (0..SPU_WORDS)
         .map(|k| {
             let at = WORDS_LS + 16 * k;
             u32::from_be_bytes(ls[at..at + 4].try_into().expect("4 bytes"))
         })
         .collect();
-    let console: Vec<u32> = console_words[11..11 + SPU_WORDS].to_vec();
     assert_eq!(
-        cellgov, console,
+        cellgov,
+        console_words[11..11 + SPU_WORDS],
         "(mask, A count, Le|Me count, status, count full, count after the read, \
          status, count full, count after the read, status, A count)"
     );

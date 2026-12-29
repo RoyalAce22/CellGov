@@ -9,14 +9,20 @@
 )]
 
 use cellgov_core::Runtime;
+use cellgov_effects::Effect;
+use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;
-use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_STATUS_R};
+use cellgov_ps3_abi::hw::spu::{
+    SPU_IN_MBOX_DEPTH, SPU_RD_IN_MBOX, SPU_STATUS_R, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+};
 use cellgov_ps3_abi::hw::spu_privilege_1::INT_STAT_OFFSETS;
 use cellgov_sync::MailboxId;
 
+use crate::asm::{rdch, wrch};
 use crate::console_raw_status;
 use crate::spu_area::{
-    commit, range, runtime, state, store, word, AREA, CONFIG, PRIVILEGE_1, PROBLEM,
+    commit, range, runtime, state, store, word, AREA, CONFIG, OUT_INTR_MBOX, OUT_MBOX, PRIVILEGE_1,
+    PROBLEM,
 };
 use crate::support::words;
 
@@ -76,6 +82,52 @@ fn a_program_started_in_the_area_stops_with_the_raw_spus_status_and_interrupts()
         let latched = u64::from(read(&rt, register)) << 32 | u64::from(read(&rt, register + 4));
         assert_eq!(latched, console, "class {class}");
     }
+}
+
+#[test]
+fn the_outbound_mailboxes_give_the_raw_spus_counts_messages_and_interrupt() {
+    let console = words("spu_raw_lifecycle");
+    // The probe's program, with `ai r3, r3, 1` [SPU-ISA p:61 s:5] and
+    // `il r4, 0x1EEF` [SPU-ISA p:52 s:4].
+    let program = [
+        rdch(3, SPU_RD_IN_MBOX),
+        0x1C << 24 | 1 << 14 | 3 << 7 | 3,
+        wrch(SPU_WR_OUT_MBOX, 3),
+        0x081 << 23 | 0x1EEF << 7 | 4,
+        wrch(SPU_WR_OUT_INTR_MBOX, 4),
+        0x100,
+    ];
+    let at = (AREA..).step_by(4);
+    let mut effects: Vec<_> = at.zip(program).map(|(at, insn)| word(at, insn)).collect();
+    effects.extend([word(IN_MBOX, 0x41), word(NPC, 0), word(RUN_CNTL, 1)]);
+    let count = effects.len();
+    let loads = [(OUT_MBOX, 4), (OUT_INTR_MBOX, 8)];
+    let load = |(at, len)| Effect::SharedReadIntent {
+        range: range(at, len),
+        source: UnitId::new(0),
+    };
+    effects.extend(loads.map(load));
+    let (mut rt, spu) = runtime(effects);
+    commit(&mut rt, count);
+    rt.set_unit_status_override(UnitId::new(0), UnitStatus::Blocked);
+    for _ in program {
+        if rt.registry().effective_status(spu) == Some(UnitStatus::Runnable) {
+            commit(&mut rt, 1);
+        }
+    }
+    rt.clear_unit_status_override(UnitId::new(0));
+
+    let class_2 = PRIVILEGE_1 + INT_STAT_OFFSETS[2] + 4;
+    assert_eq!(read(&rt, STATUS), console[43]);
+    assert_eq!(read(&rt, MBOX_STAT), console[45]);
+    assert_eq!(read(&rt, class_2), console[49]);
+    assert_eq!(read(&rt, OUT_MBOX), console[46]);
+    commit(&mut rt, 1);
+    assert_eq!(read(&rt, MBOX_STAT), console[47]);
+    assert_eq!(read(&rt, OUT_INTR_MBOX + 4), console[51]);
+    commit(&mut rt, 1);
+    assert_eq!(read(&rt, MBOX_STAT), console[52]);
+    assert_eq!(read(&rt, class_2), console[53]);
 }
 
 #[test]

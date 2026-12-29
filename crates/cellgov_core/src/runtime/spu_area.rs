@@ -11,7 +11,8 @@
 //! Six modules hold other parts of an area:
 //! - `spu_run`: the start of the unit, and what follows from its steps;
 //! - `spu_commands`: the main storage of the SPU's own MFC commands;
-//! - `spu_channels`: the registers that reach the SPU's channels;
+//! - `spu_channels`: the registers that reach the SPU's channels, and the
+//!   loads that take a message of an outbound mailbox;
 //! - `spu_proxy`: the registers that queue an MFC proxy command;
 //! - `spu_slb`: the registers of the SLB, and the translation of the MFC;
 //! - `spu_privilege_1`: the registers that only the hypervisor accesses.
@@ -30,15 +31,15 @@ use cellgov_exec::{
 use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 use cellgov_mem::{ByteRange, GuestAddr, MemError};
 use cellgov_ps3_abi::hw::spu::{
-    SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_MBOX_STAT_OFFSET,
-    SPU_MBOX_STAT_OUT_MBOX_COUNT, SPU_NPC_OFFSET, SPU_RD_IN_MBOX, SPU_RUN_CNTL_OFFSET,
-    SPU_RUN_CNTL_RUN_REQUEST, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_OFFSET,
-    SPU_STATUS_P, SPU_STATUS_R, SPU_STATUS_STOP_CODE_SHIFT,
+    SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_MBOX_STAT_OFFSET, SPU_NPC_OFFSET,
+    SPU_OUT_MBOX_OFFSET, SPU_RD_IN_MBOX, SPU_RUN_CNTL_OFFSET, SPU_RUN_CNTL_RUN_REQUEST,
+    SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_OFFSET, SPU_STATUS_P,
+    SPU_STATUS_R, SPU_STATUS_STOP_CODE_SHIFT,
 };
 use cellgov_ps3_abi::hw::spu_area::{
     kept_bits, MFC_CNTL_DH, MFC_CNTL_OFFSET, MFC_CNTL_PC, MFC_CNTL_PS, MFC_CNTL_Q, MFC_CNTL_R,
     MFC_CNTL_SC, MFC_CNTL_SM, MFC_CNTL_SS, SPU_CFG_OFFSET, SPU_CFG_READ_BITS, SPU_CHNL_CNT_OFFSET,
-    SPU_CHNL_DATA_OFFSET, SPU_CHNL_INDEX_OFFSET,
+    SPU_CHNL_DATA_OFFSET, SPU_CHNL_INDEX_OFFSET, SPU_OUT_INTR_MBOX_OFFSET,
 };
 use cellgov_ps3_abi::hw::spu_privilege_1::INT_STAT_OFFSETS;
 use cellgov_ps3_abi::hw::spu_proxy::{
@@ -57,7 +58,9 @@ use cellgov_sync::MailboxId;
 use cellgov_trace::HostWriter;
 
 use super::spaces::AddressSpaceId;
-use super::spu_channels::{signal_channel, ChannelAccess, ChannelHalf, CHANNEL_NUMBER_BITS};
+use super::spu_channels::{
+    signal_channel, ChannelAccess, ChannelHalf, OutboundMailbox, CHANNEL_NUMBER_BITS,
+};
 use super::spu_commands::{RefusedSpuMfc, SpuMfcStop};
 use super::spu_privilege_1::InterruptStatus;
 use super::spu_proxy::{ProxyCommands, ProxyRegister, ProxySequence};
@@ -87,6 +90,7 @@ const MFC_CNTL_STORE_BITS: u64 = MFC_CNTL_SC | MFC_CNTL_SM | MFC_CNTL_PC | MFC_C
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Register {
     Proxy(ProxyRegister),
+    OutMbox(OutboundMailbox),
     InMbox,
     MboxStat,
     RunCntl,
@@ -102,12 +106,17 @@ enum Register {
 
 /// Each register with its offset in the area and its size in bytes, in order
 /// of offset.
-const REGISTERS: [(Register, u64, u64); 22] = [
+const REGISTERS: [(Register, u64, u64); 24] = [
     proxy_register(ProxyRegister::LocalStoreAddress, MFC_LSA_OFFSET, 4),
     proxy_register(ProxyRegister::EffectiveAddress, MFC_EA_OFFSET, 8),
     proxy_register(ProxyRegister::Command, MFC_PROXY_COMMAND_OFFSET, 8),
     proxy_register(ProxyRegister::QueryMask, PRXY_QUERY_MASK_OFFSET, 4),
     proxy_register(ProxyRegister::TagStatus, PRXY_TAG_STATUS_OFFSET, 4),
+    (
+        Register::OutMbox(OutboundMailbox::Message),
+        problem(SPU_OUT_MBOX_OFFSET),
+        4,
+    ),
     (Register::InMbox, problem(SPU_IN_MBOX_OFFSET), 4),
     (Register::MboxStat, problem(SPU_MBOX_STAT_OFFSET), 4),
     (Register::RunCntl, problem(SPU_RUN_CNTL_OFFSET), 4),
@@ -131,6 +140,11 @@ const REGISTERS: [(Register, u64, u64); 22] = [
     (
         Register::MfcControl,
         LOGICAL_SPE_PRIV2_OFFSET + MFC_CNTL_OFFSET,
+        8,
+    ),
+    (
+        Register::OutMbox(OutboundMailbox::Interrupt),
+        LOGICAL_SPE_PRIV2_OFFSET + SPU_OUT_INTR_MBOX_OFFSET,
         8,
     ),
     (
@@ -209,8 +223,8 @@ pub enum SpuAreaError {
         /// The physical SPU.
         spu: u64,
     },
-    /// The unit took no stop request.
-    #[error("the unit of physical SPU {spu} does not stop: {source}")]
+    /// The unit took no stop request, or has no outbound interrupt mailbox.
+    #[error("the unit of physical SPU {spu} is no SPU that an area can hold: {source}")]
     Unit {
         /// The physical SPU.
         spu: u64,
@@ -243,6 +257,13 @@ pub enum SpuAreaRefusal {
     /// A load keeps these bits of a register, and no source gives them.
     #[error("no source gives the bits 0x{0:x} of the register")]
     UnknownBits(u64),
+    /// A load reaches an outbound mailbox that holds no message. The load
+    /// gives undefined data.
+    ///
+    /// [CBEA p:98 s:8.6.1] A read of an empty SPU outbound mailbox returns undefined information.
+    /// [CBEA p:231 s:15.12] So does a read of an empty outbound interrupt mailbox.
+    #[error("the outbound mailbox holds no message, so the load gives undefined data")]
+    EmptyMailbox,
     /// The access does not reach exactly one whole register.
     #[error("the access is not one access of the whole register")]
     PartialRegister,
@@ -548,9 +569,10 @@ const fn signal_mode_bit(register: SignalNotifier) -> u64 {
 /// Whether the model takes a store of `value` to `register`.
 fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
     let taken = match register {
-        Register::Status | Register::MboxStat | Register::Proxy(ProxyRegister::TagStatus) => {
-            return Err(SpuAreaRefusal::ReadOnly)
-        }
+        Register::Status
+        | Register::MboxStat
+        | Register::OutMbox(_)
+        | Register::Proxy(ProxyRegister::TagStatus) => return Err(SpuAreaRefusal::ReadOnly),
         // The model takes the command word only with the size and the tag.
         Register::Proxy(ProxyRegister::CommandStatus) => {
             return Err(SpuAreaRefusal::PartialRegister)
@@ -602,8 +624,11 @@ impl Runtime {
         }
         self.request_unit_stop(unit)
             .map_err(|source| SpuAreaError::Unit { spu, source })?;
-        if let Some(unit) = self.registry.get_mut(unit) {
-            unit.enter_spu_area();
+        if let Some(target) = self.registry.get_mut(unit) {
+            target.enter_spu_area();
+            target
+                .connect_out_intr_mbox()
+                .map_err(|source| SpuAreaError::Unit { spu, source })?;
         }
         for (offset, len) in SPU_AREA_WINDOWS {
             self.memory
@@ -725,6 +750,13 @@ impl Runtime {
             self.next_spu_proxy_transfer(spu, area)
                 .map_err(|refusal| (offset, refusal))?;
         }
+        if let Register::OutMbox(mailbox) = register {
+            let message = self.spu_outbound_message(area.unit, mailbox);
+            return match message {
+                Some(_) => Ok(()),
+                None => Err((offset, SpuAreaRefusal::EmptyMailbox)),
+            };
+        }
         let firmware = self.hypervisor.firmware().unwrap_or_default();
         let kept = pc.map_or(u64::MAX, |pc| kept_bits(firmware, pc)) & (u64::MAX >> (64 - 8 * len));
         let known = self.spu_area_word(area, register).map_or(0, |(_, k)| k);
@@ -777,7 +809,8 @@ impl Runtime {
     /// The word that a load of `register` gives and the bits of it that a
     /// source gives, or `None` for a register whose loads no source gives.
     ///
-    /// [CBEA p:100 s:8.6.3] SPU_Mbox_Stat holds the free inbound entries in bits 16:23.
+    /// [CBEA p:100 s:8.6.3] SPU_Mbox_Stat holds the outbound interrupt messages in bits 8:15, the free inbound entries in bits 16:23 and the outbound messages in bits 24:31.
+    /// [CBEA p:231 s:15.12] SPU_Out_Intr_Mbox holds its message in bits 32:63, and its other bits are 0.
     fn spu_area_word(&self, area: &SpuArea, register: Register) -> Option<(u64, u64)> {
         let unit = area.unit;
         Some(match register {
@@ -796,19 +829,18 @@ impl Runtime {
             }
             // [CBEA p:95 s:8.5.3] The register is undefined while the SPU runs.
             Register::Npc => (u64::from(self.unit_stop_registers(unit)?.npc), u64::MAX),
-            // The model does not hold the outbound mailbox for the kernel, so
-            // it does not give the count of a message that the SPU wrote.
+            Register::OutMbox(mailbox) => match self.spu_outbound_message(unit, mailbox) {
+                Some(message) => (u64::from(message), u64::MAX),
+                None => (0, 0),
+            },
             Register::MboxStat => {
                 let queued = self.mailbox_registry.get(MailboxId::new(unit.raw()))?.len();
                 let free = SPU_IN_MBOX_DEPTH.saturating_sub(queued as u32);
-                let outbound = self.registry.get(unit)?.out_mailboxes();
-                let written = outbound.is_some_and(|held| held.out_mbox.is_some());
-                let known = if written {
-                    !u64::from(SPU_MBOX_STAT_OUT_MBOX_COUNT)
-                } else {
-                    u64::MAX
-                };
-                (u64::from(free) << 8, known)
+                let count = |mailbox| u64::from(self.spu_outbound_message(unit, mailbox).is_some());
+                let word = count(OutboundMailbox::Interrupt) << 16
+                    | u64::from(free) << 8
+                    | count(OutboundMailbox::Message);
+                (word, u64::MAX)
             }
             Register::Slb(register) => (area.slb.load(register)?, u64::MAX),
             Register::Proxy(register) => self.spu_proxy_word(area, register),
@@ -819,7 +851,11 @@ impl Runtime {
         })
     }
 
-    /// Whether a store of the batch `effects` from `space` reaches an area.
+    /// Whether the batch `effects` from `space` stores to an area, or takes a
+    /// message of an outbound mailbox with a load.
+    ///
+    /// Such a load can wake the SPU as a store can, so the events due by the
+    /// commit come before both.
     pub(super) fn stores_to_spu_area(&self, space: AddressSpaceId, effects: &[Effect]) -> bool {
         !self.spu_areas.0.is_empty()
             && space == AddressSpaceId::BOOT
@@ -827,14 +863,20 @@ impl Runtime {
                 Effect::SharedWriteIntent { range, .. } => {
                     self.spu_areas.at(range.start().raw()).is_some()
                 }
+                Effect::SharedReadIntent { range, .. } => {
+                    let reached = self.spu_areas.at(range.start().raw());
+                    reached.is_some_and(|(_, _, offset)| {
+                        let register = whole_register(offset, range.length());
+                        matches!(register, Ok(Register::OutMbox(_)))
+                    })
+                }
                 _ => false,
             })
     }
 
     /// Give each store of the committed batch that reaches an area to its
-    /// SPU, and record which SPUs lv1 took back. Also record each load
-    /// that moves the data port of the inbound mailbox, and queue the proxy
-    /// command of each load of `MFC_CMDStatus`.
+    /// SPU, and record which SPUs lv1 took back. Also act on each load that
+    /// changes the SPU; see [`Self::note_spu_area_load`].
     ///
     /// The caller checked the batch with
     /// [`Self::refused_spu_area_access`]. The runtime logs a refused store
@@ -876,11 +918,14 @@ impl Runtime {
     }
 
     /// Acts on a committed load of `len` bytes at `offset` of the area of
-    /// `spu`: a load of a channel's data or of `MFC_CMDStatus` changes the
-    /// SPU.
+    /// `spu`. These loads change the SPU:
+    /// - a load of the inbound mailbox's data port moves the port;
+    /// - a load of an outbound mailbox takes the message;
+    /// - a load of `MFC_CMDStatus` queues the proxy command.
     fn note_spu_area_load(&mut self, spu: u64, offset: u64, len: u64) {
         match whole_register(offset, len) {
             Ok(Register::Channel(ChannelHalf::Data)) => self.note_spu_channel_data_load(spu),
+            Ok(Register::OutMbox(mailbox)) => self.take_spu_outbound_message(spu, mailbox),
             Ok(Register::Proxy(ProxyRegister::CommandStatus)) => self.queue_spu_proxy_command(spu),
             _ => {}
         }
@@ -995,7 +1040,7 @@ impl Runtime {
                     area.config = value;
                 }
             }
-            Ok(Register::Status | Register::MboxStat) | Err(_) => {}
+            Ok(Register::Status | Register::MboxStat | Register::OutMbox(_)) | Err(_) => {}
         }
         self.project_spu_area(spu);
         Ok(())

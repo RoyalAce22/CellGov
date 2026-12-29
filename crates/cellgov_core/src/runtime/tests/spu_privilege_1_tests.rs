@@ -6,12 +6,13 @@ use cellgov_effects::WritePayload;
 use cellgov_event::UnitId;
 use cellgov_exec::{
     ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, MfcAccess,
-    MfcTranslationError, ProblemStateError, UnitStatus,
+    MfcTranslationError, OutMailboxes, ProblemStateError, UnitStatus,
 };
 use cellgov_lv1::{AddressSpace, AddressSpaceChange, EnabledSpe, LogicalSpe, SpeChange};
 use cellgov_mem::{GuestAddr, GuestMemory, PageSize, RegionAccess};
 use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET};
-use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_PROBLEM_OFFSET;
+use cellgov_ps3_abi::hw::spu_area::SPU_OUT_INTR_MBOX_OFFSET;
+use cellgov_ps3_abi::lv1::spe::{LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET};
 use cellgov_time::{Budget, GuestTicks};
 
 use super::super::spu_area::{SpuAreaBases, SPU_AREA_LABEL, SPU_AREA_WINDOWS};
@@ -25,13 +26,17 @@ pub(in crate::runtime) const AT: SpuAreaBases = SpuAreaBases {
 
 /// A stopped unit with SPE problem state.
 #[derive(Clone)]
-struct StoppedSpu(FakeIsaUnit);
+struct StoppedSpu {
+    unit: FakeIsaUnit,
+    /// The message in the outbound interrupt mailbox.
+    message: Option<u32>,
+}
 
 impl ExecutionUnit for StoppedSpu {
     type Snapshot = ();
 
     fn unit_id(&self) -> UnitId {
-        self.0.unit_id()
+        self.unit.unit_id()
     }
 
     fn status(&self) -> UnitStatus {
@@ -44,7 +49,7 @@ impl ExecutionUnit for StoppedSpu {
         ctx: &ExecutionContext<'_>,
         effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        self.0.run_until_yield(budget, ctx, effects)
+        self.unit.run_until_yield(budget, ctx, effects)
     }
 
     fn snapshot(&self) {}
@@ -55,6 +60,21 @@ impl ExecutionUnit for StoppedSpu {
 
     fn request_stop(&mut self, _waiting: bool) -> Result<(), ProblemStateError> {
         Ok(())
+    }
+
+    fn connect_out_intr_mbox(&mut self) -> Result<(), ProblemStateError> {
+        Ok(())
+    }
+
+    fn read_out_intr_mbox(&mut self) -> Result<Option<u32>, ProblemStateError> {
+        Ok(self.message.take())
+    }
+
+    fn out_mailboxes(&self) -> Option<OutMailboxes> {
+        Some(OutMailboxes {
+            out_mbox: None,
+            out_intr_mbox: self.message,
+        })
     }
 }
 
@@ -68,6 +88,12 @@ pub(in crate::runtime) fn runtime() -> Runtime {
 
 /// Puts a stopped SPU behind [`AT`] of `rt`.
 pub(in crate::runtime) fn open_stopped_spu(rt: &mut Runtime) {
+    open_spu_that_wrote(rt, None);
+}
+
+/// Puts a stopped SPU behind [`AT`] of `rt`, with `message` in its outbound
+/// interrupt mailbox.
+pub(in crate::runtime) fn open_spu_that_wrote(rt: &mut Runtime, message: Option<u32>) {
     let area = SPU_AREA_WINDOWS.map(|(at, len)| (AT.area + at, len, SPU_AREA_LABEL));
     let privilege_1 =
         SPU_PRIVILEGE_1_WINDOWS.map(|(at, len)| (AT.privilege_1 + at, len, SPU_PRIVILEGE_1_LABEL));
@@ -77,7 +103,10 @@ pub(in crate::runtime) fn open_stopped_spu(rt: &mut Runtime) {
             .install_region_with_access(base, len as usize, label, PageSize::Page4K, access)
             .unwrap();
     }
-    let unit = rt.register_unit_with(|id| StoppedSpu(FakeIsaUnit::new(id, vec![])));
+    let unit = rt.register_unit_with(|id| StoppedSpu {
+        unit: FakeIsaUnit::new(id, vec![]),
+        message,
+    });
     rt.open_spu_area(SPU, AT, unit, |_, _, ea, _| {
         Err(MfcTranslationError::Segment { ea })
     })
@@ -209,6 +238,40 @@ fn the_mailbox_threshold_bit_stays_until_a_clear_and_comes_back_while_the_mailbo
         send(&mut rt);
     }
     assert_eq!(statuses(&rt), [Some(0); 3], "a full mailbox");
+}
+
+#[test]
+fn the_mailbox_bit_comes_back_after_a_clear_until_a_load_takes_the_message() {
+    /// The mailbox bit [CBEA p:276 s:21.7.3].
+    const M: u64 = 0x1;
+    /// The mailbox threshold bit [CBEA p:276 s:21.7.3].
+    const B: u64 = 0x10;
+    let stat = INT_STAT_OFFSETS[2];
+    let mut rt = Runtime::new(
+        GuestMemory::from_regions(vec![]).unwrap(),
+        Budget::new(1),
+        1,
+    );
+    open_spu_that_wrote(&mut rt, Some(7));
+    assert_eq!(load(&rt, stat), Some(B | M));
+    // [CBEA p:268 s:21.5.3] The bit is set whenever the mailbox holds a message.
+    hypervisor_store(&mut rt, stat, &M.to_be_bytes());
+    assert_eq!(load(&rt, stat), Some(B | M), "the message waits");
+
+    let mailbox = AT.area + LOGICAL_SPE_PRIV2_OFFSET + SPU_OUT_INTR_MBOX_OFFSET;
+    let take = Effect::SharedReadIntent {
+        range: ByteRange::new(GuestAddr::new(mailbox), 8).unwrap(),
+        source: UnitId::new(0),
+    };
+    // The second load finds no message, and a run stops before its commit.
+    for logged in [0, 1] {
+        rt.route_spu_area_stores(AddressSpaceId::BOOT, std::slice::from_ref(&take));
+        assert_eq!(load(&rt, stat), Some(B | M), "a load clears no bit");
+        let site = "runtime.spu_area_mailbox_load_refused";
+        assert_eq!(rt.lv2_host.invariant_break_site_count(site), logged);
+    }
+    hypervisor_store(&mut rt, stat, &M.to_be_bytes());
+    assert_eq!(load(&rt, stat), Some(B));
 }
 
 #[test]

@@ -2445,6 +2445,9 @@ hw.spu.area_readers.configuration	unit:spu
 hw.spu.area_readers.initialize	image:lv2_kernel
 hw.spu.area_readers.initialize	topic:hw.spu.area_readers
 hw.spu.area_readers.initialize	unit:spu
+hw.spu.area_readers.interrupt_mailbox	image:lv2_kernel
+hw.spu.area_readers.interrupt_mailbox	topic:hw.spu.area_readers
+hw.spu.area_readers.interrupt_mailbox	unit:spu
 hw.spu.area_readers.start	image:lv2_kernel
 hw.spu.area_readers.start	topic:hw.spu.area_readers
 hw.spu.area_readers.start	unit:spu
@@ -2554,6 +2557,9 @@ hw.spu.area_start.command_status	unit:spu
 hw.spu.area_start.interrupts	image:lv2_kernel
 hw.spu.area_start.interrupts	topic:hw.spu.area_start
 hw.spu.area_start.interrupts	unit:spu
+hw.spu.area_start.message_drain	image:lv2_kernel
+hw.spu.area_start.message_drain	topic:hw.spu.area_start
+hw.spu.area_start.message_drain	unit:spu
 hw.spu.area_start.message_read	image:lv2_kernel
 hw.spu.area_start.message_read	topic:hw.spu.area_start
 hw.spu.area_start.message_read	unit:spu
@@ -2769,6 +2775,8 @@ hw.spu.privilege_1.idle_class_2	topic:hw.spu.privilege_1
 hw.spu.privilege_1.idle_class_2	unit:spu
 hw.spu.privilege_1.interrupt_after_store	topic:hw.spu.privilege_1
 hw.spu.privilege_1.interrupt_after_store	unit:spu
+hw.spu.privilege_1.mailbox_status	topic:hw.spu.privilege_1
+hw.spu.privilege_1.mailbox_status	unit:spu
 hw.spu.privilege_1.mailbox_threshold	topic:hw.spu.privilege_1
 hw.spu.privilege_1.mailbox_threshold	unit:spu
 hw.spu.privilege_1.status_clear	topic:hw.spu.privilege_1

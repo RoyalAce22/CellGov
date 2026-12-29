@@ -1,6 +1,5 @@
 //! What the area of an SPU shows after another unit starts the SPU with
-//! `SPU_RunCntl`: its waits, its outbound mailbox and the halt of its
-//! decrementer.
+//! `SPU_RunCntl`: its waits and the halt of its decrementer.
 
 #![allow(
     clippy::unwrap_used,
@@ -13,7 +12,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;
 use cellgov_ps3_abi::hw::spu::{
     event::TM, SPU_RD_EVENT_STAT, SPU_STATUS_P, SPU_STATUS_R, SPU_STATUS_W, SPU_WR_DEC,
-    SPU_WR_EVENT_MASK, SPU_WR_OUT_MBOX,
+    SPU_WR_EVENT_MASK,
 };
 
 use crate::asm::{rdch, wrch};
@@ -25,7 +24,6 @@ const ACCESSOR: UnitId = UnitId::new(0);
 
 const RUN_CNTL: u64 = PROBLEM + 0x401C;
 const STATUS: u64 = PROBLEM + 0x4024;
-const MBOX_STAT: u64 = PROBLEM + 0x4014;
 const MFC_CNTL: u64 = AREA + 0x6_3000;
 
 /// Dh of `MFC_CNTL` [CBEA p:228 s:15.10].
@@ -106,15 +104,6 @@ fn a_wait_shows_in_the_status_until_the_decrementer_ends_it() {
 fn a_load_after_the_spu_ran_is_refused_when_the_model_lacks_a_word_of_it() {
     // The program, the stores before the start, the load and its refusal.
     let cases = [
-        // The outbound mailbox holds a message, whose count the model does
-        // not give.
-        (
-            vec![wrch(SPU_WR_OUT_MBOX, 3), 0],
-            vec![],
-            MBOX_STAT,
-            Some(SpuAreaRefusal::UnknownBits(0xFF)),
-        ),
-        (vec![0], vec![], MBOX_STAT, None),
         // The decrementer is halted, and then it is not.
         (
             vec![wrch(SPU_WR_DEC, 3), 0],

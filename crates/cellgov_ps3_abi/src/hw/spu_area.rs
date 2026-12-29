@@ -17,6 +17,16 @@ use super::spu::{
 /// [CBEA p:228 s:15.10] MFC_CNTL is at offset x'03000' of the privilege 2 area.
 pub const MFC_CNTL_OFFSET: u64 = 0x0_3000;
 
+/// `SPU_Out_Intr_Mbox`'s offset in an SPE's privilege 2 area.
+///
+/// [CBEA p:231 s:15.12] SPU_Out_Intr_Mbox is at offset x'04000' of the privilege 2 area.
+pub const SPU_OUT_INTR_MBOX_OFFSET: u64 = 0x0_4000;
+
+const _: () = assert!(
+    SPU_OUT_INTR_MBOX_OFFSET == crate::lv1::spe::mfc_control::SPU_OUT_INTR_MBOX_OFFSET,
+    "the area and hypercall 167 name the same register"
+);
+
 /// `SPU_Cfg`'s offset in an SPE's privilege 2 area.
 ///
 /// [CBEA p:239 s:16.4] SPU_Cfg is at offset x'04078' of the privilege 2 area.

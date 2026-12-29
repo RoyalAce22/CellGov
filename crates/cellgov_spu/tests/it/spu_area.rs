@@ -29,6 +29,11 @@ pub(crate) const PROBLEM: u64 = AREA + 0x4_0000;
 pub(crate) const CONFIG: u64 = AREA + 0x6_4078;
 pub(crate) const PRIVILEGE_1: u64 = 0x200_0040_C000;
 
+/// `SPU_Out_Mbox` [CBEA p:98 s:8.6.1].
+pub(crate) const OUT_MBOX: u64 = PROBLEM + 0x4004;
+/// `SPU_Out_Intr_Mbox` [CBEA p:231 s:15.12].
+pub(crate) const OUT_INTR_MBOX: u64 = AREA + 0x6_4000;
+
 /// A unit that emits one effect for each unit of its budget.
 #[derive(Clone)]
 struct Accessor {
@@ -251,6 +256,23 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
             0x4_0000,
             SpuAreaRefusal::PartialRegister,
         ),
+        // The two outbound mailboxes take no store, and hold no message
+        // here.
+        (
+            seed(),
+            word(OUT_MBOX, 0),
+            0x4_4004,
+            SpuAreaRefusal::ReadOnly,
+        ),
+        (
+            seed(),
+            Effect::SharedReadIntent {
+                range: range(OUT_MBOX, 4),
+                source,
+            },
+            0x4_4004,
+            SpuAreaRefusal::EmptyMailbox,
+        ),
         // SPU_Mbox_Stat takes no store.
         (
             seed(),
@@ -272,6 +294,21 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
             doubleword(PROBLEM + 0x4024, 0),
             0x4_4024,
             SpuAreaRefusal::PartialRegister,
+        ),
+        (
+            seed(),
+            doubleword(OUT_INTR_MBOX, 0),
+            0x6_4000,
+            SpuAreaRefusal::ReadOnly,
+        ),
+        (
+            seed(),
+            Effect::SharedReadIntent {
+                range: range(OUT_INTR_MBOX, 8),
+                source,
+            },
+            0x6_4000,
+            SpuAreaRefusal::EmptyMailbox,
         ),
         // The index takes 5 bits. Channel 0 has the reserved bit 29,
         // channel 27 the reserved bits 0 to 28, and the high word is

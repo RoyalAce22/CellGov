@@ -1291,6 +1291,7 @@ hw.spu.area_enable.state_register	[OFW-4.93 lv1 a:0x2FC318-0x2FC328]
 hw.spu.area_enable.state_register_word	[OFW-4.93 lv1 a:0x2FC268-0x2FC280]
 hw.spu.area_readers.configuration	[OFW-4.93 lv2_kernel a:0x8000000000037204-0x800000000003720C]
 hw.spu.area_readers.initialize	[OFW-4.93 lv2_kernel a:0x8000000000036BD0-0x8000000000036CD8]
+hw.spu.area_readers.interrupt_mailbox	[OFW-4.93 lv2_kernel a:0x8000000000036834-0x800000000003684C]
 hw.spu.area_readers.start	[OFW-4.93 lv2_kernel a:0x8000000000043CE4-0x8000000000043D2C]
 hw.spu.area_readers.stop	[OFW-4.93 lv2_kernel a:0x8000000000036718-0x8000000000036790]
 hw.spu.area_readers.suspend	[OFW-4.93 lv2_kernel a:0x80000000000378F8-0x800000000003793C]
@@ -1335,6 +1336,7 @@ hw.spu.area_start.command_status	[OFW-4.93 lv2_kernel a:0x8000000000036ECC-0x800
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C44-0x8000000000034C48]
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C88-0x8000000000034C94]
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000036CDC-0x8000000000036D14]
+hw.spu.area_start.message_drain	[OFW-4.93 lv2_kernel a:0x8000000000036E54-0x8000000000036E7C]
 hw.spu.area_start.message_read	[OFW-4.93 lv2_kernel a:0x8000000000036EF8-0x8000000000036F14]
 hw.spu.area_start.program_message	[OFW-4.93 lv2_kernel a:0x8000000000353580-0x80000000003537F8]
 hw.spu.area_start.proxy_command	[OFW-4.93 lv2_kernel a:0x8000000000036E90-0x8000000000036EE4]
@@ -1466,6 +1468,7 @@ hw.spu.privilege_1.data_storage_status	[CBEA p:267 s:21.5.2]
 hw.spu.privilege_1.idle_class_0	`spu_raw_lifecycle`
 hw.spu.privilege_1.idle_class_2	`spu_raw_lifecycle`
 hw.spu.privilege_1.interrupt_after_store	[CBEA p:273 s:21.7]
+hw.spu.privilege_1.mailbox_status	[CBEA p:268 s:21.5.3]
 hw.spu.privilege_1.mailbox_threshold	[CBE-Handbook p:279 s:9.8.1]
 hw.spu.privilege_1.status_clear	[CBEA p:273 s:21.7]
 hw.spu.problem_state_registers.1	`spu_tables`

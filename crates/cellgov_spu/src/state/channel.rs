@@ -87,7 +87,8 @@ pub struct ChannelState {
     /// [CBE-Handbook p:445 s:17.1 Table 17-2] SPU_WrOutMbox has 1 maximum entry.
     pub out_mbox: Option<u32>,
     /// Whether a reader outside the unit empties `SPU_WrOutIntrMbox`, as
-    /// for a Raw SPU. A unit without one refuses the channel by name.
+    /// for a Raw SPU or an SPU behind the area of a physical SPU. A unit
+    /// without one refuses the channel by name.
     pub out_intr_mbox_connected: bool,
     /// The unread message the SPU wrote to `SPU_WrOutIntrMbox`. The
     /// mailbox holds one message.

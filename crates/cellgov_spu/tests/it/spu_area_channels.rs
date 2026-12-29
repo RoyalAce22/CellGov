@@ -22,7 +22,7 @@ use cellgov_time::Budget;
 use crate::asm::{rdch, wrch};
 use crate::spu_area::{
     add_accessor, commit, doubleword, open, range, runtime_with, runtime_without_area, state, word,
-    CHANNEL, COUNT, DATA, PROBLEM,
+    CHANNEL, COUNT, DATA, OUT_INTR_MBOX, OUT_MBOX, PROBLEM,
 };
 use crate::support::loaded_spu;
 
@@ -50,6 +50,18 @@ fn select(channel: u8) -> Effect {
 fn load(at: u64) -> Effect {
     Effect::SharedReadIntent {
         range: range(at, 8),
+        source: ACCESSOR,
+    }
+}
+
+/// The load of the mailbox register that `channel` of the SPU fills.
+fn load_message(channel: u8) -> Effect {
+    let (at, len) = match channel {
+        SPU_WR_OUT_MBOX => (OUT_MBOX, 4),
+        _ => (OUT_INTR_MBOX, 8),
+    };
+    Effect::SharedReadIntent {
+        range: range(at, len),
         source: ACCESSOR,
     }
 }
@@ -398,13 +410,21 @@ fn a_transfer_that_ends_in_the_storing_step_ends_before_the_store() {
 /// [CBE-Handbook p:447 s:17.1.6] the stall lasts until the channel can take the data.
 /// [CBEA p:150 s:9.11.1] [CBEA p:161 s:9.12.6] [CBEA p:162 s:9.12.7] the count that changes from 0 sets the event of its channel.
 #[test]
-fn a_count_store_that_frees_a_channel_wakes_the_waiting_unit_and_raises_the_event() {
+fn an_access_that_frees_a_channel_wakes_the_waiting_unit_and_raises_the_event() {
+    let count = || doubleword(COUNT, 1);
     let cases = [
-        (MFC_WR_MSSYNC_REQ, event::MS),
-        (SPU_WR_OUT_MBOX, event::LE),
-        (SPU_WR_OUT_INTR_MBOX, event::ME),
+        (MFC_WR_MSSYNC_REQ, event::MS, count()),
+        (SPU_WR_OUT_MBOX, event::LE, count()),
+        (SPU_WR_OUT_MBOX, event::LE, load_message(SPU_WR_OUT_MBOX)),
+        (SPU_WR_OUT_INTR_MBOX, event::ME, count()),
+        (
+            SPU_WR_OUT_INTR_MBOX,
+            event::ME,
+            load_message(SPU_WR_OUT_INTR_MBOX),
+        ),
     ];
-    for (channel, raised) in cases {
+    for (channel, raised, access) in cases {
+        let name = format!("{channel}, {access:?}");
         // A new SPU has Le pending. The store of the pending events clears it.
         // The get is outstanding while the SPU waits on the second write.
         let effects = vec![
@@ -412,27 +432,23 @@ fn a_count_store_that_frees_a_channel_wakes_the_waiting_unit_and_raises_the_even
             doubleword(DATA, 0),
             select(channel),
             get_of(UnitId::new(1)),
-            doubleword(COUNT, 1),
+            access,
         ];
         let program = [wrch(channel, 3), wrch(channel, 3), 0];
-        let (mut rt, spu) = runtime_with(effects, |id| {
-            let mut unit = loaded_spu(id, &program, &[]);
-            unit.state_mut().channels.out_intr_mbox_connected = true;
-            unit
-        });
+        let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &[]));
         commit(&mut rt, 4);
         run_spu(&mut rt, spu);
-        let mut store = rt.step().unwrap();
+        let mut freeing = rt.step().unwrap();
         let seen = |rt: &Runtime| {
             let pending = state(rt, spu).channels.pending_events;
             (rt.registry().effective_status(spu), pending)
         };
         let blocked = (Some(UnitStatus::Blocked), 0);
-        assert_eq!(seen(&rt), blocked, "{channel}: before");
-        assert_eq!(rt.refused_spu_area_access(&store), None, "{channel}");
-        rt.commit_step(&mut store).unwrap();
+        assert_eq!(seen(&rt), blocked, "{name}: before");
+        assert_eq!(rt.refused_spu_area_access(&freeing), None, "{name}");
+        rt.commit_step(&mut freeing).unwrap();
         let runnable = (Some(UnitStatus::Runnable), raised);
-        assert_eq!(seen(&rt), runnable, "{channel}: after");
+        assert_eq!(seen(&rt), runnable, "{name}: after");
     }
 }
 
@@ -441,24 +457,24 @@ fn a_count_store_that_frees_a_channel_wakes_the_waiting_unit_and_raises_the_even
 fn a_freed_mailbox_leaves_no_source_for_the_count_of_its_enabled_event() {
     // A new unit has Le pending, and no source says whether Me is pending
     // before the first store of the pending events.
-    let cases = [
+    let mailboxes = [
         (SPU_WR_OUT_MBOX, event::LE),
         (SPU_WR_OUT_INTR_MBOX, event::ME),
     ];
-    for (channel, raised) in cases {
+    let cases = mailboxes.into_iter().flat_map(|(channel, raised)| {
+        [doubleword(COUNT, 1), load_message(channel)].map(|access| (channel, raised, access))
+    });
+    for (channel, raised, access) in cases {
         let effects = vec![
             select(1),
             doubleword(DATA, u64::from(raised)),
             select(channel),
-            doubleword(COUNT, 1),
+            access,
             select(0),
             load(COUNT),
         ];
-        let (mut rt, spu) = runtime_with(effects, |id| {
-            let mut unit = loaded_spu(id, &[wrch(channel, 3), wrch(channel, 3), 0], &[]);
-            unit.state_mut().channels.out_intr_mbox_connected = true;
-            unit
-        });
+        let program = [wrch(channel, 3), wrch(channel, 3), 0];
+        let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &[]));
         commit(&mut rt, 3);
         run_spu(&mut rt, spu);
         commit(&mut rt, 1);
