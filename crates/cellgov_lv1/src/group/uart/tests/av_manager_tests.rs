@@ -40,6 +40,15 @@ fn with_word(id: u32, word: u32) -> Vec<u8> {
     [&[2, 5, 0, 8][..], &id.to_be_bytes(), &word.to_be_bytes()].concat()
 }
 
+/// The 44-byte command `SET_ACP_PACKET` with the packet type `kind` for the
+/// AV port `port` [OFW-4.93 vsh/module/vsh.self a:0x5E0658-0x5E0694].
+fn acp_packet(port: u8, kind: u8) -> Vec<u8> {
+    let mut command = [&[2, 5, 0, 40][..], &0x0002_0004u32.to_be_bytes()].concat();
+    command.extend([port, kind, 0, 0]);
+    command.resize(44, 0xA5);
+    command
+}
+
 /// A reply with the low halfword `length` of its header, the marked id, the
 /// status and the body [OFW-4.93 lv1 a:0x43A98C-0x43A9BC].
 fn reply(id: u32, status: u8, body: &[u8]) -> Vec<u8> {
@@ -172,6 +181,31 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         (with_word(6, 0x3F), reply(6, 0, &[])),
         (short(0x000A_0002), reply(0x000A_0002, 0, &[0; 4])),
         (short(0x0100_0006), reply(0x0100_0006, 0, &[0; 4])),
+        (acp_packet(0, 5), reply(0x0002_0004, 0, &[])),
+        // The reply waits for the HDMI controller, so it comes after the
+        // replies to the later commands [OFW-4.93 lv1 a:0x43A750-0x43A75C]
+        // [OFW-4.93 lv1 a:0x43A7E4-0x43A804].
+        (
+            [acp_packet(0, 1), short(0x0100_0001), short(0x0002_0004)].concat(),
+            [
+                reply(0x0100_0001, 0, &[]),
+                reply(4, 10, &[]),
+                reply(0x0002_0004, 0, &[]),
+            ]
+            .concat(),
+        ),
+        (
+            [acp_packet(0, 1), length_fffc(5)].concat(),
+            [reply(0xDEAD, 11, &[]), reply(0x0002_0004, 0, &[])].concat(),
+        ),
+        (
+            [acp_packet(0, 1), version_3.clone()].concat(),
+            [reply(2, 3, &[]), reply(0x0002_0004, 0, &[])].concat(),
+        ),
+        (
+            acp_packet(0, 1).repeat(7),
+            reply(0x0002_0004, 0, &[]).repeat(7),
+        ),
         // A wrong version ends the read, and its reply holds only the low
         // halfword of the id [OFW-4.93 lv1 a:0x43A604-0x43A62C].
         (
@@ -238,7 +272,7 @@ fn each_command_that_the_av_manager_handles_is_answered_or_refused_by_its_number
 }
 
 #[test]
-fn a_write_that_ends_inside_a_command_or_fills_the_read_is_a_refusal() {
+fn a_write_past_what_the_av_manager_reads_or_the_declared_controller_takes_is_a_refusal() {
     let send = first_send();
     for size in [1, 7, 9, 17, send.len() - 1] {
         assert_eq!(
@@ -251,6 +285,17 @@ fn a_write_that_ends_inside_a_command_or_fills_the_read_is_a_refusal() {
     // [OFW-4.93 lv1 a:0x439C2C-0x439C64].
     let unhandled = short(0x0003_0002).repeat(RX_BUFFER / 8);
     assert_eq!(first_write(&unhandled), refused(READ_REFUSAL));
+    // The eighth waiting command sets the count of the AV manager to 0
+    // [OFW-4.93 lv1 a:0x43A9E0-0x43A9FC].
+    let waiting = acp_packet(0, 1).repeat(8);
+    assert_eq!(first_write(&waiting), refused(WAITING_REFUSAL));
+    for port in [1, 2, 0x10, 0xFF] {
+        assert_eq!(
+            first_write(&acp_packet(port, 1)),
+            refused(ACP_PORT_REFUSAL),
+            "port {port:#x}"
+        );
+    }
     assert_replies(&unhandled[..RX_BUFFER - 8], Vec::new());
 }
 

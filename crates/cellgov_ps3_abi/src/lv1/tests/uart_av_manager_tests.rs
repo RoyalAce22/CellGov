@@ -122,21 +122,26 @@ fn each_answered_command_has_the_length_of_its_handler_and_one_row_in_order() {
     // [OFW-4.93 lv1 a:0x445CA4] [OFW-4.93 lv1 a:0x4459B0]
     // [OFW-4.93 lv1 a:0x445B3C] [OFW-4.93 lv1 a:0x449A38]
     // [OFW-4.93 lv1 a:0x43AAFC] [OFW-4.93 lv1 a:0x43AB28]
-    // [OFW-4.93 lv1 a:0x43AB48].
-    let lengths: Vec<(u32, usize)> = GAME_OS_AV_COMMANDS
+    // [OFW-4.93 lv1 a:0x43AB48] [OFW-4.93 lv1 a:0x446040].
+    // Only the handler of 0x20004 sends a message to the HDMI controller and
+    // returns 1. It does so for each packet type when the version of the
+    // controller is above 6 [OFW-4.93 lv1 a:0x446210-0x44627C]
+    // [OFW-4.93 lv1 a:0x44630C-0x446314].
+    let lengths: Vec<(u32, usize, bool)> = GAME_OS_AV_COMMANDS
         .iter()
-        .map(|row| (row.command, row.bytes))
+        .map(|row| (row.command, row.bytes, row.waits))
         .collect();
     assert_eq!(
         lengths,
         [
-            (0x1, 12),
-            (0x3, 8),
-            (0x6, 12),
-            (0xA_0002, 8),
-            (0x100_0001, 8),
-            (0x100_0006, 8),
-            (0x200_0001, 8),
+            (0x1, 12, false),
+            (0x3, 8, false),
+            (0x6, 12, false),
+            (0x2_0004, 44, true),
+            (0xA_0002, 8, false),
+            (0x100_0001, 8, false),
+            (0x100_0006, 8, false),
+            (0x200_0001, 8, false),
         ]
     );
     for row in GAME_OS_AV_COMMANDS {

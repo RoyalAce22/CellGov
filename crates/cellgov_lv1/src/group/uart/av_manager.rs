@@ -5,7 +5,8 @@
 //! bytes, runs each command in order, and writes its replies with one
 //! write. No source gives the time that this takes. CellGov chose to put the
 //! replies in the port's receive buffer at the partition's write, as it does
-//! for the other service ports.
+//! for the other service ports. The answer of the HDMI controller, for which
+//! some commands wait, takes no time.
 //!
 //! The table [`cellgov_ps3_abi::lv1::uart::GAME_OS_AV_COMMANDS`] gives the
 //! reply to a command. Another command that the AV manager handles is a
@@ -22,12 +23,13 @@ use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
 use cellgov_ps3_abi::lv1::repository::{self, field, first_field, RepositoryKey};
 use cellgov_ps3_abi::lv1::uart::{
     av_reply, av_reply_body, game_os_av_command, AvCommandHeader, AvHardware,
-    GameOsVirtualUartPort, AV_CONTROLLER_NO_CEC_MAX, AV_ERROR_COMMAND_MASK, AV_READ_MAX,
-    AV_STATUS_LENGTH, AV_STATUS_VERSION,
+    GameOsVirtualUartPort, AV_ACP_PORT_OFFSET, AV_CONTROLLER_ACP_AT_ONCE_MAX,
+    AV_CONTROLLER_NO_CEC_MAX, AV_ERROR_COMMAND_MASK, AV_READ_MAX, AV_STATUS_LENGTH,
+    AV_STATUS_VERSION, AV_WAITING_MAX,
 };
 use cellgov_ps3_abi::lv2::uart::{
-    PS3AV_CID_AUDIO_INIT, PS3AV_CID_POISON_REPLY, PS3AV_LENGTH_POISON, PS3AV_STATUS_FAILURE,
-    PS3AV_STATUS_SUCCESS, PS3AV_VERSION,
+    PS3AV_AVPORT_HDMI_0, PS3AV_CID_AUDIO_INIT, PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_POISON_REPLY,
+    PS3AV_LENGTH_POISON, PS3AV_STATUS_FAILURE, PS3AV_STATUS_SUCCESS, PS3AV_VERSION,
 };
 
 use super::write::{refuse, reply_answer, SentRequest, WriteInput};
@@ -41,11 +43,20 @@ use crate::request::HypercallRequest;
 /// The console's HDMI controller gives these values to the AV manager, and
 /// no source gives its answer. The version is the highest one with no CEC,
 /// because CellGov models no CEC device.
+///
+/// CellGov also declares that the controller accepts each packet that
+/// `SET_ACP_PACKET` sends to the HDMI output, because it models no fault of
+/// the controller.
 const DECLARED_HARDWARE: AvHardware = AvHardware {
     hdmi_outputs: 1,
     av_multi_outputs: 1,
     controller_version: AV_CONTROLLER_NO_CEC_MAX,
 };
+
+const _: () = assert!(
+    DECLARED_HARDWARE.controller_version > AV_CONTROLLER_ACP_AT_ONCE_MAX,
+    "with this controller version, the reply to a SET_ACP_PACKET depends on the packet type"
+);
 
 /// The refusal of a write whose last command has more bytes than the write
 /// sends.
@@ -76,6 +87,17 @@ const AUDIO_INIT_REFUSAL: &str =
     "the AUDIO_INIT command of the AV manager after a store that changed the mute control of the \
      audio device";
 
+/// The refusal of a `SET_ACP_PACKET` for a port that is not the declared HDMI
+/// output. No source gives the controller's answer.
+const ACP_PORT_REFUSAL: &str =
+    "the SET_ACP_PACKET command of the AV manager for a port other than HDMI output 0";
+
+/// The refusal of a write with more commands that wait for the HDMI
+/// controller than the AV manager counts.
+const WAITING_REFUSAL: &str =
+    "a virtual UART write of more than 7 commands for which the AV manager waits for the HDMI \
+     controller";
+
 /// Declares [`unanswered`] from the ids of the commands that the AV manager
 /// handles and CellGov does not answer.
 macro_rules! unanswered_commands {
@@ -97,7 +119,7 @@ macro_rules! unanswered_commands {
 unanswered_commands! {
     0x00000002 0x00000004 0x00000005 0x00000007 0x00000009 0x0000000A 0x0000000B 0x0000000C
     0x0000000D 0x0000000E 0x00010002 0x00010003 0x00010004 0x00010005 0x00010006 0x00020002
-    0x00020003 0x00020004 0x00030001 0x00030003 0x00030004 0x00030005 0x00030006 0x00030007
+    0x00020003 0x00030001 0x00030003 0x00030004 0x00030005 0x00030006 0x00030007
     0x00040001 0x000A0001 0x000A0003 0x000A0004 0x000A0005 0x000A0006 0x01000003 0x01000004
     0x01000005 0x01000009 0x0100000A 0x0100000B 0x0100000C 0x02000002 0x02000003 0x02000004
     0x02000005 0x02000006 0x02000007 0x04000001
@@ -106,7 +128,7 @@ unanswered_commands! {
 /// What the AV manager does for the commands of one write.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Outcome {
-    /// The replies, in the order of the commands.
+    /// The replies, in the order in which the AV manager writes them.
     replies: Vec<u8>,
     /// Whether a command sets the audio registers to their first values.
     inits_audio: bool,
@@ -137,12 +159,28 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// - A command with another length than its row gets the status
 ///   [`AV_STATUS_LENGTH`].
 ///
+/// The AV manager runs each command of the read before it reads an answer of
+/// the HDMI controller [OFW-4.93 lv1 a:0x43A750-0x43A75C]
+/// [OFW-4.93 lv1 a:0x43A7E4-0x43A804]. So the replies to the commands that
+/// wait for the controller come after the other replies, in the order of
+/// the commands [OFW-4.93 lv1 a:0x439870-0x43989C]
+/// [OFW-4.93 lv1 a:0x43A374-0x43A420].
+///
+/// The AV manager gives only one reply, with the status 11, to a write that it
+/// reads while a command of an earlier write waits, and drops the replies to
+/// the earlier write [OFW-4.93 lv1 a:0x439BAC-0x439C04]
+/// [OFW-4.93 lv1 a:0x439C7C-0x439C98] [OFW-4.93 lv1 a:0x43A904-0x43A91C]. No
+/// write in CellGov gets that reply, because the answer of the controller
+/// takes no time.
+///
 /// # Errors
 ///
 /// Returns the refusal text in these cases:
 /// - `bytes` is more than one read of the AV manager takes;
 /// - `bytes` ends inside a command;
 /// - no source gives the reply to a command;
+/// - a `SET_ACP_PACKET` is for another port than the declared HDMI output;
+/// - more than [`AV_WAITING_MAX`] commands wait for the HDMI controller;
 /// - no source gives `sys.hw.config` at `firmware`.
 fn run(firmware: &str, bytes: &[u8]) -> Result<Outcome, &'static str> {
     if bytes.len() > AV_READ_MAX {
@@ -150,6 +188,7 @@ fn run(firmware: &str, bytes: &[u8]) -> Result<Outcome, &'static str> {
     }
     let config = hw_config(firmware).ok_or(HW_CONFIG_REFUSAL)?;
     let mut outcome = Outcome::default();
+    let mut after_controller = Vec::new();
     let mut rest = bytes;
     while !rest.is_empty() {
         let header = AvCommandHeader::read(rest).ok_or(SPLIT_REFUSAL)?;
@@ -174,15 +213,28 @@ fn run(firmware: &str, bytes: &[u8]) -> Result<Outcome, &'static str> {
                 None => continue,
             }
         };
-        let reply = if header.bytes == row.bytes {
-            outcome.inits_audio |= id == PS3AV_CID_AUDIO_INIT;
-            let body = av_reply_body(row.body, command, &DECLARED_HARDWARE, config);
-            av_reply(id, PS3AV_STATUS_SUCCESS, &body)
+        if header.bytes != row.bytes {
+            let reply = av_reply(id & AV_ERROR_COMMAND_MASK, AV_STATUS_LENGTH, &[]);
+            outcome.replies.extend(reply);
+            continue;
+        }
+        let port = command.get(AV_ACP_PORT_OFFSET).copied().map(u16::from);
+        if id == PS3AV_CID_AV_SET_ACP_PACKET && port != Some(PS3AV_AVPORT_HDMI_0) {
+            return Err(ACP_PORT_REFUSAL);
+        }
+        outcome.inits_audio |= id == PS3AV_CID_AUDIO_INIT;
+        let body = av_reply_body(row.body, command, &DECLARED_HARDWARE, config);
+        let reply = av_reply(id, PS3AV_STATUS_SUCCESS, &body);
+        if row.waits {
+            after_controller.push(reply);
         } else {
-            av_reply(id & AV_ERROR_COMMAND_MASK, AV_STATUS_LENGTH, &[])
-        };
-        outcome.replies.extend(reply);
+            outcome.replies.extend(reply);
+        }
     }
+    if after_controller.len() > AV_WAITING_MAX {
+        return Err(WAITING_REFUSAL);
+    }
+    outcome.replies.extend(after_controller.concat());
     Ok(outcome)
 }
 
