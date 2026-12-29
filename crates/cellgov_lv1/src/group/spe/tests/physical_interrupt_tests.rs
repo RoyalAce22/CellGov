@@ -1,5 +1,5 @@
-//! Hypercalls 61 and 207 with an interrupt mask that holds a set status bit
-//! of the physical SPU.
+//! Hypercalls 61, 66 and 207 with an interrupt mask that holds a set status
+//! bit of the physical SPU.
 
 use super::*;
 use crate::answer::{HypercallDisposition, HypercallRefusal};
@@ -17,7 +17,9 @@ use crate::group::spe::InterruptMask;
 use crate::{CallerTranslation, Hypervisor, RunningThreads, SavedMsrs};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, PageSize, Region};
-use cellgov_ps3_abi::lv1::call::{ENABLE_LOGICAL_SPE, SET_SPE_INTERRUPT_MASK};
+use cellgov_ps3_abi::lv1::call::{
+    CLEAR_SPE_INTERRUPT_STATUS, ENABLE_LOGICAL_SPE, SET_SPE_INTERRUPT_MASK,
+};
 use cellgov_ps3_abi::lv1::interrupt::IRQ_MASK_OFFSET;
 use cellgov_time::GuestTicks;
 
@@ -231,7 +233,7 @@ fn a_mask_call_is_refused_when_its_interrupt_needs_what_cellgov_lacks() {
 }
 
 #[test]
-fn the_interrupt_of_a_mask_wakes_the_paused_thread_of_its_outlet() {
+fn the_interrupt_of_a_mask_or_a_clear_wakes_the_paused_thread_of_its_outlet() {
     // The outlets are on thread 0, which is paused with their plug in its
     // mask. The caller is thread 1.
     let paused = PausedThread {
@@ -249,8 +251,14 @@ fn the_interrupt_of_a_mask_wakes_the_paused_thread_of_its_outlet() {
         mask: 0x10,
     };
     before_the_enable.apply_change_unchecked(SpeChange::InterruptMaskSet(kept).into());
+    let mut before_the_clear = enabled();
+    before_the_clear.apply_change_unchecked(SpeChange::InterruptMaskSet(kept).into());
     let calls = [
         (enabled(), request(SET_SPE_INTERRUPT_MASK, spe(), 2, 0x10)),
+        (
+            before_the_clear,
+            request(CLEAR_SPE_INTERRUPT_STATUS, spe(), 2, 0x10),
+        ),
         (
             before_the_enable,
             request(ENABLE_LOGICAL_SPE, spe(), SPU, 0),

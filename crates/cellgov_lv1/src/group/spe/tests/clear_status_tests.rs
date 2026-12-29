@@ -159,10 +159,11 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
         ports: hv.event_receive_ports(),
         storage: &GuestMemory::new(0),
     };
+    let paused = hv.groups().interrupt().paused();
     for r in [request(boot_spe().id, 0, 1), request(boot_spe().id, 3, 1)] {
         for firmware in [None, Some("4.92"), Some("3.55")] {
             assert_eq!(
-                clear_status(&r, firmware, &state, hv.groups().spe()),
+                clear_status(&r, firmware, &state, paused, hv.groups().spe()),
                 refused(&r, what),
                 "{firmware:?} class {}",
                 r.r(4)

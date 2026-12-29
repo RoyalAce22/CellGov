@@ -1,11 +1,13 @@
-//! The interrupt that the physical SPU of an enabled type 0 SPE sends when
-//! a hypercall stores a mask that holds a set status bit of the class.
+//! The interrupt that the physical SPU of an enabled type 0 SPE sends after
+//! a hypercall stores to the interrupt mask or status register of a class.
+//! The SPU sends it when the two registers then have a set bit in common, and
+//! it sent no packet of the class since the last store to the status register.
 //!
 //! lv1 takes the interrupt in these steps:
 //! 1. It copies the status of the class to the SPE's shadow page.
 //! 2. It gives an event to the class's irq outlet; see [`raise::event`].
 //!
-//! The answer of the call that stores the mask carries both steps. CellGov
+//! The answer of the call that makes the store carries both steps. CellGov
 //! chose this time. On the console, hardware thread 0 takes the interrupt
 //! after the call releases the SPE's lock, and no source gives the delay.
 //!
@@ -95,9 +97,10 @@ pub(super) fn status_after_clear(
     Some(held & !cleared | levels)
 }
 
-/// Adds to `answer` the interrupt that the physical SPU of `spe` sends when
-/// lv1 stores `mask` in the mask register of `class`, whose status register
-/// holds `status`. A mask that shares no bit with the status sends none.
+/// Adds to `answer` the interrupt that the physical SPU of `spe` sends after
+/// lv1's store to the mask or status register of `class`. After the store,
+/// the registers hold `mask` and `status`. A mask that shares no bit with the
+/// status sends none.
 ///
 /// The caller makes sure that the SPU sent no interrupt packet for the class
 /// since the last store to the status register; see
@@ -113,7 +116,7 @@ pub(super) fn status_after_clear(
 ///
 /// Facts: `hw.spu.privilege_1.interrupt_after_store`,
 /// `topic:lv1.spe.type_0_interrupts`.
-pub(super) fn after_mask_store(
+pub(super) fn after_store(
     request: &HypercallRequest,
     firmware: &str,
     state: &RaiseState<'_>,

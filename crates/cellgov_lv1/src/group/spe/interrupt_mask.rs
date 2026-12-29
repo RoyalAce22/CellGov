@@ -19,7 +19,7 @@ use cellgov_ps3_abi::lv1::spe::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::authenticate::unless_running;
-use super::physical_interrupt::after_mask_store;
+use super::physical_interrupt::after_store;
 use super::shadow::{physical_interrupt_status, read_register};
 use super::{
     EnabledSpe, LogicalSpe, SpeChange, SpeInterruptClass, SpeState,
@@ -73,7 +73,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 /// The call is a refusal in these cases:
 /// - the SPU can send a packet, the mask is not 0, and `state` does not hold
 ///   the status register;
-/// - [`after_mask_store`] is a refusal.
+/// - [`after_store`] is a refusal.
 ///
 /// Facts: `lv1.spe.interrupt_object_of_a_type_0_spe.5`,
 /// `topic:lv1.spe.type_0_interrupts`.
@@ -134,7 +134,7 @@ fn store_mask(
         .ok_or(UnmodelledError::new(
             "an SPE interrupt mask call on an enabled SPE whose physical SPU's status register CellGov does not hold",
         ))?;
-    after_mask_store(
+    after_store(
         request,
         firmware,
         state,

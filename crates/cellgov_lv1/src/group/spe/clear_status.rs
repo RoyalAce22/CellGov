@@ -9,7 +9,6 @@
 //!
 //! [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_HANDLERS
 
-use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::CLEAR_SPE_INTERRUPT_STATUS;
 use cellgov_ps3_abi::lv1::spe::{
     clear_spe_interrupt_status_handler, CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT,
@@ -18,7 +17,7 @@ use cellgov_ps3_abi::lv1::spe::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::physical_interrupt::status_after_clear;
+use super::physical_interrupt::{after_store, status_after_clear};
 use super::segment_interrupt;
 use super::shadow::{doubleword_write, physical_interrupt_status, read_register, status_copy};
 use super::{LogicalSpe, SpeChange, SpeInterruptClass, SpeState};
@@ -26,6 +25,8 @@ use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, Unm
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
+use crate::group::interrupt::pause::PausedThreadState;
+use crate::group::interrupt::raise::RaiseState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -38,6 +39,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             request,
             input.firmware,
             &PlugState::of(input),
+            input.groups.interrupt().paused(),
             input.groups.spe(),
         )
     },
@@ -67,6 +69,8 @@ fn status(r3: u64) -> HypercallDisposition {
 /// - r3 names an enabled type 0 SPE, and r4 is 0 or 2: 0. lv1 clears the
 ///   bits of r5 that the class defines in its interrupt status register of the
 ///   physical SPU, and then copies the register to the SPE's shadow page.
+///   When a status bit that the class's mask holds stays set, the SPU sends
+///   another interrupt; see [`after_store`].
 /// - r3 names a type 1 SPE that runs a segment request, and r4 is 2: 0. The
 ///   bits of r5 leave the kept status; see [`segment_interrupt::clear`],
 ///   which also gives the refusals of such an SPE.
@@ -88,8 +92,8 @@ fn status(r3: u64) -> HypercallDisposition {
 ///   `MFC_DSIPR` to the shadow page, and no source gives their words;
 /// - the clear leaves an MFC error bit of class 0, for which lv1 copies
 ///   `MFC_CER`;
-/// - the clear leaves a status bit whose mask bit is set, for which the
-///   SPU sends an interrupt;
+/// - the clear leaves a status bit whose mask bit is set, and
+///   [`after_store`] is a refusal;
 /// - the SPE runs a request whose steps the state does not hold;
 /// - CellGov does not hold the registers of the physical SPU, for example
 ///   after lv1 took the SPU back from an earlier SPE;
@@ -100,6 +104,7 @@ pub(crate) fn clear_status(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &PlugState<'_>,
+    paused: &PausedThreadState,
     group: &SpeState,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| clear_spe_interrupt_status_handler(fw).is_some())
@@ -144,7 +149,13 @@ pub(crate) fn clear_status(
     if flags & CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT == 0 {
         return status(zero_extended(LV1_SUCCESS));
     }
-    match clear_physical_spu(request, firmware, state.storage, spe, class, group) {
+    let raise = RaiseState {
+        bitmaps: state.bitmaps,
+        ports: state.ports,
+        paused,
+        storage: state.storage,
+    };
+    match clear_physical_spu(request, firmware, &raise, spe, class, group) {
         Ok(answer) => HypercallDisposition::Answered(answer),
         Err(error) => error.refusal(request),
     }
@@ -153,7 +164,7 @@ pub(crate) fn clear_status(
 /// The answer for the class `class` of the enabled type 0 SPE `spe`: lv1's
 /// stores to the class's interrupt status register of the physical SPU
 /// and to the SPE's shadow page. The SPU can then send another interrupt
-/// packet of the class.
+/// packet of the class, and the answer carries it; see [`after_store`].
 ///
 /// # Errors
 ///
@@ -165,11 +176,12 @@ pub(crate) fn clear_status(
 fn clear_physical_spu(
     request: &HypercallRequest,
     firmware: &str,
-    storage: &GuestMemory,
+    state: &RaiseState<'_>,
     spe: &LogicalSpe,
     class: usize,
     group: &SpeState,
 ) -> Result<HypercallAnswer, UnmodelledError> {
+    let storage = state.storage;
     const NO_REGISTERS: UnmodelledError = UnmodelledError::new(
         "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold",
     );
@@ -186,12 +198,6 @@ fn clear_physical_spu(
     let left =
         status_after_clear(storage, firmware, enabled, class, held, cleared).ok_or(NO_REGISTERS)?;
     let shadow = status_copy(request, storage, spe, class, left)?;
-    let mask = group.masks().masks().get(&(spe.id, class as u64));
-    if mask.is_some_and(|mask| mask.mask & left != 0) {
-        return Err(UnmodelledError::new(
-            "an SPE interrupt status clear that leaves a status bit whose mask bit is set, for which the SPU sends an interrupt that CellGov does not send",
-        ));
-    }
     let clear = doubleword_write(request, storage, register, cleared).ok_or(NO_REGISTERS)?;
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.effects.extend([clear, shadow]);
@@ -199,6 +205,16 @@ fn clear_physical_spu(
         spe: spe.id,
         class: class as u64,
     }));
+    let mask = group.masks().masks().get(&(spe.id, class as u64));
+    let mask = mask.map_or(0, |mask| mask.mask);
+    after_store(
+        request,
+        firmware,
+        state,
+        (spe, class),
+        (left, mask),
+        &mut answer,
+    )?;
     Ok(answer)
 }
 

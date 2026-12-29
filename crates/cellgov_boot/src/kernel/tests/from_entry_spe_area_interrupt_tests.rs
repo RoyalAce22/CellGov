@@ -1,5 +1,5 @@
 //! A mask call of a supervisor program for a status bit that the physical
-//! SPU already set.
+//! SPU already set, and a status clear that leaves such a bit.
 
 use cellgov_ps3_abi::lv1::call::SET_SPE_INTERRUPT_MASK;
 
@@ -39,6 +39,22 @@ fn a_mask_of_the_idle_mailbox_bit_copies_the_status_and_a_second_one_copies_noth
         program.push(send_r8());
         program.send_load(None, ld(8, SHADOW, 0x150));
     }
+    // The mask holds the bit that stays set after the clear of S, so the SPU
+    // sends a packet at the clear [CBEA p:273 s:21.7]. The next stop sends
+    // none, and the copy lacks its S.
+    program.push([mr(3, 26), li(4, 2), li(5, 0x2), li(6, 0)]);
+    program.push(hypercall(CLEAR_SPE_INTERRUPT_STATUS));
+    program.push([mr(8, 3)]);
+    program.push(send_r8());
+    program.start_spu(&[SPU_STOP]);
+    program.wait_for_stop();
+    program.send_load(None, ld(8, SHADOW, 0x150));
+    // S is set again. A mask with S copies nothing, because the packet of the
+    // clear is the one that the SPU sends before the next store to the status.
+    set(&mut program, idle as u32 | 0x2);
+    program.push([mr(8, 3)]);
+    program.push(send_r8());
+    program.send_load(None, ld(8, SHADOW, 0x150));
     program.push(hypercall(STOP_CALL));
 
     let run = program.run();
@@ -55,6 +71,7 @@ fn a_mask_of_the_idle_mailbox_bit_copies_the_status_and_a_second_one_copies_noth
         .iter()
         .map(|word| u64::from_be_bytes(*word))
         .collect();
-    let expected: Vec<u64> = masks.iter().flat_map(|&(_, copy)| [0, copy]).collect();
+    let mut expected: Vec<u64> = masks.iter().flat_map(|&(_, copy)| [0, copy]).collect();
+    expected.extend([0, idle, 0, idle]);
     assert_eq!(words, expected, "{words:x?}");
 }

@@ -16,7 +16,7 @@ use cellgov_ps3_abi::lv1::spe::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::physical_interrupt::{after_mask_store, status_after_clear};
+use super::physical_interrupt::{after_store, status_after_clear};
 use super::shadow::{
     doubleword_write, physical_interrupt_status, read_register, write_status, zero_copies,
 };
@@ -184,7 +184,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///
 ///   lv1 also stores the kept mask of each class in the SPU's mask register.
 ///   When a mask holds a status bit that is set again after the clear, the
-///   answer adds the interrupt that the SPU sends; see [`after_mask_store`].
+///   answer adds the interrupt that the SPU sends; see [`after_store`].
 ///
 ///   Before these stores, lv1 stores 2 in the status doubleword. The answer
 ///   omits that store, because the same call replaces the 2.
@@ -200,7 +200,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - no storage holds one of the doublewords of the shadow page;
 /// - a class of the SPE has a mask that is not 0, and no storage holds a
 ///   register of the physical SPU that gives the status of that class;
-/// - [`after_mask_store`] is a refusal.
+/// - [`after_store`] is a refusal.
 ///
 /// [`SPE_START_ZEROED_COPY_OFFSETS`]: cellgov_ps3_abi::lv1::spe::authenticate::SPE_START_ZEROED_COPY_OFFSETS
 ///
@@ -331,7 +331,7 @@ fn give_spu(
     )?;
     answer.push_change(SpeChange::Enabled(enabled));
     for (class, left, mask) in unmasked {
-        after_mask_store(
+        after_store(
             request,
             firmware,
             state,

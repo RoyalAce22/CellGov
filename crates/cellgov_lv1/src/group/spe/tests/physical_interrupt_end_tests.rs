@@ -159,4 +159,20 @@ fn a_mask_sends_no_second_interrupt_before_a_store_to_the_status_register_of_its
     push_sent(&mut expected, 2);
     expected.effects.push(write(&r, shadow + 0x150, 0x10));
     assert_eq!(d, answered(expected));
+
+    // The mask holds the bit that comes back, so the clear itself sends.
+    let copy = write(&clear, shadow + 0x150, 0x10);
+    let store = write(&clear, PRIVILEGE_1 + 0x150, 0x10);
+    let mut expected = HypercallAnswer::lv1_status(0, []);
+    let class = SpeInterruptClass {
+        spe: spe(),
+        class: 2,
+    };
+    expected.push_change(SpeChange::InterruptRearmed(class));
+    push_sent(&mut expected, 2);
+    expected.effects.extend([store, copy.clone(), copy]);
+    assert_eq!(hv.dispatch_with(&clear, &storage), answered(expected));
+    hv.dispatch_with(&end(2), &storage);
+    assert!(pending(&hv, 2), "the status holds the bit of the mask");
+    assert_eq!(mask(&mut hv, 2, 0x10).1, answered(kept(2, 0x10)));
 }
