@@ -8,6 +8,7 @@ use crate::fault_codes::{
     guest_fault, guest_fault_for, FAULT_LS_OUT_OF_RANGE, FAULT_UNIMPLEMENTED_INSN,
 };
 use crate::instruction::{SpuDecodeError, SpuInstruction};
+use crate::state::SignalNotifyMode;
 use crate::stop::SpuStopKind;
 use crate::timing::IssueSlot;
 use crate::{decode, exec};
@@ -16,7 +17,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::{
     BarrierKind, ChannelPort, ChannelStall, ExecutionContext, ExecutionStepResult, ExecutionUnit,
     LocalDiagnostics, OutMailboxes, ProblemStateError, RestartError, SignalNotifier, StallWake,
-    StopRegisters, UnitStatus, YieldReason,
+    StopRegisters, UnitStatus, UnsourcedChannels, YieldReason,
 };
 use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::SPU_STATUS_R;
@@ -77,6 +78,28 @@ impl SpuExecutionUnit {
             YieldReason::Fault,
             LocalDiagnostics::with_pc_ea(step_pc, u64::from(byte)),
             Some(guest_fault_for(SpuFault::UnwrittenLocalStore(byte))),
+        ))
+    }
+
+    /// Ends the step before an instruction that an interrupt possibly comes
+    /// before, or `None` when the instruction can run. The count of the
+    /// event status decides the interrupt.
+    #[inline]
+    fn end_on_unsourced_interrupt(
+        &mut self,
+        step_pc: u64,
+        base: u64,
+    ) -> Option<ExecutionStepResult> {
+        let port = ChannelPort::Count(spu::SPU_RD_EVENT_STAT);
+        if !self.state.interrupts_enabled() || self.state.has_source(port) {
+            return None;
+        }
+        self.status = UnitStatus::Faulted;
+        Some(self.step_result(
+            base,
+            YieldReason::Fault,
+            LocalDiagnostics::with_pc(step_pc),
+            Some(guest_fault_for(SpuFault::UnsourcedChannel(port))),
         ))
     }
 
@@ -247,6 +270,9 @@ impl ExecutionUnit for SpuExecutionUnit {
                 self.pipeline.redirect(self.state.pc);
             }
             let step_pc = self.state.pc as u64;
+            if let Some(result) = self.end_on_unsourced_interrupt(step_pc, base) {
+                break result;
+            }
             let Some(raw) = self.state.fetch() else {
                 self.status = UnitStatus::Faulted;
                 let fault = guest_fault(FAULT_LS_OUT_OF_RANGE, self.state.pc);
@@ -482,7 +508,13 @@ impl ExecutionUnit for SpuExecutionUnit {
             SignalNotifier::One => 0,
             SignalNotifier::Two => 1,
         };
-        self.state.signals[index].write(value);
+        let signal = &mut self.state.signals[index];
+        signal.write(value);
+        // A write in OR mode keeps the earlier bits, so it gives no word.
+        if signal.mode == SignalNotifyMode::Overwrite {
+            let channel = [spu::SPU_RD_SIG_NOTIFY_1, spu::SPU_RD_SIG_NOTIFY_2][index];
+            self.state.mark_channel(ChannelPort::Data(channel), true);
+        }
         Ok(())
     }
 
@@ -524,12 +556,19 @@ impl ExecutionUnit for SpuExecutionUnit {
         value: u32,
     ) -> Result<bool, ProblemStateError> {
         let state = &mut self.state;
+        let sourced = state.has_source(port);
         let channels = &mut state.channels;
         match port {
             ChannelPort::Count(channel) => {
                 if spu_channel_port(channel).and_then(|row| row.empty_count) != Some(value) {
                     return Ok(false);
                 }
+                // [CBEA p:238 s:16.3.3] the register changes only the count, so no source gives the data of a status word that the unit drops.
+                let dropped = match channel {
+                    spu::MFC_RD_TAG_STAT => channels.tag_status_read.is_some(),
+                    spu::MFC_RD_LIST_STALL_STAT => channels.list_stall_status != 0,
+                    _ => false,
+                };
                 match channel {
                     spu::SPU_RD_EVENT_STAT => channels.event_count = false,
                     spu::SPU_RD_SIG_NOTIFY_1 => state.signals[0].pending = false,
@@ -553,6 +592,14 @@ impl ExecutionUnit for SpuExecutionUnit {
                     spu::SPU_WR_OUT_INTR_MBOX => channels.out_intr_mbox = None,
                     _ => return Ok(false),
                 }
+                if dropped {
+                    state.mark_channel(ChannelPort::Data(channel), false);
+                }
+                // No source says whether the first store changes the count
+                // from 0.
+                if channel == spu::MFC_WR_MSSYNC_REQ && !sourced {
+                    state.note_possible_events(spu::event::MS);
+                }
             }
             ChannelPort::Data(channel) => match channel {
                 spu::SPU_RD_EVENT_STAT => state.store_pending_events(value),
@@ -561,14 +608,21 @@ impl ExecutionUnit for SpuExecutionUnit {
                 spu::SPU_RD_SIG_NOTIFY_2 => state.signals[1].word = value,
                 spu::MFC_RD_ATOMIC_STAT => channels.atomic_status = value,
                 // The unit holds these words only while the channel counts 1.
-                spu::MFC_RD_TAG_STAT => return Ok(value == 0 && channels.tag_status_read.is_none()),
-                spu::MFC_RD_LIST_STALL_STAT => {
-                    return Ok(value == 0 && channels.list_stall_status == 0)
-                }
+                spu::MFC_RD_TAG_STAT if value == 0 && channels.tag_status_read.is_none() => {}
+                spu::MFC_RD_LIST_STALL_STAT if value == 0 && channels.list_stall_status == 0 => {}
                 _ => return Ok(false),
             },
         }
+        state.mark_channel(port, true);
         Ok(true)
+    }
+
+    fn unsourced_channels(&self) -> UnsourcedChannels {
+        self.state.unsourced_channels()
+    }
+
+    fn mark_channel_port(&mut self, port: ChannelPort, sourced: bool) {
+        self.state.mark_channel(port, sourced);
     }
 
     fn refresh_channels(&mut self, ctx: &ExecutionContext<'_>) {
@@ -619,9 +673,9 @@ impl ExecutionUnit for SpuExecutionUnit {
             SignalNotifier::Two => 1,
         };
         self.state.signals[index].mode = if logical_or {
-            crate::state::SignalNotifyMode::LogicalOr
+            SignalNotifyMode::LogicalOr
         } else {
-            crate::state::SignalNotifyMode::Overwrite
+            SignalNotifyMode::Overwrite
         };
         Ok(())
     }

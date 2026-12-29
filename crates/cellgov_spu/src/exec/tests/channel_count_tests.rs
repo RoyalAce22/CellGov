@@ -346,30 +346,21 @@ fn a_source_count_raises_its_event_on_the_rising_edge_alone() {
     assert_eq!(s.channels.pending_events, spu::event::MB, "a new edge");
 }
 
-/// [CBEA p:146 s:9.11] the count increments on a 0-to-1 transition of a SPU_RdEventStat bit, so an event whose bit is still pending does not raise it again.
+/// [CBEA p:147 s:9.11.1] an event sets the count when its bit in the mask is 1.
 #[test]
-fn a_repeat_event_on_a_bit_still_pending_does_not_set_the_count() {
-    use spu::event::S1;
+fn an_event_sets_the_count_by_its_mask_bit_even_while_an_enabled_event_is_pending() {
+    use spu::event::{MB, S1};
     let mut s = SpuState::new();
     write_channel(&mut s, spu::SPU_WR_EVENT_MASK, S1);
     s.raise_events(S1);
     read_channel(&mut s, spu::SPU_RD_EVENT_STAT);
     assert_eq!(s.reg_word(5), S1);
-    assert_eq!(count(&mut s, spu::SPU_RD_EVENT_STAT), 0);
 
-    s.raise_events(S1);
-    assert_eq!(
-        count(&mut s, spu::SPU_RD_EVENT_STAT),
-        0,
-        "S1 was never acknowledged, so its status bit did not change"
-    );
-    write_channel(&mut s, spu::SPU_WR_EVENT_ACK, S1);
-    s.raise_events(S1);
-    assert_eq!(
-        count(&mut s, spu::SPU_RD_EVENT_STAT),
-        1,
-        "after the acknowledgment the bit turns on again"
-    );
+    for (event, counted) in [(MB, 0), (S1, 1)] {
+        s.raise_events(event);
+        let now = count(&mut s, spu::SPU_RD_EVENT_STAT);
+        assert_eq!(now, counted, "event {event:#x}");
+    }
 }
 
 /// [CBEA p:149 s:9.11.1] the first phantom event: an event acknowledged or masked after it raised the count and before the status read.

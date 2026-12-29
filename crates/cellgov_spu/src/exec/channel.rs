@@ -3,7 +3,7 @@
 use crate::state::SpuState;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::YieldReason;
+use cellgov_exec::{ChannelPort, YieldReason};
 use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::ChannelDirection;
 
@@ -22,6 +22,26 @@ pub(super) fn stall() -> SpuStepOutcome {
     }
 }
 
+/// The refusal of an instruction whose result depends on the count of
+/// `channel`, or `None` when a source gives the count.
+pub(super) fn unsourced_count(channel: u8, state: &SpuState) -> Option<SpuStepOutcome> {
+    let port = ChannelPort::Count(channel);
+    (!state.has_source(port)).then_some(SpuStepOutcome::Fault(SpuFault::UnsourcedChannel(port)))
+}
+
+/// The refusal of a read of `channel`, or `None` when a source gives what
+/// the read returns. A read that stalls returns nothing. The event status
+/// shows only the enabled events.
+fn unsourced_data(channel: u8, state: &SpuState) -> Option<SpuStepOutcome> {
+    let port = ChannelPort::Data(channel);
+    let given = match channel {
+        spu::SPU_RD_EVENT_STAT => state.unsourced_events() & state.channels.event_mask == 0,
+        _ => state.has_source(port),
+    };
+    let returns = channel_count(channel, state).is_some_and(|count| count != 0);
+    (!given && returns).then_some(SpuStepOutcome::Fault(SpuFault::UnsourcedChannel(port)))
+}
+
 pub(super) fn execute_wrch(
     channel: u8,
     rt: u8,
@@ -33,6 +53,9 @@ pub(super) fn execute_wrch(
     // The `spu_invalid_channel` console capture: a wrch to SPU_RdInMbox does not stop the SPU.
     if spu::channel_direction(channel) == Some(ChannelDirection::Read) {
         return SpuStepOutcome::Continue;
+    }
+    if let Some(fault) = unsourced_count(channel, state) {
+        return fault;
     }
     let val = state.reg_word(rt);
     match channel {
@@ -94,7 +117,13 @@ pub(super) fn execute_wrch(
             if val > spu::MFC_TAG_UPDATE_RESERVED {
                 return SpuStepOutcome::Fault(SpuFault::ReservedTagUpdate(val));
             }
+            // The request drops a status that no read took, and no source
+            // gives the data that the status leaves.
+            let unread = state.channels.tag_status_read.is_some();
             state.channels.request_tag_update(val);
+            if unread {
+                state.mark_channel(ChannelPort::Data(spu::MFC_RD_TAG_STAT), false);
+            }
             SpuStepOutcome::Continue
         }
         // [CBEA p:130 s:9.3.8] MFC_WrListStallAck names a tag group in bits 27:31 and restarts that group's stalled list commands.
@@ -122,22 +151,17 @@ pub(super) fn execute_wrch(
         // [CBEA p:151 s:9.11.2] the mask selects the pending events SPU_RdEventStat reports; enabling a pending event updates the channel.
         // [CBEA p:153 s:9.11.3] SPU_RdEventMask returns the last data written, so the model keeps it whole.
         spu::SPU_WR_EVENT_MASK => {
-            let pending = state.channels.pending_events;
-            state.channels.set_event_state(pending, val);
+            state.write_event_mask(val);
             SpuStepOutcome::Continue
         }
-        // [CBEA p:155 s:9.11.4] a 1 bit resets that pending event, enabled or not.
         // [CBEA p:146 s:9.11] the count also increments if an event is still set in the status after the write.
         spu::SPU_WR_EVENT_ACK => {
             // A crossing before the write is an event the write can
             // acknowledge.
             state.sample_decrementer();
             let now = state.time_base();
+            state.acknowledge_events(val);
             let c = &mut state.channels;
-            c.set_event_state(c.pending_events & !val, c.event_mask);
-            if c.pending_events & c.event_mask != 0 {
-                c.event_count = true;
-            }
             // [CBEA p:152 s:9.11.2] acknowledging Tm while it is disabled stops the decrementer; while it is enabled the decrementer runs on.
             // The spu_events capture: after an acknowledgment of every
             // event with the mask clear, the count holds across a spin.
@@ -176,8 +200,14 @@ pub(super) fn execute_wrch(
                 return SpuStepOutcome::Fault(SpuFault::DecrementerHalted(val));
             }
             let now = state.time_base();
+            let first = !state.has_source(ChannelPort::Data(spu::SPU_RD_DEC));
             if state.channels.decrementer.write(now, val) {
                 state.raise_events(spu::event::TM);
+            }
+            state.mark_channel(ChannelPort::Data(spu::SPU_RD_DEC), true);
+            // [CBEA p:139 s:9.7.1] a loaded value that changes the most significant bit from 0 to 1 signals the event, and no source gives that bit of the first count.
+            if first && val >> 31 != 0 {
+                state.note_possible_events(spu::event::TM);
             }
             SpuStepOutcome::Continue
         }
@@ -202,6 +232,10 @@ pub(super) fn execute_rdch(
         state.set_reg_preferred_word(rt, 0);
         return SpuStepOutcome::Continue;
     }
+    if let Some(fault) = unsourced_count(channel, state).or_else(|| unsourced_data(channel, state))
+    {
+        return fault;
+    }
     match channel {
         // [CBE-Handbook p:460 s:17.10.4] MFC_RdTagStat reports the status from the last tag-group status update request.
         // [CBEA p:127 s:9.3.5] a read with no update request is a software-induced deadlock.
@@ -209,6 +243,8 @@ pub(super) fn execute_rdch(
         // read by name, unless an interrupt can end the wait.
         spu::MFC_RD_TAG_STAT => match state.channels.tag_status_read.take() {
             Some(status) => {
+                // No source gives the data that the read leaves.
+                state.mark_channel(ChannelPort::Data(channel), false);
                 state.set_reg_preferred_word(rt, status);
                 SpuStepOutcome::Continue
             }
@@ -222,6 +258,7 @@ pub(super) fn execute_rdch(
         spu::MFC_RD_LIST_STALL_STAT => {
             let status = core::mem::take(&mut state.channels.list_stall_status);
             if status != 0 {
+                state.mark_channel(ChannelPort::Count(channel), true);
                 state.set_reg_preferred_word(rt, status);
                 SpuStepOutcome::Continue
             } else if state.channels.lists.iter().any(|list| !list.stalled) || state.interruptible()
@@ -244,6 +281,7 @@ pub(super) fn execute_rdch(
             let c = &mut state.channels;
             c.event_count = false;
             let status = c.pending_events & c.event_mask;
+            state.mark_channel(ChannelPort::Count(channel), true);
             state.set_reg_preferred_word(rt, status);
             SpuStepOutcome::Continue
         }
@@ -261,6 +299,8 @@ pub(super) fn execute_rdch(
                 return stall();
             }
             let message = state.channels.in_mbox.remove(0);
+            // No source gives the data that the last message leaves.
+            state.mark_channel(ChannelPort::Data(channel), false);
             state.set_reg_preferred_word(rt, message);
             SpuStepOutcome::Yield {
                 effects: vec![Effect::MailboxPop {
@@ -294,6 +334,7 @@ pub(super) fn execute_rdch(
             state.set_reg_preferred_word(rt, state.channels.atomic_status);
             state.channels.atomic_status = 0;
             state.channels.atomic_status_ready = false;
+            state.mark_channel(ChannelPort::Count(channel), true);
             SpuStepOutcome::Continue
         }
         // [CBEA p:141 s:9.8 SPU Read Machine Status Channel] Two status bits: IS (bit 30) isolation and IE (bit 31) interrupt enable; the model runs nonisolated, so IS reads as zero.
@@ -332,6 +373,9 @@ pub(super) fn execute_rchcnt(rt: u8, channel: u8, state: &mut SpuState) -> SpuSt
     let Some(count) = channel_count(channel, state) else {
         return SpuStepOutcome::Fault(SpuFault::UnsupportedChannelCount(channel));
     };
+    if let Some(fault) = unsourced_count(channel, state) {
+        return fault;
+    }
     // [SPU-ISA p:249 s:11] rchcnt places the channel count in the preferred slot and zeros bytes 4 to 15.
     state.set_reg_preferred_word(rt, count);
     SpuStepOutcome::Continue

@@ -197,6 +197,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: None,
         stamp: Stamp::Pending,
     },
+    HashedSurface {
+        name: "the channel words and the pending events of each physical SPU that no source gives",
+        source: Some(crate::lanes::source::SPU_CHANNEL_SOURCE),
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

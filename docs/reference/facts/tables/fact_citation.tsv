@@ -1463,6 +1463,12 @@ hw.spu.double_precision.nan_sign	`spu_float_edges`
 hw.spu.estimates.sweep_agreement	`spu_estimate_sweep`
 hw.spu.estimates.table_readout	`spu_estimate_readout`
 hw.spu.events.attention_control	[CBEA p:165 s:9.12.11]
+hw.spu.events.mask_write_count	[CBE-Handbook p:468 s:18.2.3.1]
+hw.spu.events.mask_write_count	[CBEA p:147 s:9.11.1]
+hw.spu.events.mask_write_count	`spu_event_repeat`
+hw.spu.events.repeat_count	[CBE-Handbook p:468 s:18.2.3.1]
+hw.spu.events.repeat_count	[CBEA p:147 s:9.11.1]
+hw.spu.events.repeat_count	`spu_event_repeat`
 hw.spu.events.thread_attention	`spu_mailbox_events`
 hw.spu.float.compare_values	[SPU-ISA p:233 s:9]
 hw.spu.float.denormal_capture	`spu_double_policy`

@@ -143,6 +143,9 @@ pub struct ChannelState {
     /// The `SPU_RdEventStat` count, which saturates at 1.
     ///
     /// [CBEA p:147 s:9.11.1] the count is 1 after an enabled event occurs, after a mask write enables a pending event, or after an acknowledgment leaves enabled events pending; a read sets it to 0.
+    ///
+    /// A mask write also sets it for a pending event that the earlier mask
+    /// enabled ([`Self::set_event_state`]).
     pub event_count: bool,
     /// The event sources whose channel count was nonzero when the unit
     /// last looked, one event bit each. A bit set now and clear here is
@@ -257,18 +260,18 @@ impl ChannelState {
 }
 
 impl ChannelState {
-    /// Replace the pending-event register and the mask. A bit of the
-    /// event status, pending AND mask, that turns on sets the
-    /// `SPU_RdEventStat` count.
+    /// Replace the pending-event register and the mask, as a write of the
+    /// mask or an acknowledgment does. An enabled event that is pending then
+    /// sets the `SPU_RdEventStat` count, also when the status already showed
+    /// it.
     ///
-    /// [CBEA p:146 s:9.11] any transition of a bit from 0 to 1 in SPU_RdEventStat increments its count, which saturates at 1.
+    /// [CBE-Handbook p:468 s:18.2.3.1] the previous mask has no effect on the count after a mask write, and an acknowledgment that leaves an enabled event pending sets the count too.
+    ///
+    /// Facts: `hw.spu.events.mask_write_count`.
     pub fn set_event_state(&mut self, pending: u32, mask: u32) {
-        let before = self.pending_events & self.event_mask;
         self.pending_events = pending;
         self.event_mask = mask;
-        if pending & mask & !before != 0 {
-            self.event_count = true;
-        }
+        self.event_count |= pending & mask != 0;
     }
 
     /// Applies a write to `MFC_WrTagUpdate`.

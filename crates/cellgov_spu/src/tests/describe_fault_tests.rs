@@ -10,6 +10,6 @@ fn every_raised_class_is_named_and_no_other_is() {
             "0x{class:08x} has no name"
         );
     }
-    assert_eq!(describe_guest_fault(0x0011_0000), None);
+    assert_eq!(describe_guest_fault(0x0012_0000), None);
     assert_eq!(describe_guest_fault(0x0105_0000), None);
 }

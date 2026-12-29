@@ -33,9 +33,9 @@ use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 use cellgov_mem::{ByteRange, GuestAddr, MemError};
 use cellgov_ps3_abi::hw::spu::{
     MFC_MSSYNC_OFFSET, SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_MBOX_STAT_OFFSET,
-    SPU_NPC_OFFSET, SPU_OUT_MBOX_OFFSET, SPU_RD_IN_MBOX, SPU_RUN_CNTL_OFFSET,
-    SPU_RUN_CNTL_RUN_REQUEST, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_OFFSET,
-    SPU_STATUS_P, SPU_STATUS_R, SPU_STATUS_STOP_CODE_SHIFT,
+    SPU_NPC_OFFSET, SPU_OUT_MBOX_OFFSET, SPU_RUN_CNTL_OFFSET, SPU_RUN_CNTL_RUN_REQUEST,
+    SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_OFFSET, SPU_STATUS_P,
+    SPU_STATUS_R, SPU_STATUS_STOP_CODE_SHIFT,
 };
 use cellgov_ps3_abi::hw::spu_area::{
     kept_bits, MFC_CNTL_DH, MFC_CNTL_OFFSET, MFC_CNTL_PC, MFC_CNTL_PS, MFC_CNTL_Q, MFC_CNTL_R,
@@ -59,10 +59,10 @@ use cellgov_ps3_abi::lv2::spu::SPU_CFG_SIGNAL_MODE_BITS;
 use cellgov_sync::MailboxId;
 use cellgov_trace::HostWriter;
 
+use crate::registry::UnitRegistry;
+
 use super::spaces::AddressSpaceId;
-use super::spu_channels::{
-    signal_channel, ChannelAccess, ChannelHalf, OutboundMailbox, CHANNEL_NUMBER_BITS,
-};
+use super::spu_channels::{ChannelAccess, ChannelHalf, OutboundMailbox, CHANNEL_NUMBER_BITS};
 use super::spu_commands::{RefusedSpuMfc, SpuMfcStop};
 use super::spu_control::{ControlRegister, ControlState};
 use super::spu_privilege_1::InterruptStatus;
@@ -526,9 +526,7 @@ impl LaneValue for SpuArea {
             lanes.lane(6, class, status);
         }
         lanes.lane(7, 0, u64::from(self.channels.index));
-        lanes.lane(7, 1, u64::from(self.channels.counts));
-        lanes.lane(7, 2, u64::from(self.channels.data));
-        lanes.lane(7, 3, u64::from(self.channels.past_oldest));
+        lanes.lane(7, 1, u64::from(self.channels.past_oldest));
         lanes.lane(8, 0, self.mfc_dsisr);
         lanes.lane(9, 0, u64::from(self.slb.index));
         for (slot, entry) in (0..).zip(self.slb.entries) {
@@ -572,10 +570,15 @@ pub(super) struct SpuAreas(
 );
 
 impl SpuAreas {
-    /// The sync-state terms of the areas. A run with no area adds none.
-    pub(super) fn sync_term(&self) -> u128 {
+    /// The sync-state terms of the areas, with the marks that each unit
+    /// behind an area keeps for its channels. A run with no area adds none.
+    pub(super) fn sync_term(&self, units: &UnitRegistry) -> u128 {
         self.0.iter().fold(0u128, |sum, (&spu, area)| {
-            sum.wrapping_add(lanes::value_term(source::SPU_AREA, spu, area))
+            let marks = units.get(area.unit).map(|unit| unit.unsourced_channels());
+            let marks =
+                lanes::value_term(source::SPU_CHANNEL_SOURCE, spu, &marks.unwrap_or_default());
+            let area = lanes::value_term(source::SPU_AREA, spu, area);
+            sum.wrapping_add(area).wrapping_add(marks)
         })
     }
 
@@ -632,8 +635,8 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
         Register::Proxy(ProxyRegister::CommandStatus) => {
             return Err(SpuAreaRefusal::PartialRegister)
         }
-        // Each other value asks for a query or is reserved.
         // [CBEA p:89 s:8.4.1] A store of 0 requests no query.
+        // Each other value asks for a query or is reserved.
         Register::Proxy(ProxyRegister::QueryType) => 0,
         Register::Proxy(ProxyRegister::LocalStoreAddress) => LS_SIZE - 1,
         Register::Proxy(
@@ -722,9 +725,6 @@ impl Runtime {
             packets: [false; INT_STAT_OFFSETS.len()],
         };
         self.spu_areas.0.insert(spu, area);
-        // A new unit raises Le at its first look. The mask is 0 here, so
-        // that look leaves the count of the event status at 0.
-        self.raise_spu_channel_events(spu, None);
         self.project_spu_area(spu);
         Ok(())
     }
@@ -1069,9 +1069,8 @@ impl Runtime {
         let value = word_of(bytes);
         match whole_register(offset, bytes.len() as u64) {
             Ok(Register::InMbox) => {
-                let rose = self.spu_channel_counts_0(spu, SPU_RD_IN_MBOX);
                 self.write_unit_in_mbox(unit, value as u32)?;
-                self.raise_spu_channel_events(spu, rose.then_some(SPU_RD_IN_MBOX));
+                self.refresh_spu_channels(spu, self.time);
             }
             Ok(Register::RunCntl) if value == u64::from(SPU_RUN_CNTL_RUN_REQUEST) => {
                 self.start_spu(spu)?
@@ -1083,7 +1082,8 @@ impl Runtime {
                 landed => landed?,
             },
             Ok(Register::Signal(register)) => {
-                self.land_spu_signal_store(spu, unit, register, value as u32)?;
+                self.write_unit_signal(unit, register, value as u32)?;
+                self.refresh_spu_channels(spu, self.time);
             }
             Ok(Register::Control(register)) => self.land_spu_control_store(spu, register, value)?,
             Ok(Register::ChannelIndex) => {
@@ -1152,27 +1152,6 @@ impl Runtime {
         self.observations
             .problem_state_accesses
             .push((unit, reached));
-        Ok(())
-    }
-
-    /// Write `value` to a signal notification register of `unit`. A store
-    /// in overwrite mode replaces the word that the channel of `spu` held.
-    fn land_spu_signal_store(
-        &mut self,
-        spu: u64,
-        unit: UnitId,
-        register: SignalNotifier,
-        value: u32,
-    ) -> Result<(), ProblemStateError> {
-        let channel = signal_channel(register);
-        let rose = self.spu_channel_counts_0(spu, channel);
-        self.write_unit_signal(unit, register, value)?;
-        if let Some(area) = self.spu_areas.0.get_mut(&spu) {
-            if area.config & signal_mode_bit(register) == 0 {
-                area.channels.signal_overwritten(register);
-            }
-        }
-        self.raise_spu_channel_events(spu, rose.then_some(channel));
         Ok(())
     }
 

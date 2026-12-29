@@ -3,6 +3,7 @@
 
 mod area;
 mod channel;
+mod channel_source;
 mod events;
 mod signal;
 mod snapshot;

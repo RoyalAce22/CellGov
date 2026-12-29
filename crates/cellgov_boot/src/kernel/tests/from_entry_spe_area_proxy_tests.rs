@@ -182,9 +182,9 @@ fn the_kernels_proxy_command_fills_the_local_store_and_completes_its_tag_group()
     assert_eq!((page.ra, page.entry_writes), (SOURCE, vec![]));
 }
 
-/// The pages of the buffer that the kernel's save test loads from and of the
-/// buffer that it saves to, and their real addresses. The pages of a buffer
-/// are next to each other only in the segment.
+/// The pages of the two buffers of the save test, with their real addresses.
+/// The test loads from [`LOADED`] and saves to [`SAVED`]. The pages of a
+/// buffer are next to each other only in the segment.
 const LOADED: [(u32, u32); 3] = [(0x1A, 0x3_3000), (0x1B, 0x3_1000), (0x1C, 0x3_6000)];
 const SAVED: [(u32, u32); 3] = [(0x1D, 0x3_8000), (0x1E, 0x3_4000), (0x1F, 0x3_2000)];
 

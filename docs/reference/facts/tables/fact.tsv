@@ -1324,6 +1324,8 @@ hw.spu.double_precision.nan_sign	none	none	none	capture	current	none	A double ar
 hw.spu.estimates.sweep_agreement	none	none	none	capture	current	none	Both estimate instructions match the table model for all 32-bit inputs on the reference console.
 hw.spu.estimates.table_readout	none	none	none	capture	current	none	The estimate instructions expose the CBE tables, index widths and exponent maps in their result words.
 hw.spu.events.attention_control	none	none	none	document	current	none	Privileged software raises the attention event by setting A in SPU_PrivCntl.
+hw.spu.events.mask_write_count	none	none	none	capture	current	none	A write of the event mask sets the `SPU_RdEventStat` count to 1 when an event that the mask enables is pending, also when the earlier mask enabled it.
+hw.spu.events.repeat_count	none	none	none	capture	current	none	An enabled event that occurs again before its acknowledgment sets the `SPU_RdEventStat` count to 1 again.
 hw.spu.events.thread_attention	none	none	none	capture	current	none	The privileged attention event is clear when the SPU thread starts.
 hw.spu.float.compare_values	none	none	none	document	current	none	The SPU `fcgt` instruction compares single-precision operands by value for each slot.
 hw.spu.float.denormal_capture	none	none	none	capture	current	none	The reference console returns double-precision denormals from `dfm` and `dfs` in all four rounding modes and sets UNF and INX only for the inexact results.

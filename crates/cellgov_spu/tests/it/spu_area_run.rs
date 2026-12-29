@@ -16,7 +16,9 @@ use cellgov_ps3_abi::hw::spu::{
 };
 
 use crate::asm::{rdch, wrch};
-use crate::spu_area::{commit, doubleword, range, runtime_with, word, AREA, PROBLEM};
+use crate::spu_area::{
+    commit, doubleword, range, runtime_with, word, AREA, CHANNEL, DATA, PROBLEM,
+};
 use crate::support::loaded_spu;
 
 /// The unit that emits the stores and the loads.
@@ -88,7 +90,10 @@ fn a_wait_shows_in_the_status_until_the_decrementer_ends_it() {
         rdch(5, SPU_RD_EVENT_STAT),
         0,
     ];
-    let (mut rt, spu) = started(&program, vec![], vec![]);
+    // No source gives the pending events before the first store of them, and
+    // the read depends on them.
+    let before = vec![doubleword(CHANNEL, 0), doubleword(DATA, 0)];
+    let (mut rt, spu) = started(&program, before, vec![]);
     assert_eq!(status(&rt), SPU_STATUS_R | SPU_STATUS_W);
     // No unit can run, so the next step first fires the deadline.
     let mut step = rt.step().unwrap();

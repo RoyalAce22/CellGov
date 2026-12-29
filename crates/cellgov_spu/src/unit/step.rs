@@ -91,8 +91,8 @@ pub fn enter_step(state: &mut SpuState, unit: UnitId, ctx: &ExecutionContext<'_>
 
 /// Takes a pending interrupt before the next instruction; returns whether it took one.
 ///
-/// An interrupt is the one way the unit sees the decrementer pass zero
-/// between two channel accesses.
+/// After the entry of a step, an interrupt is the one way the unit sees
+/// the decrementer pass zero between two channel accesses.
 pub fn take_pending_interrupt(state: &mut SpuState) -> bool {
     if state.interrupts_enabled() {
         // A Tm interrupt still to come lands at a tick, so the check
@@ -125,10 +125,10 @@ pub fn execute_instruction(
         insn,
         SpuInstruction::Rdch { .. } | SpuInstruction::Wrch { .. } | SpuInstruction::Rchcnt { .. }
     );
+    note_clock_dependence(insn, state);
     // The decrementer runs between instructions, so a channel access
     // first looks for the zero crossing it can report.
     if channel_access {
-        note_clock_dependence(insn, state);
         state.sample_decrementer();
     }
     let outcome = exec::execute_in(insn, state, unit, storage);
@@ -151,11 +151,12 @@ pub fn execute_instruction(
 ///
 /// - a read of a running count;
 /// - a load of the count;
-/// - while Tm can still rise, a read or count of the event status with
+/// - while the count runs, a read of the event status with Tm enabled;
+/// - while Tm can still rise, a count of the event status or a bisled with
 ///   Tm enabled;
 /// - while Tm can still rise, a write of the event mask;
-/// - an acknowledgment while Tm can still rise, or one that stops the
-///   count.
+/// - an acknowledgment while Tm can still rise, or one of Tm while the
+///   count runs.
 ///
 /// The check runs before the access samples the decrementer, which can
 /// raise Tm and end the condition.
@@ -169,26 +170,36 @@ fn note_clock_dependence(insn: &SpuInstruction, state: &mut SpuState) {
             channel: spu::SPU_WR_DEC,
             ..
         } => true,
+        // [CBEA p:147 s:9.11.1] the read sets the count to 0, and an enabled event sets it to 1.
+        // A crossing before the read thus leaves the count 0. A crossing after
+        // the read sets the count again, also while Tm is still pending.
         SpuInstruction::Rdch {
             channel: spu::SPU_RD_EVENT_STAT,
             ..
+        } => {
+            state.channels.decrementer.running() && state.channels.event_mask & spu::event::TM != 0
         }
-        | SpuInstruction::Rchcnt {
+        // [CBEA p:147 s:9.11.1] a bisled branches on the count that a rchcnt returns.
+        SpuInstruction::Rchcnt {
             channel: spu::SPU_RD_EVENT_STAT,
             ..
-        } => state.tm_can_rise() && state.channels.event_mask & spu::event::TM != 0,
+        }
+        | SpuInstruction::Bisled { .. } => {
+            state.tm_can_rise() && state.channels.event_mask & spu::event::TM != 0
+        }
         SpuInstruction::Wrch {
             channel: spu::SPU_WR_EVENT_MASK,
             ..
         } => state.tm_can_rise(),
         // [CBEA p:152 s:9.11.2] an acknowledgment of Tm with Tm disabled stops the decrementer whatever the Tm status, so the frozen count is the one at this tick.
+        // With Tm enabled, the write clears a crossing that comes before it
+        // and keeps one that comes after it.
         SpuInstruction::Wrch {
             channel: spu::SPU_WR_EVENT_ACK,
             rt,
         } => {
             state.tm_can_rise()
                 || (state.channels.decrementer.running()
-                    && state.channels.event_mask & spu::event::TM == 0
                     && state.reg_word(rt) & spu::event::TM != 0)
         }
         _ => false,

@@ -8,12 +8,12 @@
 
 use cellgov_core::{Runtime, SpuAreaRefusal};
 use cellgov_dma::{DmaDirection, DmaRequest};
-use cellgov_effects::Effect;
+use cellgov_effects::{Effect, FaultKind};
 use cellgov_event::UnitId;
-use cellgov_exec::UnitStatus;
+use cellgov_exec::{ChannelPort, UnitStatus};
 use cellgov_ps3_abi::hw::spu::{
-    event, MfcTagId, MFC_WR_MSSYNC_REQ, MFC_WR_TAG_UPDATE, SPU_RD_DEC, SPU_RD_EVENT_STAT,
-    SPU_WR_DEC, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+    event, MfcTagId, MFC_TAG_UPDATE_ANY, MFC_WR_MSSYNC_REQ, MFC_WR_TAG_MASK, MFC_WR_TAG_UPDATE,
+    SPU_RD_DEC, SPU_RD_EVENT_STAT, SPU_WR_DEC, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
 };
 use cellgov_ps3_abi::hw::spu_area::{MFC_CNTL_DH, MFC_CNTL_OFFSET, SPU_CHNL_INDEX_OFFSET};
 use cellgov_sync::ReservedLine;
@@ -64,6 +64,18 @@ fn load_message(channel: u8) -> Effect {
         range: range(at, len),
         source: ACCESSOR,
     }
+}
+
+/// The stores that give the count of `MFC_WrMSSyncReq` and the pending
+/// events. lv1's reset gives neither. The last store ends each event, and
+/// leaves channel 0 selected.
+fn sourced_events() -> Vec<Effect> {
+    vec![
+        select(MFC_WR_MSSYNC_REQ),
+        doubleword(COUNT, 1),
+        select(0),
+        doubleword(DATA, 0),
+    ]
 }
 
 /// Queues a get of 16 bytes for the MFC of `spu`.
@@ -182,8 +194,7 @@ fn an_event_after_the_last_step_of_the_spu_shows_in_a_load_and_ends_at_a_store()
         ("Tm", event::TM, vec![], wrch(SPU_WR_DEC, 3), wait()),
     ];
     for (name, raised, before, instruction, between) in cases {
-        // No source gives the pending events before the first store of them.
-        let mut effects = vec![select(0), doubleword(DATA, 0)];
+        let mut effects = sourced_events();
         effects.extend(before);
         effects.push(word(PROBLEM + 0x401C, RUN_REQUEST));
         let before = effects.len();
@@ -390,7 +401,8 @@ fn a_halt_behind_the_running_spu_does_not_raise_the_count_that_it_read() {
 #[test]
 fn a_transfer_that_ends_in_the_storing_step_ends_before_the_store() {
     let run = word(PROBLEM + 0x401C, RUN_REQUEST);
-    let mut effects = vec![select(0), doubleword(DATA, 0), get_of(UnitId::new(1)), run];
+    let mut effects = sourced_events();
+    effects.extend([get_of(UnitId::new(1)), run]);
     let before = effects.len();
     // The last step emits a filler for each tick and then the store.
     effects.extend(vec![word(0x40, 0); 60]);
@@ -425,18 +437,13 @@ fn an_access_that_frees_a_channel_wakes_the_waiting_unit_and_raises_the_event() 
     ];
     for (channel, raised, access) in cases {
         let name = format!("{channel}, {access:?}");
-        // A new SPU has Le pending. The store of the pending events clears it.
         // The get is outstanding while the SPU waits on the second write.
-        let effects = vec![
-            select(0),
-            doubleword(DATA, 0),
-            select(channel),
-            get_of(UnitId::new(1)),
-            access,
-        ];
+        let mut effects = sourced_events();
+        effects.extend([select(channel), get_of(UnitId::new(1)), access]);
+        let before = effects.len() - 1;
         let program = [wrch(channel, 3), wrch(channel, 3), 0];
         let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &[]));
-        commit(&mut rt, 4);
+        commit(&mut rt, before);
         run_spu(&mut rt, spu);
         let mut freeing = rt.step().unwrap();
         let seen = |rt: &Runtime| {
@@ -452,22 +459,41 @@ fn an_access_that_frees_a_channel_wakes_the_waiting_unit_and_raises_the_event() 
     }
 }
 
-/// [CBEA p:146 s:9.11] [CBEA p:147 s:9.11.1] the sources disagree on an enabled event that was pending before.
+/// The word that the window of `SPU_ChnlCnt` or `SPU_ChnlData` shows at `at`.
+fn shown(rt: &Runtime, at: u64) -> u64 {
+    let bytes = rt.memory().read(range(at, 8)).unwrap();
+    u64::from_be_bytes(bytes[..].try_into().unwrap())
+}
+
+/// [CBEA p:147 s:9.11.1] an event whose bit in the mask is 1 sets the count to 1.
 #[test]
-fn a_freed_mailbox_leaves_no_source_for_the_count_of_its_enabled_event() {
-    // A new unit has Le pending, and no source says whether Me is pending
-    // before the first store of the pending events.
+fn a_load_gives_the_count_after_an_enabled_event_that_was_pending() {
     let mailboxes = [
         (SPU_WR_OUT_MBOX, event::LE),
         (SPU_WR_OUT_INTR_MBOX, event::ME),
     ];
-    let cases = mailboxes.into_iter().flat_map(|(channel, raised)| {
-        [doubleword(COUNT, 1), load_message(channel)].map(|access| (channel, raised, access))
-    });
+    // The channel that the SPU writes twice, the event, and the access of
+    // the accessor after the first two steps of the SPU.
+    let mut cases: Vec<_> = mailboxes
+        .into_iter()
+        .flat_map(|(channel, raised)| {
+            [doubleword(COUNT, 1), load_message(channel)].map(|access| (channel, raised, access))
+        })
+        .collect();
+    // Here a step of the SPU raises the event.
+    cases.push((MFC_WR_MSSYNC_REQ, event::MS, word(0x40, 0)));
     for (channel, raised, access) in cases {
         let effects = vec![
+            select(0),
+            doubleword(DATA, u64::from(raised)),
             select(1),
             doubleword(DATA, u64::from(raised)),
+            // The first count store of channel 9 possibly raises Ms, so a
+            // store of the event count follows it.
+            select(channel),
+            doubleword(COUNT, 1),
+            select(0),
+            doubleword(COUNT, 0),
             select(channel),
             access,
             select(0),
@@ -475,20 +501,118 @@ fn a_freed_mailbox_leaves_no_source_for_the_count_of_its_enabled_event() {
         ];
         let program = [wrch(channel, 3), wrch(channel, 3), 0];
         let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &[]));
-        commit(&mut rt, 3);
+        commit(&mut rt, 9);
         run_spu(&mut rt, spu);
         commit(&mut rt, 1);
         // The freed SPU is runnable again, and only the loads are left.
         rt.set_unit_status_override(spu, UnitStatus::Blocked);
+        commit(&mut rt, 2);
+        assert_eq!(shown(&rt, COUNT), 1, "{channel}");
+    }
+}
+
+/// [CBEA p:127 s:9.3.5] an update request of the SPU gives the tag status.
+/// [CBEA p:128 s:9.3.6] a status bit is 1 for an enabled tag group with no outstanding operation.
+/// [CBEA p:135 s:9.5.3] a read takes the oldest message of the inbound mailbox.
+#[test]
+fn the_data_of_a_status_channel_keeps_its_source_until_the_spu_takes_an_entry() {
+    let (enable, request) = (wrch(MFC_WR_TAG_MASK, 4), wrch(MFC_WR_TAG_UPDATE, 3));
+    let request_any = wrch(MFC_WR_TAG_UPDATE, 4);
+    let nothing = 0x4020_0000;
+    let unknown = Err(SpuAreaRefusal::UnknownBits(u64::MAX));
+    // The channel, the messages for the mailbox, the program without its
+    // stop, and the data that a load gives after it.
+    let cases = [
+        (24, vec![], vec![nothing], Ok(0)),
+        (24, vec![], vec![enable, request], Ok(1)),
+        (24, vec![], vec![enable, request, rdch(5, 24)], unknown),
+        // The second request drops the unread status. With no enabled group,
+        // it gives no status of its own.
+        (24, vec![], vec![request, request_any], unknown),
+        (29, vec![], vec![nothing], Ok(0)),
+        (29, vec![0x77], vec![rdch(5, 29)], unknown),
+        // The read takes one message, and the other one stays.
+        (29, vec![0x77, 0x78], vec![rdch(5, 29)], Ok(0x78)),
+    ];
+    // $3 requests an immediate update. $4 enables tag group 0, and requests
+    // an update when any enabled group completes.
+    let regs = [(3, 0), (4, MFC_TAG_UPDATE_ANY)];
+    for (row, (channel, sent, mut program, expected)) in cases.into_iter().enumerate() {
+        program.push(0);
+        let mut effects = vec![select(channel), doubleword(DATA, 0)];
+        effects.extend(sent.into_iter().map(|sent| word(PROBLEM + 0x400C, sent)));
+        let before = effects.len();
+        effects.extend([select(channel), load(DATA)]);
+        let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &regs));
+        commit(&mut rt, before);
+        run_spu(&mut rt, spu);
         commit(&mut rt, 1);
         let step = rt.step().unwrap();
-        let refused = rt.refused_spu_area_access(&step).map(|r| r.refusal);
-        assert_eq!(
-            refused,
-            Some(SpuAreaRefusal::UnknownBits(u64::MAX)),
-            "{channel}"
-        );
+        let seen = match rt.refused_spu_area_access(&step) {
+            Some(refused) => Err(refused.refusal),
+            None => Ok(shown(&rt, DATA)),
+        };
+        assert_eq!(seen, expected, "row {row}");
     }
+}
+
+/// [CBEA p:143 s:9.10] [CBEA p:150 s:9.11.1] the count of MFC_WrMSSyncReq that changes from 0 sets Ms, and no source gives the count before its first store.
+#[test]
+fn a_store_that_possibly_raises_an_event_stops_the_spu_that_waits_for_it() {
+    let run = word(PROBLEM + 0x401C, RUN_REQUEST);
+    let effects = vec![
+        select(0),
+        doubleword(DATA, 0),
+        select(1),
+        doubleword(DATA, u64::from(event::MS)),
+        run,
+        select(MFC_WR_MSSYNC_REQ),
+        doubleword(COUNT, 1),
+    ];
+    let program = [rdch(2, SPU_RD_EVENT_STAT), 0];
+    let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &[]));
+    give_program(&mut rt, spu);
+    let status = |rt: &Runtime| rt.registry().effective_status(spu);
+    commit(&mut rt, 5);
+    step_alone(&mut rt, spu);
+    assert_eq!(status(&rt), Some(UnitStatus::Blocked), "the wait");
+    commit(&mut rt, 2);
+    let fault = (0..50).find_map(|_| {
+        let mut step = rt.step().ok()?;
+        let fault = step.result.fault;
+        rt.commit_step(&mut step).unwrap();
+        fault
+    });
+    let Some(FaultKind::Guest(code)) = fault else {
+        panic!("the SPU does not stop: {fault:?}");
+    };
+    // The detail is the count of channel 0, the event status.
+    assert_eq!(
+        cellgov_spu::describe_guest_fault(code).as_deref(),
+        Some("SPU_UNSOURCED_CHANNEL (detail=0x0000)")
+    );
+    assert_eq!(status(&rt), Some(UnitStatus::Faulted));
+}
+
+#[test]
+fn each_mark_of_a_channel_word_moves_the_state_hash() {
+    let (mut rt, spu) = runtime_with(vec![], |id| loaded_spu(id, &[], &[]));
+    let mut hashes = vec![rt.sync_state_hash()];
+    let ports = [
+        ChannelPort::Count(3),
+        ChannelPort::Data(1),
+        ChannelPort::Data(0),
+    ];
+    for port in ports {
+        let (_, unit) = rt.units_mut().find(|(id, _)| *id == spu).unwrap();
+        let gave = !unit.unsourced_channels().contains(port);
+        unit.mark_channel_port(port, !gave);
+        hashes.push(rt.sync_state_hash());
+    }
+    let count = hashes.len();
+    hashes.sort_unstable();
+    hashes.dedup();
+    assert_eq!(hashes.len(), count);
 }
 
 /// [CBEA p:238 s:16.3.3] a count store changes only the count, so the word that it leaves in the channel is not 0.

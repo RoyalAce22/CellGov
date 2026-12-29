@@ -94,7 +94,9 @@ impl SpuStorageView<'_> {
     ///
     /// # Errors
     ///
-    /// Returns the refusal of the first page that has one.
+    /// Returns the refusal of the first page that has one. Returns
+    /// [`MfcRefusal::Unmodelled`] when the bytes run past the last effective
+    /// address.
     pub(super) fn main_storage_pages(
         &self,
         spu: u64,

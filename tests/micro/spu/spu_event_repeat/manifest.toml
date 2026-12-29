@@ -1,0 +1,22 @@
+[test]
+name = "spu_event_repeat"
+
+# A hardware probe: whether the SPU_RdEventStat count goes back to 1
+# when an enabled event occurs again before its acknowledgment, and when
+# a write of the event mask enables an event that is still pending and
+# was enabled before. The architecture document gives two rules that
+# disagree here. The console capture is the answer; the CellGov gate
+# compares its counts against it.
+
+[observe]
+# Five 16-byte phase records, then the failed step, the SPU thread
+# group's exit cause and status, and a zero word: 96 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 96 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]

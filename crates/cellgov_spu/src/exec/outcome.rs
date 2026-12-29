@@ -1,7 +1,7 @@
 //! The outcome of one SPU step and the faults it can raise.
 
 use cellgov_effects::Effect;
-use cellgov_exec::{RefusedMfcCommand, YieldReason};
+use cellgov_exec::{ChannelPort, RefusedMfcCommand, YieldReason};
 
 use crate::stop::SpuStopKind;
 
@@ -123,6 +123,11 @@ pub enum SpuFault {
     /// CellGov does not run. The command had no effect.
     #[error("{0}")]
     RefusedMfcCommand(#[source] RefusedMfcCommand),
+    /// An instruction or an interrupt check of an SPU behind the area of a
+    /// physical SPU depends on this half of a channel, and no source gives
+    /// its word.
+    #[error("no source gives the word of SPU channel port {0:?}")]
+    UnsourcedChannel(ChannelPort),
     /// A write of this count to `SPU_WrDec` while `MFC_CNTL[Dh]` halts the
     /// decrementer. No source says whether the count loads.
     #[error("SPU_WrDec of 0x{0:08x} while MFC_CNTL halts the decrementer")]

@@ -3,6 +3,7 @@
 use crate::exec::SpuFault;
 use crate::state;
 use cellgov_effects::FaultKind;
+use cellgov_exec::ChannelPort;
 
 /// A fetch or an access outside local store.
 ///
@@ -62,6 +63,14 @@ pub(crate) const FAULT_REFUSED_MFC_CMD: u32 = 0x000F_0000;
 /// A write to `SPU_WrDec` while `MFC_CNTL` halts the decrementer. The
 /// detail is the low 16 bits of the count.
 pub(crate) const FAULT_DECREMENTER_HALTED: u32 = 0x0010_0000;
+/// A use of a channel word that no source gives. The detail is the channel
+/// number, with [`UNSOURCED_CHANNEL_DATA`] set for the data of the channel
+/// and clear for its count.
+pub(crate) const FAULT_UNSOURCED_CHANNEL: u32 = 0x0011_0000;
+
+/// The detail bit that names the data of a channel. A channel number holds
+/// 7 bits, so it cannot reach this bit.
+const UNSOURCED_CHANNEL_DATA: u32 = 0x100;
 
 /// The half of a fault code that carries the detail.
 ///
@@ -70,7 +79,7 @@ pub(crate) const FAULT_DETAIL_MASK: u32 = 0xFFFF;
 
 /// Every class this crate raises, so the layout checks and the layout
 /// tests cover one set.
-const EVERY_FAULT_CLASS: [u32; 12] = [
+const EVERY_FAULT_CLASS: [u32; 13] = [
     FAULT_LS_OUT_OF_RANGE,
     FAULT_UNSUPPORTED_CHANNEL,
     FAULT_UNSUPPORTED_MFC_CMD,
@@ -83,6 +92,7 @@ const EVERY_FAULT_CLASS: [u32; 12] = [
     FAULT_UNWRITTEN_LOCAL_STORE,
     FAULT_REFUSED_MFC_CMD,
     FAULT_DECREMENTER_HALTED,
+    FAULT_UNSOURCED_CHANNEL,
 ];
 
 // The debug assertion in `guest_fault` compiles out under `--release`,
@@ -130,6 +140,13 @@ pub(crate) fn guest_fault_for(fault: SpuFault) -> FaultKind {
         SpuFault::UnwrittenLocalStore(addr) => guest_fault(FAULT_UNWRITTEN_LOCAL_STORE, addr),
         SpuFault::RefusedMfcCommand(command) => guest_fault(FAULT_REFUSED_MFC_CMD, command.word),
         SpuFault::DecrementerHalted(count) => guest_fault(FAULT_DECREMENTER_HALTED, count),
+        SpuFault::UnsourcedChannel(ChannelPort::Count(channel)) => {
+            guest_fault(FAULT_UNSOURCED_CHANNEL, u32::from(channel))
+        }
+        SpuFault::UnsourcedChannel(ChannelPort::Data(channel)) => guest_fault(
+            FAULT_UNSOURCED_CHANNEL,
+            UNSOURCED_CHANNEL_DATA | u32::from(channel),
+        ),
     }
 }
 
@@ -156,6 +173,7 @@ pub fn describe_guest_fault(code: u32) -> Option<String> {
         FAULT_UNWRITTEN_LOCAL_STORE => "SPU_UNWRITTEN_LOCAL_STORE",
         FAULT_REFUSED_MFC_CMD => "SPU_REFUSED_MFC_CMD",
         FAULT_DECREMENTER_HALTED => "SPU_DECREMENTER_HALTED",
+        FAULT_UNSOURCED_CHANNEL => "SPU_UNSOURCED_CHANNEL",
         _ => return None,
     };
     Some(format!("{name} (detail=0x{detail:04x})"))

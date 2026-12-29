@@ -1,5 +1,8 @@
 //! Executes SPU branches and conditional halts.
 
+use cellgov_ps3_abi::hw::spu::SPU_RD_EVENT_STAT;
+
+use super::channel::unsourced_count;
 use super::outcome::SpuStepOutcome;
 use crate::state::SpuState;
 use crate::stop::SpuStopKind;
@@ -129,6 +132,9 @@ pub(super) fn bisl(state: &mut SpuState, rt: u8, ra: u8, d: bool, e: bool) -> Sp
 // The `spu_bisled_d_and_e` console capture: with D and E both set, a
 // branch not taken leaves the interrupt-enable state as it was.
 pub(super) fn bisled(state: &mut SpuState, rt: u8, ra: u8, d: bool, e: bool) -> SpuStepOutcome {
+    if let Some(fault) = unsourced_count(SPU_RD_EVENT_STAT, state) {
+        return fault;
+    }
     let target = state.insn_addr(state.reg_word(ra));
     set_link(state, rt);
     if state.channels.event_count {

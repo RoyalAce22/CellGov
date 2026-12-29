@@ -1,7 +1,8 @@
 //! The registers of an SPE's privilege 2 area, and the bits that the kernel
 //! keeps of the registers it loads.
 //!
-//! The problem-state register offsets are in [`super::spu`].
+//! The problem-state register offsets are in [`super::spu`] and
+//! [`super::spu_proxy`].
 //!
 //! Facts: `topic:hw.spu.area_registers`.
 

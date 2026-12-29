@@ -12,7 +12,7 @@ use cellgov_ps3_abi::hw::spu::{
 };
 use cellgov_time::{Budget, GuestTicks};
 
-use crate::test_asm::{rchcnt, rdch, wrch};
+use crate::test_asm::{rchcnt, rdch, rr_named, wrch};
 
 const UNIT: UnitId = UnitId::new(3);
 const NOP: u32 = 0x4020_0000;
@@ -106,13 +106,30 @@ fn a_look_at_the_event_status_with_tm_masked_does_not() {
     event_status_look_reads(S1, 0);
 }
 
+/// [CBEA p:147 s:9.11.1] a read of the event status sets the count to 0, and an enabled event sets it to 1.
 #[test]
-fn a_look_at_the_event_status_with_tm_already_pending_does_not() {
-    let mut unit = started(&[rdch(2, SPU_RD_EVENT_STAT), STOP]);
-    let channels = &mut unit.state_mut().channels;
-    channels.event_mask = TM;
-    channels.set_event_state(TM, TM);
-    assert_eq!(clock_reads_of_step(&mut unit, 2, 2_000), 0);
+fn a_look_at_the_event_status_with_tm_pending_reads_the_clock_if_tm_can_change_its_result() {
+    // At the count 1, only the rdch changes the count. The count that it
+    // leaves depends on whether the next crossing comes before or after it. A
+    // masked Tm sets no count.
+    let rows = [
+        ("bisled", rr_named("bisled", 6, 5, 0), TM, true, 0),
+        ("bisled", rr_named("bisled", 6, 5, 0), TM, false, 1),
+        ("rchcnt", rchcnt(2, SPU_RD_EVENT_STAT), TM, true, 0),
+        ("rchcnt", rchcnt(2, SPU_RD_EVENT_STAT), TM, false, 1),
+        ("rdch", rdch(2, SPU_RD_EVENT_STAT), TM, true, 1),
+        ("rdch", rdch(2, SPU_RD_EVENT_STAT), TM, false, 1),
+        ("rdch", rdch(2, SPU_RD_EVENT_STAT), 0, false, 0),
+    ];
+    for (name, word, mask, counted, reads) in rows {
+        let mut unit = started(&[word, STOP]);
+        let channels = &mut unit.state_mut().channels;
+        channels.set_event_state(TM, mask);
+        channels.event_count = counted;
+        // The step runs only the look.
+        let seen = clock_reads_of_step(&mut unit, 1, 2_000);
+        assert_eq!(seen, reads, "{name}, mask {mask:#x}, counted: {counted}");
+    }
 }
 
 #[test]
@@ -135,13 +152,17 @@ fn the_step_whose_entry_finds_the_zero_crossing_reads_the_clock() {
     assert_ne!(unit.state_mut().channels.pending_events & TM, 0);
 }
 
+/// [CBEA p:155 s:9.11.4] an acknowledgment resets a pending event, so it clears a crossing before the write and keeps one after it.
 #[test]
-fn an_acknowledgment_that_stops_the_count_reads_the_clock_with_tm_pending() {
-    let mut unit = started(&[wrch(SPU_WR_EVENT_ACK, 10), STOP]);
-    // Tm is pending and masked, so the ack with r10 = Tm stops the count.
-    unit.state_mut().channels.set_event_state(TM, 0);
-    assert_eq!(clock_reads_of_step(&mut unit, 2, 2_000), 1);
-    assert!(!unit.state_mut().channels.decrementer.running());
+fn an_acknowledgment_of_a_pending_tm_reads_the_clock() {
+    // The ack with r10 = Tm stops the count only while Tm is masked.
+    for (mask, runs) in [(0, false), (TM, true)] {
+        let mut unit = started(&[wrch(SPU_WR_EVENT_ACK, 10), STOP]);
+        unit.state_mut().channels.set_event_state(TM, mask);
+        let reads = clock_reads_of_step(&mut unit, 2, 2_000);
+        assert_eq!(reads, 1, "mask {mask:#x}");
+        assert_eq!(unit.state_mut().channels.decrementer.running(), runs);
+    }
 }
 
 fn interrupt_check_reads(mask: u32, expected: usize) {

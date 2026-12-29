@@ -2833,6 +2833,8 @@ hw.spu.double_precision.nan_sign	unit:spu
 hw.spu.estimates.sweep_agreement	unit:spu
 hw.spu.estimates.table_readout	unit:spu
 hw.spu.events.attention_control	unit:spu
+hw.spu.events.mask_write_count	unit:spu
+hw.spu.events.repeat_count	unit:spu
 hw.spu.events.thread_attention	unit:spu
 hw.spu.float.compare_values	unit:spu
 hw.spu.float.denormal_capture	unit:spu

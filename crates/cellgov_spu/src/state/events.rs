@@ -1,5 +1,8 @@
 //! The event sources, the decrementer, and the guest clock of a unit.
 
+use cellgov_exec::ChannelPort;
+use cellgov_ps3_abi::hw::spu::{event, SPU_RD_EVENT_STAT};
+
 use super::SpuState;
 
 impl SpuState {
@@ -37,8 +40,32 @@ impl SpuState {
         let levels = self.event_source_levels();
         let rising = levels & !self.channels.event_levels;
         self.channels.event_levels = levels;
+        let rising = self.split_unsure_list_stall(rising);
         self.raise_events(rising);
         self.sample_decrementer();
+    }
+
+    /// Takes a write of `SPU_WrEventMask`.
+    pub(crate) fn write_event_mask(&mut self, mask: u32) {
+        self.write_event_state(self.channels.pending_events, mask);
+    }
+
+    /// Takes a write of `SPU_WrEventAck` that names `events`.
+    ///
+    /// [CBEA p:155 s:9.11.4] a 1 bit resets that pending event, enabled or not.
+    pub(crate) fn acknowledge_events(&mut self, events: u32) {
+        self.mark_events(events);
+        let channels = &self.channels;
+        self.write_event_state(channels.pending_events & !events, channels.event_mask);
+    }
+
+    /// Replaces the pending events and the mask. No source gives the count
+    /// when only an event with no source can set it.
+    fn write_event_state(&mut self, pending: u32, mask: u32) {
+        if pending & mask == 0 && self.unsourced_events() & mask != 0 {
+            self.mark_channel(ChannelPort::Count(SPU_RD_EVENT_STAT), false);
+        }
+        self.channels.set_event_state(pending, mask);
     }
 
     /// Replace the pending-event register as another processor does. A
@@ -86,26 +113,29 @@ impl SpuState {
         self.channels.clock_read = true;
     }
 
-    /// Whether the decrementer can still raise Tm: the count runs and Tm
-    /// is not pending yet.
+    /// Whether the decrementer can still change the event state.
+    ///
+    /// It can while its count runs and one of these is true:
+    ///
+    /// - Tm is not pending.
+    /// - Tm is enabled and the `SPU_RdEventStat` count is 0.
     ///
     /// While it can, a look at the event state reads the clock: a step at
     /// an earlier or a later tick can find the zero crossing on the other
     /// side of it.
     pub fn tm_can_rise(&self) -> bool {
-        self.channels.decrementer.running()
-            && self.channels.pending_events & cellgov_ps3_abi::hw::spu::event::TM == 0
+        let channels = &self.channels;
+        let raises_count = channels.event_mask & event::TM != 0 && !channels.event_count;
+        channels.decrementer.running() && (channels.pending_events & event::TM == 0 || raises_count)
     }
 
     /// The guest tick at which the decrementer raises Tm, while Tm is
-    /// enabled and not already pending: the deadline a parked unit wakes
-    /// at.
+    /// enabled: the deadline a parked unit wakes at. A Tm that is still
+    /// pending rises again.
     pub fn decrementer_event_tick(&self) -> Option<cellgov_time::GuestTicks> {
-        use cellgov_ps3_abi::hw::spu::event::TM;
-        let c = &self.channels;
-        if c.event_mask & TM == 0 || c.pending_events & TM != 0 {
+        if self.channels.event_mask & event::TM == 0 {
             return None;
         }
-        c.decrementer.crossing_tick()
+        self.channels.decrementer.crossing_tick()
     }
 }

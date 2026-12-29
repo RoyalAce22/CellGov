@@ -116,7 +116,8 @@ pub struct SpuState {
     /// for an SPU of an LV2 thread or a Raw SPU.
     ///
     /// Excluded from [`Self::state_hash`]: the area's own state holds the
-    /// written bytes and the halt.
+    /// written bytes and the halt, and the runtime hashes the marks of the
+    /// channels.
     pub(super) area: Option<Box<super::area::AreaRecord>>,
 }
 
@@ -500,11 +501,17 @@ impl SpuState {
         self.pc = 0;
     }
 
-    /// Set `events` in the pending-event register.
+    /// Set `events` in the pending-event register. An enabled event sets the
+    /// `SPU_RdEventStat` count, also when it was still pending.
+    ///
+    /// [CBE-Handbook p:468 s:18.2.3.1] an event that occurs while its mask bit is 1 sets the count to 1.
+    ///
+    /// Facts: `hw.spu.events.repeat_count`.
     pub fn raise_events(&mut self, events: u32) {
-        let pending = self.channels.pending_events | events;
-        self.channels
-            .set_event_state(pending, self.channels.event_mask);
+        self.mark_events(events);
+        let channels = &mut self.channels;
+        channels.pending_events |= events;
+        channels.event_count |= events & channels.event_mask != 0;
     }
 }
 

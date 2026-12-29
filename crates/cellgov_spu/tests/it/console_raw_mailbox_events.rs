@@ -12,10 +12,13 @@ use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;
 use cellgov_mem::GuestMemory;
+use cellgov_ps3_abi::hw::spu::event;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-use crate::spu_area::{self, commit, range, word, AREA, OUT_INTR_MBOX, OUT_MBOX, PROBLEM};
+use crate::spu_area::{
+    self, commit, doubleword, range, word, AREA, CHANNEL, DATA, OUT_INTR_MBOX, OUT_MBOX, PROBLEM,
+};
 use crate::support::{run_to_stop, spu};
 
 /// `tests/micro/spu/spu_raw_mailbox_events/spu/main.S` as the SPU assembler
@@ -148,6 +151,10 @@ fn loads_of_an_area_raise_the_consoles_mailbox_events() {
         at.zip(insns).map(|(at, &insn)| word(at, insn))
     });
     let mut effects: Vec<Effect> = program.collect();
+    // The kernel reads a message of its own program before it starts this
+    // one, so Le is pending.
+    // Facts: `hw.spu.area_start.program_message`, `hw.spu.area_start.message_read`.
+    effects.extend([doubleword(CHANNEL, 0), doubleword(DATA, event::LE.into())]);
     let program_stores = effects.len();
     let accessor = UnitId::new(0);
     let loads = [Some((OUT_MBOX, 4)), Some((OUT_INTR_MBOX, 8)), None];

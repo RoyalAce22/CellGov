@@ -20,9 +20,10 @@ use cellgov_time::GuestTicks;
 /// Queues a transfer issued at `now`, subject to fence and barrier ordering
 /// and to the order of the elements of a list.
 ///
-/// A put from local store without inline bytes reads each part when it
-/// lands. An intervening store can affect only unread bytes. The MFC
-/// limits bus requests to 128 bytes [Kistler2006 p:16 s:DMA flow].
+/// A put from local store without inline bytes reads the bytes of each bus
+/// request when that request lands. An intervening store can affect only
+/// unread bytes. The MFC limits bus requests to 128 bytes
+/// [Kistler2006 p:16 s:DMA flow].
 /// See the `spu_put_source_progress` and `spu_putb_source_progress` captures.
 pub(crate) fn queue_transfer(
     queue: &mut DmaQueue,

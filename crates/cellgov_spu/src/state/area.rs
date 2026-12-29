@@ -9,15 +9,17 @@
 //! The runtime also takes what the translation of the SPU's MFC commands
 //! changed.
 //!
+//! The record also marks the channel words that no source gives; see
+//! `channel_source.rs`.
+//!
 //! The registers, the FPSCR and SRR0 have no such record. No source gives
 //! what lv1's reset leaves in them, and CellGov starts them at 0, as
-//! [`SpuState::new`] does. The count of the decrementer has no record
-//! either. No source gives it before the first write to `SPU_WrDec`, and
-//! CellGov starts it at `u32::MAX`.
+//! [`SpuState::new`] does.
 
+use cellgov_exec::UnsourcedChannels;
 use cellgov_mem::ByteRange;
 
-use super::SpuState;
+use super::{channel_source, SpuState};
 
 /// The bytes that one store instruction writes.
 const QUADWORD: usize = 16;
@@ -43,6 +45,9 @@ pub(crate) struct AreaRecord {
     stored: Vec<u64>,
     /// `MFC_CNTL[Dh]` halts the decrementer.
     decrementer_halted: bool,
+    /// The channel words that no source gives. An entry that a channel holds
+    /// can give a word of this set; see [`SpuState::unsourced_channels`].
+    pub(super) unsourced: UnsourcedChannels,
     mfc: MfcRecord,
 }
 
@@ -53,6 +58,7 @@ impl AreaRecord {
             written: vec![0; ls_len.div_ceil(64)],
             stored: vec![0; ls_len.div_ceil(QUADWORD * 64)],
             decrementer_halted: false,
+            unsourced: channel_source::after_reset(),
             mfc: MfcRecord::default(),
         }
     }
@@ -65,7 +71,13 @@ impl AreaRecord {
 impl SpuState {
     /// Puts the SPU behind an area. No byte of the local store counts as
     /// written after the call.
+    ///
+    /// The model raises Le at the first look of a new context, because the
+    /// kernel read an outbound mailbox message before the program started.
+    /// Behind an area the kernel does that read itself, through the area. So
+    /// this SPU starts with no such event.
     pub(crate) fn enter_area(&mut self) {
+        self.channels.event_levels |= cellgov_ps3_abi::hw::spu::event::LE;
         self.area = Some(Box::new(AreaRecord::new(self.ls.len())));
     }
 

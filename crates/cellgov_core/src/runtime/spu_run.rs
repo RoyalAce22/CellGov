@@ -32,9 +32,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::{ProblemStateError, RestartError};
 use cellgov_lv1::SpuInterrupt;
 use cellgov_mem::{ByteRange, GuestAddr};
-use cellgov_ps3_abi::hw::spu::{
-    MFC_RD_TAG_STAT, SPU_RD_IN_MBOX, SPU_STATUS_C, SPU_STATUS_H, SPU_STATUS_I, SPU_STATUS_P,
-};
+use cellgov_ps3_abi::hw::spu::{SPU_STATUS_C, SPU_STATUS_H, SPU_STATUS_I, SPU_STATUS_P};
 use cellgov_ps3_abi::hw::spu_privilege_1::INT_STAT_HALT;
 use cellgov_ps3_abi::lv2::spu::raw_spu;
 use cellgov_trace::HostWriter;
@@ -152,17 +150,10 @@ impl Runtime {
         });
         // A stopped SPU takes no step, so this step made the stop.
         let stop = self.unit_stop_registers(unit).map(|stop| stop.status);
-        let counts_0 = [MFC_RD_TAG_STAT, SPU_RD_IN_MBOX]
-            .map(|channel| (channel, self.spu_channel_counts_0(spu, channel)));
         if let Some(area) = self.spu_areas.0.get_mut(&spu) {
             area.mfc_dar = translated.or(area.mfc_dar);
             for (class, bits) in stop.map(stop_interrupts).into_iter().flatten() {
                 area.interrupts.0[class as usize] |= bits;
-            }
-            // The step can take the last entry of these channels. No source
-            // gives the data that the entry leaves.
-            for (channel, _) in counts_0.into_iter().filter(|&(_, empty)| empty) {
-                area.channels.data &= !(1 << channel);
             }
         }
         self.project_spu_area(spu);

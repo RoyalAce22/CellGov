@@ -39,7 +39,9 @@ pub use interrupt_return::{
 pub use mfc_translation::{
     MfcAccess, MfcPage, MfcSlbEntry, MfcTranslationError, MfcTranslationRegisters, MfcTranslator,
 };
-pub use problem_state::{ChannelPort, OutMailboxes, ProblemStateError, SignalNotifier};
+pub use problem_state::{
+    ChannelPort, OutMailboxes, ProblemStateError, SignalNotifier, UnsourcedChannels,
+};
 pub use stall::{ChannelStall, StallWake};
 pub use step_result::{
     DataAccessFault, ExecutionStepResult, FaultRegisterDump, InterruptRecord, LocalDiagnostics,

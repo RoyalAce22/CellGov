@@ -3,10 +3,11 @@
 
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
 use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, MfcTranslationError,
-    UnitStatus,
+    ChannelPort, ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit,
+    MfcTranslationError, UnitStatus, UnsourcedChannels,
 };
 use cellgov_mem::GuestMemory;
+use cellgov_ps3_abi::hw::spu::{SPU_RD_EVENT_STAT, SPU_RD_SIG_NOTIFY_1};
 use cellgov_time::{Budget, GuestTicks};
 
 use super::super::spu_privilege_1::tests::{runtime, SPU};
@@ -210,11 +211,43 @@ fn a_store_that_suspends_or_purges_a_queue_with_a_command_is_refused() {
     assert_eq!(stored, Ok(()));
 }
 
+/// A unit with these channel marks.
+#[derive(Clone)]
+struct Marked(FakeIsaUnit, UnsourcedChannels);
+
+impl ExecutionUnit for Marked {
+    type Snapshot = ();
+
+    fn unit_id(&self) -> UnitId {
+        self.0.unit_id()
+    }
+
+    fn status(&self) -> UnitStatus {
+        UnitStatus::Finished
+    }
+
+    fn run_until_yield(
+        &mut self,
+        budget: Budget,
+        ctx: &ExecutionContext<'_>,
+        effects: &mut Vec<Effect>,
+    ) -> ExecutionStepResult {
+        self.0.run_until_yield(budget, ctx, effects)
+    }
+
+    fn snapshot(&self) {}
+
+    fn unsourced_channels(&self) -> UnsourcedChannels {
+        self.1
+    }
+}
+
 #[test]
 fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
-    assert_eq!(SpuAreas::default().sync_term(), 0);
-    let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)]), None).sync_term();
-    let changes: [fn(&mut SpuArea); 42] = [
+    let units = UnitRegistry::new();
+    assert_eq!(SpuAreas::default().sync_term(&units), 0);
+    let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)]), None).sync_term(&units);
+    let changes: [fn(&mut SpuArea); 40] = [
         |a| a.mfc_dar = Some(0),
         |a| a.mfc_dar = Some(1),
         |a| a.proxy.query_mask = 1,
@@ -276,8 +309,6 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
         |a| a.mfc.decrementer_halted = true,
         |a| a.config = 1,
         |a| a.channels.index = 0,
-        |a| a.channels.counts = 0,
-        |a| a.channels.data = 0,
         |a| a.channels.past_oldest = true,
         |a| a.held = true,
         |a| a.released = true,
@@ -292,6 +323,30 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     terms.sort_unstable();
     terms.dedup();
     assert_eq!(terms.len(), count);
+
+    // The channel marks of the unit behind an area move its term too.
+    let marked = |port: Option<ChannelPort>| {
+        let mut marks = UnsourcedChannels::default();
+        if let Some(port) = port {
+            marks.insert(port);
+        }
+        let mut units = UnitRegistry::new();
+        let unit = units.register_with(|id| Marked(FakeIsaUnit::new(id, vec![]), marks));
+        let mut marked = area();
+        marked.unit = unit;
+        SpuAreas(BTreeMap::from([(0, marked)]), None).sync_term(&units)
+    };
+    let mut terms = [
+        None,
+        Some(ChannelPort::Count(SPU_RD_SIG_NOTIFY_1)),
+        Some(ChannelPort::Data(SPU_RD_SIG_NOTIFY_1)),
+        Some(ChannelPort::Data(SPU_RD_EVENT_STAT)),
+    ]
+    .map(marked)
+    .to_vec();
+    terms.sort_unstable();
+    terms.dedup();
+    assert_eq!(terms.len(), 4);
 
     let mut rt = Runtime::new(GuestMemory::new(16), Budget::new(1), 1);
     let no_area = rt.sync_state_hash();

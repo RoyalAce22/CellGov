@@ -11,7 +11,7 @@ use cellgov_exec::{
     BoundaryRegisters, ChannelPort, CodeEvent, ExecutionContext, ExecutionStepResult,
     ExecutionUnit, ExternalRaiser, FaultRegisterDump, PpuFingerprint, ProblemStateError,
     RestartError, RetiredBarrier, SaveRestore, SignalNotifier, SpuFingerprint, StopRegisters,
-    UnitStatus,
+    UnitStatus, UnsourcedChannels,
 };
 use cellgov_time::{Budget, GuestTicks};
 
@@ -274,6 +274,14 @@ pub trait RegisteredUnit: 'static {
         port: ChannelPort,
         value: u32,
     ) -> Result<bool, ProblemStateError>;
+
+    /// The channel words that no source gives. See
+    /// [`ExecutionUnit::unsourced_channels`].
+    fn unsourced_channels(&self) -> UnsourcedChannels;
+
+    /// Follows a store to a channel that the runtime holds. See
+    /// [`ExecutionUnit::mark_channel_port`].
+    fn mark_channel_port(&mut self, port: ChannelPort, sourced: bool);
 
     /// Bring the counts and the events of the SPU channels up to date. See
     /// [`ExecutionUnit::refresh_channels`].
@@ -633,6 +641,16 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
         value: u32,
     ) -> Result<bool, ProblemStateError> {
         ExecutionUnit::write_channel_port(self, port, value)
+    }
+
+    #[inline]
+    fn unsourced_channels(&self) -> UnsourcedChannels {
+        ExecutionUnit::unsourced_channels(self)
+    }
+
+    #[inline]
+    fn mark_channel_port(&mut self, port: ChannelPort, sourced: bool) {
+        ExecutionUnit::mark_channel_port(self, port, sourced);
     }
 
     #[inline]

@@ -204,8 +204,11 @@ fn a_put_needs_a_write_or_an_earlier_get_for_each_byte_that_it_reads() {
         "it can read the local store before a queued get writes it",
     );
     let nothing = |byte| Err(SpuAreaRefusal::ProxyLocalStore(byte));
-    // The bytes from 0 that a store wrote, the issuer and the bytes from 0 of
-    // an outstanding get, the opcode and the size of the put, and its check.
+    // Each row gives these, in order:
+    // - the count of bytes from 0 that a store wrote;
+    // - the issuer of an outstanding get, and its count of bytes from 0;
+    // - the opcode and the size of the put;
+    // - the result of the check.
     let rows = [
         (0, None, (PUT, 16), nothing(0)),
         (8, None, (PUT, 16), nothing(8)),
@@ -292,8 +295,8 @@ fn only_an_s_get_starts_the_spu_and_no_get_reaches_an_spu_taken_back() {
     for (word, started) in [(GET, false), (GETS, true)] {
         let mut rt = runtime_with_spe(SPE);
         let unit = rt.spu_areas.0[&SPU].unit;
-        // Whether the get holds the slot of its command, as only the last
-        // part of a command does.
+        // `last` says whether the get holds the slot of its command. Only the
+        // last part of a command holds it.
         let get = |at, last| {
             let bytes = ByteRange::new(GuestAddr::new(at), 16).unwrap();
             let request = DmaRequest::new(DmaDirection::Get, bytes, bytes, unit).unwrap();

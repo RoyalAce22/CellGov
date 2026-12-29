@@ -804,6 +804,19 @@ pub trait ExecutionUnit {
         Err(crate::ProblemStateError::NoProblemState)
     }
 
+    /// The channel words of the unit that no source gives. Only a unit
+    /// behind an area has such a word; see [`Self::enter_spu_area`].
+    fn unsourced_channels(&self) -> crate::UnsourcedChannels {
+        crate::UnsourcedChannels::default()
+    }
+
+    /// Follows a store of another processor to `port` of a channel that the
+    /// runtime holds for the unit. `sourced` says whether the store gives
+    /// the word of the port. A unit behind no area ignores the call.
+    fn mark_channel_port(&mut self, port: crate::ChannelPort, sourced: bool) {
+        let _ = (port, sourced);
+    }
+
     /// Bring the counts and the events of the SPU channels up to the tick
     /// of `ctx`, without a step of the unit.
     ///
@@ -821,6 +834,8 @@ pub trait ExecutionUnit {
     /// - a load or a fetch of a local-store byte that nothing wrote;
     /// - an MFC command that CellGov does not run; see
     ///   [`crate::RefusedMfcCommand`];
+    /// - an access to a channel whose result depends on a word of
+    ///   [`Self::unsourced_channels`];
     /// - a write to `SPU_WrDec` during the halt of [`Self::halt_decrementer`].
     ///
     /// The unit asks [`crate::ExecutionContext::area_mfc`] for the main

@@ -8,10 +8,11 @@
 //! kernel run stops before the commit of that load.
 //!
 //! The model runs the get and put commands. A command with the `s` modifier
-//! starts the SPU when its transfer completes. A put of a local store byte
-//! that nothing wrote stops the run, because no source gives the byte. When
-//! the kernel prepares an SPU, its proxy get writes the start of the local
-//! store, and the SPU program that the get loads clears the rest.
+//! starts the SPU when its transfer completes. A put stops the run at a local
+//! store byte that nothing wrote and no queued get writes first. No source
+//! gives such a byte. When the kernel prepares an SPU, its proxy get writes
+//! the start of the local store, and the SPU program that the get loads
+//! clears the rest.
 //!
 //! CellGov declares the time of a proxy command: no source gives it. The
 //! chosen time is that of a command of the same size from the SPU's own

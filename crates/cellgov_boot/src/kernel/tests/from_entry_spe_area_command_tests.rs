@@ -240,7 +240,15 @@ fn mfc_cntl_shows_a_queue_that_holds_a_command_or_a_stalled_list() {
     ]);
     code.extend(wait());
     code.push(SPU_STOP);
-    let mut program = with_spu(&[], &code);
+    // lv1's reset gives no count of the stall status, and the SPU's read
+    // depends on it.
+    let count = [
+        li(10, MFC_RD_LIST_STALL_STAT.into()),
+        std(10, CONTROL, INDEX),
+        li(10, 0),
+        std(10, CONTROL, COUNT),
+    ];
+    let mut program = with_spu(&count, &code);
     program.wait_for_stop();
     program.push(hypercall(STOP_CALL));
 

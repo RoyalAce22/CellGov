@@ -636,21 +636,13 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
             0x6_4058,
             Refused(SpuAreaRefusal::StorageLimitInUse),
         ),
-        // The mask enables Mb. The message raises the count of the event
-        // status unless Mb was pending before, and no store gave the
-        // pending events.
-        (
-            [&channel_store(1, DATA, 0x10)[..], &message, &select(0)].concat(),
-            ld(10, CONTROL, COUNT),
-            0x6_4068,
-            unknown,
-        ),
-        // The message raises an enabled Mb that a store left pending.
+        // The mask enables Ms. The first count store of channel 9 raises Ms
+        // only if the channel counted 0 before.
         (
             [
-                &channel_store(1, DATA, 0x10)[..],
-                &channel_store(0, DATA, 0x10),
-                &message,
+                &channel_store(1, DATA, 0x1000)[..],
+                &channel_store(9, COUNT, 1),
+                &select(0),
             ]
             .concat(),
             ld(10, CONTROL, COUNT),

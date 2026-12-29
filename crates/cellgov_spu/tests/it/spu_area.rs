@@ -329,8 +329,8 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
         // channel 27 the reserved bits 0 to 28, and the high word is
         // reserved.
         (vec![], doubleword(CHANNEL, 0x3E), 0x6_4060, StoreBits(0x20)),
-        // The count of an entry that no store gives. The mask has no count
-        // here.
+        // A count store takes only the count of the empty channel. The mask
+        // has no count here.
         (
             select(1),
             doubleword(COUNT, 1),
@@ -362,7 +362,7 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
             0x6_4070,
             UnmodelledChannel(28),
         ),
-        // The mailbox holds a message, so its oldest word is not 0.
+        // The data 0 is taken only while the mailbox is empty.
         (
             vec![word(PROBLEM + 0x400C, 0x77), doubleword(CHANNEL, 29)],
             doubleword(DATA, 0),
@@ -472,6 +472,17 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
             ],
             Ok(0x400),
         ),
+        // A message gives the data, also after a message that a store removed.
+        (
+            vec![
+                message(),
+                select(29),
+                doubleword(COUNT, 0),
+                message(),
+                load(DATA),
+            ],
+            Ok(0x77),
+        ),
         (
             vec![select(29), doubleword(DATA, 0), select(29), load(DATA)],
             Ok(0),
@@ -523,9 +534,9 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
         // With the reset's mask of 0, no event changes the count of the
         // event status.
         (vec![select(0), word(SIGNAL_1, 0x40), load(COUNT)], Ok(0)),
-        // An event that the mask enables sets that count if the event was not
-        // pending before. Until the first store of the pending events, no
-        // source says whether it was.
+        // An event that the mask enables sets that count, also before the
+        // first store of the pending events.
+        // [CBEA p:147 s:9.11.1] an event whose bit in the mask is 1 sets the count to 1.
         (
             vec![
                 select(0),
@@ -546,7 +557,7 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
                 select(0),
                 load(COUNT),
             ],
-            unknown,
+            Ok(1),
         ),
         // A mask that enables only another event keeps the count at 0.
         (
@@ -568,7 +579,7 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
                 select(0),
                 load(COUNT),
             ],
-            unknown,
+            Ok(1),
         ),
         (
             vec![
@@ -578,11 +589,10 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
                 select(0),
                 load(COUNT),
             ],
-            unknown,
+            Ok(1),
         ),
-        // The sources disagree on whether an enabled event that was pending
-        // before sets the count.
-        // [CBEA p:146 s:9.11] [CBEA p:147 s:9.11.1]
+        // An enabled event that was pending before sets the count, as the
+        // `spu_event_repeat` capture shows.
         (
             vec![
                 select(0),
@@ -593,7 +603,7 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
                 select(0),
                 load(COUNT),
             ],
-            unknown,
+            Ok(1),
         ),
         // A write to a channel that is not empty changes no count from 0.
         (
@@ -695,6 +705,20 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
                 load(COUNT),
             ],
             unknown,
+        ),
+        // A store of the count gives it, also after the possible Ms.
+        // [CBEA p:238 s:16.3.3] the register initializes the count of a channel.
+        (
+            vec![
+                select(1),
+                doubleword(DATA, u64::from(event::MS)),
+                select(9),
+                doubleword(COUNT, 1),
+                select(0),
+                doubleword(COUNT, 0),
+                load(COUNT),
+            ],
+            Ok(0),
         ),
         (
             vec![

@@ -6,6 +6,9 @@
 //! MFC_RdListStallStat still names the first raises no Sn, and one that
 //! stalls after the status was read raises it again. A get that never
 //! fills the command queue raises no Qv.
+//!
+//! The `spu_event_repeat` capture shows the SPU_RdEventStat count of an
+//! enabled event that is still pending.
 
 // [CBEA p:149 s:9.11.1] hardware determines events by detecting the channel counts that change from 0 to a nonzero value.
 
@@ -15,8 +18,8 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::hw::spu::{
     event, MFC_CMD, MFC_EAL, MFC_GET, MFC_GETL, MFC_LIST_STALL_NOTIFY, MFC_LSA,
     MFC_RD_LIST_STALL_STAT, MFC_RD_TAG_STAT, MFC_SIZE, MFC_TAG_ID, MFC_TAG_UPDATE_ALL,
-    MFC_WR_LIST_STALL_ACK, MFC_WR_TAG_MASK, MFC_WR_TAG_UPDATE, SPU_RD_EVENT_MASK,
-    SPU_RD_EVENT_STAT, SPU_WR_EVENT_ACK, SPU_WR_EVENT_MASK,
+    MFC_WR_LIST_STALL_ACK, MFC_WR_MSSYNC_REQ, MFC_WR_TAG_MASK, MFC_WR_TAG_UPDATE,
+    SPU_RD_EVENT_MASK, SPU_RD_EVENT_STAT, SPU_WR_DEC, SPU_WR_EVENT_ACK, SPU_WR_EVENT_MASK,
 };
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
@@ -43,13 +46,19 @@ const ALL_BUT_TM_LE_ME_A: u32 =
 
 /// Phase `phase`'s four words.
 fn console_record(phase: usize) -> [u32; 4] {
-    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
+    record_of(PROBE, 4, phase)
+}
+
+/// The four words of `phase` in the capture of `probe`, which has `phases`
+/// phase records and then the words of the PPU program.
+fn record_of(probe: &str, phases: usize, phase: usize) -> [u32; 4] {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let payload = &observation.memory_regions[0].data;
-    assert_eq!(payload.len(), 80);
+    assert_eq!(payload.len(), 16 * (phases + 1));
     let word = |at: usize| u32::from_be_bytes(payload[at..at + 4].try_into().expect("4 bytes"));
-    assert_eq!(word(64), 0, "no step of the probe failed");
+    assert_eq!(word(16 * phases), 0, "no step of the probe failed");
     [0, 4, 8, 12].map(|at| word(16 * phase + at))
 }
 
@@ -252,6 +261,51 @@ fn a_second_stall_raises_sn_once_the_first_was_read_as_on_the_console() {
         (console[0], console[1], console[3]),
         "(first status, second status, the stall status after)"
     );
+}
+
+/// The instruction that raises `event`, Ms or Tm, for the program of a phase.
+/// The decrementer count is in $11.
+fn raise(event: u32) -> u32 {
+    match event {
+        event::MS => wrch(MFC_WR_MSSYNC_REQ, 3),
+        _ => wrch(SPU_WR_DEC, 11),
+    }
+}
+
+#[test]
+fn an_enabled_event_that_is_still_pending_counts_again_as_on_the_console() {
+    let mask = wrch(SPU_WR_EVENT_MASK, 14);
+    let acknowledge = wrch(SPU_WR_EVENT_ACK, 14);
+    let raise_ms = raise(event::MS);
+    // The event that each phase raises first, the word in $14, and the
+    // instructions of its second action.
+    let phases = [
+        (event::MS, 0, vec![raise_ms]),
+        (event::MS, event::MS, vec![acknowledge, raise_ms]),
+        (event::MS, event::MS, vec![mask]),
+        (event::MS, event::MS | event::TM, vec![mask]),
+        (event::TM, 0, vec![raise(event::TM)]),
+    ];
+    for (phase, (raised, operand, second)) in phases.into_iter().enumerate() {
+        let mut p = Program::default();
+        p.quiet_then_enable(raised);
+        p.il(11, 10);
+        p.il(14, operand);
+        p.put(raise(raised));
+        p.rdch(5, SPU_RD_EVENT_STAT);
+        p.rchcnt(6, SPU_RD_EVENT_STAT);
+        second.into_iter().for_each(|word| p.put(word));
+        // A read waits for the count, so it ends only when the count rises.
+        p.rdch(8, SPU_RD_EVENT_STAT);
+        let r = run(&p, 0);
+        let console = record_of("spu_event_repeat", 5, phase);
+        assert_eq!(console[2], 1, "phase {phase}: the count rose");
+        assert_eq!(
+            (r[5], r[6], r[8]),
+            (console[0], console[1], console[3]),
+            "phase {phase}: (first status, count after it, second status)"
+        );
+    }
 }
 
 #[test]
