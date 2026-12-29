@@ -605,6 +605,7 @@ topic:lv1.storage.device_read	The read method of a storage device
 topic:lv1.storage.device_report	The device report
 topic:lv1.storage.device_request	The request of a storage device
 topic:lv1.storage.device_write	The write method of a storage device
+topic:lv1.storage.disk_command	The ATA command to storage device 3, the disk, and the identification data of the disk that CellGov declares.
 topic:lv1.storage.flash_command	lv1's commands to storage device 4, the flash device, and the flush that the disk makes for them.
 topic:lv1.storage.notification_read	The notification read
 topic:lv1.storage.notification_write	The notification write

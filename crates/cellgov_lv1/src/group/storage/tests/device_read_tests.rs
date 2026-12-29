@@ -21,6 +21,9 @@ mod buffer;
 #[path = "device_read_flush_tests.rs"]
 mod flush;
 
+#[path = "disk_tests.rs"]
+mod ata_command;
+
 #[path = "device_write_tests.rs"]
 mod write;
 

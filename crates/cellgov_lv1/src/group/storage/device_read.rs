@@ -12,6 +12,7 @@ use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::call::{STORAGE_READ, STORAGE_WRITE};
+use cellgov_ps3_abi::lv1::disk_command::ATA_COMMAND;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv1::storage_command::FLUSH_COMMAND;
@@ -28,6 +29,7 @@ use cellgov_ps3_abi::lv1::storage_region_acl::{region_access_lists, DeviceAccess
 use cellgov_ps3_abi::lv1::storage_registration::{registration, StorageDevice, STORAGE_BUS_ID};
 use cellgov_time::{usec_to_ticks, GuestTicks};
 
+use super::disk;
 use super::registration::{StorageChange, StorageRequest, StorageRequestKind, StorageState};
 use super::write::{buffer_real, lv1_answer, BufferPlace, NotifyState};
 use super::written_sectors::SectorPlace;
@@ -311,7 +313,7 @@ fn completed_in_call(
 
 /// Whether one DMA mapping of the disk or the flash device holds all of the
 /// `bytes` bytes at `buffer`.
-fn disk_mapped(devices: &DeviceBusState, buffer: u64, bytes: u64) -> bool {
+pub(super) fn disk_mapped(devices: &DeviceBusState, buffer: u64, bytes: u64) -> bool {
     // Both devices give lv1 the DMA device of the disk's controller, so a
     // mapping for one of them serves the other
     // [OFW-4.93 lv1 a:0x25D640-0x25D668] [OFW-4.93 lv1 a:0x26D9D8-0x26D9E4].
@@ -345,18 +347,18 @@ impl StorageRequest {
     /// The refusal of the completion of this request, which names the
     /// hypercall that made the request.
     pub(crate) fn refusal(&self, what: &'static str) -> HypercallRefusal {
+        let command = |command| HypercallRefusal::StorageCommand {
+            unit: self.caller,
+            pc: self.pc,
+            device: self.device,
+            command,
+            what,
+        };
         let number = match self.kind {
             StorageRequestKind::Read => STORAGE_READ,
             StorageRequestKind::Write => STORAGE_WRITE,
-            StorageRequestKind::Flush => {
-                return HypercallRefusal::StorageCommand {
-                    unit: self.caller,
-                    pc: self.pc,
-                    device: self.device,
-                    command: FLUSH_COMMAND,
-                    what,
-                }
-            }
+            StorageRequestKind::Flush => return command(FLUSH_COMMAND),
+            StorageRequestKind::Ata { .. } => return command(ATA_COMMAND),
         };
         HypercallRefusal::UnmodelledInput {
             number,
@@ -442,13 +444,13 @@ pub(crate) fn transfer(
     Ok(bytes)
 }
 
-/// The disk's write of `bytes`, the sectors of `read`, to the buffer.
+/// The disk's write of `bytes`, the data of the request `read`, to the
+/// buffer.
 ///
 /// # Errors
 ///
-/// Returns a [`HypercallRefusal::UnmodelledInput`] that names the
-/// `storage_read` of the request, when a register file of `memory` cannot
-/// settle the write.
+/// Returns the [`StorageRequest::refusal`] of `read` when a register file of
+/// `memory` cannot settle the write.
 pub(crate) fn sector_write(
     event: &StorageCompletion,
     read: StorageRequest,
@@ -478,13 +480,18 @@ pub(crate) fn sector_write(
 /// sectors
 /// [OFW-4.93 lv1 a:0x256498-0x25654C] [OFW-4.93 lv1 a:0x2C6680-0x2C668C].
 ///
-/// A flush has a callback of its own, which gives its status to the same
-/// completion function [OFW-4.93 lv1 a:0x26FB18-0x26FB5C].
+/// A flush and an ATA command have a callback of their own, which gives the
+/// status to the same completion function
+/// [OFW-4.93 lv1 a:0x26FB18-0x26FB5C].
+///
+/// lv1 then starts the request behind `read`
+/// [OFW-4.93 lv1 a:0x26FB5C-0x26FCF0] [OFW-4.93 lv1 a:0x270B50-0x270DEC].
 ///
 /// # Errors
 ///
-/// Returns the request's [`StorageRequest::refusal`] for each error of
-/// [`device_event`].
+/// Returns a [`StorageRequest::refusal`]:
+/// - that of `read` for each error of [`device_event`];
+/// - that of the request behind it for each error of its start.
 pub(crate) fn completion_entry(
     event: &StorageCompletion,
     read: StorageRequest,
@@ -494,7 +501,14 @@ pub(crate) fn completion_entry(
         completion: Some(DEVICE_COMPLETION_STATUS),
         ..read
     });
-    device_event(event, read.device, completed, input).map_err(|error| read.refusal(error.what))
+    let (answer, changes) = device_event(event, read.device, completed, input)
+        .map_err(|error| read.refusal(error.what))?;
+    if let Some(next) = input.groups.storage().disk_request_behind(&read) {
+        let devices = input.groups.device_bus();
+        disk::start_behind(&next, &answer.effects, devices, input.memory)
+            .map_err(|error| next.refusal(error.what))?;
+    }
+    Ok((answer, changes))
 }
 
 /// The state that lv1's completion of a storage request reads.

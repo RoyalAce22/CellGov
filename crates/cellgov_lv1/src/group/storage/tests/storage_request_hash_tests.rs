@@ -52,14 +52,20 @@ fn storage_request_sync_term_lane_vector_golden() {
         holding(&[completed]).sync_term(),
         waiting.wrapping_add(status)
     );
-    for (kind, value) in [
-        (StorageRequestKind::Flush, 1),
-        (StorageRequestKind::Write, 2),
+    let ata = StorageRequestKind::Ata {
+        block: 0x18,
+        data_address: 0x19,
+    };
+    let ata_buffers = lane(12, 0x18).wrapping_add(lane(13, 0x19));
+    for (kind, value, buffers) in [
+        (StorageRequestKind::Flush, 1, 0),
+        (StorageRequestKind::Write, 2, 0),
+        (ata, 3, ata_buffers),
     ] {
         let other = StorageRequest { kind, ..read(5) };
         assert_eq!(
             holding(&[other]).sync_term(),
-            waiting.wrapping_add(lane(11, value))
+            waiting.wrapping_add(lane(11, value)).wrapping_add(buffers)
         );
     }
 }

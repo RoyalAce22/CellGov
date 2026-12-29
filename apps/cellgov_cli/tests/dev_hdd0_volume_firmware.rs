@@ -24,10 +24,7 @@ use kernel_mount::{kernel_elf, mount_results, patch, RecordedVolume};
 /// number 0 and the type `CELL_FS_UFS`
 /// [OFW-4.93 lv2_kernel a:0x800000000026C92C-0x800000000026C988]. It calls
 /// the function that the shell's system call also calls
-/// [OFW-4.93 lv2_kernel a:0x80000000002A0020]. The question whether the disk
-/// has sectors of 4096 bytes [OFW-4.93 lv2_kernel a:0x80000000002A6A78] gets
-/// the answer no, because the hypervisor does not model the drive's
-/// identification.
+/// [OFW-4.93 lv2_kernel a:0x80000000002A0020].
 fn mount_the_disk(elf: &mut [u8]) {
     let slots = [
         (
@@ -44,14 +41,13 @@ fn mount_the_disk(elf: &mut [u8]) {
     for (slot, old, new) in slots {
         patch(elf, slot, old.to_be_bytes(), new.to_be_bytes());
     }
-    let instructions = [
-        (0x8000_0000_0026_C944, 0x3920_0001_u32, 0x3920_0000_u32),
-        (0x8000_0000_002A_6A78, 0x7D80_0026, 0x3860_0000),
-        (0x8000_0000_002A_6A7C, 0xF821_FCD1, 0x4E80_0020),
-    ];
-    for (address, old, new) in instructions {
-        patch(elf, address, old.to_be_bytes(), new.to_be_bytes());
-    }
+    let (old, new) = (0x3920_0001_u32, 0x3920_0000_u32);
+    patch(
+        elf,
+        0x8000_0000_0026_C944,
+        old.to_be_bytes(),
+        new.to_be_bytes(),
+    );
 }
 
 #[test]

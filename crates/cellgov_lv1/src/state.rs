@@ -618,6 +618,7 @@ impl Hypervisor {
     /// The write is one of these:
     /// - the sectors of a read of the disk. The source of the read's region
     ///   gives the sectors that the partition did not write;
+    /// - the identification data of the declared disk;
     /// - the reply words of a controller query of the Blu-ray drive.
     ///
     /// CellGov chose to complete a request of the disk before a command of
@@ -651,13 +652,20 @@ impl Hypervisor {
                 self.refusal.get_or_insert(*refusal);
             });
         };
-        match read.kind {
-            StorageRequestKind::Read => {}
-            StorageRequestKind::Write | StorageRequestKind::Flush => return Ok(None),
-        }
         let firmware = self.firmware.as_deref();
-        let bytes = transfer(read, firmware, &self.sectors, self.groups.storage())
-            .map_err(|missing| self.keep_missing_sectors(&read, missing))?;
+        let bytes = match read.kind {
+            StorageRequestKind::Read => {
+                transfer(read, firmware, &self.sectors, self.groups.storage())
+                    .map_err(|missing| self.keep_missing_sectors(&read, missing))?
+            }
+            StorageRequestKind::Ata { .. } => crate::group::storage::disk::identification(
+                &read, firmware,
+            )
+            .inspect_err(|refusal| {
+                self.refusal.get_or_insert(*refusal);
+            })?,
+            StorageRequestKind::Write | StorageRequestKind::Flush => return Ok(None),
+        };
         sector_write(event, read, bytes, memory)
             .map(Some)
             .inspect_err(|refusal| {
@@ -695,9 +703,9 @@ impl Hypervisor {
         use crate::group::storage::device_write::{taken_sectors, UntakenSectors};
         match request.kind {
             crate::StorageRequestKind::Write => {}
-            crate::StorageRequestKind::Read | crate::StorageRequestKind::Flush => {
-                return Ok(Vec::new())
-            }
+            crate::StorageRequestKind::Read
+            | crate::StorageRequestKind::Flush
+            | crate::StorageRequestKind::Ata { .. } => return Ok(Vec::new()),
         }
         let firmware = self.firmware.as_deref();
         taken_sectors(request, firmware, &self.sectors, memory).map_err(|untaken| match untaken {
@@ -711,12 +719,14 @@ impl Hypervisor {
     }
 
     /// Completes the storage request of [`Self::due_sector_write`], and
-    /// returns what the runtime applies. `memory` holds the bitmaps, the
-    /// bytes of that write, the buffer of a disk write and the packet block
-    /// of the drive's next command.
+    /// returns what the runtime applies. `memory` holds:
+    /// - the bitmaps;
+    /// - the bytes of that write;
+    /// - the buffer of a disk write;
+    /// - the command block of the next command of the device.
     ///
     /// The sectors of a write change before lv1's event comes. After the
-    /// event of a drive command, lv1 starts the command behind it.
+    /// event, lv1 starts what waits behind the request on its device.
     ///
     /// The answer is `None`, and the state does not change, when no request
     /// is due.
@@ -724,7 +734,7 @@ impl Hypervisor {
     /// # Errors
     ///
     /// Returns the refusal of the request's hypercall when the model does
-    /// not cover the completion, or that of the drive's next command when
+    /// not cover the completion, or that of the device's next command when
     /// the model does not cover its start. The state does not change. When
     /// the hypervisor holds no earlier refusal, it keeps this one.
     pub fn complete_storage_request(

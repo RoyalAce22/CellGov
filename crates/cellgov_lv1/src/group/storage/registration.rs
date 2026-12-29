@@ -80,6 +80,11 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(53),
         },
         HashedSurface {
+            name: "the command block and the data address of an ATA command that the disk holds",
+            source: Some(STORAGE_REQUEST_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
             name: "the sectors that the partition wrote",
             source: Some(WRITTEN_SECTOR_SOURCE),
             stamp: Stamp::Version(53),
@@ -126,6 +131,14 @@ pub enum StorageRequestKind {
     /// sectors and no buffer, so `region`, `start`, `count`, `flags` and
     /// `buffer` are 0.
     Flush,
+    /// The disk runs the ATA command of a command block, and writes its
+    /// answer to the buffer. `region`, `start`, `count` and `flags` are 0.
+    Ata {
+        /// The real address of CellGov's storage of the command block.
+        block: u64,
+        /// The logical partition address of the data buffer, the call's r7.
+        data_address: u64,
+    },
 }
 
 /// A request that the disk holds for the partition: a request to the disk,
@@ -184,6 +197,14 @@ impl LaneValue for StorageRequest {
             StorageRequestKind::Read => 0,
             StorageRequestKind::Flush => 1,
             StorageRequestKind::Write => 2,
+            StorageRequestKind::Ata {
+                block,
+                data_address,
+            } => {
+                lanes.lane(12, 0, block);
+                lanes.lane(13, 0, data_address);
+                3
+            }
         };
         lanes.lane(11, 0, kind);
     }
@@ -416,6 +437,7 @@ impl StorageState {
     }
 
     /// The tags of the requests that the disk holds, one bit for each tag.
+    /// The flash device's requests are among them.
     pub(crate) fn disk_held_tags(&self) -> u16 {
         self.disk_requests.keys().fold(0, |tags, &tag| {
             tags | 1u16.checked_shl(u32::from(tag)).unwrap_or(0)
@@ -439,6 +461,14 @@ impl StorageState {
     pub(crate) fn disk_request_due(&self, tick: GuestTicks) -> Option<StorageRequest> {
         self.next_disk_request()
             .filter(|read| read.due <= tick && self.next_completion() == Some(read.due))
+    }
+
+    /// The request that the disk starts when it completes `running`, if one
+    /// waits.
+    pub(super) fn disk_request_behind(&self, running: &StorageRequest) -> Option<StorageRequest> {
+        self.waiting_disk_requests()
+            .filter(|request| request.due > running.due)
+            .min_by_key(|request| request.due)
     }
 
     /// The guest time at which the disk completes the last waiting request,

@@ -7285,6 +7285,29 @@ lv1.storage.device_write.tag_mark	[OFW-4.93 lv1 a:0x2570CC-0x2570E4]
 lv1.storage.device_write.type_check	[OFW-4.93 lv1 a:0x256FDC-0x256FE0]
 lv1.storage.device_write.write_bit	[OFW-4.93 lv1 a:0x25708C-0x2570A4]
 lv1.storage.device_write.write_bit_use	[OFW-4.93 lv1 a:0x26E4DC-0x26E520]
+lv1.storage.disk_command.ata_case	[OFW-4.93 lv1 a:0x26EB94]
+lv1.storage.disk_command.block_copy	[OFW-4.93 lv1 a:0x26F3F4-0x26F534]
+lv1.storage.disk_command.block_layout	Linux `drivers/block/ps3disk.c`, `lv1_ata_cmnd_block`
+lv1.storage.disk_command.block_layout	Linux `drivers/block/ps3disk.c`, `lv1_ata_proto`
+lv1.storage.disk_command.block_length	[OFW-4.93 lv1 a:0x26EDE4-0x26EDF4]
+lv1.storage.disk_command.callback	[OFW-4.93 lv1 a:0x354D30-0x354D34]
+lv1.storage.disk_command.controller_call	[OFW-4.93 lv1 a:0x26F550-0x26F578]
+lv1.storage.disk_command.data_check	[OFW-4.93 lv1 a:0x26F65C-0x26F66C]
+lv1.storage.disk_command.identify_byte_order	Linux `drivers/block/ps3disk.c`, `ps3disk_identify`
+lv1.storage.disk_command.identify_flags	Linux `include/linux/ata.h`, `ata_id_has_lba48`
+lv1.storage.disk_command.identify_flags	Linux `include/linux/ata.h`, `ata_id_has_lba` and `ata_id_has_dma`
+lv1.storage.disk_command.identify_words	Linux `include/linux/ata.h`, `ATA_CMD_ID_ATA`
+lv1.storage.disk_command.identify_words	Linux `include/linux/ata.h`, `ATA_ID_WORDS` and the word numbers after it
+lv1.storage.disk_command.mapping	[OFW-4.93 lv1 a:0x261360-0x261388]
+lv1.storage.disk_command.mapping_failure	[OFW-4.93 lv1 a:0x261350-0x26135C]
+lv1.storage.disk_command.next_after_command	[OFW-4.93 lv1 a:0x26FB5C-0x26FCF0]
+lv1.storage.disk_command.next_after_transfer	[OFW-4.93 lv1 a:0x270B50-0x270DEC]
+lv1.storage.disk_command.no_data	[OFW-4.93 lv1 a:0x26F65C-0x26F66C]
+lv1.storage.disk_command.policy_byte	[OFW-4.93 lv1 a:0x26F92C-0x26F93C]
+lv1.storage.disk_command.registers	[OFW-4.93 lv1 a:0x25E58C-0x25E604]
+lv1.storage.disk_command.reply_hook	[OFW-4.93 lv1 a:0x354800-0x354804]
+lv1.storage.disk_command.reply_status	[OFW-4.93 lv1 a:0x264398-0x2643C8]
+lv1.storage.disk_command.transfer_length	[OFW-4.93 lv1 a:0x2611FC-0x261220]
 lv1.storage.flash_command.disk_accepted_ids	[OFW-4.93 lv1 a:0x26F75C-0x26F788]
 lv1.storage.flash_command.disk_dispatcher	[OFW-4.93 lv1 a:0x26FAF4-0x26FB00]
 lv1.storage.flash_command.disk_method_slots	[OFW-4.93 lv1 a:0x334DB8-0x334DBC]
@@ -8843,6 +8866,12 @@ lv2.ufs.mount.block_size	[OFW-4.93 lv2_kernel a:0x80000000002CA8D0-0x80000000002
 lv2.ufs.mount.forced_sectors	[OFW-4.93 lv2_kernel a:0x80000000002BC0CC-0x80000000002BC234]
 lv2.ufs.mount.group_magic	[OFW-4.93 lv2_kernel a:0x80000000001F1AC0-0x80000000001F1AD8]
 lv2.ufs.mount.hdd0_device_id	[OFW-4.93 lv2_kernel a:0x800000000019FCF4-0x800000000019FDC4]
+lv2.ufs.mount.identify_block	[OFW-4.93 lv2_kernel a:0x80000000002A6B94-0x80000000002A6BE8]
+lv2.ufs.mount.identify_check	[OFW-4.93 lv2_kernel a:0x80000000002A6C00-0x80000000002A6C24]
+lv2.ufs.mount.identify_name_bytes	[OFW-4.93 lv2_kernel a:0x80000000002A2CDC-0x80000000002A2D18]
+lv2.ufs.mount.identify_names	[OFW-4.93 lv2_kernel a:0x80000000002A7178-0x80000000002A71BC]
+lv2.ufs.mount.identify_no_size	[OFW-4.93 lv2_kernel a:0x80000000002A6C5C-0x80000000002A6CD4]
+lv2.ufs.mount.identify_physical	[OFW-4.93 lv2_kernel a:0x80000000002A6DAC-0x80000000002A6DC0]
 lv2.ufs.mount.initialized_inodes	[OFW-4.93 lv2_kernel a:0x80000000001F44CC-0x80000000001F4540]
 lv2.ufs.mount.magic	[OFW-4.93 lv2_kernel a:0x80000000002CA898-0x80000000002CA8CC]
 lv2.ufs.mount.mount_write	[OFW-4.93 lv2_kernel a:0x80000000002CB190-0x80000000002CB1A8]

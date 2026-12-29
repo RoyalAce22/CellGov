@@ -244,9 +244,9 @@ fn a_command_buffer_with_no_storage_is_a_refusal_and_one_of_no_bytes_is_not_tran
 #[test]
 fn inputs_outside_the_kernel_query_are_refusals() {
     let memory = memory();
-    let mut hv = opened(&[2, 3], &memory);
+    let mut hv = opened(&[0, 2], &memory);
     let cases = [
-        ([3, 0x1A, 0x4D_0170, 0x40, DATA, 0xC], DEVICE_METHOD),
+        ([0, 0x1A, 0x4D_0170, 0x40, DATA, 0xC], DEVICE_METHOD),
         ([2, 0x10, 0x4D_0170, 0x40, DATA, 0xC], OTHER_COMMAND),
         // This command can turn off the sense data of a failed packet. A
         // model of it must also change the status of a refused packet.

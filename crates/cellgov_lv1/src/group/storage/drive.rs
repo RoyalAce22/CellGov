@@ -49,11 +49,13 @@ pub(super) const COMMAND_BUFFER: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command whose command buffer CellGov holds no storage for",
 );
 
-/// A command id other than the controller query and the packet command.
+/// A command id to the drive other than the controller query and the packet
+/// command, or one to the disk other than the ATA command.
 ///
-/// The dispatcher asks lv1's policy, and starts the command through its own
-/// case of the table at 0x2721B8 [OFW-4.93 lv1 a:0x272198-0x2721B4]. No read
-/// covers those cases in full.
+/// The dispatcher of the drive asks lv1's policy, and starts the command
+/// through its own case of the table at 0x2721B8
+/// [OFW-4.93 lv1 a:0x272198-0x2721B4]. No read covers those cases in full,
+/// nor the other cases of the disk.
 ///
 /// The command 30h can make lv1 complete a failed packet without its sense
 /// data. The status of a refused packet in this model holds only while no
@@ -181,11 +183,7 @@ impl DeviceCommand {
         let Some(block) = ByteRange::new(GuestAddr::new(self.block), bytes) else {
             return false;
         };
-        let changes = |write: &Effect| match write {
-            Effect::SharedWriteIntent { range, .. } => range.overlaps(block),
-            _ => false,
-        };
-        self.command == PACKET_COMMAND && writes.iter().any(changes)
+        self.command == PACKET_COMMAND && writes_reach(writes, block)
     }
 
     /// The status with which lv1 completes this command.
@@ -196,6 +194,14 @@ impl DeviceCommand {
             DEVICE_COMPLETION_STATUS
         }
     }
+}
+
+/// Whether one of `writes` changes a byte of `block`.
+pub(super) fn writes_reach(writes: &[Effect], block: ByteRange) -> bool {
+    writes.iter().any(|write| match write {
+        Effect::SharedWriteIntent { range, .. } => range.overlaps(block),
+        _ => false,
+    })
 }
 
 /// The guest time at which the drive completes a command that it takes at

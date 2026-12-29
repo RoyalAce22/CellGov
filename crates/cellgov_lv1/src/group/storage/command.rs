@@ -1,16 +1,20 @@
 //! Hypercall 248, `storage_send_device_command`: the controller query and
-//! the packet command of the Blu-ray drive, and the flush of the flash
-//! device.
+//! the packet command of the Blu-ray drive, the ATA command of the disk,
+//! and the flush of the flash device.
 //!
 //! The call returns before the device replies. [`drive`] completes the
-//! commands of the drive. The disk completes the flush as it completes a
-//! read.
+//! commands of the drive. The disk completes the flush and the ATA command
+//! as it completes a read.
 //!
 //! Facts: `hcall:storage_send_device_command`, `topic:lv1.storage.request_method`,
-//! `topic:lv1.storage.command_dispatcher`, `topic:lv1.storage.flash_command`.
+//! `topic:lv1.storage.command_dispatcher`, `topic:lv1.storage.disk_command`,
+//! `topic:lv1.storage.flash_command`.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::STORAGE_SEND_DEVICE_COMMAND;
+use cellgov_ps3_abi::lv1::disk_command::{
+    disk_command_accepted, ATA_BLOCK_BYTES, ATA_COMMAND, IDENTIFICATION_BYTES,
+};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};
 use cellgov_ps3_abi::lv1::storage_command::{
@@ -18,11 +22,12 @@ use cellgov_ps3_abi::lv1::storage_command::{
     SEND_COMMAND_BAD_REQUEST_STATUS, SEND_COMMAND_NOT_READY_STATUS, SEND_COMMAND_NO_DEVICE_STATUS,
     SEND_COMMAND_TAGS, SEND_COMMAND_TAGS_FULL_STATUS,
 };
-use cellgov_ps3_abi::lv1::storage_device_read::FLASH_DEVICE_ID;
+use cellgov_ps3_abi::lv1::storage_device_read::{DISK_DEVICE_ID, FLASH_DEVICE_ID};
 use cellgov_ps3_abi::lv1::storage_packet::PACKET_COMMAND;
 use cellgov_ps3_abi::lv1::storage_registration::registration;
 
 use super::device_read::request_due;
+use super::disk;
 use super::drive::{self, command_due, COMMAND_BUFFER, DATA_BUFFER, OTHER_COMMAND};
 use super::registration::{
     DeviceCommand, StorageChange, StorageRequest, StorageRequestKind, StorageState,
@@ -71,7 +76,7 @@ const UNREAD_FIRMWARE: UnmodelledError = UnmodelledError::new(
 );
 
 /// The call at a firmware whose storage bus table no source gives.
-const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
+pub(super) const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command at a firmware whose storage bus table no source gives",
 );
 
@@ -86,7 +91,7 @@ const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
 
 /// The call for an open device whose commands CellGov does not model.
 const DEVICE_METHOD: UnmodelledError = UnmodelledError::new(
-    "a storage_send_device_command to a storage device other than device 2 and the flash",
+    "a storage_send_device_command to a storage device other than the drive, the disk and the flash",
 );
 
 /// The call whose data buffer ends past the memory region that holds its
@@ -163,6 +168,8 @@ fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
 /// the one before it completes. The ring has a slot for each tag, so it is
 /// never full.
 ///
+/// [`ata_command`] answers a command to the disk that passes them.
+///
 /// The model makes these assumptions:
 /// - The device's object holds no request that CellGov does not hold.
 ///   The game OS partition is the only partition that opened device 2.
@@ -214,10 +221,15 @@ pub(crate) fn storage_send_device_command(
     if device == FLASH_DEVICE_ID {
         return flash_command(request, state.commands);
     }
-    if device != handler.query_device {
+    let to_disk = device == DISK_DEVICE_ID;
+    if !to_disk && device != handler.query_device {
         return command_refusal(DEVICE_METHOD, request);
     }
-    let held = state.commands.device_held_tags(device);
+    let held = if to_disk {
+        state.commands.disk_held_tags()
+    } else {
+        state.commands.device_held_tags(device)
+    };
     let Some(tag) = (0..SEND_COMMAND_TAGS).find(|&tag| held & (1 << tag) == 0) else {
         return lv1_answer(SEND_COMMAND_TAGS_FULL_STATUS);
     };
@@ -231,7 +243,12 @@ pub(crate) fn storage_send_device_command(
         },
     };
     let command = low_word(request.r(4));
-    if !command_accepted(command) {
+    let accepted = if to_disk {
+        disk_command_accepted(command)
+    } else {
+        command_accepted(command)
+    };
+    if !accepted {
         return tagged_answer(SEND_COMMAND_BAD_REQUEST_STATUS, tag);
     }
     let command_bytes = u64::from(low_word(request.r(6)));
@@ -247,6 +264,12 @@ pub(crate) fn storage_send_device_command(
     // request function found the full length in the buffer's region, so
     // the shorter translation finds it too.
     let data_bytes = u64::from(low_word(request.r(8)));
+    if to_disk {
+        if command != ATA_COMMAND {
+            return command_refusal(OTHER_COMMAND, request);
+        }
+        return ata_command(request, state, tag, block, checked_data.unwrap_or(0));
+    }
     if ![CONTROLLER_QUERY_COMMAND, PACKET_COMMAND].contains(&command) {
         return command_refusal(OTHER_COMMAND, request);
     }
@@ -273,6 +296,73 @@ pub(crate) fn storage_send_device_command(
         }
     }
     answer.push_change(StorageChange::DeviceCommandStarted(held));
+    HypercallDisposition::Answered(answer)
+}
+
+/// The answer for an ATA command to the disk that passes the checks of
+/// [`storage_send_device_command`]: 0 and `tag`. `block` and `data` are the
+/// real addresses of the two buffers.
+///
+/// The disk holds the command with its reads and writes. While no request of
+/// the disk waits, the call also makes the checks of [`disk::start`].
+/// Otherwise lv1 starts the command when the request before it completes.
+///
+/// The model makes these assumptions:
+/// - No other partition holds a tag of the disk.
+/// - lv1's policy lets the game OS partition send the command. The first
+///   record of [`CONTROLLER_QUERY_CAPTURE`](cellgov_ps3_abi::lv1::storage_command::CONTROLLER_QUERY_CAPTURE)
+///   passes each command of that partition.
+/// - The disk's controller takes the command, and the command ends with no
+///   error.
+/// - The command takes [`REQUEST_TIME`](super::device_read::REQUEST_TIME),
+///   as a read does. No source gives its time.
+///
+/// The call is a refusal when a length is too short, when CellGov holds no
+/// storage for the data, and for each error of [`disk::start`].
+///
+/// Facts: `topic:lv1.storage.disk_command`.
+fn ata_command(
+    request: &HypercallRequest,
+    state: &CommandState<'_>,
+    tag: u8,
+    block: u64,
+    data: u64,
+) -> HypercallDisposition {
+    // The case reads the low words of both lengths
+    // [OFW-4.93 lv1 a:0x26F790-0x26F7A0] [OFW-4.93 lv1 a:0x26EDE4].
+    if low_word(request.r(6)) < ATA_BLOCK_BYTES as u32 {
+        return command_refusal(disk::SHORT_BLOCK, request);
+    }
+    if low_word(request.r(8)) < IDENTIFICATION_BYTES as u32 {
+        return command_refusal(disk::SHORT_DATA, request);
+    }
+    if !state.memory.holds(data, IDENTIFICATION_BYTES as u64) {
+        return command_refusal(DATA_BUFFER, request);
+    }
+    let held = StorageRequest {
+        kind: StorageRequestKind::Ata {
+            block,
+            data_address: request.r(7),
+        },
+        device: DISK_DEVICE_ID,
+        tag,
+        region: 0,
+        start: 0,
+        count: 0,
+        flags: 0,
+        buffer: data,
+        due: request_due(state.commands, request.tick),
+        completion: None,
+        caller: request.unit,
+        pc: request.pc,
+    };
+    if state.commands.next_disk_request().is_none() {
+        if let Err(error) = disk::start(&held, state.devices, state.memory) {
+            return command_refusal(error, request);
+        }
+    }
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [u64::from(tag)]);
+    answer.push_change(StorageChange::DeviceRequested(held));
     HypercallDisposition::Answered(answer)
 }
 
