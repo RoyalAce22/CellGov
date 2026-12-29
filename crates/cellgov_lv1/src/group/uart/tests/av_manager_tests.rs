@@ -41,6 +41,14 @@ fn with_word(id: u32, word: u32) -> Vec<u8> {
     [&[2, 5, 0, 8][..], &id.to_be_bytes(), &word.to_be_bytes()].concat()
 }
 
+/// The command `id` with the words `words` after its header.
+fn with_words(id: u32, words: &[u32]) -> Vec<u8> {
+    let length = 4 + 4 * words.len() as u8;
+    let mut command = [&[2, 5, 0, length][..], &id.to_be_bytes()].concat();
+    command.extend(words.iter().flat_map(|word| word.to_be_bytes()));
+    command
+}
+
 /// The 44-byte command `SET_ACP_PACKET` with the packet type `kind` for the
 /// AV port `port` [OFW-4.93 vsh/module/vsh.self a:0x5E0658-0x5E0694].
 fn acp_packet(port: u8, kind: u8) -> Vec<u8> {
@@ -255,6 +263,51 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         (short(0x000A_0002), reply(0x000A_0002, 0, &[0; 4])),
         (short(0x0100_0006), reply(0x0100_0006, 0, &[0; 4])),
         (acp_packet(0, 5), reply(0x0002_0004, 0, &[])),
+        // Only the video modes 0 and 5 wait
+        // [OFW-4.93 lv1 a:0x444580-0x4445B4].
+        (
+            with_word(0x0001_0004, 0xFFFF_0000),
+            reply(0x0001_0004, 0, &[]),
+        ),
+        (
+            with_word(0x0001_0004, 0x0004_0001),
+            reply(0x0001_0004, 0, &[]),
+        ),
+        // The mode of `PS3_LPAR` is not 3
+        // [OFW-4.93 lv1 a:0x43D86C-0x43D8E8].
+        (
+            with_words(0x0100_0003, &[0, 0, 2, 0]),
+            reply(0x0100_0003, 15, &[]),
+        ),
+        // The head, the format and the order have the limits 1, 16 and 1
+        // [OFW-4.93 lv1 a:0x457888-0x4578A4] [OFW-4.93 lv1 a:0x45765C-0x457674].
+        (
+            with_words(0x0100_0004, &[1, 16, 0xFFFF_0001]),
+            reply(0x0100_0004, 0, &[]),
+        ),
+        (
+            with_words(0x0100_0004, &[2, 0, 0]),
+            reply(0x0100_0004, 14, &[]),
+        ),
+        (
+            with_words(0x0100_0004, &[0, 17, 0]),
+            reply(0x0100_0004, 14, &[]),
+        ),
+        (
+            with_words(0x0100_0004, &[0, 0, 2]),
+            reply(0x0100_0004, 14, &[]),
+        ),
+        // [OFW-4.93 lv1 a:0x436B94-0x436BE4]
+        (
+            with_words(0x0200_0007, &[3, u32::MAX, 0, 0, 0]),
+            reply(0x0200_0007, 0, &[]),
+        ),
+        // The reply to `AV_HDMI_MODE` waits for the HDMI controller
+        // [OFW-4.93 lv1 a:0x445FC8-0x445FDC].
+        (
+            [with_word(0x0004_0001, 0xFF00_0000), short(0x0100_0001)].concat(),
+            [reply(0x0100_0001, 0, &[]), reply(0x0004_0001, 0, &[])].concat(),
+        ),
         // The reply waits for the HDMI controller, so it comes after the
         // replies to the later commands [OFW-4.93 lv1 a:0x43A750-0x43A75C]
         // [OFW-4.93 lv1 a:0x43A7E4-0x43A804].
@@ -430,6 +483,20 @@ fn a_write_past_what_the_av_manager_reads_or_the_declared_controller_takes_is_a_
             first_write(&acp_packet(port, 1)),
             refused(ACP_PORT_REFUSAL),
             "port {port:#x}"
+        );
+    }
+    for (id, word, refusal) in [
+        // [OFW-4.93 lv1 a:0x444588-0x44459C]
+        (0x0001_0004, 0x0000_0001, YTRAP_REFUSAL),
+        (0x0001_0004, 0x0005_0000, YTRAP_REFUSAL),
+        // [OFW-4.93 lv1 a:0x445FC8-0x445FDC]
+        (0x0004_0001, 0, HDMI_MODE_REFUSAL),
+        (0x0004_0001, 0x80FF_FFFF, HDMI_MODE_REFUSAL),
+    ] {
+        assert_eq!(
+            first_write(&with_word(id, word)),
+            refused(refusal),
+            "{id:#x} {word:#x}"
         );
     }
     assert_replies(&unhandled[..RX_BUFFER - 8], Vec::new());

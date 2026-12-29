@@ -20,6 +20,7 @@
 mod access;
 mod av_display;
 mod av_manager;
+mod av_output;
 mod eeprom;
 mod port;
 mod service;
@@ -27,6 +28,7 @@ mod service;
 pub use access::*;
 pub use av_display::*;
 pub use av_manager::*;
+pub use av_output::*;
 pub use eeprom::*;
 pub use port::*;
 pub use service::*;

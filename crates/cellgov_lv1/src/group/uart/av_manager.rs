@@ -1,16 +1,21 @@
 //! The answers to `write_virtual_uart` calls that write bytes to the AV
 //! manager's port.
 //!
-//! One write can hold more than one command. The AV manager reads the
-//! bytes, runs each command in order, and writes its replies with one
-//! write. No source gives the time that this takes. CellGov chose to put the
-//! replies in the port's receive buffer at the partition's write, as it does
-//! for the other service ports. The answer of the HDMI controller, for which
-//! some commands wait, takes no time.
+//! No source gives the time that the AV manager takes for a write. CellGov
+//! chose to put the replies in the port's receive buffer at the partition's
+//! write, as it does for the other service ports. The answer of the HDMI
+//! controller, for which some commands wait, takes no time.
 //!
 //! The table [`cellgov_ps3_abi::lv1::uart::GAME_OS_AV_COMMANDS`] gives the
 //! reply to a command. Another command that the AV manager handles is a
 //! refusal that names it.
+//!
+//! CellGov does not drive a display or a speaker. A command that only drives
+//! the video or audio hardware gets its reply and has no other effect.
+//! CellGov does not model the hardware registers that such a command changes,
+//! so a load of one stops the run. The AV manager also keeps some values of
+//! these commands for later stores to the hardware. No reply depends on them,
+//! so CellGov does not keep them.
 //!
 //! The AV manager also writes events to the port. CellGov models none of
 //! them. The display that CellGov declares is connected before the
@@ -22,17 +27,19 @@
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
 use cellgov_ps3_abi::lv1::repository::{self, field, first_field, RepositoryKey};
 use cellgov_ps3_abi::lv1::uart::{
-    av_monitor_port, av_reply, av_reply_body, game_os_av_command, AvCommandHeader, AvDisplay,
-    AvHardware, AvReplyBody, GameOsVirtualUartPort, AV_ACP_PORT_OFFSET,
-    AV_CONTROLLER_ACP_AT_ONCE_MAX, AV_CONTROLLER_NO_CEC_MAX, AV_ERROR_COMMAND_MASK,
-    AV_MULTI_AUDIO_BLOCK, AV_MULTI_SPEAKERS, AV_READ_MAX, AV_STATUS_LENGTH, AV_STATUS_MONITOR_PORT,
-    AV_STATUS_VERSION, AV_WAITING_MAX,
+    av_command_status, av_monitor_port, av_reply, av_reply_body, av_ytrap_waits,
+    game_os_av_command, AvCommandHeader, AvDisplay, AvHardware, AvReplyBody, GameOsVirtualUartPort,
+    AV_ACP_PORT_OFFSET, AV_CONTROLLER_ACP_AT_ONCE_MAX, AV_CONTROLLER_NO_CEC_MAX,
+    AV_ERROR_COMMAND_MASK, AV_HDMI_MODE_OFFSET, AV_MULTI_AUDIO_BLOCK, AV_MULTI_SPEAKERS,
+    AV_READ_MAX, AV_STATUS_LENGTH, AV_STATUS_MONITOR_PORT, AV_STATUS_VERSION, AV_WAITING_MAX,
 };
 use cellgov_ps3_abi::lv2::uart::{
     PS3AV_AVPORT_AVMULTI_0, PS3AV_AVPORT_HDMI_0, PS3AV_AVPORT_HDMI_1, PS3AV_CID_AUDIO_INIT,
-    PS3AV_CID_AV_GET_MONITOR_INFO, PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_POISON_REPLY,
-    PS3AV_LENGTH_POISON, PS3AV_RESBIT_1280X720P, PS3AV_RESBIT_1920X1080I, PS3AV_RESBIT_1920X1080P,
-    PS3AV_RESBIT_720X480P, PS3AV_STATUS_FAILURE, PS3AV_STATUS_SUCCESS, PS3AV_VERSION,
+    PS3AV_CID_AVB_PARAM, PS3AV_CID_AV_GET_MONITOR_INFO, PS3AV_CID_AV_HDMI_MODE,
+    PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_AV_VIDEO_YTRAPCONTROL, PS3AV_CID_POISON_REPLY,
+    PS3AV_HDMI_BEHAVIOR_NORMAL, PS3AV_LENGTH_POISON, PS3AV_RESBIT_1280X720P,
+    PS3AV_RESBIT_1920X1080I, PS3AV_RESBIT_1920X1080P, PS3AV_RESBIT_720X480P, PS3AV_STATUS_FAILURE,
+    PS3AV_VERSION,
 };
 
 use super::av_reply_buffer::AvReplyBuffer;
@@ -50,8 +57,8 @@ use crate::request::HypercallRequest;
 /// because CellGov models no CEC device.
 ///
 /// CellGov also declares that the controller accepts each packet that
-/// `SET_ACP_PACKET` sends to the HDMI output, because it models no fault of
-/// the controller.
+/// `SET_ACP_PACKET` sends to the HDMI output and the normal mode of
+/// `AV_HDMI_MODE`, because it models no fault of the controller.
 const DECLARED_HARDWARE: AvHardware = AvHardware {
     hdmi_outputs: 1,
     av_multi_outputs: 1,
@@ -130,6 +137,17 @@ const ACP_PORT_REFUSAL: &str =
 const MONITOR_PORT_REFUSAL: &str =
     "the AV_GET_MONITOR_INFO command of the AV manager for HDMI output 1";
 
+/// The refusal of an `AV_HDMI_MODE` with a mode other than
+/// [`PS3AV_HDMI_BEHAVIOR_NORMAL`]. lv1 sends each mode to the HDMI
+/// controller, and no source gives what the controller does with it.
+const HDMI_MODE_REFUSAL: &str =
+    "the AV_HDMI_MODE command of the AV manager with a mode other than 0xFF";
+
+/// The refusal of an `AV_VIDEO_YTRAPCONTROL` that lv1 sends to the HDMI
+/// controller. No source gives the controller's answer.
+const YTRAP_REFUSAL: &str =
+    "the AV_VIDEO_YTRAPCONTROL command of the AV manager for the video mode 0 or 5";
+
 /// The refusal of a write with more commands that wait for the HDMI
 /// controller than the AV manager counts.
 const WAITING_REFUSAL: &str =
@@ -156,12 +174,18 @@ macro_rules! unanswered_commands {
 
 unanswered_commands! {
     0x00000002 0x00000005 0x00000007 0x00000009 0x0000000A 0x0000000B 0x0000000C
-    0x0000000D 0x0000000E 0x00010002 0x00010003 0x00010004 0x00010005 0x00010006 0x00020002
+    0x0000000D 0x0000000E 0x00010002 0x00010003 0x00010005 0x00010006 0x00020002
     0x00020003 0x00030001 0x00030003 0x00030004 0x00030005 0x00030006 0x00030007
-    0x00040001 0x000A0001 0x000A0003 0x000A0004 0x000A0005 0x000A0006 0x01000003 0x01000004
+    0x000A0001 0x000A0003 0x000A0004 0x000A0005 0x000A0006
     0x01000005 0x01000009 0x0100000A 0x0100000B 0x0100000C 0x02000002 0x02000003 0x02000004
-    0x02000005 0x02000006 0x02000007 0x04000001
+    0x02000005 0x02000006 0x04000001
 }
+
+const _: () = assert!(
+    unanswered(PS3AV_CID_AVB_PARAM).is_some(),
+    "an answered AVB_PARAM sets the output format of a head, on which the status of a later \
+     VIDEO_FORMAT also depends"
+);
 
 /// What the AV manager does for the commands of one write.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -204,12 +228,9 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// the commands [OFW-4.93 lv1 a:0x439870-0x43989C]
 /// [OFW-4.93 lv1 a:0x43A374-0x43A420].
 ///
-/// The AV manager gives only one reply, with the status 11, to a write that it
-/// reads while a command of an earlier write waits, and drops the replies to
-/// the earlier write [OFW-4.93 lv1 a:0x439BAC-0x439C04]
-/// [OFW-4.93 lv1 a:0x439C7C-0x439C98] [OFW-4.93 lv1 a:0x43A904-0x43A91C]. No
-/// write in CellGov gets that reply, because the answer of the controller
-/// takes no time.
+/// lv1 gives the status 11 to a write that it reads while a command of an
+/// earlier write waits. No write in CellGov gets it, because the answer of
+/// the controller takes no time.
 ///
 /// `kept` is the reply buffer before the write. The description of an AV
 /// multi output ends in four of its bytes.
@@ -222,8 +243,12 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// - no source gives the reply to a command;
 /// - a `SET_ACP_PACKET` is for another port than the declared HDMI output;
 /// - an `AV_GET_MONITOR_INFO` is for the second HDMI output;
+/// - an `AV_HDMI_MODE` has a mode other than the normal one;
+/// - an `AV_VIDEO_YTRAPCONTROL` waits for the HDMI controller;
 /// - more than [`AV_WAITING_MAX`] commands wait for the HDMI controller;
 /// - no source gives `sys.hw.config` at `firmware`.
+///
+/// Facts: `lv1.uart.av_manager.read_while_waiting`.
 fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'static str> {
     if bytes.len() > AV_READ_MAX {
         return Err(READ_REFUSAL);
@@ -264,6 +289,13 @@ fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'
         if id == PS3AV_CID_AV_SET_ACP_PACKET && port != Some(PS3AV_AVPORT_HDMI_0) {
             return Err(ACP_PORT_REFUSAL);
         }
+        let mode = command.get(AV_HDMI_MODE_OFFSET).copied();
+        if id == PS3AV_CID_AV_HDMI_MODE && mode != Some(PS3AV_HDMI_BEHAVIOR_NORMAL) {
+            return Err(HDMI_MODE_REFUSAL);
+        }
+        if id == PS3AV_CID_AV_VIDEO_YTRAPCONTROL && av_ytrap_waits(command) {
+            return Err(YTRAP_REFUSAL);
+        }
         let mut waits = row.waits;
         if id == PS3AV_CID_AV_GET_MONITOR_INFO {
             // [OFW-4.93 lv1 a:0x4488AC-0x448908]
@@ -280,7 +312,7 @@ fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'
         }
         outcome.inits_audio |= id == PS3AV_CID_AUDIO_INIT;
         let body = av_reply_body(row.body, command, &DECLARED_HARDWARE, config);
-        let mut reply = av_reply(id, PS3AV_STATUS_SUCCESS, &body);
+        let mut reply = av_reply(id, av_command_status(id, command), &body);
         if row.body == AvReplyBody::MonitorInfo && !waits {
             // [OFW-4.93 lv1 a:0x4471CC-0x4471E8] [OFW-4.93 lv1 a:0x44802C]
             if let Some((set, tail)) = reply.split_last_chunk_mut::<4>() {
@@ -302,11 +334,8 @@ fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'
 
 /// The answer to a write of `sent` to the AV manager's port `row`.
 ///
-/// The answer is r3 = 0 with the bytes written in r4. It carries these
-/// changes:
-/// - the port's receive buffer holds the replies after its earlier bytes;
-/// - the status step for the filled buffer;
-/// - the AV manager's reply buffer holds the replies at its start.
+/// [`reply_answer`] gives the answer for the replies. The answer also puts the
+/// replies at the start of the AV manager's reply buffer.
 ///
 /// No answer leaves a command that is not complete, so `sent` has no
 /// earlier bytes.
@@ -315,8 +344,7 @@ fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'
 /// - [`run`] refuses a command;
 /// - a command is `AUDIO_INIT`, and it changes a register; see
 ///   [`audio_init_changes_nothing`];
-/// - the replies are more than the free bytes of the port's receive buffer;
-/// - the status step refuses.
+/// - [`reply_answer`] refuses.
 pub(super) fn write(
     request: &HypercallRequest,
     input: &WriteInput<'_>,

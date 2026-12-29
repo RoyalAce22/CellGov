@@ -132,12 +132,17 @@ fn each_answered_command_has_the_length_of_its_handler_and_one_row_in_order() {
     // [OFW-4.93 lv1 a:0x445B3C] [OFW-4.93 lv1 a:0x449A38]
     // [OFW-4.93 lv1 a:0x43AAFC] [OFW-4.93 lv1 a:0x43AB28]
     // [OFW-4.93 lv1 a:0x43AB48] [OFW-4.93 lv1 a:0x446040]
-    // [OFW-4.93 lv1 a:0x447F5C].
-    // Only the handlers of 4 and 0x20004 send a message to the HDMI
-    // controller and return 1. The first one does so for an HDMI output
-    // [OFW-4.93 lv1 a:0x4488D8-0x448908]. The second one does so for each
-    // packet type when the version of the controller is above 6
-    // [OFW-4.93 lv1 a:0x446210-0x44627C] [OFW-4.93 lv1 a:0x44630C-0x446314].
+    // [OFW-4.93 lv1 a:0x447F5C] [OFW-4.93 lv1 a:0x444374]
+    // [OFW-4.93 lv1 a:0x445E44] [OFW-4.93 lv1 a:0x43AB10]
+    // [OFW-4.93 lv1 a:0x43AB18] [OFW-4.93 lv1 a:0x43AB70].
+    // These handlers send a message to the HDMI controller and return 1:
+    // - that of 4, for an HDMI output [OFW-4.93 lv1 a:0x4488D8-0x448908];
+    // - that of 0x10004, only for two video modes, which CellGov refuses
+    //   [OFW-4.93 lv1 a:0x4445BC-0x4445E8];
+    // - that of 0x20004, for each packet type when the version of the
+    //   controller is above 6 [OFW-4.93 lv1 a:0x446210-0x44627C]
+    //   [OFW-4.93 lv1 a:0x44630C-0x446314];
+    // - that of 0x40001, for each mode [OFW-4.93 lv1 a:0x445FC8-0x445FDC].
     let lengths: Vec<(u32, usize, bool)> = GAME_OS_AV_COMMANDS
         .iter()
         .map(|row| (row.command, row.bytes, row.waits))
@@ -149,11 +154,16 @@ fn each_answered_command_has_the_length_of_its_handler_and_one_row_in_order() {
             (0x3, 8, false),
             (0x4, 12, true),
             (0x6, 12, false),
+            (0x1_0004, 12, false),
             (0x2_0004, 44, true),
+            (0x4_0001, 12, true),
             (0xA_0002, 8, false),
             (0x100_0001, 8, false),
+            (0x100_0003, 24, false),
+            (0x100_0004, 20, false),
             (0x100_0006, 8, false),
             (0x200_0001, 8, false),
+            (0x200_0007, 28, false),
         ]
     );
     for row in GAME_OS_AV_COMMANDS {
