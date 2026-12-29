@@ -98,6 +98,8 @@ fn a_line_of_a_windows_host_keeps_only_the_part_below_a_known_directory() {
         (r"E:\Games (old)\a -> E:\b\c", "<path>/a -> <path>/c"),
         (r"(E:\a\b) and docs/c.md", "(<path>/b) and docs/c.md"),
         (r"C:\Users\Ada Example2\a", "<path>/a"),
+        (r"C:\Users\Ada Example2", "<path>/Ada Example2"),
+        (r"E:\Users\Ada Example\a", "<path>/a"),
         (r"C:\Users\Ada Example Jr\a", "<path>/a"),
         (r"C:\Users\Ada Example.old\a", "<path>/a"),
         (r"C:\Users\Ada Example(old)\a", "<path>/a"),
@@ -184,7 +186,7 @@ fn a_line_of_a_unix_host_keeps_only_the_part_below_a_known_directory() {
 }
 
 #[test]
-fn a_line_holds_no_console_identifier() {
+fn a_line_masks_the_console_identity_a_mac_and_a_labeled_identifier() {
     let psid = "0123456789abcdef".repeat(2);
     let labeled = format!("PSID {psid}");
     let rows = [
@@ -264,6 +266,7 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
         .join("a store");
     let mask = Mask::of_process(&store);
     let below = |path: &Path| path.join("a").display().to_string();
+    let scratch = cellgov_testkit::scratch::scratch_labeled("boot_log_mask");
     let rows = [
         (below(&store), "<vfs>/a"),
         (
@@ -271,6 +274,7 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
             "<cwd>/a",
         ),
         (below(&std::env::home_dir().expect("a home")), "<home>/a"),
+        (below(scratch.parent().expect("a parent")), "<tmp>/a"),
         (
             std::env::current_exe()
                 .expect("a program")

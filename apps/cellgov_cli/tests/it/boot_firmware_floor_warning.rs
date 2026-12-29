@@ -166,19 +166,22 @@ impl Store {
         )
     }
 
-    /// The command of [`Self::boot_in`]. The boot ends after one step, unless
-    /// `flags` has a `--max-steps`.
+    /// The command of [`Self::boot_in`]. The boot takes the manifest of the
+    /// store unless `flags` has a `--title-manifest`. It ends after one step
+    /// unless `flags` has a `--max-steps`.
     pub(super) fn command(&self, flags: &[&str], variables: &[(&str, &Path)]) -> Command {
         let steps: &[&str] = match flags.contains(&"--max-steps") {
             true => &[],
             false => &["--max-steps", "1"],
         };
         let mut command = Command::new(env!("CARGO_BIN_EXE_cellgov"));
+        command.args(["boot", "run"]).args(flags);
+        if !flags.contains(&"--title-manifest") {
+            command
+                .arg("--title-manifest")
+                .arg(self.root.join("title.toml"));
+        }
         command
-            .args(["boot", "run"])
-            .args(flags)
-            .arg("--title-manifest")
-            .arg(self.root.join("title.toml"))
             .args(steps)
             .args(["--no-progress", "--vfs-root"])
             .arg(self.root.join("dev_hdd0"))

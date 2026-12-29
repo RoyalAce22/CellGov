@@ -194,6 +194,9 @@ process that this one starts.
   that the message has stays as it is.
 - **A directory of the host, or the identity of a console.** The guide lists
   [what stands in their place](../guides/running.md#the-log-of-each-boot).
+- **The ID of a title that is built beside its manifest.** It can be the name
+  of a host directory. The head and the banner have the title's short name in
+  its place, so the banner has the short name two times.
 - **The guest's text as the guest prints it.** `TTY.log` has it. Two messages
   quote a short part of it: the outcome of a guest that ended its process has
   the last text that the guest wrote, and `--trace` has the readable part of a

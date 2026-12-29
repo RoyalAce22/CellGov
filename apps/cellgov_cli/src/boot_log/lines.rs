@@ -50,8 +50,13 @@ pub(crate) fn out_line(level: Level, line: &str) {
 
 /// Prints `line` on stderr and copies it.
 pub(crate) fn err_line(level: Level, line: &str) {
+    err_line_as(level, line, line);
+}
+
+/// Prints `line` on stderr and copies `logged` in its place.
+pub(crate) fn err_line_as(level: Level, line: &str, logged: &str) {
     std::eprintln!("{line}");
-    copy(level, line);
+    copy(level, logged);
 }
 
 /// Prints the warning `line` on stderr and copies it.

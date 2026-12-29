@@ -39,6 +39,9 @@ struct Run {
 fn run(args: &[&str]) -> Option<Run> {
     let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
         .args(args)
+        // The log hides an absolute VFS root that the terminal shows. The
+        // default root is relative, so both spell each path alike.
+        .env_remove("CELLGOV_PS3_VFS_ROOT")
         .current_dir(workspace_root())
         .output()
         .expect("spawn cellgov");

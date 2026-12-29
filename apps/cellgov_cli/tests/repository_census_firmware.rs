@@ -88,6 +88,7 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             .arg(output.as_ref())
             .arg("--guest-output")
             .arg(&guest)
+            .env_remove("CELLGOV_PS3_VFS_ROOT")
             .current_dir(root)
             .output()
             .expect("run repository-census");

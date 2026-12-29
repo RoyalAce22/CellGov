@@ -144,6 +144,7 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
 
     let (code, stdout, stderr) = store.boot_with(&["--no-log"]);
     assert!(!log.exists(), "--no-log writes no log");
+    assert!(stderr.contains("boot run: failed to parse ELF"), "{stderr}");
 
     let logged = store.boot_with(&[]);
     assert_eq!(logged, (code, stdout.clone(), stderr.clone()));
@@ -191,23 +192,32 @@ fn remove_title_record(root: &Path) {
     std::fs::remove_dir_all(records).expect("remove the record");
 }
 
-/// Replaces the manifest in `root` with one that has no title ID. The loader
-/// then takes the name of the directory `root` as the ID.
+/// Writes a manifest with no title ID in `directory`, for an executable in
+/// `source` below it. The loader takes the name of `directory` as the ID.
+fn write_manifest_with_no_id(directory: &Path, source: &str) {
+    let manifest = format!(
+        "[title]\n\
+         short_name = \"beside-fixture\"\n\
+         display_name = \"Firmware floor fixture\"\n\
+         eboot_candidates = [\"EBOOT.BIN\"]\n\
+         year = 2007\n\
+         developer = \"test-developer\"\n\
+         engine = \"test-engine\"\n\
+         distribution = \"microtest\"\n\n\
+         [source]\n\
+         kind = \"manifest-relative\"\n\
+         path = \"{source}\"\n\n\
+         [checkpoint]\n\
+         kind = \"process-exit\"\n\n\
+         [content]\n\
+         files = [{{ guest_path = \"/app_home/copy.bin\", host_path = \"EBOOT.BIN\" }}]\n"
+    );
+    std::fs::write(directory.join("title.toml"), manifest).expect("write the manifest");
+}
+
+/// Replaces the manifest in `root` with one that has no title ID.
 fn build_title_beside_manifest(root: &Path) {
-    let manifest = "[title]\n\
-                    short_name = \"beside-fixture\"\n\
-                    display_name = \"Firmware floor fixture\"\n\
-                    eboot_candidates = [\"EBOOT.BIN\"]\n\
-                    year = 2007\n\
-                    developer = \"test-developer\"\n\
-                    engine = \"test-engine\"\n\
-                    distribution = \"microtest\"\n\n\
-                    [source]\n\
-                    kind = \"manifest-relative\"\n\
-                    path = \"dev_hdd0/game/TEST00000/USRDIR\"\n\n\
-                    [checkpoint]\n\
-                    kind = \"process-exit\"\n";
-    std::fs::write(root.join("title.toml"), manifest).expect("write the manifest");
+    write_manifest_with_no_id(root, "dev_hdd0/game/TEST00000/USRDIR");
 }
 
 #[test]
@@ -338,7 +348,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
         "prescan: walked ",
         "rungame_profile_shadow: ",
     ];
-    let rows: [LevelRow<'_>; 4] = [
+    let rows: [LevelRow<'_>; 5] = [
         (
             "an executable that the boot refuses",
             b"\x7fELF",
@@ -346,6 +356,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             1,
             "error",
             &[
+                ("INFO", "title    floor-fixture  TEST00000  "),
                 ("INFO", "BENCH_BOOT_INPUTS_RESOLVED: "),
                 ("WARN", "warning: base declares system version "),
                 ("INFO", "boot run: title = "),
@@ -389,6 +400,18 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             "process exit, 5 steps",
             &[("INFO", "steps: 5"), ("INFO", "outcome: ")],
         ),
+        (
+            "a traced guest that ends its process",
+            &printer(),
+            &["--trace", "--max-steps", "4096"],
+            0,
+            "process exit, 5 steps",
+            &[
+                ("TRACE", "       -> LV2 tty_write (4 bytes)"),
+                ("TRACE", "       -> LV2 tty_write (oob, 0/8 readable)"),
+                ("TRACE", "       -> LV2 syscall 22"),
+            ],
+        ),
     ];
     let store = Store::new("boot_log_levels", Some("03.4000"));
     let capture = |name: &str| store.root.join(name);
@@ -420,6 +443,12 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
         assert_eq!(logged_code, code, "{row}: {stderr}");
         let moved = |line: &str| debug_on_stderr.iter().any(|start| line.starts_with(start));
         assert!(!stdout.lines().any(moved), "{row}: {stdout}");
+        if flags.contains(&"--profile") {
+            for start in debug_on_stderr {
+                let found = stderr.lines().any(|line| line.starts_with(start));
+                assert!(found, "{row}: {start:?}:\n{stderr}");
+            }
+        }
         // `--profile` prints host times.
         if !flags.contains(&"--profile") {
             let unlogged = boot(&[flags, &["--no-log"]].concat());
@@ -607,8 +636,21 @@ fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are()
     assert_eq!(parts, [&PRINTED[..2].concat()[..], PRINTED[2]], "{report}");
 }
 
+/// A boot whose terminal output has a name that its log must not have.
+struct PrivateRow<'a> {
+    name: &'a str,
+    /// The home directory of the boot.
+    home: &'a Path,
+    flags: Vec<&'a str>,
+    code: i32,
+    /// Texts that the terminal must have.
+    printed: Vec<&'a str>,
+    /// Texts that the log must have.
+    logged: Vec<&'a str>,
+}
+
 #[test]
-fn a_log_names_no_home_directory_and_no_console_while_the_terminal_names_both() {
+fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both() {
     const USER: &str = "Ada Example";
     const MAC: &str = "02:11:22:33:44:AB";
     let store = Store::below("boot_log_private", &format!("{USER}/store"), None);
@@ -621,49 +663,102 @@ fn a_log_names_no_home_directory_and_no_console_while_the_terminal_names_both() 
     let long = format!("--console-identity={identity}");
     let saves = ["--save-observation", &observation, "--save-state-trace"];
     let set = "--console-identity <console-identity>";
-    let rows: [(&str, Vec<&str>, i32, Vec<&str>); 3] = [
-        (
-            "both files saved, and an identity",
-            [&saves[..], &[&trace, "--console-identity", &identity]].concat(),
-            11,
-            vec![
+    let named = "console_identity=0x84,0x8,02:11:22:33:44:ab";
+    // Primary opcode 0 is no instruction of the PPU, so the title faults.
+    write_manifest_with_no_id(home, ".");
+    std::fs::write(home.join("EBOOT.BIN"), program(&[0], b"")).expect("write the title");
+    let manifest = below("title.toml");
+    let beside = vec!["--title-manifest", &manifest];
+    let banner = format!("title    beside-fixture  {USER}  Firmware floor fixture\n");
+    let logged_banner = "title    beside-fixture  beside-fixture  Firmware floor fixture\n";
+    let rows = [
+        PrivateRow {
+            name: "both files saved, and an identity",
+            home,
+            flags: [&saves[..], &[&trace, "--console-identity", &identity]].concat(),
+            code: 11,
+            printed: vec![USER, named],
+            logged: vec![
                 set,
                 "bytes to <home>/seen.json",
                 "override console_identity=<console-identity>",
                 r#""console_identity":"<console-identity>""#,
             ],
-        ),
-        (
-            "an error that names a path",
-            [&saves[..], &[&refused]].concat(),
-            1,
-            vec!["failed to write <home>/no folder/run.state ("],
-        ),
-        (
-            "the other form of the flag",
-            vec![&long],
-            11,
-            vec!["--console-identity=<console-identity>"],
-        ),
-    ];
-    // The synthetic firmware has no module, and a run needs none.
-    let variables = [
-        ("HOME", home),
-        ("USERPROFILE", home),
-        ("CELLGOV_NO_FIRMWARE_DIR", Path::new("1")),
+        },
+        PrivateRow {
+            name: "an error that names a path",
+            home,
+            flags: [&saves[..], &[&refused]].concat(),
+            code: 1,
+            printed: vec![USER],
+            logged: vec!["failed to write <home>/no folder/run.state ("],
+        },
+        PrivateRow {
+            name: "the other form of the flag",
+            home,
+            flags: vec![&long],
+            code: 11,
+            printed: vec![USER, named],
+            logged: vec!["--console-identity=<console-identity>"],
+        },
+        PrivateRow {
+            name: "a title beside its manifest, in the home directory",
+            home,
+            flags: beside.clone(),
+            code: 10,
+            printed: vec![&banner],
+            logged: vec![
+                "--title-manifest <home>/title.toml ",
+                logged_banner,
+                "eboot=<home>/EBOOT.BIN ",
+                "from EBOOT directories (<home>/.)",
+                "ERROR outcome: ",
+            ],
+        },
+        PrivateRow {
+            name: "a title beside its manifest, below no known directory",
+            home: &store.root,
+            flags: beside,
+            code: 10,
+            printed: vec![&banner],
+            logged: vec![
+                "--title-manifest <path>/title.toml ",
+                logged_banner,
+                "eboot=<path>/EBOOT.BIN ",
+                "from EBOOT directories (<path>/.)",
+                "ERROR outcome: ",
+            ],
+        },
     ];
     let log = store.root.join("log");
-    for (row, flags, code, shown) in rows {
+    for private in rows {
+        let PrivateRow {
+            name: row,
+            home,
+            flags,
+            code,
+            printed,
+            logged: shown,
+        } = private;
+        let variables = [
+            ("HOME", home),
+            ("USERPROFILE", home),
+            // The store of the test is below the temporary directory.
+            ("TMP", store.root.as_path()),
+            ("TMPDIR", store.root.as_path()),
+            // The synthetic firmware has no module, and a run needs none.
+            ("CELLGOV_NO_FIRMWARE_DIR", Path::new("1")),
+        ];
         let flags = [&flags[..], &["--budget", "1"]].concat();
         let unlogged = store.boot_in(&[&flags[..], &["--no-log"]].concat(), &variables);
         let logged = store.boot_in(&flags, &variables);
         assert_eq!(logged, unlogged, "{row}");
         let (logged_code, stdout, stderr) = logged;
         assert_eq!(logged_code, code, "{row}: {stderr}");
-        assert!(
-            format!("{stdout}{stderr}").contains(USER),
-            "{row}: {stderr}"
-        );
+        let terminal = format!("{stdout}{stderr}").replace("\r\n", "\n");
+        for text in printed {
+            assert!(terminal.contains(text), "{row}: no {text:?}:\n{terminal}");
+        }
 
         let run = entries(&log).pop().expect("the run of the boot");
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");

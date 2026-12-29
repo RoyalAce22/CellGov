@@ -80,8 +80,9 @@ pub(in crate::cli) fn try_resolve_composition(
     })
     .map_err(ComposeError::from)?;
     composition.identity.overrides = overrides;
-    for line in banner::render(title, &composition) {
-        eprintln!("{line}");
+    let logged = banner::render_for_log(title, &composition);
+    for (line, logged) in banner::render(title, &composition).iter().zip(&logged) {
+        crate::boot_log::err_line_as(crate::boot_log::Level::Info, line, logged);
     }
     for line in banner::render_firmware_notes(&composition.understated_firmware) {
         crate::boot_log::warn_line(&line);

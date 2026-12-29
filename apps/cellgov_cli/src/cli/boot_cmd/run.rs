@@ -9,11 +9,12 @@ use cellgov_terminal::progress::ProgressBar;
 use cellgov_time::Budget;
 
 use crate::boot_log::Subject;
+use crate::composition::banner::log_id;
 use crate::game;
 use crate::guest_output::GuestOutput;
 use crate::progress::RUN_TASK;
 use cellgov_boot::compose::{BootComposition, ExecutionOverrides, FirmwareChoice, ResolvedPlan};
-use cellgov_boot::manifest::{GameSource, TitleManifest};
+use cellgov_boot::manifest::TitleManifest;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
@@ -159,16 +160,8 @@ pub(crate) fn run_game(
 }
 
 /// The title and the firmware of a boot, for the head of its log.
-///
-/// The content ID of a title built beside its manifest can be the name of a
-/// host directory, so the head has the short name of such a title.
 fn log_subject(title: &TitleManifest, composition: &BootComposition) -> Subject {
-    let id = match &title.source {
-        GameSource::ManifestRelative { .. } => title.name(),
-        GameSource::Hdd | GameSource::Disc | GameSource::FirmwareExec { .. } => {
-            title.content_id.as_str()
-        }
-    };
+    let id = log_id(title);
     let game = composition.identity.game.as_ref();
     let version = game.and_then(|game| game.app_version.as_ref());
     let version = version.map_or("version unknown", AppVersion::value);

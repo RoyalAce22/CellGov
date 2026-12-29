@@ -94,6 +94,10 @@ If a path is below more than one of these directories, the longest one gives
 the label. A directory that is the root of a drive, of a network share or of a
 Unix host gives no label, so a path below it is any other absolute path.
 
+A title that is built beside its manifest can have the name of the manifest's
+directory as its ID. The head and the banner in `CellGov.log` have the short
+name of such a title in the place of the ID.
+
 Any other relative path and a guest path such as `/dev_hdd0/game` stay as they
 are. A line does not say where a path with a space ends, so the log can also
 hide words that follow a path.
