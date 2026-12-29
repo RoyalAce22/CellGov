@@ -1,9 +1,9 @@
 //! The bytes that the AV manager's reply buffer keeps from earlier writes.
 //!
 //! The AV manager writes the replies to each write from the start of one
-//! buffer, and never clears it. The description of an AV multi output ends in
-//! four bytes that the AV manager does not set, so the partition reads there
-//! what an earlier reply left.
+//! buffer, and never clears it. Some replies have bytes that the AV manager
+//! does not set, so the partition reads there what an earlier reply left. See
+//! [`av_reply_unset`](cellgov_ps3_abi::lv1::uart::av_reply_unset).
 //!
 //! Facts: `lv1.uart.av_manager.reply_buffer_kept`,
 //! `lv1.uart.av_manager.reply_buffer_new`.
@@ -21,9 +21,9 @@ use super::registration::AV_REPLY_BUFFER_SOURCE;
 pub(super) struct AvReplyBuffer(Vec<u8>);
 
 impl AvReplyBuffer {
-    /// The four bytes at `offset`.
-    pub(super) fn word(&self, offset: usize) -> [u8; 4] {
-        std::array::from_fn(|i| self.0.get(offset + i).copied().unwrap_or(0))
+    /// The byte at `offset`.
+    pub(super) fn byte(&self, offset: usize) -> u8 {
+        self.0.get(offset).copied().unwrap_or(0)
     }
 
     /// Stores the replies `replies` at the start of the buffer. The bytes

@@ -256,9 +256,36 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         (monitor_info(2), reply(4, 4, &[])),
         (monitor_info(0x11), reply(4, 4, &[])),
         (monitor_info(0x110), reply(4, 4, &[])),
-        // The length check comes before the port check
+        // The length check comes before the check of a port or of a mode
         // [OFW-4.93 lv1 a:0x439954-0x43996C].
         (short(4), reply(4, 10, &[])),
+        (short(5), reply(5, 10, &[])),
+        (short(0x0004_0001), reply(1, 10, &[])),
+        // The reply for another port does not wait
+        // [OFW-4.93 lv1 a:0x4488D8-0x4488EC] [OFW-4.93 lv1 a:0x446FCC-0x446FE4].
+        (
+            [
+                monitor_info(2),
+                with_word(5, 0x0002_0000),
+                short(0x0100_0001),
+            ]
+            .concat(),
+            [
+                reply(4, 4, &[]),
+                reply(5, 4, &[]),
+                reply(0x0100_0001, 0, &[]),
+            ]
+            .concat(),
+        ),
+        // A list with no vector has 8 bytes, and its reply waits for the HDMI
+        // controller [OFW-4.93 lv1 a:0x446FE8-0x447048].
+        (
+            [with_word(5, 0), short(0x0100_0001)].concat(),
+            [reply(0x0100_0001, 0, &[]), reply(5, 0, &[0; 8])].concat(),
+        ),
+        // [OFW-4.93 lv1 a:0x446FCC-0x446FE4]
+        (with_word(5, 0x0002_0000), reply(5, 4, &[])),
+        (with_word(5, 0x0010_0000), reply(5, 4, &[])),
         (with_word(6, 0x3F), reply(6, 0, &[])),
         (short(0x000A_0002), reply(0x000A_0002, 0, &[0; 4])),
         (short(0x0100_0006), reply(0x0100_0006, 0, &[0; 4])),
@@ -338,6 +365,14 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
             [short(3), version_3, short(3)].concat(),
             [reply(3, 0, &[0, 1, 0, 1, 0, 1, 0, 0]), reply(2, 3, &[])].concat(),
         ),
+        // lv1 does not compare the length of a command with the bytes that it
+        // read, so a wrong version gets its reply when the command is not
+        // complete [OFW-4.93 lv1 a:0x43A5BC-0x43A5DC]
+        // [OFW-4.93 lv1 a:0x43A604-0x43A62C].
+        (vec![2, 4, 0, 8, 0, 1, 0, 2], reply(2, 3, &[])),
+        // That reply holds the low halfword of the id
+        // [OFW-4.93 lv1 a:0x43A614-0x43A61C].
+        (vec![2, 4, 0, 4, 0, 1, 0xAB, 0xCD], reply(0xABCD, 3, &[])),
         // The length 0xFFFC ends the read before the version check
         // [OFW-4.93 lv1 a:0x43A5BC-0x43A5F0].
         (
@@ -365,7 +400,7 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
 }
 
 #[test]
-fn the_av_multi_description_ends_in_the_bytes_that_earlier_replies_left() {
+fn the_bytes_that_the_av_manager_does_not_set_are_those_that_earlier_replies_left() {
     // [OFW-4.93 lv1 a:0x4471CC-0x4471E8] [OFW-4.93 lv1 a:0x439B9C-0x439BC8]
     let mut uart = UartState::default();
     let init = with_word(1, 0x8000_0003);
@@ -396,6 +431,16 @@ fn the_av_multi_description_ends_in_the_bytes_that_earlier_replies_left() {
             ]
             .concat(),
             &[(400, 0x028F_0152)],
+        ),
+        // The two bytes after the port of a list of vectors
+        // [OFW-4.93 lv1 a:0x446D70-0x446E08] [OFW-4.93 lv1 a:0x446FC0-0x447048].
+        (short(3), &[(12, 0x0001_0001)]),
+        (with_word(5, 0), &[(12, 0x0000_0001)]),
+        // The reply to the first command starts at 12, where the third reply
+        // to `VIDEO_INIT` left its version and its length at 24.
+        (
+            [with_word(5, 0), short(0x0100_0001)].concat(),
+            &[(24, 0x0000_0008)],
         ),
     ] {
         let answer = match write_in(&uart, &storage(&send), send.len()) {
@@ -440,12 +485,26 @@ fn each_command_that_the_av_manager_handles_is_answered_or_refused_by_its_number
         assert_eq!(first_write(&send), refused(refusal), "{id:#010x}");
     }
     assert_eq!(answered, GAME_OS_AV_COMMANDS.len());
-    assert_eq!(unanswered(0x0003_0002), None);
+    // The AV manager gives no class to any other id, and drops its command
+    // [OFW-4.93 lv1 a:0x43F1A0-0x43F594].
+    let unhandled = (0..=0x500u32)
+        .flat_map(|group| (0..=0x20).map(move |number| group << 16 | number))
+        .filter(|id| !AV_HANDLED_COMMANDS.contains(id));
+    for id in unhandled {
+        assert_eq!(unanswered(id), None, "{id:#010x}");
+    }
+    let mut av_managers = 0;
     for port in GAME_OS_SERVICE_PORTS {
         if port.service != VirtualUartService::AvManager {
             continue;
         }
+        av_managers += 1;
         let firmware = port.firmware;
+        assert!(
+            hw_config(firmware).is_some(),
+            "{firmware} has an AV manager port and no sys.hw.config, so each write to the port \
+             is a refusal"
+        );
         for &id in AV_HANDLED_COMMANDS {
             assert!(
                 game_os_av_command(firmware, id).is_some() || unanswered(id).is_some(),
@@ -453,6 +512,9 @@ fn each_command_that_the_av_manager_handles_is_answered_or_refused_by_its_number
             );
         }
     }
+    assert_ne!(av_managers, 0, "no firmware has an AV manager port");
+    // No source gives the node at 4.92.
+    assert_eq!(hw_config("4.92"), None);
 }
 
 #[test]
@@ -477,6 +539,9 @@ fn a_write_past_what_the_av_manager_reads_or_the_declared_controller_takes_is_a_
     // [OFW-4.93 lv1 a:0x448140-0x448148] [OFW-4.93 lv1 a:0x446150-0x44615C].
     let both = [acp_packet(0, 1).repeat(7), monitor_info(0)].concat();
     assert_eq!(first_write(&both), refused(WAITING_REFUSAL));
+    // [OFW-4.93 lv1 a:0x446F1C-0x446F28]
+    let lists = [acp_packet(0, 1).repeat(7), with_word(5, 0)].concat();
+    assert_eq!(first_write(&lists), refused(WAITING_REFUSAL));
     assert_eq!(first_write(&monitor_info(1)), refused(MONITOR_PORT_REFUSAL));
     for port in [1, 2, 0x10, 0xFF] {
         assert_eq!(
@@ -486,6 +551,8 @@ fn a_write_past_what_the_av_manager_reads_or_the_declared_controller_takes_is_a_
         );
     }
     for (id, word, refusal) in [
+        // [OFW-4.93 lv1 a:0x446FCC-0x447000]
+        (5, 0x0001_0000, BKSV_PORT_REFUSAL),
         // [OFW-4.93 lv1 a:0x444588-0x44459C]
         (0x0001_0004, 0x0000_0001, YTRAP_REFUSAL),
         (0x0001_0004, 0x0005_0000, YTRAP_REFUSAL),
@@ -500,6 +567,11 @@ fn a_write_past_what_the_av_manager_reads_or_the_declared_controller_takes_is_a_
         );
     }
     assert_replies(&unhandled[..RX_BUFFER - 8], Vec::new());
+    // The most bytes of one read [OFW-4.93 lv1 a:0x439C2C-0x439C30], as one
+    // command with no handler.
+    let mut longest = vec![0; 2047];
+    longest[..8].copy_from_slice(&[2, 5, 0x07, 0xFB, 0, 3, 0, 2]);
+    assert_replies(&longest, Vec::new());
 }
 
 #[test]
@@ -542,13 +614,33 @@ fn a_reply_under_the_kernel_s_receive_mask_raises_the_bit_of_port_0() {
         write_in(&uart, &storage(&send), send.len()),
         HypercallDisposition::Answered(raised)
     );
+
+    // The free bytes that the status compares with the trigger also count the
+    // bytes that the buffer held before [OFW-4.93 lv1 a:0x2F2208-0x2F2210].
+    let held = [0xEE; 3];
+    let mut uart = holding(&held);
+    uart.apply(UartChange::PortParamsSet(VirtualUartPortParams {
+        port: PORT,
+        tx_trigger: RX_BUFFER as u64 - 1,
+        rx_trigger: (RX_BUFFER - held.len() - first_replies().len()) as u64,
+        interrupt_mask: 2,
+    }));
+    let mut raised = received(send.len(), [&held[..], &first_replies()].concat());
+    raised.push_change(UartChange::ShadowSet(VirtualUartShadowWrite {
+        index: 0,
+        value: 1 << 63,
+    }));
+    raised.push_change(UartChange::AvRepliesWritten(first_replies()));
+    assert_eq!(
+        write_in(&uart, &storage(&send), send.len()),
+        HypercallDisposition::Answered(raised)
+    );
 }
 
 #[test]
 fn only_an_audio_init_that_lv1_runs_after_a_store_that_changed_the_mute_control_is_a_refusal() {
     // lv1 stores 0x3003F in the mute control for the command
     // [OFW-4.93 lv1 a:0x436F0C-0x436F20].
-    let word = ByteRange::new(GuestAddr::new(AUDIO_REGISTER_BASE + AX_MCTRL), 4).expect("a word");
     let answered = |send: &[u8], replies: Vec<u8>| {
         HypercallDisposition::Answered(queued(send.len(), &[], replies))
     };
@@ -568,15 +660,34 @@ fn only_an_audio_init_that_lv1_runs_after_a_store_that_changed_the_mute_control_
             answered(&long_audio_init, reply(1, 10, &[])),
         ),
     ] {
-        let mut mem = storage(&send);
-        install_gpu_memory(&mut mem, "4.93").expect("the GPU's memory");
-        let mut staging = StagingMemory::new();
-        staging.stage(StagedWrite::new(word, &u32::to_be_bytes(stored)));
-        staging.drain_into(&mut mem).expect("an accepted store");
+        let mem = gpu_storage(&send, stored);
         assert_eq!(
             write_in(&UartState::default(), &mem, send.len()),
             expected,
             "{stored:#x} {send:02x?}"
         );
     }
+    // With no free byte for the replies too, the write gets the audio
+    // refusal, which `write` gives before the one for the receive buffer.
+    let send = first_send();
+    assert_eq!(
+        write_in(
+            &holding(&[0xEE; RX_BUFFER]),
+            &gpu_storage(&send, 0x3E),
+            send.len()
+        ),
+        refused(AUDIO_INIT_REFUSAL)
+    );
+}
+
+/// [`storage`] with the GPU's memory, after a store of `stored` to the mute
+/// control of the audio device.
+fn gpu_storage(send: &[u8], stored: u32) -> GuestMemory {
+    let word = ByteRange::new(GuestAddr::new(AUDIO_REGISTER_BASE + AX_MCTRL), 4).expect("a word");
+    let mut mem = storage(send);
+    install_gpu_memory(&mut mem, "4.93").expect("the GPU's memory");
+    let mut staging = StagingMemory::new();
+    staging.stage(StagedWrite::new(word, &u32::to_be_bytes(stored)));
+    staging.drain_into(&mut mem).expect("an accepted store");
+    mem
 }

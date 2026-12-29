@@ -173,9 +173,10 @@ fn a_buffer_past_the_end_of_its_region_gets_lv1_s_region_r3s() {
 }
 
 /// lv1 makes the region checks [OFW-4.93 lv1 a:0x2F2C6C-0x2F2CCC] before
-/// the peer check [OFW-4.93 lv1 a:0x2F2CF8-0x2F2D3C].
+/// the peer check [OFW-4.93 lv1 a:0x2F2CF8-0x2F2D3C] and the page loop
+/// [OFW-4.93 lv1 a:0x2F2DC0-0x2F2DF0], which takes no byte for r5 = 0.
 #[test]
-fn a_buffer_past_the_end_of_its_region_gets_lv1_s_region_r3s_before_the_peer_check() {
+fn a_service_port_buffer_past_its_region_s_end_gets_lv1_s_region_r3s_even_for_0_bytes() {
     let cases = [
         (RM_SIZE, 0, WRITE_VIRTUAL_UART_NO_REGION_R3),
         (RM_SIZE - 8, 16, WRITE_VIRTUAL_UART_REGION_R3),

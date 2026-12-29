@@ -7,16 +7,20 @@
 //!
 //! Facts: `topic:lv1.uart.av_manager`.
 
+use std::ops::Range;
+
 use super::av_display::{av_multi_monitor_info, AvDisplay, AV_MONITOR_PORT_OFFSET};
 use crate::lv2::uart::{
     PS3AV_AVPORT_AVMULTI_0, PS3AV_CID_AUDIO_CTRL, PS3AV_CID_AUDIO_INIT, PS3AV_CID_AV_ENABLE_EVENT,
-    PS3AV_CID_AV_GET_CEC_CONFIG, PS3AV_CID_AV_GET_HW_CONF, PS3AV_CID_AV_GET_MONITOR_INFO,
-    PS3AV_CID_AV_HDMI_MODE, PS3AV_CID_AV_INIT, PS3AV_CID_AV_SET_ACP_PACKET,
-    PS3AV_CID_AV_VIDEO_YTRAPCONTROL, PS3AV_CID_VIDEO_FORMAT, PS3AV_CID_VIDEO_GET_HW_CONF,
-    PS3AV_CID_VIDEO_INIT, PS3AV_CID_VIDEO_ROUTE, PS3AV_EVENT_BIT_UNK, PS3AV_HEADER_LEN,
-    PS3AV_PKT_AUDIO_CTRL_LEN, PS3AV_PKT_GET_MONITOR_INFO_LEN, PS3AV_PKT_SET_ACP_PACKET_LEN,
-    PS3AV_PKT_SET_HDMI_MODE_LEN, PS3AV_PKT_VIDEO_FORMAT_LEN, PS3AV_PKT_VIDEO_ROUTE_LEN,
-    PS3AV_PKT_YTRAPCONTROL_LEN, PS3AV_REPLY_BIT, PS3AV_REPLY_HEADER_LEN, PS3AV_VERSION,
+    PS3AV_CID_AV_GET_BKSV_LIST, PS3AV_CID_AV_GET_CEC_CONFIG, PS3AV_CID_AV_GET_HW_CONF,
+    PS3AV_CID_AV_GET_MONITOR_INFO, PS3AV_CID_AV_HDMI_MODE, PS3AV_CID_AV_INIT,
+    PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_AV_VIDEO_YTRAPCONTROL, PS3AV_CID_VIDEO_FORMAT,
+    PS3AV_CID_VIDEO_GET_HW_CONF, PS3AV_CID_VIDEO_INIT, PS3AV_CID_VIDEO_ROUTE, PS3AV_EVENT_BIT_UNK,
+    PS3AV_HEADER_LEN, PS3AV_MONITOR_INFO_HDMI_LEN, PS3AV_MONITOR_INFO_LEN,
+    PS3AV_PKT_AUDIO_CTRL_LEN, PS3AV_PKT_GET_BKSV_LEN, PS3AV_PKT_GET_MONITOR_INFO_LEN,
+    PS3AV_PKT_SET_ACP_PACKET_LEN, PS3AV_PKT_SET_HDMI_MODE_LEN, PS3AV_PKT_VIDEO_FORMAT_LEN,
+    PS3AV_PKT_VIDEO_ROUTE_LEN, PS3AV_PKT_YTRAPCONTROL_LEN, PS3AV_REPLY_BIT,
+    PS3AV_REPLY_GET_BKSV_HEAD_LEN, PS3AV_REPLY_HEADER_LEN, PS3AV_VERSION,
 };
 
 /// The bytes of a command's header: the version, the length and the
@@ -41,7 +45,7 @@ pub const AV_READ_MAX: usize = 2047;
 /// The most commands of one read that can wait for the HDMI controller.
 ///
 /// The AV manager counts these commands from 0 to 7. The eighth sets the
-/// count to 0, so the AV manager takes it that none waits
+/// count back to 0, and the AV manager then acts as if no command waits
 /// [OFW-4.93 lv1 a:0x43A9E0-0x43A9FC] [OFW-4.93 lv1 a:0x43A7F4-0x43A804].
 pub const AV_WAITING_MAX: usize = 7;
 
@@ -128,6 +132,13 @@ pub enum AvReplyBody {
     /// [`av_multi_monitor_info`] for the first AV multi output, and
     /// [`AvDisplay::info`] for an HDMI output.
     MonitorInfo,
+    /// The list of the HDCP key selection vectors of a display with no HDCP.
+    /// It holds these values and no vector
+    /// [OFW-4.93 lv1 a:0x447010-0x447048]:
+    /// - the AV port that the command names, a halfword;
+    /// - two bytes that the AV manager does not set;
+    /// - the count of vectors, the word 0.
+    EmptyBksvList,
     /// The word 0.
     Zero,
 }
@@ -182,6 +193,14 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
         body: AvReplyBody::MonitorInfo,
         waits: true,
     },
+    // [OFW-4.93 lv1 a:0x446E24] [OFW-4.93 lv1 a:0x446F88-0x44707C]
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AV_GET_BKSV_LIST,
+        bytes: PS3AV_PKT_GET_BKSV_LEN,
+        body: AvReplyBody::EmptyBksvList,
+        waits: true,
+    },
     // [OFW-4.93 lv1 a:0x445B3C] [OFW-4.93 lv1 a:0x445C08-0x445CA0]
     GameOsAvCommand {
         firmware: "4.93",
@@ -201,13 +220,9 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
         waits: false,
     },
     // [OFW-4.93 lv1 a:0x446040] [OFW-4.93 lv1 a:0x4461C4-0x44635C]
-    // The status is 4 when the halfword at +18 of the controller's answer is
-    // not 0 [OFW-4.93 lv1 a:0x446318-0x446334].
     // The command waits for each packet type only with an HDMI controller of a
-    // version above 6 [OFW-4.93 lv1 a:0x438994-0x4389BC]
-    // [OFW-4.93 lv1 a:0x446210-0x44627C]. With a lower version, the AV manager
-    // replies to the packet type 5 at once, and can do so for the packet type
-    // 10 [OFW-4.93 lv1 a:0x446280-0x4462FC].
+    // version above `AV_CONTROLLER_ACP_AT_ONCE_MAX`
+    // [OFW-4.93 lv1 a:0x446210-0x44627C].
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_SET_ACP_PACKET,
@@ -216,8 +231,6 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
         waits: true,
     },
     // [OFW-4.93 lv1 a:0x445E44] [OFW-4.93 lv1 a:0x445FA8-0x44603C]
-    // The status is 18 when the halfword at +18 of the controller's answer is
-    // not 0 [OFW-4.93 lv1 a:0x445FFC-0x446024].
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_HDMI_MODE,
@@ -394,12 +407,38 @@ pub fn av_reply_body(
                 hardware.display.info(port as u8).to_vec()
             }
         }
+        AvReplyBody::EmptyBksvList => {
+            let port = av_monitor_port(command).unwrap_or_default();
+            let mut list = vec![0; PS3AV_REPLY_GET_BKSV_HEAD_LEN];
+            list[..2].copy_from_slice(&port.to_be_bytes());
+            list
+        }
         AvReplyBody::Zero => vec![0; 4],
     }
 }
 
-/// The AV port of the `AV_GET_MONITOR_INFO` command `command`, or `None`
-/// when `command` ends before it.
+/// The offsets of the bytes that the AV manager does not set in the reply
+/// with the body `body` to the command `command`. [`av_reply_body`] gives 0
+/// for them.
+///
+/// They are the last four bytes of the description of an AV multi output
+/// [OFW-4.93 lv1 a:0x4471CC-0x4471E8] [OFW-4.93 lv1 a:0x44802C], and the two
+/// bytes after the port in a list of vectors
+/// [OFW-4.93 lv1 a:0x446D70-0x446E08] [OFW-4.93 lv1 a:0x446FC0-0x447048].
+pub fn av_reply_unset(body: AvReplyBody, command: &[u8]) -> Range<usize> {
+    let unset = match body {
+        AvReplyBody::MonitorInfo if av_monitor_port(command) == Some(PS3AV_AVPORT_AVMULTI_0) => {
+            PS3AV_MONITOR_INFO_HDMI_LEN..PS3AV_MONITOR_INFO_LEN
+        }
+        AvReplyBody::EmptyBksvList => 2..4,
+        _ => 0..0,
+    };
+    AV_REPLY_HEADER_BYTES + unset.start..AV_REPLY_HEADER_BYTES + unset.end
+}
+
+/// The AV port of the `AV_GET_MONITOR_INFO` or `AV_GET_BKSV_LIST` command
+/// `command`, or `None` when `command` ends before it
+/// [OFW-4.93 lv1 a:0x4488AC] [OFW-4.93 lv1 a:0x446FCC].
 pub fn av_monitor_port(command: &[u8]) -> Option<u16> {
     let port = command.get(AV_MONITOR_PORT_OFFSET..)?.first_chunk()?;
     Some(u16::from_be_bytes(*port))

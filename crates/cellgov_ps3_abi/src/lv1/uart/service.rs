@@ -49,15 +49,13 @@ pub struct GameOsServicePort {
 /// Each service writes its port only to reply to the partition's request,
 /// or on an event that CellGov does not model; see
 /// [`SYSTEM_MANAGER_HEADER_BYTES`] and [`DISPATCHER_HEADER_BYTES`]. The AV
-/// manager writes its events 7 to 9 even when the partition enables no event
-/// [OFW-4.93 lv1 a:0x439EC4-0x439F14] [OFW-4.93 lv1 a:0x43A288]
-/// [OFW-4.93 lv1 a:0x449494-0x449504]. It writes them, as each other event,
-/// only for a record that it read from the HDMI controller
-/// [OFW-4.93 lv1 a:0x439CC0-0x439CF4] [OFW-4.93 lv1 a:0x43A34C-0x43A36C].
-/// CellGov declares a controller that reports no event, because its display
-/// is connected before the partition starts and does not change. So
-/// each port's receive buffer is empty at the kernel's first read. The
-/// port has a peer with a reference, and that read gets r3 = 0 and r4 = 0.
+/// manager writes an event only for a record that it read from the HDMI
+/// controller [OFW-4.93 lv1 a:0x439CC0-0x439CF4]
+/// [OFW-4.93 lv1 a:0x43A34C-0x43A36C]. CellGov declares a controller that
+/// reports no event, because its display is connected before the partition
+/// starts and does not change. So each port's receive buffer is empty at the
+/// kernel's first read. The port has a peer with a reference, and that read
+/// gets r3 = 0 and r4 = 0.
 ///
 /// Facts: `topic:lv1.uart.service_ports`, `topic:lv1.uart.kernel_s_reads_of_a_service_port`,
 /// `lv1.uart.av_manager.event_source`, `lv1.uart.av_manager.ungated_events`,

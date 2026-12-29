@@ -1,7 +1,7 @@
-//! Packet layouts and command ids for the system controller's AV manager over virtual UART.
+//! Packet layouts and command ids for lv1's AV manager over virtual UART.
 //!
-//! A firmware tag cites the code of `vsh/module/vsh.self` that stores or tests a value.
-//! "vsh" is that program.
+//! A `vsh/module/vsh.self` tag cites code that stores or tests a value, and "vsh" is that program.
+//! An `lv1` tag cites code of the AV manager.
 //! Values marked unestablished lack a direct AV manager observation.
 //! The `lv2_uart_get_params` capture establishes the ring sizes.
 //!
@@ -63,7 +63,7 @@ pub const PS3AV_CID_POISON_REPLY: u32 = 0xDEAD;
 // Command ids. vsh builds a command with each id below, except where a
 // line says otherwise. The names are not in the firmware; each is the
 // name the id carries elsewhere.
-// - Its table of command objects holds most ids
+// - The table of command objects in vsh holds most ids
 //   [OFW-4.93 vsh/module/vsh.self a:0x5D760C-0x5D7DD4].
 // - A routine builds `AV_SET_CC_CODE`
 //   [OFW-4.93 vsh/module/vsh.self a:0x5E2608-0x5E2610].

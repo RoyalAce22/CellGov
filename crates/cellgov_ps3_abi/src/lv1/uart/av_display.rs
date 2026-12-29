@@ -19,12 +19,14 @@ use crate::lv2::uart::{
 };
 
 /// The offset of the AV port, a halfword, in an `AV_GET_MONITOR_INFO`
-/// command [OFW-4.93 lv1 a:0x4488AC].
+/// command [OFW-4.93 lv1 a:0x4488AC] and in an `AV_GET_BKSV_LIST` command
+/// [OFW-4.93 lv1 a:0x446FCC].
 pub const AV_MONITOR_PORT_OFFSET: usize = 8;
 
 /// The status of the reply to an `AV_GET_MONITOR_INFO` command for a port
 /// that is not an HDMI output and not the first AV multi output
-/// [OFW-4.93 lv1 a:0x4488D8-0x4488EC].
+/// [OFW-4.93 lv1 a:0x4488D8-0x4488EC], and to an `AV_GET_BKSV_LIST` command
+/// for a port that is not an HDMI output [OFW-4.93 lv1 a:0x446FCC-0x446FE4].
 pub const AV_STATUS_MONITOR_PORT: u32 = 4;
 
 /// The audio block that the AV manager gives for the AV multi output: LPCM

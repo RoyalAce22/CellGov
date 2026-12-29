@@ -24,8 +24,14 @@ const TX_RAISE: &str = "the transmit bit 1 of a virtual UART interrupt mask on a
                         holds no more bytes than the transmit trigger, with which lv1 raises the \
                         port's interrupt";
 
+const TX_UNKNOWN: &str = "the transmit bit 1 of a virtual UART interrupt mask on a port whose \
+                          peer and traffic no source gives";
+
 const RX_UNKNOWN: &str = "the receive bit 2 of a virtual UART interrupt mask on a port whose \
                           peer and traffic no source gives";
+
+const DISCONNECT_UNKNOWN: &str = "the disconnect bit 4 of a virtual UART interrupt mask on a port \
+                                  whose peer and traffic no source gives";
 
 fn params(port: u64, tx: u64, rx: u64, mask: u64) -> VirtualUartPortParams {
     VirtualUartPortParams {
@@ -175,15 +181,28 @@ fn a_mask_of_0_raises_nothing_on_any_port_for_any_trigger() {
 }
 
 #[test]
-fn mask_2_on_a_service_port_at_a_firmware_with_no_port_rows_is_a_traffic_refusal() {
-    assert_eq!(
-        shadow_step("4.92", &params(10, 0, 0xfff, 2), 0, false),
-        Err(UnmodelledError::new(RX_UNKNOWN))
-    );
+fn a_mask_on_a_port_whose_traffic_is_not_held_is_a_refusal_that_names_its_lowest_bit() {
+    // 4.92 has no port row, so CellGov holds no traffic for port 10 and each
+    // bit of the mask can raise its interrupt.
+    for (mask, what) in [
+        (1, TX_UNKNOWN),
+        (2, RX_UNKNOWN),
+        (3, TX_UNKNOWN),
+        (4, DISCONNECT_UNKNOWN),
+        (5, TX_UNKNOWN),
+        (6, RX_UNKNOWN),
+        (7, TX_UNKNOWN),
+    ] {
+        assert_eq!(
+            shadow_step("4.92", &params(10, 0, 0xfff, mask), 0, false),
+            Err(UnmodelledError::new(what)),
+            "mask {mask}"
+        );
+    }
 }
 
 #[test]
-fn a_receive_trigger_call_on_a_service_port_with_mask_2_raises_only_at_the_size() {
+fn a_trigger_call_on_a_service_port_with_mask_2_raises_only_at_the_receive_buffer_size() {
     // lv1 computes the status after a trigger call too
     // [OFW-4.93 lv1 a:0x2F3D70-0x2F3DC4].
     let mut uart = UartState::default();
@@ -203,5 +222,19 @@ fn a_receive_trigger_call_on_a_service_port_with_mask_2_raises_only_at_the_size(
     assert_eq!(
         set_param(&request(10, 1, 0xffe), Some("4.93"), &uart),
         set(params(10, 0xfff, 0xffe, 2))
+    );
+    // A transmit trigger call computes the status too, with the kept receive
+    // trigger.
+    uart.apply(UartChange::PortParamsSet(params(0, 0x7ff, 0x800, 2)));
+    let HypercallDisposition::Answered(mut raised) = set(params(0, 0x10, 0x800, 2)) else {
+        panic!("an answer");
+    };
+    raised.push_change(UartChange::ShadowSet(VirtualUartShadowWrite {
+        index: 0,
+        value: 1 << 63,
+    }));
+    assert_eq!(
+        set_param(&request(0, 0, 0x10), Some("4.93"), &uart),
+        HypercallDisposition::Answered(raised)
     );
 }

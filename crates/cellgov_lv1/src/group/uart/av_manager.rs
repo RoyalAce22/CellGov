@@ -24,22 +24,24 @@
 //!
 //! Facts: `topic:lv1.uart.av_manager`.
 
+use std::ops::Range;
+
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
 use cellgov_ps3_abi::lv1::repository::{self, field, first_field, RepositoryKey};
 use cellgov_ps3_abi::lv1::uart::{
-    av_command_status, av_monitor_port, av_reply, av_reply_body, av_ytrap_waits,
-    game_os_av_command, AvCommandHeader, AvDisplay, AvHardware, AvReplyBody, GameOsVirtualUartPort,
+    av_command_status, av_monitor_port, av_reply, av_reply_body, av_reply_unset, av_ytrap_waits,
+    game_os_av_command, AvCommandHeader, AvDisplay, AvHardware, GameOsVirtualUartPort,
     AV_ACP_PORT_OFFSET, AV_CONTROLLER_ACP_AT_ONCE_MAX, AV_CONTROLLER_NO_CEC_MAX,
     AV_ERROR_COMMAND_MASK, AV_HDMI_MODE_OFFSET, AV_MULTI_AUDIO_BLOCK, AV_MULTI_SPEAKERS,
     AV_READ_MAX, AV_STATUS_LENGTH, AV_STATUS_MONITOR_PORT, AV_STATUS_VERSION, AV_WAITING_MAX,
 };
 use cellgov_ps3_abi::lv2::uart::{
     PS3AV_AVPORT_AVMULTI_0, PS3AV_AVPORT_HDMI_0, PS3AV_AVPORT_HDMI_1, PS3AV_CID_AUDIO_INIT,
-    PS3AV_CID_AVB_PARAM, PS3AV_CID_AV_GET_MONITOR_INFO, PS3AV_CID_AV_HDMI_MODE,
-    PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_AV_VIDEO_YTRAPCONTROL, PS3AV_CID_POISON_REPLY,
-    PS3AV_HDMI_BEHAVIOR_NORMAL, PS3AV_LENGTH_POISON, PS3AV_RESBIT_1280X720P,
-    PS3AV_RESBIT_1920X1080I, PS3AV_RESBIT_1920X1080P, PS3AV_RESBIT_720X480P, PS3AV_STATUS_FAILURE,
-    PS3AV_VERSION,
+    PS3AV_CID_AVB_PARAM, PS3AV_CID_AV_GET_BKSV_LIST, PS3AV_CID_AV_GET_MONITOR_INFO,
+    PS3AV_CID_AV_HDMI_MODE, PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_AV_VIDEO_YTRAPCONTROL,
+    PS3AV_CID_POISON_REPLY, PS3AV_HDMI_BEHAVIOR_NORMAL, PS3AV_LENGTH_POISON,
+    PS3AV_RESBIT_1280X720P, PS3AV_RESBIT_1920X1080I, PS3AV_RESBIT_1920X1080P,
+    PS3AV_RESBIT_720X480P, PS3AV_STATUS_FAILURE, PS3AV_VERSION,
 };
 
 use super::av_reply_buffer::AvReplyBuffer;
@@ -79,7 +81,8 @@ const DECLARED_HARDWARE: AvHardware = AvHardware {
 /// - It has no 50 Hz mode, no computer mode and no color space other than
 ///   RGB, because CellGov declares the smallest display with the modes above.
 /// - It has the audio and the speakers that lv1 gives the AV multi output.
-/// - It has no HDCP, because no answer here models an HDCP exchange.
+/// - It has no HDCP, because no answer here models an HDCP exchange. So the
+///   HDMI controller has no key selection vector to report for it.
 const DECLARED_DISPLAY: AvDisplay = AvDisplay {
     modes_60: PS3AV_RESBIT_720X480P
         | PS3AV_RESBIT_1280X720P
@@ -137,6 +140,10 @@ const ACP_PORT_REFUSAL: &str =
 const MONITOR_PORT_REFUSAL: &str =
     "the AV_GET_MONITOR_INFO command of the AV manager for HDMI output 1";
 
+/// The refusal of an `AV_GET_BKSV_LIST` for the second HDMI output, for the
+/// reason of [`MONITOR_PORT_REFUSAL`].
+const BKSV_PORT_REFUSAL: &str = "the AV_GET_BKSV_LIST command of the AV manager for HDMI output 1";
+
 /// The refusal of an `AV_HDMI_MODE` with a mode other than
 /// [`PS3AV_HDMI_BEHAVIOR_NORMAL`]. lv1 sends each mode to the HDMI
 /// controller, and no source gives what the controller does with it.
@@ -173,7 +180,7 @@ macro_rules! unanswered_commands {
 }
 
 unanswered_commands! {
-    0x00000002 0x00000005 0x00000007 0x00000009 0x0000000A 0x0000000B 0x0000000C
+    0x00000002 0x00000007 0x00000009 0x0000000A 0x0000000B 0x0000000C
     0x0000000D 0x0000000E 0x00010002 0x00010003 0x00010005 0x00010006 0x00020002
     0x00020003 0x00030001 0x00030003 0x00030004 0x00030005 0x00030006 0x00030007
     0x000A0001 0x000A0003 0x000A0004 0x000A0005 0x000A0006
@@ -232,8 +239,8 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// earlier write waits. No write in CellGov gets it, because the answer of
 /// the controller takes no time.
 ///
-/// `kept` is the reply buffer before the write. The description of an AV
-/// multi output ends in four of its bytes.
+/// `kept` is the reply buffer before the write. It gives the bytes that the
+/// AV manager does not set in a reply; see [`av_reply_unset`].
 ///
 /// # Errors
 ///
@@ -242,7 +249,8 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// - `bytes` ends inside a command;
 /// - no source gives the reply to a command;
 /// - a `SET_ACP_PACKET` is for another port than the declared HDMI output;
-/// - an `AV_GET_MONITOR_INFO` is for the second HDMI output;
+/// - an `AV_GET_MONITOR_INFO` or an `AV_GET_BKSV_LIST` is for the second HDMI
+///   output;
 /// - an `AV_HDMI_MODE` has a mode other than the normal one;
 /// - an `AV_VIDEO_YTRAPCONTROL` waits for the HDMI controller;
 /// - more than [`AV_WAITING_MAX`] commands wait for the HDMI controller;
@@ -285,51 +293,79 @@ fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'
             outcome.replies.extend(reply);
             continue;
         }
-        let port = command.get(AV_ACP_PORT_OFFSET).copied().map(u16::from);
-        if id == PS3AV_CID_AV_SET_ACP_PACKET && port != Some(PS3AV_AVPORT_HDMI_0) {
-            return Err(ACP_PORT_REFUSAL);
-        }
-        let mode = command.get(AV_HDMI_MODE_OFFSET).copied();
-        if id == PS3AV_CID_AV_HDMI_MODE && mode != Some(PS3AV_HDMI_BEHAVIOR_NORMAL) {
-            return Err(HDMI_MODE_REFUSAL);
-        }
-        if id == PS3AV_CID_AV_VIDEO_YTRAPCONTROL && av_ytrap_waits(command) {
-            return Err(YTRAP_REFUSAL);
-        }
-        let mut waits = row.waits;
-        if id == PS3AV_CID_AV_GET_MONITOR_INFO {
-            // [OFW-4.93 lv1 a:0x4488AC-0x448908]
-            match av_monitor_port(command) {
-                Some(PS3AV_AVPORT_HDMI_0) => {}
-                Some(PS3AV_AVPORT_HDMI_1) => return Err(MONITOR_PORT_REFUSAL),
-                Some(PS3AV_AVPORT_AVMULTI_0) => waits = false,
-                _ => {
-                    let reply = av_reply(id, AV_STATUS_MONITOR_PORT, &[]);
-                    outcome.replies.extend(reply);
-                    continue;
-                }
-            }
-        }
+        check_controller_command(id, command)?;
+        let Some(waits) = reply_waits(id, command, row.waits)? else {
+            let reply = av_reply(id, AV_STATUS_MONITOR_PORT, &[]);
+            outcome.replies.extend(reply);
+            continue;
+        };
         outcome.inits_audio |= id == PS3AV_CID_AUDIO_INIT;
         let body = av_reply_body(row.body, command, &DECLARED_HARDWARE, config);
-        let mut reply = av_reply(id, av_command_status(id, command), &body);
-        if row.body == AvReplyBody::MonitorInfo && !waits {
-            // [OFW-4.93 lv1 a:0x4471CC-0x4471E8] [OFW-4.93 lv1 a:0x44802C]
-            if let Some((set, tail)) = reply.split_last_chunk_mut::<4>() {
-                *tail = kept.word(outcome.replies.len() + set.len());
-            }
-        }
+        let reply = av_reply(id, av_command_status(id, command), &body);
+        let unset = av_reply_unset(row.body, command);
         if waits {
-            after_controller.push(reply);
+            after_controller.push((reply, unset));
         } else {
-            outcome.replies.extend(reply);
+            put_reply(&mut outcome.replies, reply, unset, kept);
         }
     }
     if after_controller.len() > AV_WAITING_MAX {
         return Err(WAITING_REFUSAL);
     }
-    outcome.replies.extend(after_controller.concat());
+    for (reply, unset) in after_controller {
+        put_reply(&mut outcome.replies, reply, unset, kept);
+    }
     Ok(outcome)
+}
+
+/// Refuses a command whose bytes ask the HDMI controller for something that
+/// no source gives an answer for.
+fn check_controller_command(id: u32, command: &[u8]) -> Result<(), &'static str> {
+    let port = command.get(AV_ACP_PORT_OFFSET).copied().map(u16::from);
+    if id == PS3AV_CID_AV_SET_ACP_PACKET && port != Some(PS3AV_AVPORT_HDMI_0) {
+        return Err(ACP_PORT_REFUSAL);
+    }
+    let mode = command.get(AV_HDMI_MODE_OFFSET).copied();
+    if id == PS3AV_CID_AV_HDMI_MODE && mode != Some(PS3AV_HDMI_BEHAVIOR_NORMAL) {
+        return Err(HDMI_MODE_REFUSAL);
+    }
+    if id == PS3AV_CID_AV_VIDEO_YTRAPCONTROL && av_ytrap_waits(command) {
+        return Err(YTRAP_REFUSAL);
+    }
+    Ok(())
+}
+
+/// Whether the reply to `command` waits for the HDMI controller, where
+/// `row_waits` is what its table row gives. `None` is for a command that
+/// names a port with no monitor, which gets [`AV_STATUS_MONITOR_PORT`].
+fn reply_waits(id: u32, command: &[u8], row_waits: bool) -> Result<Option<bool>, &'static str> {
+    match id {
+        // [OFW-4.93 lv1 a:0x4488AC-0x448908]
+        PS3AV_CID_AV_GET_MONITOR_INFO => match av_monitor_port(command) {
+            Some(PS3AV_AVPORT_HDMI_0) => Ok(Some(row_waits)),
+            Some(PS3AV_AVPORT_HDMI_1) => Err(MONITOR_PORT_REFUSAL),
+            Some(PS3AV_AVPORT_AVMULTI_0) => Ok(Some(false)),
+            _ => Ok(None),
+        },
+        // [OFW-4.93 lv1 a:0x446FCC-0x447000]
+        PS3AV_CID_AV_GET_BKSV_LIST => match av_monitor_port(command) {
+            Some(PS3AV_AVPORT_HDMI_0) => Ok(Some(row_waits)),
+            Some(PS3AV_AVPORT_HDMI_1) => Err(BKSV_PORT_REFUSAL),
+            _ => Ok(None),
+        },
+        _ => Ok(Some(row_waits)),
+    }
+}
+
+/// Appends `reply` to `replies`. The bytes at `unset` of the reply get the
+/// values that `kept` holds at their place in the reply buffer.
+fn put_reply(replies: &mut Vec<u8>, mut reply: Vec<u8>, unset: Range<usize>, kept: &AvReplyBuffer) {
+    for offset in unset {
+        if let Some(byte) = reply.get_mut(offset) {
+            *byte = kept.byte(replies.len() + offset);
+        }
+    }
+    replies.extend(reply);
 }
 
 /// The answer to a write of `sent` to the AV manager's port `row`.

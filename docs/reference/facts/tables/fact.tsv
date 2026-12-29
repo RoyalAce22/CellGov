@@ -5722,6 +5722,13 @@ lv1.uart.av_manager.audio_init	4.93	lv1	0x43da24-0x43daac	disasm	current	none	Th
 lv1.uart.av_manager.av_init	4.93	lv1	0x445d70-0x445e40	disasm	current	none	The command 1 adds its event word to the enabled events, and replies with one word only when bit 31 of the event word is set.
 lv1.uart.av_manager.av_init_data	4.93	lv1	0x450710-0x450734	disasm	current	none	The word in the reply to command 1 is 0 when bit 61 of the console's configuration is clear and bit 8 is set, and 0xFF otherwise.
 lv1.uart.av_manager.avb_out_format	4.93	lv1	0x457fc0-0x458008	disasm	current	none	The command 0x04000001 runs the function at 0x457F6C, which stores the word at +24 of a video part as the output format of the head when its check of the part passes.
+lv1.uart.av_manager.bksv_body	4.93	lv1	0x447010-0x447048	disasm	current	none	The body of the reply to command 5 holds the AV port at +0 and the count of vectors at +4, and its length is 11 plus 5 for each vector, rounded down to a multiple of 4.
+lv1.uart.av_manager.bksv_count	4.93	lv1	0x446d70-0x446d84	disasm	current	none	The count of vectors in the reply to command 5 is the byte at +18 of the answer of the HDMI controller.
+lv1.uart.av_manager.bksv_gate	4.93	lv1	0x46fa58-0x46fa87	disasm	current	none	The method table of the class for command 5, 0x46FA58, holds the descriptors of the run method at 0x446F88, of the length method at 0x446E24, and of the method at 0x437C38 that decides whether the command runs.
+lv1.uart.av_manager.bksv_length	4.93	lv1	0x446e24	disasm	current	none	The command 5 has 12 bytes.
+lv1.uart.av_manager.bksv_ports	4.93	lv1	0x446ef0-0x447000	disasm	current	none	The command 5 takes the halfword at +8 as the AV port: it sends the message 14 to the HDMI controller for the ports 0 and 1, and replies at once with status 4 and no body for another port.
+lv1.uart.av_manager.bksv_status	4.93	lv1	0x446d70-0x446e20	disasm	current	none	The status of the reply to command 5 for an HDMI output is 0 when the byte at +16 of the answer of the HDMI controller is 0x8E, and 2 otherwise.
+lv1.uart.av_manager.bksv_unset	4.93	lv1	0x446fc0-0x447048	disasm	current	none	The run method of the command 5 does not set the bytes at +2 and +3 of the body of its reply.
 lv1.uart.av_manager.cec_config	4.93	lv1	0x449b04-0x449b88	disasm	current	none	The reply to command 0x000A0002 holds 1 for an HDMI controller of a version above 7, and 0 otherwise.
 lv1.uart.av_manager.cec_send	4.93	lv1	0x449d50-0x449e28	disasm	current	none	The command 0x000A0003 gives its message to the HDMI controller, and the reply waits for the controller.
 lv1.uart.av_manager.command_classes	4.93	lv1	0x43f1a0-0x43f594	disasm	current	none	The AV manager selects the class of a command by the command id.
@@ -6802,6 +6809,7 @@ testing.translation.refinement	none	none	none	document	current	none	A target ref
 testing.translation.sampled_test	none	none	none	document	current	none	Testing compares the program's results against known answers for selected inputs.
 testing.translation.validation	none	none	none	document	current	none	Translation validation checks each translation against its source program.
 testing.triage.output_patterns	none	none	none	document	current	none	Ad hoc triage can filter out test cases whose output shows known failure patterns.
+vsh.av.bksv_empty	4.93	vsh/module/vsh.self	0x5e3874-0x5e38dc	disasm	current	none	For a list of vectors whose count is 0 and an output buffer that is not null, the function of `vsh.self` that takes the list returns 0, copies no vector and leaves the flag of the port as it is.
 vsh.av.cec_ids_2_17	2.17	vsh/module/vshmw.sprx	0x2a3e30-0x2a4688	disasm	current	none	The command objects that the `vsh/module/vshmw.sprx` of 2.17 constructs hold none of the ids 0xA0001 to 0xA0004.
 vsh.av.monitor_info_send	4.93	vsh/module/vsh.self	0x5e35e8-0x5e3690	disasm	current	none	`vsh.self` sends the command 4 with 12 bytes: a halfword at +8 with the AV port, and two bytes at +10 that the send method does not set.
 vsh.av.packet_sizes_2_17	2.17	vsh/module/vshmw.sprx	none	disasm	stated	none	Apart from 0x10001, the `vsh/module/vshmw.sprx` of 2.17 queues each command that it shares with the 4.93 `vsh.self` and that a `PS3AV_PKT_` constant sizes at the size of that constant.

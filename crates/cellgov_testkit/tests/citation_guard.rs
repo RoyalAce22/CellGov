@@ -9,8 +9,8 @@
 //!   that may hold a raw psdevwiki or Wayback link.
 //! - `[OFW-<version> <image> a:<addr>[-<addr>]]`. The version is a row of the PUP
 //!   table. The image is `lv1`, `lv2_kernel` or the `dev_flash` path of a module
-//!   or of a program in [`PROGRAMS`]. The address is the one that `cellgov dev disasm` prints, inside a loaded
-//!   segment of that image.
+//!   or of a program in [`PROGRAMS`]. The address is the one that
+//!   `cellgov dev disasm` prints, inside a loaded segment of that image.
 //!
 //! The guard checks whole paragraphs for untagged firmware citations, so it also
 //! finds one that spans more than one line.

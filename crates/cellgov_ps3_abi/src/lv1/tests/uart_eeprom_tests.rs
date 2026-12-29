@@ -1,5 +1,3 @@
-//! The offsets of the served EEPROM bytes, held to the shell's uses of them.
-
 use super::*;
 
 #[test]
@@ -21,7 +19,6 @@ fn the_served_offsets_hold_the_shell_s_words_1_and_0_and_one_byte_with_a_second_
         .map(|byte| byte.offset)
         .collect();
     assert_eq!(second, [0x48C42]);
-    // The getter's byte, the two words and the hddcopy byte, ascending.
     let listed: Vec<u32> = std::iter::once(0x48C0A)
         .chain(0x48C18..=0x48C1F)
         .chain([0x48C42])
