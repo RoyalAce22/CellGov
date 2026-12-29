@@ -49,6 +49,33 @@ profile of a run, is one record without the empty lines around it. Some
 reports print each of their lines as a message of its own, for example the
 instruction coverage.
 
+## When the guest printed
+
+A record says where the guest's text is in `TTY.log`, and never has the text:
+
+```text
+    3.118204 DEBUG guest: 143 bytes at 628 of TTY.log
+```
+
+The first number is the length of the text. The second one is its offset: the
+number of bytes before it in the file.
+
+- One record takes all the text that the guest prints between two other
+  messages. So a log has at most one such record more than it has other
+  messages, also when the guest prints in a loop.
+- Its time is the time of the first write of that text.
+- The records name each byte of `TTY.log` one time, in order. The guest printed
+  the text of a record after the message before the record, and before the
+  message after it.
+- CellGov writes the record at the next message or at the end of the boot. A
+  killed boot loses the record of its last text. The bytes of `TTY.log` after
+  the last record are that text.
+- A `CellGov.log` that [was cut](#a-log-that-was-cut), or that the host refused
+  to write, can lack some of these records. The bytes that no record names are
+  their text.
+- A text that is not in `TTY.log`, because that file is cut or the host refused
+  it, has no record.
+
 ## The levels
 
 | Level | Meaning | Example |
@@ -56,7 +83,7 @@ instruction coverage.
 | `ERROR` | The boot or the command failed. | `outcome: FAULT at step 6`, or the error that ends the command |
 | `WARN` | Something is not right, and the boot goes on. | `warning: base declares system version 03.4000, and the selected firmware 1.00 is older` |
 | `INFO` | What each boot reports. | `steps: 1000000` |
-| `DEBUG` | What a debug flag asked for. | the bytes of `--dump-mem-boot`, the block of `--profile` |
+| `DEBUG` | What a debug flag asked for, and where the guest's text is. | the bytes of `--dump-mem-boot`, the block of `--profile` |
 | `TRACE` | The steps of the guest, from `--trace`. A step with a system call or a hypercall has a second record. | `[   6] u0 PC=0x00010234  raw=0x90030000  yr=Fault` |
 
 A run that ends at the step cap of `--max-steps` has its outcome at `INFO`,

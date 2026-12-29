@@ -17,6 +17,24 @@ fn a_capped_file_takes_the_first_bytes_and_says_one_time_that_it_is_cut() {
     assert_eq!(std::fs::read(&path).unwrap(), b"\x1b\x001234567");
 }
 
+/// A host that gives these answers to the writes, in order.
+struct Host {
+    answers: std::vec::IntoIter<io::Result<usize>>,
+    took: Vec<u8>,
+}
+
+impl Write for Host {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let count = self.answers.next().expect("one more write")?;
+        self.took.extend(&bytes[..count]);
+        Ok(count)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 #[test]
 fn a_file_that_refuses_bytes_gives_the_error_one_time() {
     let scratch = scratch_labeled("boot_log_refused");
@@ -24,17 +42,49 @@ fn a_file_that_refuses_bytes_gives_the_error_one_time() {
     std::fs::write(&path, "").expect("write a file");
     let read_only = || CappedFile {
         file: File::open(&path).expect("open it"),
-        left: 8,
+        cap: 8,
+        taken: 0,
         ended: false,
     };
     let mut file = read_only();
     assert!(matches!(file.write(b"1"), Wrote::Refused(_)));
     assert!(matches!(file.write(b"2"), Wrote::Nothing));
+    assert_eq!(file.taken, 0);
+
+    // The host takes a write in parts, and an interrupted write goes on.
+    let refusals: [(io::Result<usize>, io::ErrorKind); 2] = [
+        (Ok(0), io::ErrorKind::WriteZero),
+        (
+            Err(io::ErrorKind::StorageFull.into()),
+            io::ErrorKind::StorageFull,
+        ),
+    ];
+    for (refusal, kind) in refusals {
+        let interrupted = Err(io::ErrorKind::Interrupted.into());
+        let answers = vec![Ok(1), Ok(2), interrupted, Ok(2), refusal];
+        let mut file = CappedFile {
+            file: Host {
+                answers: answers.into_iter(),
+                took: Vec::new(),
+            },
+            cap: 8,
+            taken: 0,
+            ended: false,
+        };
+        assert!(matches!(file.write(b"123"), Wrote::All), "{kind}");
+        let refused = file.write(b"4567");
+        assert!(
+            matches!(&refused, Wrote::Refused(error) if error.kind() == kind),
+            "{kind}: {refused:?}"
+        );
+        assert!(matches!(file.write(b"8"), Wrote::Nothing), "{kind}");
+        assert_eq!((file.taken, &file.file.took[..]), (5, &b"12345"[..]));
+    }
 
     let read_only_report = || Report {
         file: read_only(),
-        cap: 8,
         tail: None,
+        printed: None,
     };
     let long = "a: a text past the cap";
     let mut report = read_only_report();
@@ -48,6 +98,44 @@ fn a_file_that_refuses_bytes_gives_the_error_one_time() {
     assert!(report.message(Duration::ZERO, Level::Info, long).is_err());
     assert!(report.message(Duration::ZERO, Level::Info, long).is_ok());
     assert!(report.end().is_ok());
+
+    // The host refuses the record of the guest's text.
+    let mut report = read_only_report();
+    report.guest_printed(Duration::ZERO, 0, 3);
+    assert!(report.message(Duration::ZERO, Level::Info, long).is_err());
+    assert!(report.end().is_ok());
+    let mut report = read_only_report();
+    report.guest_printed(Duration::ZERO, 0, 3);
+    assert!(report.end().is_err());
+}
+
+#[test]
+fn the_guests_writes_between_two_messages_get_one_record_with_the_time_of_the_first() {
+    let scratch = scratch_labeled("boot_log_guest_prints");
+    let first = "    0.000001 DEBUG guest: 5000 bytes at 0 of TTY.log\n    \
+                 0.005001 INFO  a: b\n";
+    let last = "    0.005002 DEBUG guest: 7 bytes at 5000 of TTY.log\n";
+    let whole = format!("{first}    0.005002 INFO  a: c\n{last}");
+    let cut = format!(
+        "{first}    0.005002 WARN  boot log: cut: this file has a limit of {} bytes\n    \
+         0.005002 INFO  a: c\n{last}",
+        first.len()
+    );
+    for (row, cap, expected) in [("cut", first.len(), cut), ("whole", 4096, whole)] {
+        let path = scratch.join(row);
+        let mut report = Report::create(&path, cap as u64).expect("create it");
+        for byte in 0..5000 {
+            report.guest_printed(Duration::from_micros(byte + 1), byte, 1);
+        }
+        let at = Duration::from_micros;
+        report.message(at(5001), Level::Info, "a: b").unwrap();
+        // A guest can print no bytes.
+        report.guest_printed(at(5001), 5000, 0);
+        report.message(at(5002), Level::Info, "a: c").unwrap();
+        report.guest_printed(at(5002), 5000, 7);
+        report.end().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), expected, "{row}");
+    }
 }
 
 /// The length of a record of `a: ` and `text`, with its line end.

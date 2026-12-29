@@ -149,18 +149,24 @@ impl Store {
         self.boot_in(flags, &[])
     }
 
-    /// [`Self::boot_with`] in an environment with `variables`.
+    /// [`Self::boot_with`] in an environment with `variables`. The boot ends
+    /// after one step, unless `flags` has a `--max-steps`.
     pub(super) fn boot_in(
         &self,
         flags: &[&str],
         variables: &[(&str, &Path)],
     ) -> (i32, String, String) {
+        let steps: &[&str] = match flags.contains(&"--max-steps") {
+            true => &[],
+            false => &["--max-steps", "1"],
+        };
         let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
             .args(["boot", "run"])
             .args(flags)
             .arg("--title-manifest")
             .arg(self.root.join("title.toml"))
-            .args(["--max-steps", "1", "--no-progress", "--vfs-root"])
+            .args(steps)
+            .args(["--no-progress", "--vfs-root"])
             .arg(self.root.join("dev_hdd0"))
             // `--vfs-root` outranks an exported root; the removal keeps
             // the operator's shell out of the run all the same.

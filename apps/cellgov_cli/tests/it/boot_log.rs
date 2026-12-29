@@ -1,13 +1,16 @@
 //! The log of a boot from a synthetic store. Its executable fails ELF
-//! parsing after the boot starts its log, or runs up to the step cap.
+//! parsing after the boot starts its log, runs up to the step cap, faults, or
+//! prints and ends its process.
 
 use std::path::{Path, PathBuf};
+
+use cellgov_ps3_abi::lv2::syscall;
 
 use super::boot_firmware_floor_warning::{Store, FIRMWARE, TITLE_ID};
 
 #[path = "../common/boot_log_messages.rs"]
 mod boot_log_messages;
-use boot_log_messages::messages;
+use boot_log_messages::{messages, take_guest_prints};
 
 /// The executable of the title, below the store.
 const EBOOT: &str = "dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN";
@@ -20,29 +23,90 @@ fn store(label: &str) -> Store {
     store
 }
 
+/// Where [`program`] loads its code.
+const TEXT: u32 = 0x1_0000;
+
 /// A PPU executable with one instruction, a branch to itself.
 fn endless_loop() -> Vec<u8> {
-    const HEADERS: usize = 64 + 2 * 56;
-    const TEXT: u64 = 0x1_0000;
     // [PPC-Book1 p:24 s:2.4.1] `b .`: opcode 18 with a displacement of 0.
-    let code = 0x4800_0000u32.to_be_bytes();
+    program(&[0x4800_0000], b"")
+}
+
+/// The code of the system call `number` with `arguments` from r3 on.
+fn system_call(number: u64, arguments: &[u32]) -> Vec<u32> {
+    let mut code = Vec::new();
+    for (register, argument) in (3..).zip(arguments) {
+        // [PPC-Book1 p:51 s:3.3.8] addis D-form: OPCD 15, RT, RA, SI.
+        code.push(15 << 26 | register << 21 | argument >> 16);
+        // [PPC-Book1 p:66 s:3.3.11] ori D-form: OPCD 24, RS, RA, UI.
+        code.push(24 << 26 | register << 21 | register << 16 | argument & 0xffff);
+    }
+    // [PPC-Book1 p:51 s:3.3.8] addi D-form: OPCD 14, RT, RA, SI.
+    code.push(14 << 26 | 11 << 21 | u32::try_from(number).expect("a small number"));
+    // [PPC-Book1 p:26 s:2.4.2] sc SC-form: OPCD 17, LEV 0, and bit 30 set.
+    code.push(0x4400_0002);
+    code
+}
+
+/// A PPU executable that runs `code` from its first word. `data` follows the
+/// code in one writable segment, and the descriptor of the entry follows both.
+fn program(code: &[u32], data: &[u8]) -> Vec<u8> {
+    const HEADERS: usize = 64 + 2 * 56;
+    let mut body: Vec<u8> = code.iter().flat_map(|word| word.to_be_bytes()).collect();
+    body.extend(data);
+    body.resize(body.len().next_multiple_of(4), 0);
+    let entry = u64::from(TEXT) + body.len() as u64;
+    // The address of the code, and no TOC.
+    body.extend([TEXT.to_be_bytes(), [0; 4]].concat());
     let mut elf = vec![0u8; HEADERS];
     let mut put = |at: usize, bytes: &[u8]| elf[at..at + bytes.len()].copy_from_slice(bytes);
     put(0, b"\x7fELF\x02\x02\x01");
     put(18, &21u16.to_be_bytes()); // e_machine: EM_PPC64
-    put(24, &TEXT.to_be_bytes()); // e_entry
+    put(24, &entry.to_be_bytes()); // e_entry
     put(32, &64u64.to_be_bytes()); // e_phoff
     put(54, &56u16.to_be_bytes()); // e_phentsize
     put(56, &2u16.to_be_bytes()); // e_phnum
     put(64, &1u32.to_be_bytes()); // p_type: PT_LOAD
-    put(68, &5u32.to_be_bytes()); // p_flags: PF_R | PF_X
+    put(68, &7u32.to_be_bytes()); // p_flags: PF_R | PF_W | PF_X
     put(72, &(HEADERS as u64).to_be_bytes()); // p_offset
-    put(80, &TEXT.to_be_bytes()); // p_vaddr
-    put(96, &4u64.to_be_bytes()); // p_filesz
-    put(104, &4u64.to_be_bytes()); // p_memsz
+    put(80, &u64::from(TEXT).to_be_bytes()); // p_vaddr
+    put(96, &(body.len() as u64).to_be_bytes()); // p_filesz
+    put(104, &(body.len() as u64).to_be_bytes()); // p_memsz
     put(120, &0x6000_0002u32.to_be_bytes()); // PT_PRX_PARAM with no body: no imports
-    elf.extend(code);
+    elf.extend(body);
     elf
+}
+
+/// The guest's text that [`printer`] prints: two writes before its refused
+/// write, and one after it.
+const PRINTED: [&[u8]; 3] = [b"one\n", b"two\n\0", b"three"];
+
+/// A PPU executable that prints [`PRINTED`] and then ends its process with
+/// code 0. Before the last part, it makes a write from unmapped memory.
+fn printer() -> Vec<u8> {
+    const UNMAPPED: u32 = 0x7fff_0000;
+    let data = [&PRINTED.concat()[..], &[0; 4]].concat();
+    let code = |data_at: u32| {
+        let length = |part: usize| PRINTED[part].len() as u32;
+        let count_at = data_at + data.len() as u32 - 4;
+        let writes = [
+            (data_at, length(0)),
+            (data_at + length(0), length(1)),
+            (UNMAPPED, 8),
+            (data_at + length(0) + length(1), length(2)),
+        ];
+        let mut code = Vec::new();
+        for (buffer, bytes) in writes {
+            code.extend(system_call(
+                syscall::TTY_WRITE,
+                &[0, buffer, bytes, count_at],
+            ));
+        }
+        code.extend(system_call(syscall::PROCESS_EXIT, &[0]));
+        code
+    };
+    let bytes = 4 * code(TEXT).len() as u32;
+    program(&code(TEXT + bytes), &data)
 }
 
 /// `line` with `label` in place of `directory`, as the log spells the path.
@@ -118,9 +182,7 @@ type LevelRow<'a> = (&'a str, &'a [u8], &'a [&'a str], i32, Levels<'a>);
 #[test]
 fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
     // Primary opcode 0 is no instruction of the PPU.
-    let mut fault = endless_loop();
-    let code = fault.len() - 4;
-    fault[code..].fill(0);
+    let fault = program(&[0], b"");
     let traced = [
         "--trace",
         "--dump-mem-boot",
@@ -207,6 +269,36 @@ fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
         let expected = expected.iter().filter(|(level, _)| *level == "ERROR");
         assert_eq!(errors.count(), expected.count(), "{row}:\n{report}");
     }
+}
+
+#[test]
+fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are() {
+    let store = Store::new("boot_log_guest_prints", None);
+    std::fs::write(store.root.join(EBOOT), printer()).expect("write the executable");
+    let raw = store.root.join("guest.bin");
+    let guest_output = raw.display().to_string();
+    let (code, stdout, stderr) = store.boot_in(
+        &["--max-steps", "4096", "--guest-output", &guest_output],
+        &[("CELLGOV_NO_FIRMWARE_DIR", Path::new("1"))],
+    );
+    assert_eq!(code, 0, "{stdout}{stderr}");
+
+    let run = entries(&store.root.join("log")).pop().expect("a run");
+    let tty = std::fs::read(run.join("TTY.log")).expect("read the guest's text");
+    assert_eq!(tty, PRINTED.concat());
+    assert_eq!(std::fs::read(&raw).expect("read the raw file"), tty);
+
+    let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+    let mut messages = messages(&report, 3);
+    let refused = "  tty_oob: sys_tty_write buf=0x7fff0000";
+    let levels: Vec<&str> = messages
+        .iter()
+        .filter(|(_, text)| text.starts_with("guest: ") || text.starts_with(refused))
+        .map(|(level, _)| level.as_str())
+        .collect();
+    assert_eq!(levels, ["DEBUG", "WARN", "DEBUG"], "{report}");
+    let parts = take_guest_prints(&mut messages, &tty);
+    assert_eq!(parts, [&PRINTED[..2].concat()[..], PRINTED[2]], "{report}");
 }
 
 #[test]

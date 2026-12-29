@@ -133,10 +133,16 @@ impl GuestOutput {
 
     /// Gives the text to `log` too.
     pub(crate) fn with_log(self, log: Option<TtyLog>) -> Self {
-        if let Some(log) = log {
-            self.receivers.borrow_mut().push(Box::new(log));
-        }
+        self.add_log(log);
         self
+    }
+
+    /// Puts `log` before the other receivers. A receiver that warns about a
+    /// text then finds the text in the log already.
+    fn add_log(&self, log: Option<TtyLog>) {
+        if let Some(log) = log {
+            self.receivers.borrow_mut().insert(0, Box::new(log));
+        }
     }
 
     /// Keeps `open` until [`Self::start_log`], for a command that can still
@@ -150,12 +156,11 @@ impl GuestOutput {
     /// here on. Does nothing if there is none, and on a second call.
     pub(crate) fn start_log(&self) {
         let open = self.later_log.take();
-        if let Some(log) = open.and_then(|open| open()) {
-            self.receivers.borrow_mut().push(Box::new(log));
-        }
+        self.add_log(open.and_then(|open| open()));
     }
 
-    fn to(receivers: Vec<Box<dyn GuestReceiver>>) -> Self {
+    /// Gives the text to `receivers`.
+    pub(crate) fn to(receivers: Vec<Box<dyn GuestReceiver>>) -> Self {
         Self {
             receivers: RefCell::new(receivers),
             later_log: RefCell::new(None),

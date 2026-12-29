@@ -6,6 +6,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::time::Duration;
 
+use super::folder::TTY_FILE;
 use super::record::{one_line, record, Level};
 
 /// The most bytes of one log file, so that a guest that prints in a loop
@@ -24,7 +25,8 @@ pub(super) enum Wrote {
     /// The file took the bytes up to its cap. Later writes give
     /// [`Self::Nothing`].
     Cut,
-    /// The host refused the bytes. Later writes give [`Self::Nothing`].
+    /// The host refused the bytes, or the last part of them. Later writes give
+    /// [`Self::Nothing`].
     Refused(io::Error),
     Nothing,
 }
@@ -32,9 +34,11 @@ pub(super) enum Wrote {
 /// A file that takes bytes up to a cap. It is unbuffered, so a killed boot
 /// leaves the bytes so far.
 #[derive(Debug)]
-pub(super) struct CappedFile {
-    file: File,
-    left: u64,
+pub(super) struct CappedFile<W = File> {
+    file: W,
+    pub(super) cap: u64,
+    /// The number of bytes that the file took, and the offset of the next one.
+    pub(super) taken: u64,
     ended: bool,
 }
 
@@ -47,27 +51,50 @@ impl CappedFile {
     pub(super) fn create(path: &Path, cap: u64) -> io::Result<Self> {
         Ok(Self {
             file: File::create_new(path)?,
-            left: cap,
+            cap,
+            taken: 0,
             ended: false,
         })
+    }
+}
+
+impl<W: Write> CappedFile<W> {
+    fn left(&self) -> u64 {
+        self.cap - self.taken
     }
 
     pub(super) fn write(&mut self, bytes: &[u8]) -> Wrote {
         if self.ended {
             return Wrote::Nothing;
         }
-        let fits = usize::try_from(self.left).map_or(bytes.len(), |left| left.min(bytes.len()));
-        self.left -= fits as u64;
-        let cut = fits < bytes.len();
-        self.ended = cut;
-        match self.file.write_all(&bytes[..fits]) {
-            Err(error) => {
-                self.ended = true;
-                Wrote::Refused(error)
-            }
-            Ok(()) if cut => Wrote::Cut,
-            Ok(()) => Wrote::All,
+        let fits = usize::try_from(self.left()).map_or(bytes.len(), |left| left.min(bytes.len()));
+        if let Err(error) = self.write_counted(&bytes[..fits]) {
+            self.ended = true;
+            return Wrote::Refused(error);
         }
+        self.ended = fits < bytes.len();
+        if self.ended {
+            Wrote::Cut
+        } else {
+            Wrote::All
+        }
+    }
+
+    /// Writes `bytes`, and adds each part that the host takes to `taken`. A
+    /// host with a full disk can take a part before it refuses the rest.
+    fn write_counted(&mut self, mut bytes: &[u8]) -> io::Result<()> {
+        while !bytes.is_empty() {
+            match self.file.write(bytes) {
+                Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+                Ok(count) => {
+                    self.taken += count as u64;
+                    bytes = bytes.get(count..).unwrap_or_default();
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
     }
 }
 
@@ -76,10 +103,20 @@ impl CappedFile {
 #[derive(Debug)]
 pub(super) struct Report {
     file: CappedFile,
-    cap: u64,
     /// The records from the first one past the cap on, or `None` while the file
     /// takes records.
     tail: Option<Tail>,
+    /// The guest's text since the last record.
+    printed: Option<Printed>,
+}
+
+/// Bytes of `TTY.log` that have no record yet.
+#[derive(Debug)]
+struct Printed {
+    /// The time of the first write.
+    at: Duration,
+    offset: u64,
+    bytes: u64,
 }
 
 #[derive(Debug, Default)]
@@ -101,8 +138,8 @@ impl Report {
     pub(super) fn create(path: &Path, cap: u64) -> io::Result<Self> {
         Ok(Self {
             file: CappedFile::create(path, cap)?,
-            cap,
             tail: None,
+            printed: None,
         })
     }
 
@@ -116,13 +153,35 @@ impl Report {
     }
 
     /// Adds the record of the message `text`, written `at` this time after the
-    /// start of the run.
+    /// start of the run. The guest's text before it gets its record first.
     ///
     /// # Errors
     ///
-    /// Returns the host's error one time, if it refuses the record.
+    /// Returns the host's error one time, if it refuses a record.
     pub(super) fn message(&mut self, at: Duration, level: Level, text: &str) -> io::Result<()> {
-        self.take(at, record(at, level, text))
+        let printed = self.record_printed();
+        printed.and(self.take(at, record(at, level, text)))
+    }
+
+    /// Notes that `TTY.log` took `bytes` of the guest's text at `offset`, `at`
+    /// this time after the start of the run.
+    ///
+    /// The next message or the end writes one record for all of the text since
+    /// the last record, so a guest that prints in a loop does not fill the file.
+    pub(super) fn guest_printed(&mut self, at: Duration, offset: u64, bytes: u64) {
+        if let Some(printed) = &mut self.printed {
+            printed.bytes += bytes;
+        } else if bytes > 0 {
+            self.printed = Some(Printed { at, offset, bytes });
+        }
+    }
+
+    fn record_printed(&mut self) -> io::Result<()> {
+        let Some(Printed { at, offset, bytes }) = self.printed.take() else {
+            return Ok(());
+        };
+        let text = format!("guest: {bytes} bytes at {offset} of {TTY_FILE}");
+        self.take(at, record(at, Level::Debug, &text))
     }
 
     /// Writes `text`, or cuts the file before it if it does not fit.
@@ -131,8 +190,9 @@ impl Report {
             tail.push(at, text);
             return Ok(());
         }
-        if !self.file.ended && text.len() as u64 > self.file.left {
-            let notice = format!("boot log: cut: this file has a limit of {} bytes", self.cap);
+        if !self.file.ended && text.len() as u64 > self.file.left() {
+            let cap = self.file.cap;
+            let notice = format!("boot log: cut: this file has a limit of {cap} bytes");
             let notice = record(at, Level::Warn, &notice);
             if let Err(error) = self.file.file.write_all(notice.as_bytes()) {
                 // With a tail, `end` would write to the refused file again.
@@ -148,14 +208,16 @@ impl Report {
         }
     }
 
-    /// Ends a cut file with the last records.
+    /// Adds the record of the guest's last text, and ends a cut file with the
+    /// last records.
     ///
     /// # Errors
     ///
     /// Returns the host's error if it refuses them.
     pub(super) fn end(&mut self) -> io::Result<()> {
+        let printed = self.record_printed();
         let Some(tail) = self.tail.take() else {
-            return Ok(());
+            return printed;
         };
         let mut text = String::new();
         if tail.missing > 0 {

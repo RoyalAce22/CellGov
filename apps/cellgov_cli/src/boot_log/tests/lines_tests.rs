@@ -9,6 +9,19 @@ use crate::guest_output::GuestOutput;
 /// The least time between the hold and the open of a log.
 const HOLD: Duration = Duration::from_millis(50);
 
+/// A receiver that warns about each text that it gets.
+struct Refuses;
+
+impl GuestReceiver for Refuses {
+    fn write(&mut self, _stream: GuestStream, _bytes: &[u8]) {
+        warn_line("log test: refused");
+    }
+
+    fn finish(&mut self) -> Result<(), GuestOutputError> {
+        Ok(())
+    }
+}
+
 /// The run folders of `log_dir`, oldest first.
 fn runs(log_dir: &Path) -> Vec<PathBuf> {
     let mut runs: Vec<PathBuf> = std::fs::read_dir(log_dir)
@@ -27,7 +40,10 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     let own = |report: &str| -> Vec<String> {
         let texts = report.split_inclusive('\n').filter_map(|line| {
             let text = line.get(COLUMNS..)?;
-            let own = text.starts_with("log test: ") || text == "log test\n";
+            let own = text.starts_with("log test: ")
+                || text == "log test\n"
+                || text.starts_with("guest: ")
+                || text.starts_with("boot log: TTY.log ");
             own.then(|| line["    0.000000 ".len()..].to_string())
         });
         texts.collect()
@@ -56,8 +72,9 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     warn_line(&format!("log test: held {}", dir.display()));
     std::thread::sleep(HOLD);
     let header = [format!("firmware: 4.93 {}", dir.display())];
-    let tty = open(&dir, &scratch, &header).expect("open the log");
-    let guest = GuestOutput::muted().with_log(Some(tty));
+    let mut tty = open(&dir, &scratch, &header).expect("open the log");
+    tty.file.cap = 18;
+    let guest = GuestOutput::to(vec![Box::new(Refuses)]).with_log(Some(tty));
     println!("log test: outcome {}", dir.display());
     eprintln!("log test: more");
     let block = ["", "log test: one", "  | log test", ""].map(str::to_string);
@@ -78,13 +95,17 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     assert!(lines[1].starts_with("started "), "{report}");
     assert!(lines[2].starts_with("command: cellgov"), "{report}");
     assert_eq!(lines[3], "firmware: 4.93 <vfs>/log");
-    let printed = [
+    let mut printed = vec![
         "WARN  log test: held <vfs>/log\n",
         "INFO  log test: outcome <vfs>/log\n",
         "INFO  log test: more\n",
         "DEBUG log test: one\n",
         "|   | log test\n",
         "ERROR log test: one\n",
+        "DEBUG guest: 11 bytes at 0 of TTY.log\n",
+        "WARN  log test: refused\n",
+        "DEBUG guest: 4 bytes at 11 of TTY.log\n",
+        "WARN  log test: refused\n",
     ];
     assert_eq!(own(&report), printed);
     let times = times(&report);
@@ -99,6 +120,19 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     };
     let waited = time_of("log test: outcome") - time_of("log test: held");
     assert!(waited >= HOLD.as_secs_f64() / 2.0, "{report}");
+    // The file takes three of these bytes, and then none.
+    guest.write(GuestStream::LogicalConsole, b"past the cap");
+    guest.write(GuestStream::LogicalConsole, b"more");
+    assert_eq!(
+        std::fs::read(run.join(TTY_FILE)).unwrap(),
+        b"lv2(2): \x1b\r\npartpas"
+    );
+    printed.extend([
+        "DEBUG guest: 3 bytes at 15 of TTY.log\n",
+        "WARN  boot log: TTY.log is cut: it holds the first 18 bytes of the guest's text\n",
+        "WARN  log test: refused\n",
+        "WARN  log test: refused\n",
+    ]);
     close();
     err_line(Level::Error, "log test: after");
     let after = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();

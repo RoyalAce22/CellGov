@@ -64,8 +64,11 @@ millisecond, and the process id. The names sort by the start time.
 | `CellGov.log` | The CellGov version and commit, the start time, the command line, and each message that the command prints, up to the stop. The moving progress bar of a terminal and the message of a panic are not in it, and neither is the guest's text, except for the last text of a guest that ended its process and what `--trace` quotes. |
 
 In `CellGov.log`, each message has the time since the start of the run and a
-level such as `INFO` or `ERROR`. The terminal shows neither.
-[The format of a boot log](../reference/boot_log.md) describes both.
+level such as `INFO` or `ERROR`. The terminal shows neither. When the guest
+prints, `CellGov.log` gets a record such as
+`guest: 143 bytes at 628 of TTY.log`, so you can see which messages came before
+the text and which came after it.
+[The format of a boot log](../reference/boot_log.md) describes the records.
 
 The commit does not show uncommitted changes, and a debug build names no
 commit.

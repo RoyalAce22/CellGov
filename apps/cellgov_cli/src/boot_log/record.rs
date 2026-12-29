@@ -13,7 +13,8 @@ pub(crate) enum Level {
     Warn,
     /// What a boot reports each time.
     Info,
-    /// What the user asked for with a debug flag.
+    /// What the user asked for with a debug flag, and where the guest's text
+    /// is.
     Debug,
     /// One line for each step of the guest.
     Trace,

@@ -1,5 +1,39 @@
 //! Reads the records of a `CellGov.log` back into the printed messages.
 
+/// Takes the records of the guest's text out of `messages`, and returns the
+/// bytes of `tty` that each of them names.
+///
+/// # Panics
+///
+/// Panics if a record of the guest's text has another form or a level other
+/// than `DEBUG`. Panics if the records do not name each byte of `tty` one time,
+/// in order.
+pub fn take_guest_prints<'a>(messages: &mut Vec<(String, String)>, tty: &'a [u8]) -> Vec<&'a [u8]> {
+    let mut parts = Vec::new();
+    let mut next = 0;
+    messages.retain(|(level, text)| {
+        let Some(place) = text.strip_prefix("guest: ") else {
+            return true;
+        };
+        let place = place.strip_suffix(" of TTY.log");
+        let numbers = place.and_then(|place| place.split_once(" bytes at "));
+        let (bytes, offset) = numbers.unwrap_or_else(|| panic!("the form of {text:?}"));
+        let number = |digits: &str| -> usize {
+            digits
+                .parse()
+                .unwrap_or_else(|e| panic!("a number of {text:?}: {e}"))
+        };
+        assert_eq!((level.as_str(), number(offset)), ("DEBUG", next), "{text}");
+        let start = next;
+        next += number(bytes);
+        assert!(start < next && next <= tty.len(), "{text}: {}", tty.len());
+        parts.push(&tty[start..next]);
+        false
+    });
+    assert_eq!(next, tty.len(), "text with no record");
+    parts
+}
+
 /// The level and the text of each record of `report` after its `head` lines.
 ///
 /// The text has no time and no level. It also has no source that the log

@@ -137,15 +137,21 @@ enum Lines {
     /// The command writes no log.
     Off,
     /// The boot is not certain yet. Its messages wait for [`open`].
-    Held { start: Start, messages: Vec<Held> },
-    Open {
+    Held {
         start: Start,
-        report: Report,
-        mask: Mask,
-        /// Drops after `report`, so that the run counts as ended only after the
-        /// report file closes.
-        _folder: RunFolder,
+        messages: Vec<Held>,
     },
+    Open(Box<OpenReport>),
+}
+
+#[derive(Debug)]
+struct OpenReport {
+    start: Start,
+    report: Report,
+    mask: Mask,
+    /// Drops after `report`, so that the run counts as ended only after the
+    /// report file closes.
+    _folder: RunFolder,
 }
 
 static LINES: Mutex<Lines> = Mutex::new(Lines::Off);
@@ -177,12 +183,10 @@ pub(crate) fn copy(level: Level, text: &str) {
             });
             Ok(())
         }
-        Lines::Open {
-            start,
-            report,
-            mask,
-            ..
-        } => report.message(start.clock.elapsed(), level, &mask.line(text)),
+        Lines::Open(open) => {
+            let at = open.start.clock.elapsed();
+            open.report.message(at, level, &open.mask.line(text))
+        }
     };
     if let Err(error) = refused {
         // The report took its last line, so the warning goes only to stderr.
@@ -254,13 +258,13 @@ fn fill(
 ) -> std::io::Result<(Lines, TtyLog)> {
     match create_files(&folder.path, &mask, header, held, start.date) {
         Ok((report, tty)) => {
-            let open = Lines::Open {
+            let open = OpenReport {
                 start,
                 report,
                 mask,
                 _folder: folder,
             };
-            Ok((open, tty))
+            Ok((Lines::Open(Box::new(open)), tty))
         }
         Err(error) => {
             folder.discard();
@@ -303,8 +307,8 @@ fn create_files(
 /// Ends the log of the boot, if there is one.
 pub(crate) fn close() {
     let ended = std::mem::replace(&mut *lines(), Lines::Off);
-    if let Lines::Open { mut report, .. } = ended {
-        if let Err(error) = report.end() {
+    if let Lines::Open(mut open) = ended {
+        if let Err(error) = open.report.end() {
             show_warning(&format!("boot log: {REPORT_FILE}: {error}"));
         }
     }
@@ -318,11 +322,23 @@ pub(crate) struct TtyLog {
 
 impl GuestReceiver for TtyLog {
     fn write(&mut self, _stream: GuestStream, bytes: &[u8]) {
-        match self.file.write(bytes) {
+        // The thread of the progress bar copies messages too. The lock keeps
+        // them from landing between the text and its note in the report.
+        let mut state = lines();
+        let offset = self.file.taken;
+        let wrote = self.file.write(bytes);
+        if let Lines::Open(open) = &mut *state {
+            let at = open.start.clock.elapsed();
+            let taken = self.file.taken - offset;
+            open.report.guest_printed(at, offset, taken);
+        }
+        // `warn` takes the lock again.
+        drop(state);
+        match wrote {
             Wrote::All | Wrote::Nothing => {}
             Wrote::Cut => warn(&format!(
-                "boot log: {TTY_FILE} is cut: it holds the first {FILE_BYTES} bytes of the \
-                 guest's text"
+                "boot log: {TTY_FILE} is cut: it holds the first {} bytes of the guest's text",
+                self.file.cap
             )),
             Wrote::Refused(error) => warn(&format!(
                 "boot log: {TTY_FILE}: {error}; the boot goes on without it"

@@ -128,7 +128,10 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             &output.display().to_string(),
             &format!("<tmp>/{scratch_name}"),
         );
-        let logged = boot_log_messages::messages(&report, 5);
+        let mut logged = boot_log_messages::messages(&report, 5);
+        let parts = boot_log_messages::take_guest_prints(&mut logged, text.as_bytes());
+        // No message comes while the kernel runs, so one record has all its text.
+        assert_eq!(parts, [text.as_bytes()]);
         let printed = printed.lines().map(|line| ("INFO".into(), line.into()));
         assert_eq!(logged, printed.collect::<Vec<(String, String)>>());
 
