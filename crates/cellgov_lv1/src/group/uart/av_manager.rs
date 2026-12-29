@@ -22,16 +22,21 @@
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
 use cellgov_ps3_abi::lv1::repository::{self, field, first_field, RepositoryKey};
 use cellgov_ps3_abi::lv1::uart::{
-    av_reply, av_reply_body, game_os_av_command, AvCommandHeader, AvHardware,
-    GameOsVirtualUartPort, AV_ACP_PORT_OFFSET, AV_CONTROLLER_ACP_AT_ONCE_MAX,
-    AV_CONTROLLER_NO_CEC_MAX, AV_ERROR_COMMAND_MASK, AV_READ_MAX, AV_STATUS_LENGTH,
+    av_monitor_port, av_reply, av_reply_body, game_os_av_command, AvCommandHeader, AvDisplay,
+    AvHardware, AvReplyBody, GameOsVirtualUartPort, AV_ACP_PORT_OFFSET,
+    AV_CONTROLLER_ACP_AT_ONCE_MAX, AV_CONTROLLER_NO_CEC_MAX, AV_ERROR_COMMAND_MASK,
+    AV_MULTI_AUDIO_BLOCK, AV_MULTI_SPEAKERS, AV_READ_MAX, AV_STATUS_LENGTH, AV_STATUS_MONITOR_PORT,
     AV_STATUS_VERSION, AV_WAITING_MAX,
 };
 use cellgov_ps3_abi::lv2::uart::{
-    PS3AV_AVPORT_HDMI_0, PS3AV_CID_AUDIO_INIT, PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_POISON_REPLY,
-    PS3AV_LENGTH_POISON, PS3AV_STATUS_FAILURE, PS3AV_STATUS_SUCCESS, PS3AV_VERSION,
+    PS3AV_AVPORT_AVMULTI_0, PS3AV_AVPORT_HDMI_0, PS3AV_AVPORT_HDMI_1, PS3AV_CID_AUDIO_INIT,
+    PS3AV_CID_AV_GET_MONITOR_INFO, PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_POISON_REPLY,
+    PS3AV_LENGTH_POISON, PS3AV_RESBIT_1280X720P, PS3AV_RESBIT_1920X1080I, PS3AV_RESBIT_1920X1080P,
+    PS3AV_RESBIT_720X480P, PS3AV_STATUS_FAILURE, PS3AV_STATUS_SUCCESS, PS3AV_VERSION,
 };
 
+use super::av_reply_buffer::AvReplyBuffer;
+use super::registration::UartChange;
 use super::write::{refuse, reply_answer, SentRequest, WriteInput};
 use crate::answer::HypercallDisposition;
 use crate::group::gpu::audio_init_changes_nothing;
@@ -51,6 +56,33 @@ const DECLARED_HARDWARE: AvHardware = AvHardware {
     hdmi_outputs: 1,
     av_multi_outputs: 1,
     controller_version: AV_CONTROLLER_NO_CEC_MAX,
+    display: DECLARED_DISPLAY,
+};
+
+/// The display that CellGov declares on the HDMI output.
+///
+/// A console takes these values from the display that is connected, so no
+/// code gives them. CellGov declares a generic display with no maker, no
+/// product, no name and no size:
+/// - It has each 60 Hz mode that has a `PS3AV_RESBIT_*` constant, so that no
+///   such mode of the partition is missing. The highest one is its native
+///   mode.
+/// - Its primaries and its white are those of ITU-R BT.709, which HDTV uses,
+///   in 1/1024. Its gamma is 2.2, the usual gamma of a display.
+/// - It has no 50 Hz mode, no computer mode and no color space other than
+///   RGB, because CellGov declares the smallest display with the modes above.
+/// - It has the audio and the speakers that lv1 gives the AV multi output.
+/// - It has no HDCP, because no answer here models an HDCP exchange.
+const DECLARED_DISPLAY: AvDisplay = AvDisplay {
+    modes_60: PS3AV_RESBIT_720X480P
+        | PS3AV_RESBIT_1280X720P
+        | PS3AV_RESBIT_1920X1080I
+        | PS3AV_RESBIT_1920X1080P,
+    native_60: PS3AV_RESBIT_1920X1080P,
+    chromaticity: [655, 338, 307, 614, 154, 61, 320, 337],
+    gamma: 220,
+    speakers: AV_MULTI_SPEAKERS,
+    audio: AV_MULTI_AUDIO_BLOCK,
 };
 
 const _: () = assert!(
@@ -92,6 +124,12 @@ const AUDIO_INIT_REFUSAL: &str =
 const ACP_PORT_REFUSAL: &str =
     "the SET_ACP_PACKET command of the AV manager for a port other than HDMI output 0";
 
+/// The refusal of an `AV_GET_MONITOR_INFO` for the second HDMI output, which
+/// the declared console does not have. lv1 asks the HDMI controller for it,
+/// and no source gives the controller's answer.
+const MONITOR_PORT_REFUSAL: &str =
+    "the AV_GET_MONITOR_INFO command of the AV manager for HDMI output 1";
+
 /// The refusal of a write with more commands that wait for the HDMI
 /// controller than the AV manager counts.
 const WAITING_REFUSAL: &str =
@@ -117,7 +155,7 @@ macro_rules! unanswered_commands {
 }
 
 unanswered_commands! {
-    0x00000002 0x00000004 0x00000005 0x00000007 0x00000009 0x0000000A 0x0000000B 0x0000000C
+    0x00000002 0x00000005 0x00000007 0x00000009 0x0000000A 0x0000000B 0x0000000C
     0x0000000D 0x0000000E 0x00010002 0x00010003 0x00010004 0x00010005 0x00010006 0x00020002
     0x00020003 0x00030001 0x00030003 0x00030004 0x00030005 0x00030006 0x00030007
     0x00040001 0x000A0001 0x000A0003 0x000A0004 0x000A0005 0x000A0006 0x01000003 0x01000004
@@ -173,6 +211,9 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// write in CellGov gets that reply, because the answer of the controller
 /// takes no time.
 ///
+/// `kept` is the reply buffer before the write. The description of an AV
+/// multi output ends in four of its bytes.
+///
 /// # Errors
 ///
 /// Returns the refusal text in these cases:
@@ -180,9 +221,10 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// - `bytes` ends inside a command;
 /// - no source gives the reply to a command;
 /// - a `SET_ACP_PACKET` is for another port than the declared HDMI output;
+/// - an `AV_GET_MONITOR_INFO` is for the second HDMI output;
 /// - more than [`AV_WAITING_MAX`] commands wait for the HDMI controller;
 /// - no source gives `sys.hw.config` at `firmware`.
-fn run(firmware: &str, bytes: &[u8]) -> Result<Outcome, &'static str> {
+fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'static str> {
     if bytes.len() > AV_READ_MAX {
         return Err(READ_REFUSAL);
     }
@@ -222,10 +264,30 @@ fn run(firmware: &str, bytes: &[u8]) -> Result<Outcome, &'static str> {
         if id == PS3AV_CID_AV_SET_ACP_PACKET && port != Some(PS3AV_AVPORT_HDMI_0) {
             return Err(ACP_PORT_REFUSAL);
         }
+        let mut waits = row.waits;
+        if id == PS3AV_CID_AV_GET_MONITOR_INFO {
+            // [OFW-4.93 lv1 a:0x4488AC-0x448908]
+            match av_monitor_port(command) {
+                Some(PS3AV_AVPORT_HDMI_0) => {}
+                Some(PS3AV_AVPORT_HDMI_1) => return Err(MONITOR_PORT_REFUSAL),
+                Some(PS3AV_AVPORT_AVMULTI_0) => waits = false,
+                _ => {
+                    let reply = av_reply(id, AV_STATUS_MONITOR_PORT, &[]);
+                    outcome.replies.extend(reply);
+                    continue;
+                }
+            }
+        }
         outcome.inits_audio |= id == PS3AV_CID_AUDIO_INIT;
         let body = av_reply_body(row.body, command, &DECLARED_HARDWARE, config);
-        let reply = av_reply(id, PS3AV_STATUS_SUCCESS, &body);
-        if row.waits {
+        let mut reply = av_reply(id, PS3AV_STATUS_SUCCESS, &body);
+        if row.body == AvReplyBody::MonitorInfo && !waits {
+            // [OFW-4.93 lv1 a:0x4471CC-0x4471E8] [OFW-4.93 lv1 a:0x44802C]
+            if let Some((set, tail)) = reply.split_last_chunk_mut::<4>() {
+                *tail = kept.word(outcome.replies.len() + set.len());
+            }
+        }
+        if waits {
             after_controller.push(reply);
         } else {
             outcome.replies.extend(reply);
@@ -243,7 +305,8 @@ fn run(firmware: &str, bytes: &[u8]) -> Result<Outcome, &'static str> {
 /// The answer is r3 = 0 with the bytes written in r4. It carries these
 /// changes:
 /// - the port's receive buffer holds the replies after its earlier bytes;
-/// - the status step for the filled buffer.
+/// - the status step for the filled buffer;
+/// - the AV manager's reply buffer holds the replies at its start.
 ///
 /// No answer leaves a command that is not complete, so `sent` has no
 /// earlier bytes.
@@ -261,14 +324,14 @@ pub(super) fn write(
     row: &GameOsVirtualUartPort,
     sent: &SentRequest,
 ) -> HypercallDisposition {
-    let outcome = match run(firmware, &sent.bytes) {
+    let outcome = match run(firmware, &sent.bytes, input.uart.av_reply_buffer()) {
         Ok(outcome) => outcome,
         Err(refusal) => return refuse(request, refusal),
     };
     if outcome.inits_audio && !audio_init_changes_nothing(input.storage) {
         return refuse(request, AUDIO_INIT_REFUSAL);
     }
-    reply_answer(
+    let mut disposition = reply_answer(
         request,
         input,
         firmware,
@@ -276,7 +339,13 @@ pub(super) fn write(
         sent.bytes.len() as u64,
         &outcome.replies,
         RECEIVE_BUFFER_REFUSAL,
-    )
+    );
+    if let HypercallDisposition::Answered(answer) = &mut disposition {
+        if !outcome.replies.is_empty() {
+            answer.push_change(UartChange::AvRepliesWritten(outcome.replies));
+        }
+    }
+    disposition
 }
 
 #[cfg(test)]

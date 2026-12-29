@@ -306,19 +306,21 @@ pub const PS3AV_MONITOR_TYPE_DVI: u8 = 2;
 pub const PS3AV_MONITOR_TYPE_AVMULTI: u8 = 3;
 /// Resolution bit `720X480P` in a monitor descriptor.
 ///
-/// It shares its value with [`PS3AV_RESBIT_720X576P`], and the firmware
-/// reading does not settle which bit either one is: no PS3AV routine
-/// tests a resolution bit. Both stay unestablished, the duplicate
-/// included.
+/// The AV manager sets one bit for each of the EDID video codes 2 and 3 in
+/// the 60 Hz table [OFW-4.93 lv1 a:0x4470A4-0x4470D0]. The 50 Hz table has
+/// [`PS3AV_RESBIT_720X576P`] at the same bits.
 pub const PS3AV_RESBIT_720X480P: u32 = 0x0003;
-/// Resolution bit `720X576P` in a monitor descriptor. Shares its value
-/// with [`PS3AV_RESBIT_720X480P`]; see there.
+/// Resolution bit `720X576P` in a monitor descriptor: the EDID video codes
+/// 17 and 18 in the 50 Hz table [OFW-4.93 lv1 a:0x4470E8-0x447114].
 pub const PS3AV_RESBIT_720X576P: u32 = 0x0003;
-/// Resolution bit `1280X720P` in a monitor descriptor.
+/// Resolution bit `1280X720P` in a monitor descriptor: the EDID video code 4
+/// in the 60 Hz table [OFW-4.93 lv1 a:0x4470A4-0x4470D0].
 pub const PS3AV_RESBIT_1280X720P: u32 = 0x0004;
-/// Resolution bit `1920X1080I` in a monitor descriptor.
+/// Resolution bit `1920X1080I` in a monitor descriptor: the EDID video code 5
+/// in the 60 Hz table [OFW-4.93 lv1 a:0x4470A4-0x4470D0].
 pub const PS3AV_RESBIT_1920X1080I: u32 = 0x0008;
-/// Resolution bit `1920X1080P` in a monitor descriptor.
+/// Resolution bit `1920X1080P` in a monitor descriptor: the EDID video code
+/// 16 in the 60 Hz table [OFW-4.93 lv1 a:0x4470A4-0x4470D0].
 pub const PS3AV_RESBIT_1920X1080P: u32 = 0x4000;
 /// Colorimetry flag `XVYCC_601` in a monitor descriptor. vsh tests the
 /// colorimetry byte under mask 0x3, the two xvYCC flags together
@@ -362,11 +364,11 @@ pub const PS3AV_MON_INFO_AUDIO_TYPE_DDP: u8 = 10;
 pub const PS3AV_MON_INFO_AUDIO_TYPE_DTS_HD: u8 = 11;
 /// Audio block type `DOLBY_THD` in a monitor descriptor.
 pub const PS3AV_MON_INFO_AUDIO_TYPE_DOLBY_THD: u8 = 12;
-/// Bytes in the full monitor descriptor that CellGov sends.
-///
-/// The AV manager's descriptor lengths are unestablished.
+/// Bytes of the monitor descriptor in the reply for the AV multi output
+/// [OFW-4.93 lv1 a:0x44802C].
 pub const PS3AV_MONITOR_INFO_LEN: usize = 208;
-/// Bytes of monitor info CellGov includes in the HDMI reply and plugged event.
+/// Bytes of the monitor descriptor in the reply for an HDMI output
+/// [OFW-4.93 lv1 a:0x44882C]. CellGov also sends them in the plugged event.
 pub const PS3AV_MONITOR_INFO_HDMI_LEN: usize = 204;
 
 /// Field offsets and modelled limits for the `ps3av_pkt_video_mode` packet.
@@ -423,8 +425,17 @@ pub mod video_mode {
 ///
 /// The descriptor starts at byte 12 of the reply or byte 8 of the event.
 /// vsh reads only `avport`, `cs_rgb`, `cs_yuv444`, `colorimetry`, `num_of_audio_block`
-/// and the audio blocks. It copies the other fields without reading them, so their offsets are
-/// unestablished.
+/// and the audio blocks. The other offsets are those at which the AV manager stores the fields of
+/// the EDID:
+/// - the identification, the type, the chromaticity, the gamma and the size
+///   [OFW-4.93 lv1 a:0x4471A4-0x4471C4] [OFW-4.93 lv1 a:0x4482EC-0x4483E0];
+/// - the name [OFW-4.93 lv1 a:0x448610-0x44862C];
+/// - the resolution tables [OFW-4.93 lv1 a:0x447534-0x447560];
+/// - `cs_yuv422` [OFW-4.93 lv1 a:0x447D28-0x447D38];
+/// - `supported_ai`, the content types and the speakers [OFW-4.93 lv1 a:0x4475BC]
+///   [OFW-4.93 lv1 a:0x44761C] [OFW-4.93 lv1 a:0x447960-0x447964];
+/// - the stereoscopic timings [OFW-4.93 lv1 a:0x447680-0x44768C]
+///   [OFW-4.93 lv1 a:0x447B34-0x447CA0].
 ///
 /// Facts: `lv2.uart.monitor_descriptor_size`, `lv2.uart.monitor_audio_count`.
 pub mod monitor_info {
@@ -468,7 +479,8 @@ pub mod monitor_info {
     /// Width of one chromaticity word.
     pub const COLOR_COORD_SIZE: usize = 2;
 
-    /// `gamma`, as a fixed-point word whose scale is unestablished.
+    /// `gamma`: the gamma byte of the EDID plus 100
+    /// [OFW-4.93 lv1 a:0x4483B8-0x4483C0].
     pub const GAMMA_OFFSET: usize = 80;
     /// `supported_ai`.
     pub const SUPPORTED_AI_OFFSET: usize = 84;

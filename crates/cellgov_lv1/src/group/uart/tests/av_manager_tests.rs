@@ -1,6 +1,7 @@
 use super::*;
 use crate::group::interrupt::InterruptGroupState;
 use crate::group::memory::region::MemoryState;
+use crate::group::state::StateChange;
 use crate::group::uart::write::write as write_virtual_uart;
 use crate::group::uart::{ReceivedBytes, UartChange, UartState, VirtualUartPortParams};
 use crate::{install_gpu_memory, HypercallAnswer, HypercallRefusal, VirtualUartShadowWrite};
@@ -49,7 +50,24 @@ fn acp_packet(port: u8, kind: u8) -> Vec<u8> {
     command
 }
 
-/// A reply with the low halfword `length` of its header, the marked id, the
+/// The command `AV_GET_MONITOR_INFO` for the AV port `port`. The shell does
+/// not set the last two bytes
+/// [OFW-4.93 vsh/module/vsh.self a:0x5E3628-0x5E3640].
+fn monitor_info(port: u16) -> Vec<u8> {
+    with_word(4, u32::from(port) << 16 | 0xBEEF)
+}
+
+/// A display description of `length` bytes that holds each word at its
+/// offset, and 0 in the other bytes.
+fn description(length: usize, words: &[(usize, u32)]) -> Vec<u8> {
+    let mut bytes = vec![0; length];
+    for &(offset, word) in words {
+        bytes[offset..offset + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    bytes
+}
+
+/// A reply: the header that holds the reply's length, the marked id, the
 /// status and the body [OFW-4.93 lv1 a:0x43A98C-0x43A9BC].
 fn reply(id: u32, status: u8, body: &[u8]) -> Vec<u8> {
     let length = 8 + body.len() as u8;
@@ -57,7 +75,7 @@ fn reply(id: u32, status: u8, body: &[u8]) -> Vec<u8> {
     [&[2, 5, 0, length][..], &marked, &[0, 0, 0, status], body].concat()
 }
 
-/// The three commands that the 4.93 shell sends first, in one write.
+/// Three commands in one write.
 fn first_send() -> Vec<u8> {
     [
         short(0x0100_0001),
@@ -135,7 +153,19 @@ fn first_write(bytes: &[u8]) -> HypercallDisposition {
     write_in(&UartState::default(), &storage(bytes), bytes.len())
 }
 
-fn queued(written: usize, bytes: Vec<u8>) -> HypercallAnswer {
+/// The answer to a write of `written` bytes that queues `replies` after
+/// `held`.
+fn queued(written: usize, held: &[u8], replies: Vec<u8>) -> HypercallAnswer {
+    let mut answer = received(written, [held, &replies].concat());
+    if !replies.is_empty() {
+        answer.push_change(UartChange::AvRepliesWritten(replies));
+    }
+    answer
+}
+
+/// The part of the answer that comes before the change to the AV manager's
+/// reply buffer.
+fn received(written: usize, bytes: Vec<u8>) -> HypercallAnswer {
     let mut answer = HypercallAnswer::lv1_status(0, [written as u64]);
     answer.push_change(UartChange::RequestBytesSent(crate::PendingRequest::empty(
         PORT,
@@ -151,7 +181,7 @@ fn queued(written: usize, bytes: Vec<u8>) -> HypercallAnswer {
 fn assert_replies(command: &[u8], replies: Vec<u8>) {
     assert_eq!(
         first_write(command),
-        HypercallDisposition::Answered(queued(command.len(), replies)),
+        HypercallDisposition::Answered(queued(command.len(), &[], replies)),
         "{command:02x?}"
     );
 }
@@ -171,6 +201,32 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
     let length_fffc = |minor: u8| vec![2, minor, 0xFF, 0xFC, 0, 0, 0, 3];
     let long_audio_init = with_word(0x0200_0001, 0);
     let unhandled = short(0x0003_0002);
+    let hdmi_words = [
+        (0x08, 1),
+        (0x1C, 0x400F),
+        (0x20, 0x4000),
+        (0x3C, 0x0100_0000),
+        (0x40, 0x028F_0152),
+        (0x44, 0x0133_0266),
+        (0x48, 0x009A_003D),
+        (0x4C, 0x0140_0151),
+        (0x50, 220),
+        (0x54, 0x0001_0001),
+        (0x58, 0x0102_7F07),
+    ];
+    let hdmi = description(204, &hdmi_words);
+    // [OFW-4.93 lv1 a:0x447F98-0x448030]
+    let multi_words = [
+        (0x00, 0x1000_0000),
+        (0x08, 3),
+        (0x1C, u32::MAX),
+        (0x24, u32::MAX),
+        (0x34, u32::MAX),
+        (0x3C, 0x0101_0100),
+        (0x54, 0x0001_0001),
+        (0x58, 0x0102_7F07),
+    ];
+    let multi = description(208, &multi_words);
     let cases = [
         (first_send(), first_replies()),
         // The body depends on bit 31 of the event word
@@ -178,6 +234,23 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         (with_word(1, 3), reply(1, 0, &[])),
         // One HDMI output, one AV multi output, one S/PDIF output, no CEC.
         (short(3), reply(3, 0, &[0, 1, 0, 1, 0, 1, 0, 0])),
+        // Only the command for the HDMI output waits
+        // [OFW-4.93 lv1 a:0x4488AC-0x448908].
+        (
+            [monitor_info(0), short(0x0100_0001)].concat(),
+            [reply(0x0100_0001, 0, &[]), reply(4, 0, &hdmi)].concat(),
+        ),
+        (
+            [monitor_info(0x10), short(0x0100_0001)].concat(),
+            [reply(4, 0, &multi), reply(0x0100_0001, 0, &[])].concat(),
+        ),
+        // [OFW-4.93 lv1 a:0x4488D8-0x4488EC]
+        (monitor_info(2), reply(4, 4, &[])),
+        (monitor_info(0x11), reply(4, 4, &[])),
+        (monitor_info(0x110), reply(4, 4, &[])),
+        // The length check comes before the port check
+        // [OFW-4.93 lv1 a:0x439954-0x43996C].
+        (short(4), reply(4, 10, &[])),
         (with_word(6, 0x3F), reply(6, 0, &[])),
         (short(0x000A_0002), reply(0x000A_0002, 0, &[0; 4])),
         (short(0x0100_0006), reply(0x0100_0006, 0, &[0; 4])),
@@ -239,6 +312,64 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
 }
 
 #[test]
+fn the_av_multi_description_ends_in_the_bytes_that_earlier_replies_left() {
+    // [OFW-4.93 lv1 a:0x4471CC-0x4471E8] [OFW-4.93 lv1 a:0x439B9C-0x439BC8]
+    let mut uart = UartState::default();
+    let init = with_word(1, 0x8000_0003);
+    for (send, tails) in [
+        (monitor_info(0x10).repeat(2), &[(216, 0), (436, 0)][..]),
+        (
+            [init.clone(), monitor_info(0x10)].concat(),
+            &[(232, 0x1000_0000)],
+        ),
+        // The reply to the first command waits for the HDMI controller, so it
+        // starts at 324 [OFW-4.93 lv1 a:0x43A374-0x43A420].
+        (
+            [
+                monitor_info(0),
+                short(0x0100_0001).repeat(6),
+                init.repeat(2),
+                monitor_info(0x10),
+            ]
+            .concat(),
+            &[(320, 0x0102_7F07)],
+        ),
+        // These are the bytes at +64 of that reply's description.
+        (
+            [
+                short(0x0100_0001).repeat(6),
+                init.repeat(7),
+                monitor_info(0x10),
+            ]
+            .concat(),
+            &[(400, 0x028F_0152)],
+        ),
+    ] {
+        let answer = match write_in(&uart, &storage(&send), send.len()) {
+            HypercallDisposition::Answered(answer) => answer,
+            other => panic!("{other:?}"),
+        };
+        let mut replies = None;
+        for change in answer.changes {
+            if let StateChange::Uart(change) = change {
+                if let UartChange::AvRepliesWritten(bytes) = change.as_ref() {
+                    replies = Some(bytes.clone());
+                }
+                uart.apply(*change);
+            }
+        }
+        let replies = replies.expect("a batch of replies");
+        for &(offset, word) in tails {
+            assert_eq!(
+                replies[offset..offset + 4],
+                u32::to_be_bytes(word),
+                "{send:02x?} at {offset}"
+            );
+        }
+    }
+}
+
+#[test]
 fn each_command_that_the_av_manager_handles_is_answered_or_refused_by_its_number() {
     let mut answered = 0;
     for &id in AV_HANDLED_COMMANDS {
@@ -289,6 +420,11 @@ fn a_write_past_what_the_av_manager_reads_or_the_declared_controller_takes_is_a_
     // [OFW-4.93 lv1 a:0x43A9E0-0x43A9FC].
     let waiting = acp_packet(0, 1).repeat(8);
     assert_eq!(first_write(&waiting), refused(WAITING_REFUSAL));
+    // Both commands that wait use the same count
+    // [OFW-4.93 lv1 a:0x448140-0x448148] [OFW-4.93 lv1 a:0x446150-0x44615C].
+    let both = [acp_packet(0, 1).repeat(7), monitor_info(0)].concat();
+    assert_eq!(first_write(&both), refused(WAITING_REFUSAL));
+    assert_eq!(first_write(&monitor_info(1)), refused(MONITOR_PORT_REFUSAL));
     for port in [1, 2, 0x10, 0xFF] {
         assert_eq!(
             first_write(&acp_packet(port, 1)),
@@ -307,7 +443,7 @@ fn the_replies_follow_the_held_bytes_and_a_reply_past_the_free_bytes_is_a_refusa
     let held = vec![0xEE; room];
     assert_eq!(
         write_in(&holding(&held), &storage, send.len()),
-        HypercallDisposition::Answered(queued(send.len(), [held, first_replies()].concat()))
+        HypercallDisposition::Answered(queued(send.len(), &held, first_replies()))
     );
     assert_eq!(
         write_in(&holding(&vec![0xEE; room + 1]), &storage, send.len()),
@@ -319,8 +455,8 @@ fn the_replies_follow_the_held_bytes_and_a_reply_past_the_free_bytes_is_a_refusa
 fn a_reply_under_the_kernel_s_receive_mask_raises_the_bit_of_port_0() {
     // The kernel sets each trigger to the buffer size less 1, and the mask 2
     // after an empty read [OFW-4.93 lv2_kernel a:0x80000000000177bc-0x80000000000177ec]
-    // [OFW-4.93 lv2_kernel a:0x8000000000016b9c-0x8000000000016bc4]. The bit is
-    // 63 - 0 [OFW-4.93 lv1 a:0x2F2214-0x2F2248].
+    // [OFW-4.93 lv2_kernel a:0x8000000000016b9c-0x8000000000016bc4]. The bit of
+    // port 0 has the value 1 << 63 [OFW-4.93 lv1 a:0x2F2214-0x2F2248].
     let mut uart = UartState::default();
     uart.apply(UartChange::PortParamsSet(VirtualUartPortParams {
         port: PORT,
@@ -329,11 +465,12 @@ fn a_reply_under_the_kernel_s_receive_mask_raises_the_bit_of_port_0() {
         interrupt_mask: 2,
     }));
     let send = first_send();
-    let mut raised = queued(send.len(), first_replies());
+    let mut raised = received(send.len(), first_replies());
     raised.push_change(UartChange::ShadowSet(VirtualUartShadowWrite {
         index: 0,
         value: 1 << 63,
     }));
+    raised.push_change(UartChange::AvRepliesWritten(first_replies()));
     assert_eq!(
         write_in(&uart, &storage(&send), send.len()),
         HypercallDisposition::Answered(raised)
@@ -345,8 +482,9 @@ fn only_an_audio_init_that_lv1_runs_after_a_store_that_changed_the_mute_control_
     // lv1 stores 0x3003F in the mute control for the command
     // [OFW-4.93 lv1 a:0x436F0C-0x436F20].
     let word = ByteRange::new(GuestAddr::new(AUDIO_REGISTER_BASE + AX_MCTRL), 4).expect("a word");
-    let answered =
-        |send: &[u8], replies: Vec<u8>| HypercallDisposition::Answered(queued(send.len(), replies));
+    let answered = |send: &[u8], replies: Vec<u8>| {
+        HypercallDisposition::Answered(queued(send.len(), &[], replies))
+    };
     let long_audio_init = with_word(0x0200_0001, 0);
     let video_init = short(0x0100_0001);
     for (stored, send, expected) in [

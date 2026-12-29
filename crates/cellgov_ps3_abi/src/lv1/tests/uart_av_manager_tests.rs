@@ -9,6 +9,14 @@ const HARDWARE: AvHardware = AvHardware {
     hdmi_outputs: 1,
     av_multi_outputs: 1,
     controller_version: 7,
+    display: AvDisplay {
+        modes_60: 0,
+        native_60: 0,
+        chromaticity: [0; 8],
+        gamma: 0,
+        speakers: 0,
+        audio: [0; 4],
+    },
 };
 
 /// The first value of `sys.hw.config` in the capture
@@ -107,6 +115,7 @@ fn the_connector_and_cec_bodies_follow_the_hardware() {
             hdmi_outputs: hdmi,
             av_multi_outputs: multi,
             controller_version: version,
+            display: HARDWARE.display,
         };
         let body = |body| av_reply_body(body, &[], &hardware, 0);
         assert_eq!(body(AvReplyBody::Connectors), connectors, "{hardware:?}");
@@ -122,11 +131,13 @@ fn each_answered_command_has_the_length_of_its_handler_and_one_row_in_order() {
     // [OFW-4.93 lv1 a:0x445CA4] [OFW-4.93 lv1 a:0x4459B0]
     // [OFW-4.93 lv1 a:0x445B3C] [OFW-4.93 lv1 a:0x449A38]
     // [OFW-4.93 lv1 a:0x43AAFC] [OFW-4.93 lv1 a:0x43AB28]
-    // [OFW-4.93 lv1 a:0x43AB48] [OFW-4.93 lv1 a:0x446040].
-    // Only the handler of 0x20004 sends a message to the HDMI controller and
-    // returns 1. It does so for each packet type when the version of the
-    // controller is above 6 [OFW-4.93 lv1 a:0x446210-0x44627C]
-    // [OFW-4.93 lv1 a:0x44630C-0x446314].
+    // [OFW-4.93 lv1 a:0x43AB48] [OFW-4.93 lv1 a:0x446040]
+    // [OFW-4.93 lv1 a:0x447F5C].
+    // Only the handlers of 4 and 0x20004 send a message to the HDMI
+    // controller and return 1. The first one does so for an HDMI output
+    // [OFW-4.93 lv1 a:0x4488D8-0x448908]. The second one does so for each
+    // packet type when the version of the controller is above 6
+    // [OFW-4.93 lv1 a:0x446210-0x44627C] [OFW-4.93 lv1 a:0x44630C-0x446314].
     let lengths: Vec<(u32, usize, bool)> = GAME_OS_AV_COMMANDS
         .iter()
         .map(|row| (row.command, row.bytes, row.waits))
@@ -136,6 +147,7 @@ fn each_answered_command_has_the_length_of_its_handler_and_one_row_in_order() {
         [
             (0x1, 12, false),
             (0x3, 8, false),
+            (0x4, 12, true),
             (0x6, 12, false),
             (0x2_0004, 44, true),
             (0xA_0002, 8, false),

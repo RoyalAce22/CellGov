@@ -18,16 +18,22 @@
 //! Facts: `topic:lv1.uart`.
 
 mod access;
+mod av_display;
 mod av_manager;
 mod eeprom;
 mod port;
 mod service;
 
 pub use access::*;
+pub use av_display::*;
 pub use av_manager::*;
 pub use eeprom::*;
 pub use port::*;
 pub use service::*;
+
+#[cfg(test)]
+#[path = "../tests/uart_av_display_tests.rs"]
+mod av_display_tests;
 
 #[cfg(test)]
 #[path = "../tests/uart_av_manager_tests.rs"]

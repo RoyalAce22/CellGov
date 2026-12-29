@@ -116,7 +116,8 @@ pub(super) fn declare_audio_registers(
 /// The AV manager runs its register set-up and its stop again for the
 /// command. Of the registers that they store to, a store of the partition
 /// can change only the mute control. They store to no register of a DMA
-/// channel. A `storage` with no audio registers holds no other value.
+/// channel. The function returns `true` for a `storage` with no audio
+/// registers.
 ///
 /// Facts: `topic:hw.audio_output.registers_at_start`,
 /// `lv1.uart.av_manager.audio_init`.

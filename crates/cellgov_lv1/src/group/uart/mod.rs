@@ -10,6 +10,7 @@
 //! - `write_virtual_uart`, which sends bytes to the peer of a port.
 
 mod av_manager;
+mod av_reply_buffer;
 mod buffer;
 mod eeprom;
 pub(crate) mod irq;

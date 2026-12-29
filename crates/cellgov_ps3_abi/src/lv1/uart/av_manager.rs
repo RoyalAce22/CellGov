@@ -7,10 +7,12 @@
 //!
 //! Facts: `topic:lv1.uart.av_manager`.
 
+use super::av_display::{av_multi_monitor_info, AvDisplay, AV_MONITOR_PORT_OFFSET};
 use crate::lv2::uart::{
-    PS3AV_CID_AUDIO_INIT, PS3AV_CID_AV_ENABLE_EVENT, PS3AV_CID_AV_GET_CEC_CONFIG,
-    PS3AV_CID_AV_GET_HW_CONF, PS3AV_CID_AV_INIT, PS3AV_CID_AV_SET_ACP_PACKET,
-    PS3AV_CID_VIDEO_GET_HW_CONF, PS3AV_CID_VIDEO_INIT, PS3AV_EVENT_BIT_UNK, PS3AV_HEADER_LEN,
+    PS3AV_AVPORT_AVMULTI_0, PS3AV_CID_AUDIO_INIT, PS3AV_CID_AV_ENABLE_EVENT,
+    PS3AV_CID_AV_GET_CEC_CONFIG, PS3AV_CID_AV_GET_HW_CONF, PS3AV_CID_AV_GET_MONITOR_INFO,
+    PS3AV_CID_AV_INIT, PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_VIDEO_GET_HW_CONF,
+    PS3AV_CID_VIDEO_INIT, PS3AV_EVENT_BIT_UNK, PS3AV_HEADER_LEN, PS3AV_PKT_GET_MONITOR_INFO_LEN,
     PS3AV_PKT_SET_ACP_PACKET_LEN, PS3AV_REPLY_BIT, PS3AV_REPLY_HEADER_LEN, PS3AV_VERSION,
 };
 
@@ -119,6 +121,10 @@ pub enum AvReplyBody {
     Connectors,
     /// The word of [`AvHardware::cec_config`].
     CecConfig,
+    /// The description of the display on the AV port that the command names:
+    /// [`av_multi_monitor_info`] for the first AV multi output, and
+    /// [`AvDisplay::info`] for an HDMI output.
+    MonitorInfo,
     /// The word 0.
     Zero,
 }
@@ -163,6 +169,16 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
         bytes: 8,
         body: AvReplyBody::Connectors,
         waits: false,
+    },
+    // [OFW-4.93 lv1 a:0x447F5C] [OFW-4.93 lv1 a:0x448864-0x4489D4]
+    // Only the command for an HDMI output waits
+    // [OFW-4.93 lv1 a:0x4488AC-0x448908].
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AV_GET_MONITOR_INFO,
+        bytes: PS3AV_PKT_GET_MONITOR_INFO_LEN,
+        body: AvReplyBody::MonitorInfo,
+        waits: true,
     },
     // [OFW-4.93 lv1 a:0x445B3C] [OFW-4.93 lv1 a:0x445C08-0x445CA0]
     GameOsAvCommand {
@@ -246,7 +262,7 @@ pub const fn av_init_data(hw_config: u64) -> u32 {
 }
 
 /// The AV hardware of a console, as the AV manager reads it from the
-/// HDMI controller when it starts.
+/// HDMI controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AvHardware {
     /// The count of HDMI outputs [OFW-4.93 lv1 a:0x4388D8-0x4388E0].
@@ -256,6 +272,8 @@ pub struct AvHardware {
     /// The version of the HDMI controller
     /// [OFW-4.93 lv1 a:0x438994-0x438998].
     pub controller_version: u8,
+    /// The display on the HDMI output.
+    pub display: AvDisplay,
 }
 
 /// The highest version of an HDMI controller that has no CEC
@@ -320,8 +338,23 @@ pub fn av_reply_body(
             .flat_map(u16::to_be_bytes)
             .collect(),
         AvReplyBody::CecConfig => hardware.cec_config().to_be_bytes().to_vec(),
+        AvReplyBody::MonitorInfo => {
+            let port = av_monitor_port(command).unwrap_or_default();
+            if port == PS3AV_AVPORT_AVMULTI_0 {
+                av_multi_monitor_info(hardware.av_multi_outputs).to_vec()
+            } else {
+                hardware.display.info(port as u8).to_vec()
+            }
+        }
         AvReplyBody::Zero => vec![0; 4],
     }
+}
+
+/// The AV port of the `AV_GET_MONITOR_INFO` command `command`, or `None`
+/// when `command` ends before it.
+pub fn av_monitor_port(command: &[u8]) -> Option<u16> {
+    let port = command.get(AV_MONITOR_PORT_OFFSET..)?.first_chunk()?;
+    Some(u16::from_be_bytes(*port))
 }
 
 /// Each command id that the 4.93 AV manager has a handler for, ascending

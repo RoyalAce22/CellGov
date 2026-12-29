@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes;
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
+use super::av_reply_buffer::AvReplyBuffer;
 use super::eeprom::{EepromWrite, WrittenBytes};
 use super::irq::{self, VirtualUartIrq};
 use super::param;
@@ -66,6 +67,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(EEPROM_BYTE_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the bytes that the AV manager's reply buffer keeps",
+            source: Some(AV_REPLY_BUFFER_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -94,13 +100,18 @@ pub(crate) const VIRTUAL_UART_SHADOW_SOURCE: u8 = 244;
 /// keyed by its EEPROM offset.
 pub(crate) const EEPROM_BYTE_SOURCE: u8 = 245;
 
+/// The lane source of the AV manager's reply buffer: one object, with key 0,
+/// while a byte of the buffer is not 0.
+pub(crate) const AV_REPLY_BUFFER_SOURCE: u8 = 246;
+
 /// The virtual UART group's state:
 /// - the interrupt configuration of the partition's virtual UART;
 /// - the triggers and the interrupt mask of each port;
 /// - the bytes of the request that is not complete on each port;
 /// - the bytes in the receive buffer of each port;
 /// - the interrupt shadow of the ports;
-/// - the EEPROM bytes that the partition changed.
+/// - the EEPROM bytes that the partition changed;
+/// - the bytes that the AV manager's reply buffer keeps.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UartState {
     irq: Option<VirtualUartIrq>,
@@ -110,9 +121,15 @@ pub struct UartState {
     /// lv1's init function clears the shadow [OFW-4.93 lv1 a:0x2F130C-0x2F1318].
     shadow: [u64; UART_SHADOW_DOUBLEWORDS],
     eeprom: WrittenBytes,
+    av_replies: AvReplyBuffer,
 }
 
 impl UartState {
+    /// The bytes that the AV manager's reply buffer keeps.
+    pub(super) fn av_reply_buffer(&self) -> &AvReplyBuffer {
+        &self.av_replies
+    }
+
     /// The EEPROM bytes that the partition changed.
     pub(super) fn written_eeprom(&self) -> &WrittenBytes {
         &self.eeprom
@@ -196,12 +213,14 @@ impl UartState {
                 }
             }
             UartChange::EepromWritten(write) => self.eeprom.set(write),
+            UartChange::AvRepliesWritten(replies) => self.av_replies.store(&replies),
         }
     }
 
     /// The sync-state terms of the interrupt configuration, the ports'
     /// values, the requests that are not complete, the receive buffers, the
-    /// shadow and the changed EEPROM bytes. An empty state adds no term.
+    /// shadow, the changed EEPROM bytes and the AV manager's reply buffer. An
+    /// empty state adds no term.
     pub fn sync_term(&self) -> u128 {
         let shadow = if self.shadow == [0; UART_SHADOW_DOUBLEWORDS] {
             0
@@ -234,9 +253,10 @@ impl UartState {
                 ))
             });
         let eeprom = requests.wrapping_add(self.eeprom.sync_term());
+        let av_replies = eeprom.wrapping_add(self.av_replies.sync_term());
         (0u64..)
             .zip(self.received.values())
-            .fold(eeprom, |sum, (index, received)| {
+            .fold(av_replies, |sum, (index, received)| {
                 sum.wrapping_add(lanes::value_term(
                     VIRTUAL_UART_RECEIVED_SOURCE,
                     index,
@@ -261,6 +281,8 @@ pub enum UartChange {
     ShadowSet(VirtualUartShadowWrite),
     /// The call completed a request that writes this EEPROM byte.
     EepromWritten(EepromWrite),
+    /// The AV manager put these replies at the start of its reply buffer.
+    AvRepliesWritten(Vec<u8>),
 }
 
 impl From<UartChange> for StateChange {
