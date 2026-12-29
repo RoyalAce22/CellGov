@@ -156,10 +156,28 @@ fn an_interrupt_copies_its_status_and_gives_a_pending_outlet_no_second_event() {
             hv.groups().interrupt().bitmaps().shadow(KEY)[0],
             shadow.value
         );
+        let sent = SpeInterruptClass {
+            spe: spe(),
+            class: class as u64,
+        };
+        assert!(hv.groups().spe().sent().holds(sent), "class {class}");
         // The pending outlet takes the second status and no second event.
+        hv.apply_change_unchecked(SpeChange::InterruptRearmed(sent).into());
         let second = raise(&mut hv, &interrupt(class, status), &storage).unwrap();
         assert_eq!(second.effects, [copy], "class {class}");
         assert_eq!(hv.refusal(), None);
+    }
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "a second interrupt packet of SpeInterruptClass")]
+fn a_second_packet_before_a_store_to_the_status_register_breaks_the_caller_contract() {
+    let storage = storage(with_shadow(bitmap()));
+    let mut hv = enabled();
+    for _ in 0..2 {
+        let sent = raise(&mut hv, &interrupt(2, 0x2), &storage);
+        assert!(sent.is_ok(), "{sent:?}");
     }
 }
 

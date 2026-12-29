@@ -21,7 +21,7 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use super::physical_interrupt::status_after_clear;
 use super::segment_interrupt;
 use super::shadow::{doubleword_write, physical_interrupt_status, read_register, status_copy};
-use super::{LogicalSpe, SpeState};
+use super::{LogicalSpe, SpeChange, SpeInterruptClass, SpeState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
@@ -152,7 +152,8 @@ pub(crate) fn clear_status(
 
 /// The answer for the class `class` of the enabled type 0 SPE `spe`: lv1's
 /// stores to the class's interrupt status register of the physical SPU
-/// and to the SPE's shadow page.
+/// and to the SPE's shadow page. The SPU can then send another interrupt
+/// packet of the class.
 ///
 /// # Errors
 ///
@@ -194,6 +195,10 @@ fn clear_physical_spu(
     let clear = doubleword_write(request, storage, register, cleared).ok_or(NO_REGISTERS)?;
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.effects.extend([clear, shadow]);
+    answer.push_change(SpeChange::InterruptRearmed(SpeInterruptClass {
+        spe: spe.id,
+        class: class as u64,
+    }));
     Ok(answer)
 }
 

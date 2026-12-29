@@ -3,9 +3,10 @@
 use super::tests::{held, refused, request};
 use super::*;
 use crate::group::spe::physical_spu::{
-    enable_spe, registers, shadow_page, spe, storage, with_shadow, write, PRIVILEGE_1,
+    enable_spe, registers, registers_with_messages, shadow_page, spe, storage, with_shadow, write,
+    PRIVILEGE_1,
 };
-use crate::group::spe::{shadow_storage, InterruptMask, SpeChange};
+use crate::group::spe::{shadow_storage, InterruptMask};
 use crate::Hypervisor;
 
 /// A hypervisor whose SPE [`spe`] holds its physical SPU, with the class 2
@@ -46,35 +47,42 @@ fn console_clear() -> ConsoleClear {
 
 #[test]
 fn a_clear_of_class_0_or_2_stores_the_masked_r5_and_copies_the_status_to_the_shadow_page() {
-    // The class, r5, the held status and the free inbound entries; then the
-    // word that the register gets [OFW-4.93 lv1 a:0x2FFC94-0x2FFCB4] and the
-    // word that the shadow page gets [OFW-4.93 lv1 a:0x2FFCB8-0x2FFCCC].
+    // The class, r5, the held status, the free inbound entries and the
+    // messages in the outbound interrupt mailbox. Then the word that the
+    // register gets [OFW-4.93 lv1 a:0x2FFC94-0x2FFCB4] and the word that the
+    // shadow page gets [OFW-4.93 lv1 a:0x2FFCB8-0x2FFCCC].
     // The last row is the console's clear of each class 2 bit: the mailbox
     // threshold bit reads set straight after it, while the mailbox is empty.
     let console = console_clear();
     let rows = [
-        ((0, 0, 0, 4), (0, 0)),
-        ((0, 3, 0x7, 4), (3, 0x4)),
-        ((0, u64::MAX, 0x7, 4), (0xFFFF_FFFE_FFFF_FFF7, 0)),
-        ((2, 0, 0, 3), (0, 0)),
-        ((2, 0, 0x10, 4), (0, 0x10)),
-        ((2, 0x10, 0x13, 3), (0x10, 0x3)),
+        ((0, 0, 0, 4, 1), (0, 0)),
+        ((0, 3, 0x7, 4, 0), (3, 0x4)),
+        ((0, u64::MAX, 0x7, 4, 0), (0xFFFF_FFFE_FFFF_FFF7, 0)),
+        ((2, 0, 0, 3, 0), (0, 0)),
+        ((2, 0, 0x10, 4, 0), (0, 0x10)),
+        ((2, 0x1, 0x13, 3, 0), (0x1, 0x12)),
+        // [CBEA p:268 s:21.5.3] A message in the outbound interrupt mailbox holds the mailbox bit at 1.
+        ((2, 0x3, 0x13, 3, 1), (0x3, 0x11)),
+        ((2, 0x10, 0x13, 3, 0), (0x10, 0x3)),
+        ((2, u64::MAX, 0x13, 4, 1), (u64::MAX, 0x11)),
         (
-            (2, u64::MAX, console.held, console.free),
+            (2, u64::MAX, console.held, console.free, 0),
             (u64::MAX, console.left),
         ),
     ];
     let mut hv = enabled(0);
     let before = hv.groups().clone();
     let shadow = shadow_page(&hv);
-    for ((class, r5, status, free), (stored, left)) in rows {
-        let regions = with_shadow(registers(class, status, free));
+    for ((class, r5, status, free, messages), (stored, left)) in rows {
+        let regions = with_shadow(registers_with_messages(class, status, free, messages));
         let r = request(spe(), class, r5);
         let mut expected = HypercallAnswer::lv1_status(0, []);
         expected.effects.extend([
             write(&r, PRIVILEGE_1 + 0x140 + 8 * class, stored),
             write(&r, shadow + 0x140 + 8 * class, left),
         ]);
+        let rearmed = SpeInterruptClass { spe: spe(), class };
+        expected.push_change(SpeChange::InterruptRearmed(rearmed));
         assert_eq!(expected.outputs(), Some([0; 7]));
         assert_eq!(
             hv.dispatch_with(&r, &storage(regions)),

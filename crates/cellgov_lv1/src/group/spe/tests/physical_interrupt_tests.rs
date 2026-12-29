@@ -13,7 +13,7 @@ use crate::group::spe::id_checks::{hold_type_0_spes, shadow_write, status_write,
 use crate::group::spe::physical_spu::{
     enable_spe, registers, shadow_page, spe, storage, with_shadow, write, PRIVILEGE_1,
 };
-use crate::group::spe::{InterruptMask, SpeChange};
+use crate::group::spe::InterruptMask;
 use crate::{CallerTranslation, Hypervisor, RunningThreads, SavedMsrs};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, PageSize, Region};
@@ -24,11 +24,16 @@ use cellgov_time::GuestTicks;
 /// The physical SPU of [`registers`].
 const SPU: u64 = 3;
 
-/// The bitmap of thread 0, and the plug of each outlet. Plug 9 is bit 54
-/// of status doubleword 0.
+/// The bitmap of thread 0, and the plug of the class 0 outlet. The outlets
+/// of the classes 1 and 2 are on the next two plugs.
 const BITMAP: u64 = 0x36_9200;
-const PLUG: u8 = 9;
-const PLUG_BIT: u64 = 1 << 54;
+pub(super) const PLUG: u8 = 9;
+
+/// The bit of the plug of the `class` outlet in status doubleword 0, where
+/// plug 9 is bit 54.
+fn plug_bit(class: u64) -> u64 {
+    1 << (54 - class)
+}
 
 const KEY: IrqStateBitmapKey = IrqStateBitmapKey {
     ppe_id: 1,
@@ -36,7 +41,7 @@ const KEY: IrqStateBitmapKey = IrqStateBitmapKey {
 };
 
 /// A call of thread 0.
-fn request(number: u64, r3: u64, r4: u64, r5: u64) -> HypercallRequest {
+pub(super) fn request(number: u64, r3: u64, r4: u64, r5: u64) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
         number,
@@ -50,14 +55,14 @@ fn request(number: u64, r3: u64, r4: u64, r5: u64) -> HypercallRequest {
     }
 }
 
-fn outlets() -> [u64; 3] {
+pub(super) fn outlets() -> [u64; 3] {
     let call = type_0_calls().into_iter().find(|call| call.id == spe());
     call.expect("the SPE's outlets").outlets
 }
 
 /// A hypervisor at 4.93 that holds the type 0 SPEs. The outlet of each class
-/// of [`spe`] is on [`PLUG`] of thread 0, which registered [`BITMAP`].
-fn held() -> Hypervisor {
+/// of [`spe`] is on its plug of thread 0, which registered [`BITMAP`].
+pub(super) fn held() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hold_type_0_spes(&mut hv);
     connect(hv)
@@ -71,11 +76,11 @@ fn connect(mut hv: Hypervisor) -> Hypervisor {
         lpar_address: BITMAP,
     };
     hv.apply_change_unchecked(InterruptChange::BitmapRegistered(bitmap).into());
-    for id in outlets() {
+    for (plug, id) in (PLUG..).zip(outlets()) {
         let connected = EventReceivePort {
             id,
             connection: Some(KEY),
-            plug: PLUG,
+            plug,
         };
         hv.apply_change_unchecked(InterruptChange::OutletPlugConnect(connected).into());
     }
@@ -83,32 +88,43 @@ fn connect(mut hv: Hypervisor) -> Hypervisor {
 }
 
 /// The hypervisor of [`held`], whose SPE [`spe`] holds the physical SPU.
-fn enabled() -> Hypervisor {
+pub(super) fn enabled() -> Hypervisor {
     let mut hv = Hypervisor::new();
     enable_spe(&mut hv);
     connect(hv)
 }
 
 /// `regions` with the shadow pages and the storage of [`BITMAP`].
-fn memory(regions: Vec<Region>) -> GuestMemory {
+pub(super) fn memory(regions: Vec<Region>) -> GuestMemory {
     let mut regions = with_shadow(regions);
     let bitmap = Region::new(0x36_9000, 0x1000, "bitmap", PageSize::Page4K);
     regions.push(bitmap);
     storage(regions)
 }
 
+/// Adds to `answer` that the SPU sent the packet of `class`.
+pub(super) fn push_sent(answer: &mut HypercallAnswer, class: u64) {
+    let sent = SpeInterruptClass { spe: spe(), class };
+    answer.push_change(SpeChange::InterruptSent(sent));
+}
+
 /// Adds to `answer` lv1's event on the outlet of `class`.
-fn push_event(answer: &mut HypercallAnswer, r: &HypercallRequest, class: u64) {
+pub(super) fn push_event(answer: &mut HypercallAnswer, r: &HypercallRequest, class: u64) {
     answer.push_change(InterruptChange::EventPending(outlets()[class as usize]));
-    answer.effects.push(write(r, BITMAP, PLUG_BIT));
+    push_shadow(answer, r, plug_bit(class));
+}
+
+/// Adds to `answer` the new status doubleword 0 of thread 0.
+pub(super) fn push_shadow(answer: &mut HypercallAnswer, r: &HypercallRequest, value: u64) {
+    answer.effects.push(write(r, BITMAP, value));
     answer.push_change(InterruptChange::StatusShadow(StatusShadowWrite {
         key: KEY,
         index: 0,
-        value: PLUG_BIT,
+        value,
     }));
 }
 
-fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+pub(super) fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: r.number,
         unit: r.unit,
@@ -155,6 +171,7 @@ fn a_mask_call_copies_the_status_and_gives_an_event_only_for_a_set_status_bit() 
         }));
         if sends {
             let copy = write(&r, shadow_page(&hv) + 0x140 + 8 * class, status);
+            push_sent(&mut expected, class);
             expected.effects.push(copy);
             push_event(&mut expected, &r, class);
         }
@@ -194,22 +211,6 @@ fn a_mask_call_is_refused_when_its_interrupt_needs_what_cellgov_lacks() {
         let d = enabled().dispatch_with(&r, &memory(regions));
         assert_eq!(d, refused(&r, what), "class {class}");
     }
-    let mut hv = enabled();
-    let set = memory(registers(2, 0x10, 4));
-    let r = request(SET_SPE_INTERRUPT_MASK, spe(), 2, 0x10);
-    let first = hv.dispatch_with(&r, &set);
-    assert!(
-        matches!(first, HypercallDisposition::Answered(_)),
-        "{first:?}"
-    );
-    // A mask with no set status bit needs no interrupt.
-    let other = request(SET_SPE_INTERRUPT_MASK, spe(), 2, 0x7);
-    let d = hv.dispatch_with(&other, &set);
-    assert!(matches!(d, HypercallDisposition::Answered(_)), "{d:?}");
-    assert_eq!(
-        hv.dispatch_with(&r, &set),
-        refused(&r, "an SPE interrupt mask call with a set status bit while the irq outlet has a pending event, so it is not known whether the SPU sends another interrupt")
-    );
     // A mask of 0 reads no status register.
     let none = request(SET_SPE_INTERRUPT_MASK, spe(), 2, 0);
     let mut kept = HypercallAnswer::lv1_status(0, []);
@@ -223,6 +224,7 @@ fn a_mask_call_is_refused_when_its_interrupt_needs_what_cellgov_lacks() {
         HypercallDisposition::Answered(kept)
     );
     // The event needs the storage of the thread's bitmap.
+    let r = request(SET_SPE_INTERRUPT_MASK, spe(), 2, 0x10);
     let no_bitmap = storage(with_shadow(registers(2, 0x10, 4)));
     let what = "an event on a plug whose status and mask doublewords CellGov holds no storage for";
     assert_eq!(enabled().dispatch_with(&r, &no_bitmap), refused(&r, what));
@@ -239,7 +241,7 @@ fn the_interrupt_of_a_mask_wakes_the_paused_thread_of_its_outlet() {
     };
     let mut set = memory(registers(2, 0x10, 4));
     let range = ByteRange::new(GuestAddr::new(BITMAP + IRQ_MASK_OFFSET), 8).unwrap();
-    set.apply_commit(range, &PLUG_BIT.to_be_bytes()).unwrap();
+    set.apply_commit(range, &plug_bit(2).to_be_bytes()).unwrap();
     let mut before_the_enable = held();
     let kept = InterruptMask {
         spe: spe(),
@@ -330,6 +332,7 @@ fn an_enable_clears_each_status_and_sends_only_for_a_kept_mask_with_a_bit_that_c
         expected.push_change(SpeChange::Enabled(on_spu));
         if sends {
             let copy = shadow_write(&r, spe(), 0x140 + 8 * class, 0x10);
+            push_sent(&mut expected, class);
             expected.effects.push(copy);
             push_event(&mut expected, &r, class);
         }

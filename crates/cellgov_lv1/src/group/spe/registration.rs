@@ -15,6 +15,7 @@ use super::irq_outlet;
 use super::mfc_control;
 use super::run_timeout::{self, RunTimeout, RunTimeoutState};
 use super::segment_load::{SegmentChange, SegmentLoadState};
+use super::sent_interrupt::{SentInterruptState, SpeInterruptClass};
 use super::slb::{self, SpeSlbEntry, SpeSlbState};
 use super::tlb;
 use super::transition_notifier::{self, TransitionNotifier, TransitionNotifierState};
@@ -91,6 +92,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(SPE_SEGMENT_LOAD_SOURCE),
             stamp: Stamp::Version(52),
         },
+        HashedSurface {
+            name: "each interrupt class whose physical SPU sent its packet",
+            source: Some(LOGICAL_SPE_SENT_INTERRUPT_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -130,6 +136,10 @@ pub(crate) const LOGICAL_SPE_SLB_SOURCE: u8 = 198;
 /// logical SPEs, one object per request in spe id order.
 pub(crate) const SPE_SEGMENT_LOAD_SOURCE: u8 = 200;
 
+/// The lane source of the interrupt classes whose physical SPU sent its
+/// packet, one object per class in spe id and class order.
+pub(crate) const LOGICAL_SPE_SENT_INTERRUPT_SOURCE: u8 = 201;
+
 /// The logical SPE group's state; each accessor gives one part of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpeState {
@@ -140,6 +150,7 @@ pub struct SpeState {
     enabled: EnabledSpeState,
     slb: SpeSlbState,
     segments: SegmentLoadState,
+    sent: SentInterruptState,
 }
 
 impl SpeState {
@@ -179,6 +190,12 @@ impl SpeState {
         &self.segments
     }
 
+    /// Each interrupt class whose physical SPU sent its packet since the
+    /// last store to the status register of the class.
+    pub fn sent(&self) -> &SentInterruptState {
+        &self.sent
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: SpeChange) {
         match change {
@@ -193,6 +210,7 @@ impl SpeState {
                 self.masks.remove_spe(id);
                 self.enabled.remove_spe(id);
                 self.slb.remove_spe(id);
+                self.sent.remove_spe(id);
             }
             SpeChange::NotifierSet(notifier) => self.notifiers.set(notifier),
             SpeChange::NotifierCleared(spe) => self.notifiers.clear(spe),
@@ -207,6 +225,8 @@ impl SpeState {
                 }
                 self.segments.apply(change);
             }
+            SpeChange::InterruptSent(class) => self.sent.send(class),
+            SpeChange::InterruptRearmed(class) => self.sent.rearm(class),
         }
     }
 
@@ -220,6 +240,7 @@ impl SpeState {
             .wrapping_add(self.enabled.sync_term())
             .wrapping_add(self.slb.sync_term())
             .wrapping_add(self.segments.sync_term())
+            .wrapping_add(self.sent.sync_term())
     }
 }
 
@@ -229,10 +250,10 @@ pub enum SpeChange {
     /// The call constructed this logical SPE.
     Constructed(LogicalSpe),
     /// The call destroyed the SPE with this spe id. It also removed the
-    /// SPE's run time limit, interrupt masks and SLB entries, and took back
-    /// its physical SPU. The state keeps the SPE's regions as destroyed.
-    /// The interrupt group's `InterruptChange::IdReleased` keeps the id as
-    /// released.
+    /// SPE's run time limit, interrupt masks, sent interrupts and SLB
+    /// entries, and took back its physical SPU. The state keeps the SPE's
+    /// regions as destroyed. The interrupt group's
+    /// `InterruptChange::IdReleased` keeps the id as released.
     Destructed(u64),
     /// The call gave an SPE this transition notifier.
     NotifierSet(TransitionNotifier),
@@ -252,6 +273,11 @@ pub enum SpeChange {
     /// A change to the program segment request of a type 1 SPE.
     /// [`SegmentChange::Ended`] also ends the SPE's request.
     Segment(SegmentChange),
+    /// The physical SPU of an SPE sent the interrupt packet of this class.
+    InterruptSent(SpeInterruptClass),
+    /// The call stored to the interrupt status register of this class of an
+    /// SPE's physical SPU, which can then send another packet.
+    InterruptRearmed(SpeInterruptClass),
 }
 
 impl From<SpeChange> for StateChange {

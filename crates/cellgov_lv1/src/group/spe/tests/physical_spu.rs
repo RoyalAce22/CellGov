@@ -36,12 +36,24 @@ pub(super) fn shadow_page(hv: &Hypervisor) -> u64 {
     spes.spe(spe()).expect("the SPE").shadow_real
 }
 
+/// The registers of [`registers_with_messages`], with an empty outbound
+/// interrupt mailbox.
+pub(super) fn registers(class: u64, status: u64, free: u8) -> Vec<Region> {
+    registers_with_messages(class, status, free, 0)
+}
+
 /// The interrupt status registers of the SPU, `MFC_DSISR` with 0, and
-/// `SPU_Mbox_Stat` with `free` free inbound entries.
+/// `SPU_Mbox_Stat` with `free` free inbound entries and `messages` messages
+/// in the outbound interrupt mailbox.
 ///
 /// The register of `class` holds `status`, and each other one holds the
 /// complement of `status`.
-pub(super) fn registers(class: u64, status: u64, free: u8) -> Vec<Region> {
+pub(super) fn registers_with_messages(
+    class: u64,
+    status: u64,
+    free: u8,
+    messages: u8,
+) -> Vec<Region> {
     let region = |base, size| Region::new(base, size, "registers", PageSize::Page4K);
     let mut mem = storage(vec![
         region(AREA + 0x4_4014, 4),
@@ -52,9 +64,9 @@ pub(super) fn registers(class: u64, status: u64, free: u8) -> Vec<Region> {
         let range = ByteRange::new(GuestAddr::new(at), bytes.len() as u64).unwrap();
         mem.apply_commit(range, bytes).unwrap();
     };
-    // The word also counts a message in each outbound mailbox, so only a
-    // read of bits 16:23 alone gives the free count.
-    write(AREA + 0x4_4014, &[0, 1, free, 1]);
+    // [CBEA p:100 s:8.6.3] The last byte counts the messages in the other outbound mailbox.
+    // [CBEA p:268 s:21.5.3] That mailbox sets no class 2 status bit.
+    write(AREA + 0x4_4014, &[0, messages, free, 1]);
     for other in 0..3 {
         let word = if other == class { status } else { !status };
         write(PRIVILEGE_1 + 0x140 + 8 * other, &word.to_be_bytes());

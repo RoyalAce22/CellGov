@@ -61,8 +61,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   page or an enabled SPE's area (see [`unmap_reals`]);
 /// - the removal of the SPE's transition notifier, when the SPE holds
 ///   one, so that no notifier names the port;
-/// - the removal of the SPE, with its run time limit, its interrupt masks
-///   and its SLB entries;
+/// - the removal of the SPE, with its run time limit, its interrupt masks,
+///   its sent interrupts and its SLB entries;
 /// - the release of its physical SPU, which another SPE can then get;
 /// - the release of the SPE's id;
 /// - for each irq outlet of the SPE, lv1's clear of the plug's bit when

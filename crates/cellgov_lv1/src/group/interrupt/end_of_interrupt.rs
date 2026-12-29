@@ -10,6 +10,9 @@
 //!   while the device's request line is high;
 //! - the node of a GPU context's outlet gives an event to the outlet of
 //!   each context that has an unmasked interrupt cause;
+//! - the node of a type 0 SPE's outlet gives that outlet an event, while
+//!   the physical SPU's status register of its class holds a bit of the
+//!   class's mask;
 //! - the node of a type 1 SPE's outlet gives that outlet an event, while
 //!   the kept status of its class holds a bit of the class's mask.
 //!
@@ -34,6 +37,7 @@ use crate::device_line::DeviceLines;
 use crate::group::gpu::display_event::{outlets_with_a_cause, signal};
 use crate::group::gpu::GpuState;
 use crate::group::hypercall::Hypercall;
+use crate::group::spe::physical_interrupt::type_0_spe_node_raise;
 use crate::group::spe::segment_interrupt::type_1_spe_node_raise;
 use crate::group::spe::SpeState;
 use crate::group::uart::{UartState, UART_SHADOW_DOUBLEWORDS};
@@ -62,7 +66,8 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 
 /// The state that the hypervisor holds for an end of interrupt.
 pub(crate) struct EndState<'a> {
-    /// The logical SPEs, with the interrupt status of a type 1 SPE.
+    /// The logical SPEs, with their interrupt masks, the physical SPU of
+    /// each type 0 SPE and the interrupt status of a type 1 SPE.
     pub spe: &'a SpeState,
     /// The bitmaps, the shadows, the ports, the irq outlets and the
     /// paused threads.
@@ -72,7 +77,8 @@ pub(crate) struct EndState<'a> {
     /// The GPU's outlets, and the contexts with their interrupt causes.
     pub gpu: &'a GpuState,
     /// The caller's real address space. It holds the bitmaps, the device
-    /// register files and the driver info blocks of the GPU contexts.
+    /// register files, the status registers of the physical SPUs and the
+    /// driver info blocks of the GPU contexts.
     pub storage: &'a GuestMemory,
     /// The device interrupt id of each routed register file line.
     pub lines: &'a DeviceLines,
@@ -119,8 +125,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   driver info block that lv1 reads;
 /// - the plug holds an irq outlet of the GPU open, whose node sets a bit
 ///   in a GPU register that CellGov does not model;
-/// - the plug holds an irq outlet of a logical SPE of another type than 1,
-///   whose node list CellGov does not model;
+/// - the plug holds the outlet of an enabled type 0 SPE whose class has a
+///   mask, and CellGov does not hold the status register of the physical SPU;
+/// - the plug holds an irq outlet of a logical SPE of another type than 0
+///   and 1, whose node list CellGov does not model;
 /// - the clear or an event is a refusal.
 pub(crate) fn end_of_interrupt(
     request: &HypercallRequest,
@@ -193,6 +201,7 @@ pub(crate) fn end_of_interrupt(
 ///   [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0].
 /// - A device outlet follows [`io_irq_node_raise`].
 /// - The outlet of a GPU context follows [`outlets_with_a_cause`].
+/// - The outlet of a type 0 SPE follows [`type_0_spe_node_raise`].
 /// - The outlet of a type 1 SPE follows [`type_1_spe_node_raise`].
 ///
 /// # Errors
@@ -200,6 +209,7 @@ pub(crate) fn end_of_interrupt(
 /// Returns the refusal text in these cases:
 /// - CellGov does not model the node;
 /// - [`io_irq_node_raise`] cannot resolve the device line;
+/// - [`type_0_spe_node_raise`] cannot read the status register;
 /// - [`outlets_with_a_cause`] cannot read a word.
 ///
 /// Facts: `topic:lv1.interrupt.node_list_of_a_port`, `topic:lv1.gpu.outlet_node`.
@@ -232,6 +242,9 @@ fn node_list_raises(
     }
     if let Some(raises) = type_1_spe_node_raise(state.spe, firmware, id) {
         return Ok(again(raises));
+    }
+    if let Some(raises) = type_0_spe_node_raise(state.spe, firmware, state.storage, id) {
+        return raises.map(again);
     }
     Err("an end of interrupt on an irq outlet of a logical SPE, whose node list lv1 runs")
 }

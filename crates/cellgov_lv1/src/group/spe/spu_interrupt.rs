@@ -22,6 +22,7 @@ use cellgov_ps3_abi::lv1::spe::game_os_spe_by_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_time::GuestTicks;
 
+use super::{SpeChange, SpeInterruptClass};
 use crate::answer::{HypercallAnswer, HypercallRefusal, UnmodelledError};
 use crate::device_interrupt::DeviceInterruptAnswer;
 use crate::external::wake_returns;
@@ -100,8 +101,9 @@ pub(crate) fn spu_interrupt_entry(
     Ok((answer, event.changes))
 }
 
-/// The copy of the status and the event on the class's outlet. The r3 of the
-/// answer reaches no thread.
+/// The copy of the status and the event on the class's outlet, with the
+/// record that the SPU sent the packet. The r3 of the answer reaches no
+/// thread.
 fn status_event(
     interrupt: &SpuInterrupt,
     firmware: Option<&str>,
@@ -140,7 +142,16 @@ fn status_event(
         .ok_or(UnmodelledError::new(
             "an SPU interrupt of an SPE whose shadow page CellGov holds no storage for",
         ))?;
+    let sent = SpeInterruptClass {
+        spe: spe.id,
+        class: class as u64,
+    };
+    debug_assert!(
+        !group.sent().holds(sent),
+        "a second interrupt packet of {sent:?} with no store to its status register"
+    );
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    answer.push_change(SpeChange::InterruptSent(sent));
     answer.effects.push(Effect::SharedWriteIntent {
         range: copy,
         bytes: WritePayload::new(status.to_be_bytes().to_vec()),
