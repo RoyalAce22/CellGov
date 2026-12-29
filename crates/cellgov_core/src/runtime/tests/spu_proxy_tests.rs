@@ -4,7 +4,7 @@
 use cellgov_dma::MfcCommandError;
 use cellgov_exec::MfcPage;
 use cellgov_lv1::SpeChange;
-use cellgov_mem::{GuestMemory, OwnedBytes, PageSize, Region, RegisterWord};
+use cellgov_mem::{GuestMemory, OwnedBytes, PageSize, Region, RegionAccess, RegisterWord};
 use cellgov_ps3_abi::hw::spu_privilege_1::MFC_DSISR_OFFSET;
 
 use super::super::spaces::AddressSpaceId;
@@ -29,12 +29,17 @@ fn stored(registers: &[ProxyRegister]) -> ProxyCommands {
 #[test]
 fn only_stores_in_the_order_of_the_addresses_give_a_command() {
     let command = |lsa, ea, command| ProxySequence::Command { lsa, ea, command };
-    let rows: [(&[ProxyRegister], ProxySequence); 8] = [
+    let rows: [(&[ProxyRegister], ProxySequence); 9] = [
         (&[LSA, EA, COMMAND], command(1, 2, 3)),
         // The query mask is no parameter.
         (
             &[LSA, ProxyRegister::QueryMask, EA, COMMAND],
             command(1, 3, 4),
+        ),
+        // Nor is the query type.
+        (
+            &[LSA, EA, ProxyRegister::QueryType, COMMAND],
+            command(1, 2, 4),
         ),
         // A second local store address starts again.
         (&[LSA, EA, LSA, EA, COMMAND], command(3, 4, 5)),
@@ -143,7 +148,7 @@ fn a_get_whose_real_address_gives_no_bytes_is_refused() {
             command: 16 << 48 | 0x40,
         };
         rt.next_spu_proxy_transfer(SPU, &area)
-            .map(|(request, _)| request.source().start().raw())
+            .map(|transfer| transfer.whole.source().start().raw())
     };
     let refused = Err(SpuAreaRefusal::ProxyUnmodelled(
         "the memory does not give the bytes at its real address",
@@ -169,24 +174,112 @@ fn a_get_whose_real_address_gives_no_bytes_is_refused() {
 }
 
 #[test]
-fn each_get_opcode_gives_its_ordering_and_only_an_s_form_starts_the_spu() {
-    // [CBEA p:54 s:7.1] Table 7-2: put, get, gets and getf.
+fn a_put_needs_a_write_or_an_earlier_get_for_each_byte_that_it_reads() {
+    /// The queue of an outstanding get of this MFC, or the MFC of another
+    /// unit.
+    #[derive(Debug, Clone, Copy)]
+    enum By {
+        Spu,
+        Proxy,
+        Other,
+    }
+    use By::{Other, Proxy, Spu};
+    const PUT: u64 = 0x20;
+    const PUTF: u64 = 0x22;
+    let mut rt = runtime_with_spe(40);
+    let (size, access) = (PageSize::Page4K, RegionAccess::ReadWrite);
+    rt.memory
+        .install_region_with_access(0, 0x1000, "main", size, access)
+        .unwrap();
+    rt.spu_areas.0.get_mut(&SPU).unwrap().translate = |_, _, _, _| {
+        Ok(MfcPage {
+            ea: 0,
+            ra: 0,
+            len: 0x1000,
+            caching_inhibited: false,
+            entry_writes: Vec::new(),
+        })
+    };
+    let early = SpuAreaRefusal::ProxyUnmodelled(
+        "it can read the local store before a queued get writes it",
+    );
+    let nothing = |byte| Err(SpuAreaRefusal::ProxyLocalStore(byte));
+    // The bytes from 0 that a store wrote, the issuer and the bytes from 0 of
+    // an outstanding get, the opcode and the size of the put, and its check.
+    let rows = [
+        (0, None, (PUT, 16), nothing(0)),
+        (8, None, (PUT, 16), nothing(8)),
+        (16, None, (PUT, 16), Ok(())),
+        (0, Some((Other, 256)), (PUT, 16), nothing(0)),
+        (0, Some((Spu, 128)), (PUT, 128), Ok(())),
+        (0, Some((Proxy, 256)), (PUT, 256), Err(early)),
+        (0, Some((Proxy, 256)), (PUTF, 256), Ok(())),
+        // [CBEA p:54 s:7.1] Table 7-2: the fence orders only the commands of its own queue.
+        (0, Some((Spu, 256)), (PUTF, 256), Err(early)),
+        (0, Some((Proxy, 128)), (PUTF, 256), nothing(128)),
+        (128, Some((Proxy, 128)), (PUT, 256), nothing(128)),
+    ];
+    for (written, get, (opcode, size), expected) in rows {
+        let mut area = rt.spu_areas.0[&SPU].clone();
+        area.proxy.sequence = ProxySequence::Command {
+            lsa: 0,
+            ea: 0,
+            command: size << 48 | opcode,
+        };
+        if written > 0 {
+            area.written.insert(0, written);
+        }
+        rt.dma_queue = cellgov_dma::DmaQueue::new();
+        if let Some((queue, len)) = get {
+            let bytes = ByteRange::new(GuestAddr::new(0), len).unwrap();
+            let request = DmaRequest::new(DmaDirection::Get, bytes, bytes, area.unit).unwrap();
+            let request = request.with_tag_id(MfcTagId::new(0).unwrap());
+            let request = match queue {
+                Spu => request,
+                Proxy => request.with_proxy_queue(),
+                Other => {
+                    let other = cellgov_event::UnitId::new(area.unit.raw() + 1);
+                    DmaRequest::new(DmaDirection::Get, bytes, bytes, other).unwrap()
+                }
+            };
+            let completion = DmaCompletion::new(request, cellgov_time::GuestTicks::new(10));
+            rt.dma_queue.enqueue(completion, None);
+        }
+        let checked = rt.next_spu_proxy_transfer(SPU, &area).map(|_| ());
+        assert_eq!(checked, expected, "{written} {get:?} {opcode:#x} {size}");
+    }
+}
+
+#[test]
+fn each_transfer_opcode_gives_its_form_and_only_an_s_form_starts_the_spu() {
+    use DmaDirection::{Get, Put};
+    use MfcOrdering::{Fence, None as Free, TagBarrier};
+    // [CBEA p:54 s:7.1] Table 7-2: the put commands, get, gets and getf.
     // [CBEA p:55 s:7.1] Table 7-2: getb, getfs, getbs and getl.
     // The f forms have a fence, and the b forms have a barrier. The s forms
-    // start the SPU.
+    // start the SPU. The r forms give a hint to the cache.
     let rows = [
-        (0x20, None, false),
-        (0x40, Some(MfcOrdering::None), false),
-        (0x41, Some(MfcOrdering::TagBarrier), false),
-        (0x42, Some(MfcOrdering::Fence), false),
+        (0x20, Some((Put, Free)), false),
+        (0x21, Some((Put, TagBarrier)), false),
+        (0x22, Some((Put, Fence)), false),
+        (0x24, None, false),
+        (0x28, Some((Put, Free)), true),
+        (0x29, Some((Put, TagBarrier)), true),
+        (0x2A, Some((Put, Fence)), true),
+        (0x30, Some((Put, Free)), false),
+        (0x31, Some((Put, TagBarrier)), false),
+        (0x32, Some((Put, Fence)), false),
+        (0x40, Some((Get, Free)), false),
+        (0x41, Some((Get, TagBarrier)), false),
+        (0x42, Some((Get, Fence)), false),
         (0x44, None, false),
-        (0x48, Some(MfcOrdering::None), true),
-        (0x49, Some(MfcOrdering::TagBarrier), true),
-        (0x4A, Some(MfcOrdering::Fence), true),
+        (0x48, Some((Get, Free)), true),
+        (0x49, Some((Get, TagBarrier)), true),
+        (0x4A, Some((Get, Fence)), true),
     ];
-    for (opcode, ordering, starts) in rows {
+    for (opcode, form, starts) in rows {
         let cmd = MfcCmd::new(opcode);
-        assert_eq!(get_ordering(cmd), ordering, "{opcode:#x}");
+        assert_eq!(transfer_form(cmd), form, "{opcode:#x}");
         assert_eq!(starts_spu(cmd), starts, "{opcode:#x}");
     }
 }
@@ -199,17 +292,25 @@ fn only_an_s_get_starts_the_spu_and_no_get_reaches_an_spu_taken_back() {
     for (word, started) in [(GET, false), (GETS, true)] {
         let mut rt = runtime_with_spe(SPE);
         let unit = rt.spu_areas.0[&SPU].unit;
-        let get = |at| {
+        // Whether the get holds the slot of its command, as only the last
+        // part of a command does.
+        let get = |at, last| {
             let bytes = ByteRange::new(GuestAddr::new(at), 16).unwrap();
             let request = DmaRequest::new(DmaDirection::Get, bytes, bytes, unit).unwrap();
             let request = request.with_command_word(word);
+            let request = if last {
+                request
+            } else {
+                request.without_slot()
+            };
             DmaCompletion::new(request, cellgov_time::GuestTicks::new(1))
         };
         let at = GuestAddr::new(AT.privilege_1 + MFC_DSISR_OFFSET);
         let dsisr = ByteRange::new(at, 8).unwrap();
-        for at in [0, 0x100] {
-            rt.note_spu_area_get(&get(at), &[0x5A; 16]);
-            assert_eq!(rt.spu_areas.0[&SPU].started, started, "{word:#x}");
+        for (at, last) in [(0, false), (0x100, true)] {
+            rt.note_spu_area_get(&get(at, last), &[0x5A; 16]);
+            let starts = started && last;
+            assert_eq!(rt.spu_areas.0[&SPU].started, starts, "{word:#x} {at:#x}");
             // The window of a started SPU stays.
             assert!(rt.memory.read(dsisr).is_some(), "{word:#x} {at:#x}");
         }
@@ -223,7 +324,7 @@ fn only_an_s_get_starts_the_spu_and_no_get_reaches_an_spu_taken_back() {
             .apply_change_unchecked(SpeChange::Destructed(SPE).into());
         rt.route_spu_area_stores(AddressSpaceId::BOOT, &[]);
         assert!(rt.memory.read(dsisr).is_none(), "{word:#x}");
-        rt.note_spu_area_get(&get(0x200), &[0x5A; 16]);
+        rt.note_spu_area_get(&get(0x200, true), &[0x5A; 16]);
         assert_eq!(rt.spu_areas.0[&SPU].written, written, "{word:#x}");
         for site in [
             "runtime.spu_proxy_start_refused",
@@ -237,7 +338,7 @@ fn only_an_s_get_starts_the_spu_and_no_get_reaches_an_spu_taken_back() {
 }
 
 #[test]
-fn a_ninth_command_is_refused() {
+fn each_command_takes_a_free_entry_and_a_ninth_command_is_refused() {
     let mut rt = runtime();
     let mut area = rt.spu_areas.0[&SPU].clone();
     let lsa = 0;
@@ -261,7 +362,12 @@ fn a_ninth_command_is_refused() {
     });
     let full = SpuAreaRefusal::ProxyUnmodelled("the queue is full");
     // Facts: `hw.mfc.proxy_command_queue.depth`.
-    for queued in 0..=8 {
+    for queued in 0..=8_u64 {
+        // [CBEA p:87 s:8.3.2] E is bit 0 of MFC_QStatus, and bits 16:31 count the free entries, with 0 for a full queue.
+        let empty = if queued == 0 { 0x8000_0000 } else { 0 };
+        let status = rt.spu_proxy_word(&area, ProxyRegister::QueueStatus);
+        let expected = (empty | (8 - queued), 0xFFFF_FFFF);
+        assert_eq!(status, expected, "{queued} commands");
         let refusal = rt.next_spu_proxy_transfer(SPU, &area).unwrap_err();
         let expected = if queued < 8 { segment } else { full };
         assert_eq!(refusal, expected, "{queued} commands");

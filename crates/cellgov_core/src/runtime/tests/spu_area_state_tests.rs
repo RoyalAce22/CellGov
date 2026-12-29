@@ -74,18 +74,20 @@ fn mfc_control_follows_each_store_of_the_kernels_suspend_and_purge() {
     // [CBEA p:229 s:15.10] Q is bit 49, and Ss is bits 54:55.
     assert_eq!(mfc.load(true), (Q, Q | SS));
     assert_eq!(mfc.load(false), (0, Q | SS));
+    assert!(mfc.queues_run());
     let stores = [
         // Suspend.
-        (1, (Q | SS, Q | SS)),
+        (1, (Q | SS, Q | SS), false),
         // Sm keeps the queues suspended.
-        (0x10, (Q | SS, Q | SS)),
+        (0x10, (Q | SS, Q | SS), false),
         // Purge and Dh, with Sc 0.
-        (0x8_0000_8000, (Q | PS, Q | SS | PS)),
-        (0, (Q, Q | SS)),
+        (0x8_0000_8000, (Q | PS, Q | SS | PS), false),
+        (0, (Q, Q | SS), true),
     ];
-    for (value, load) in stores {
+    for (value, load, runs) in stores {
         mfc = mfc.stored(value);
         assert_eq!(mfc.load(true), load, "after {value:#x}");
+        assert_eq!(mfc.queues_run(), runs, "after {value:#x}");
         assert_eq!(mfc.decrementer_halted, value >> 35 & 1 != 0, "{value:#x}");
     }
 }

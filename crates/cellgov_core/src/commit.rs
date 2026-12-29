@@ -31,7 +31,58 @@ pub(crate) fn queue_transfer(
     request: &cellgov_dma::DmaRequest,
     payload: Option<Vec<u8>>,
 ) {
+    if payload.is_none() {
+        queue_transfer_parts(queue, latency, now, request, &[*request]);
+        return;
+    }
+    let (_, completion_time) = transfer_times(queue, latency, now, request);
+    queue.enqueue(DmaCompletion::new(*request, completion_time), payload);
+}
+
+/// Queues the transfer `request` as its `parts`, front to back, in the
+/// time that [`queue_transfer`] gives the whole transfer.
+///
+/// The parts of a get land together, at the end of that time.
+pub(crate) fn queue_transfer_parts(
+    queue: &mut DmaQueue,
+    latency: &dyn DmaLatencyModel,
+    now: GuestTicks,
+    request: &DmaRequest,
+    parts: &[DmaRequest],
+) {
     use cellgov_ps3_abi::hw::spu::MFC_BUS_REQUEST_BYTES;
+    let (floor, completion_time) = transfer_times(queue, latency, now, request);
+    let len = request.length();
+    if !request.local_store_source() || len <= MFC_BUS_REQUEST_BYTES {
+        for part in parts {
+            queue.enqueue(DmaCompletion::new(*part, completion_time), None);
+        }
+        return;
+    }
+    let span = completion_time.raw().saturating_sub(now.raw());
+    let mut before = 0;
+    for part in parts {
+        for (end, line) in part.bus_requests(MFC_BUS_REQUEST_BYTES) {
+            let end = before + end;
+            let at = if end == len {
+                completion_time
+            } else {
+                GuestTicks::new(now.raw() + (span * end).div_ceil(len)).max(floor)
+            };
+            queue.enqueue(DmaCompletion::new(line, at), None);
+        }
+        before += part.length();
+    }
+}
+
+/// The earliest time that the ordering gives `request`, and the time at
+/// which it completes.
+fn transfer_times(
+    queue: &DmaQueue,
+    latency: &dyn DmaLatencyModel,
+    now: GuestTicks,
+    request: &DmaRequest,
+) -> (GuestTicks, GuestTicks) {
     let floor = queue.ordering_floor(request);
     // A latency model can give an element of no bytes a time ahead of the
     // element before it.
@@ -39,20 +90,7 @@ pub(crate) fn queue_transfer(
         .completion_time(request, now, queue)
         .max(floor)
         .max(queue.list_floor(request));
-    let len = request.length();
-    if payload.is_some() || !request.local_store_source() || len <= MFC_BUS_REQUEST_BYTES {
-        queue.enqueue(DmaCompletion::new(*request, completion_time), payload);
-        return;
-    }
-    let span = completion_time.raw().saturating_sub(now.raw());
-    for (end, part) in request.bus_requests(MFC_BUS_REQUEST_BYTES) {
-        let at = if end == len {
-            completion_time
-        } else {
-            GuestTicks::new(now.raw() + (span * end).div_ceil(len)).max(floor)
-        };
-        queue.enqueue(DmaCompletion::new(part, at), None);
-    }
+    (floor, completion_time)
 }
 
 /// Queue `command`, which the MFC refuses, for `issuer` at `now`.

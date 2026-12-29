@@ -286,6 +286,7 @@ impl Runtime {
         // destination write and each alias write go through
         // `host_write`, which drops the predecoded code there.
         self.fanout_committed_range(AddressSpaceId::BOOT, c.destination(), None);
+        self.start_spu_after(c);
     }
 
     /// The bytes a completed put writes, read now: its inline payload, the

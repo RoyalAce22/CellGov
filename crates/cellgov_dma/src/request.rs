@@ -346,26 +346,49 @@ impl DmaRequest {
     /// [CBEA p:69 s:7.9] a tag-specific barrier orders the command and every later command of its tag group after every preceding command in the group.
     pub fn bus_requests(self, line: u64) -> impl Iterator<Item = (u64, Self)> {
         let len = self.length();
-        let (src, dst) = (self.source.start().raw(), self.destination.start().raw());
+        let dst = self.destination.start().raw();
         let mut at = 0u64;
         core::iter::from_fn(move || {
             if at >= len || line == 0 {
                 return None;
             }
             let n = (line - dst.wrapping_add(at) % line).min(len - at);
-            let end = at + n;
-            let last = end == len;
-            let mut part = self;
-            part.source = ByteRange::new(GuestAddr::new(src + at), n)?;
-            part.destination = ByteRange::new(GuestAddr::new(dst + at), n)?;
-            if at > 0 {
-                part.ordering = MfcOrdering::None;
-            }
-            part.holds_slot = self.holds_slot && last;
-            part.stall_notify = self.stall_notify && last;
-            at = end;
-            Some((end, part))
+            let part = self.part(at, n)?;
+            at += n;
+            Some((at, part))
         })
+    }
+
+    /// The transfer as one part for each range of `main`, front to back,
+    /// with that range as the main storage of the part. `None` when the
+    /// ranges do not add up to the transfer's length.
+    ///
+    /// The parts keep what the parts of [`Self::bus_requests`] keep.
+    pub fn placed_in(self, main: &[ByteRange]) -> Option<Vec<Self>> {
+        let mut at = 0u64;
+        let mut parts = Vec::with_capacity(main.len());
+        for &range in main {
+            parts.push(self.part(at, range.length())?.with_main_storage(range)?);
+            at += range.length();
+        }
+        (at == self.length()).then_some(parts)
+    }
+
+    /// The `len` bytes of the transfer from its byte `at`, or `None` when
+    /// they end after the transfer.
+    fn part(self, at: u64, len: u64) -> Option<Self> {
+        let end = at.checked_add(len).filter(|&end| end <= self.length())?;
+        let last = end == self.length();
+        let of = |whole: ByteRange| ByteRange::new(GuestAddr::new(whole.start().raw() + at), len);
+        let mut part = self;
+        part.source = of(self.source)?;
+        part.destination = of(self.destination)?;
+        if at > 0 {
+            part.ordering = MfcOrdering::None;
+        }
+        part.holds_slot = self.holds_slot && last;
+        part.stall_notify = self.stall_notify && last;
+        Some(part)
     }
 }
 
@@ -376,6 +399,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/bus_request_tests.rs"]
 mod bus_request_tests;
+
+#[cfg(test)]
+#[path = "tests/placed_parts_tests.rs"]
+mod placed_parts_tests;
 
 #[cfg(test)]
 #[path = "tests/tag_bound_tests.rs"]

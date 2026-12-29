@@ -1,6 +1,7 @@
-//! A put from local store, queued as its bus requests.
+//! A put from local store, queued as its bus requests, and a transfer in
+//! several ranges of main storage.
 
-use super::queue_transfer;
+use super::{queue_transfer, queue_transfer_parts};
 use cellgov_dma::{DmaDirection, DmaLatencyModel, DmaQueue, DmaRequest, FixedLatency, MfcOrdering};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
@@ -38,21 +39,66 @@ fn queued(queue: &DmaQueue) -> Vec<(u64, u64, bool)> {
 
 #[test]
 fn a_16_kb_put_reads_its_lines_across_its_time() {
+    let latency = FixedLatency::new(1280);
+    let now = GuestTicks::new(100);
+    let whole = put(0x4000);
+    let mut in_one_range = DmaQueue::new();
+    queue_transfer(&mut in_one_range, &latency, now, &whole, None);
+    let mut in_pages = DmaQueue::new();
+    queue_transfer_parts(&mut in_pages, &latency, now, &whole, &pages(whole));
+    // The main storage of each line: in the one range, or in the two of `pages`.
+    let straight: Vec<u64> = (0..128).map(|k| 0x10_0000 + 128 * k).collect();
+    let paged: Vec<u64> = (0..32)
+        .map(|k| 0x9_0000 + 128 * k)
+        .chain((0..96).map(|k| 0x5_0000 + 128 * k))
+        .collect();
+    for (queue, lines) in [(in_one_range, straight), (in_pages, paged)] {
+        let parts = queued(&queue);
+        assert_eq!(parts.len(), 128);
+        for (k, &(at, len, slot)) in parts.iter().enumerate() {
+            // Line k ends 128 * (k + 1) bytes in: 1280 * (k + 1) / 128 ticks.
+            assert_eq!((at, len, slot), (100 + 10 * (k as u64 + 1), 128, k == 127));
+        }
+        assert_eq!(destinations(&queue), lines);
+    }
+}
+
+/// Every queued transfer's destination, in queue order.
+fn destinations(queue: &DmaQueue) -> Vec<u64> {
+    let mut entries: Vec<_> = queue.pending_sequenced().collect();
+    entries.sort_by_key(|&(seq, _)| seq);
+    entries
+        .into_iter()
+        .map(|(_, c)| c.request().destination().start().raw())
+        .collect()
+}
+
+/// The parts of a transfer of 0x4000 bytes in two ranges of main storage.
+fn pages(whole: DmaRequest) -> Vec<DmaRequest> {
+    let range = |at, len| ByteRange::new(GuestAddr::new(at), len).expect("range fits");
+    whole
+        .placed_in(&[range(0x9_0000, 0x1000), range(0x5_0000, 0x3000)])
+        .expect("the ranges add up")
+}
+
+#[test]
+fn the_parts_of_a_get_land_together_at_the_end_of_its_time() {
     let mut queue = DmaQueue::new();
     let latency = FixedLatency::new(1280);
-    queue_transfer(
-        &mut queue,
-        &latency,
-        GuestTicks::new(100),
-        &put(0x4000),
-        None,
+    let range = |at| ByteRange::new(GuestAddr::new(at), 0x4000).expect("range fits");
+    let get = DmaRequest::new(
+        DmaDirection::Get,
+        range(0x10_0000),
+        range(0x1000),
+        UnitId::new(1),
+    )
+    .expect("equal lengths");
+    let now = GuestTicks::new(100);
+    queue_transfer_parts(&mut queue, &latency, now, &get, &pages(get));
+    assert_eq!(
+        queued(&queue),
+        [(1380, 0x1000, false), (1380, 0x3000, true)]
     );
-    let parts = queued(&queue);
-    assert_eq!(parts.len(), 128);
-    for (k, &(at, len, slot)) in parts.iter().enumerate() {
-        // Line k ends 128 * (k + 1) bytes in: 1280 * (k + 1) / 128 ticks.
-        assert_eq!((at, len, slot), (100 + 10 * (k as u64 + 1), 128, k == 127));
-    }
 }
 
 #[test]

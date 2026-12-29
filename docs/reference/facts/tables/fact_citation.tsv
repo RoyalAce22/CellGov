@@ -1298,6 +1298,9 @@ hw.spu.area_readers.suspend	[OFW-4.93 lv2_kernel a:0x80000000000378F8-0x80000000
 hw.spu.area_readers.suspend_and_purge	[OFW-4.93 lv2_kernel a:0x80000000000365FC-0x80000000000366AC]
 hw.spu.area_registers.configuration	`spu_raw_lifecycle`
 hw.spu.area_registers.new_mbox_stat	`spu_raw_lifecycle`
+hw.spu.area_registers.new_query_mask	`spu_raw_proxy_query`
+hw.spu.area_registers.new_query_type	`spu_raw_proxy_query`
+hw.spu.area_registers.new_queue_status	`spu_raw_proxy_query`
 hw.spu.area_reset.callers_at_boot	[OFW-4.93 lv1 a:0x3AFB10-0x3AFB18]
 hw.spu.area_reset.channel_counts	[OFW-4.93 lv1 a:0x2F89D0-0x2F8A34]
 hw.spu.area_reset.channel_data	[OFW-4.93 lv1 a:0x2F89D0-0x2F8A34]
@@ -1320,6 +1323,12 @@ hw.spu.area_reset.slb_caller	[OFW-4.93 lv1 a:0x3AFA18-0x3AFA1C]
 hw.spu.area_reset.storage_interrupt_status	[OFW-4.93 lv1 a:0x3AFA44]
 hw.spu.area_reset.take_back	[OFW-4.93 lv1 a:0x2F90B0-0x2F9210]
 hw.spu.area_reset.take_back_caller	[OFW-4.93 lv1 a:0x2FB4A0-0x2FB4AC]
+hw.spu.area_save.get	[OFW-4.93 lv2_kernel a:0x8000000000045158-0x8000000000045190]
+hw.spu.area_save.program	[OFW-4.93 lv2_kernel a:0x800000000004519C-0x80000000000451D8]
+hw.spu.area_save.proxy_registers	[OFW-4.93 lv2_kernel a:0x8000000000043ADC-0x8000000000043B08]
+hw.spu.area_save.proxy_registers_restore	[OFW-4.93 lv2_kernel a:0x8000000000043E90-0x8000000000043E9C]
+hw.spu.area_save.put	[OFW-4.93 lv2_kernel a:0x8000000000045104-0x8000000000045154]
+hw.spu.area_save.segment_get	[OFW-4.93 lv2_kernel a:0x8000000000043F3C-0x8000000000043FAC]
 hw.spu.area_slb.entry_call	[OFW-4.93 lv2_kernel a:0x8000000000077110-0x8000000000077144]
 hw.spu.area_slb.entry_words	[OFW-4.93 lv2_kernel a:0x80000000000770F0-0x8000000000077164]
 hw.spu.area_slb.invalidate_all	[OFW-4.93 lv2_kernel a:0x80000000000359D4-0x80000000000359E0]
@@ -1338,6 +1347,7 @@ hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C88-0x8000000
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000036CDC-0x8000000000036D14]
 hw.spu.area_start.message_drain	[OFW-4.93 lv2_kernel a:0x8000000000036E54-0x8000000000036E7C]
 hw.spu.area_start.message_read	[OFW-4.93 lv2_kernel a:0x8000000000036EF8-0x8000000000036F14]
+hw.spu.area_start.program_clear	[OFW-4.93 lv2_kernel a:0x8000000000353788-0x80000000003537E8]
 hw.spu.area_start.program_message	[OFW-4.93 lv2_kernel a:0x8000000000353580-0x80000000003537F8]
 hw.spu.area_start.proxy_command	[OFW-4.93 lv2_kernel a:0x8000000000036E90-0x8000000000036EE4]
 hw.spu.area_start.segments	[OFW-4.93 lv2_kernel a:0x8000000000036E80-0x8000000000036E8C]

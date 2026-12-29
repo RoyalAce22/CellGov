@@ -44,7 +44,7 @@ use cellgov_ps3_abi::hw::spu_area::{
 use cellgov_ps3_abi::hw::spu_privilege_1::INT_STAT_OFFSETS;
 use cellgov_ps3_abi::hw::spu_proxy::{
     MFC_CMD_STATUS_OFFSET, MFC_EA_OFFSET, MFC_LSA_OFFSET, MFC_PROXY_COMMAND_OFFSET,
-    PRXY_QUERY_MASK_OFFSET, PRXY_TAG_STATUS_OFFSET,
+    MFC_QSTATUS_OFFSET, PRXY_QUERY_MASK_OFFSET, PRXY_QUERY_TYPE_OFFSET, PRXY_TAG_STATUS_OFFSET,
 };
 use cellgov_ps3_abi::hw::spu_slb::{
     SLB_ESID_OFFSET, SLB_INDEX_OFFSET, SLB_INVALIDATE_ALL_OFFSET, SLB_INVALIDATE_ENTRY_OFFSET,
@@ -106,10 +106,12 @@ enum Register {
 
 /// Each register with its offset in the area and its size in bytes, in order
 /// of offset.
-const REGISTERS: [(Register, u64, u64); 24] = [
+const REGISTERS: [(Register, u64, u64); 26] = [
     proxy_register(ProxyRegister::LocalStoreAddress, MFC_LSA_OFFSET, 4),
     proxy_register(ProxyRegister::EffectiveAddress, MFC_EA_OFFSET, 8),
     proxy_register(ProxyRegister::Command, MFC_PROXY_COMMAND_OFFSET, 8),
+    proxy_register(ProxyRegister::QueueStatus, MFC_QSTATUS_OFFSET, 4),
+    proxy_register(ProxyRegister::QueryType, PRXY_QUERY_TYPE_OFFSET, 4),
     proxy_register(ProxyRegister::QueryMask, PRXY_QUERY_MASK_OFFSET, 4),
     proxy_register(ProxyRegister::TagStatus, PRXY_TAG_STATUS_OFFSET, 4),
     (
@@ -312,6 +314,10 @@ pub enum SpuAreaRefusal {
     /// The effective address of the proxy command gets no page.
     #[error("the MFC proxy command has no main storage: {0}")]
     ProxyTranslation(#[source] MfcTranslationError),
+    /// The proxy command reads the byte at this address of the local store.
+    /// Nothing wrote the byte, and no source gives it.
+    #[error("the MFC proxy command reads the local store at 0x{0:05x}, which nothing wrote")]
+    ProxyLocalStore(u32),
     /// CellGov does not run the proxy command for this reason.
     #[error("CellGov does not run the MFC proxy command, because {0}")]
     ProxyUnmodelled(&'static str),
@@ -346,13 +352,20 @@ pub struct RefusedSpuAreaAccess {
 /// The state of `MFC_CNTL`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct MfcControl {
-    pub(super) suspended: bool,
+    suspended: bool,
     /// The last store asked for a purge.
-    pub(super) purged: bool,
+    purged: bool,
     decrementer_halted: bool,
 }
 
 impl MfcControl {
+    /// Whether the command queues are in normal operation.
+    ///
+    /// [CBEA p:227 s:15.10] A suspended queue takes commands and runs none, and a queue in the purge state takes none.
+    pub(super) fn queues_run(self) -> bool {
+        !self.suspended && !self.purged
+    }
+
     /// The state after a store of `value`.
     ///
     /// The model takes a suspend and a purge only while the queues are
@@ -572,11 +585,16 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
         Register::Status
         | Register::MboxStat
         | Register::OutMbox(_)
-        | Register::Proxy(ProxyRegister::TagStatus) => return Err(SpuAreaRefusal::ReadOnly),
+        | Register::Proxy(ProxyRegister::QueueStatus | ProxyRegister::TagStatus) => {
+            return Err(SpuAreaRefusal::ReadOnly)
+        }
         // The model takes the command word only with the size and the tag.
         Register::Proxy(ProxyRegister::CommandStatus) => {
             return Err(SpuAreaRefusal::PartialRegister)
         }
+        // Each other value asks for a query or is reserved.
+        // [CBEA p:89 s:8.4.1] A store of 0 requests no query.
+        Register::Proxy(ProxyRegister::QueryType) => 0,
         Register::Proxy(ProxyRegister::LocalStoreAddress) => LS_SIZE - 1,
         Register::Proxy(
             ProxyRegister::EffectiveAddress | ProxyRegister::Command | ProxyRegister::QueryMask,

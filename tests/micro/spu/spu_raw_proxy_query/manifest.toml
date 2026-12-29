@@ -1,0 +1,17 @@
+[test]
+name = "spu_raw_proxy_query"
+
+# A hardware probe of MFC_QStatus, Prxy_QueryType, Prxy_QueryMask and
+# Prxy_TagStatus of a raw SPU that ran no program and took no MFC
+# command. The PPU program's header comment has the payload layout.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 32 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

@@ -80,13 +80,57 @@ impl SpuStorageView<'_> {
         len: u64,
         access: MfcAccess,
     ) -> Result<AreaMainStorage, MfcRefusal> {
+        let main = self.main_storage_in_page(spu, ea, len, access)?;
+        if main.range.length() < len {
+            return Err(MfcRefusal::Unmodelled("its main storage crosses a page"));
+        }
+        Ok(main)
+    }
+
+    /// As [`Self::main_storage`], with one entry for each page that the
+    /// bytes reach, in the order of their addresses.
+    ///
+    /// [CBE-Handbook p:285 s:9.8.3.1] A 16 KB DMA transfer can cross a page boundary, and the DMA controller unrolls each transfer into transfers of one cache line.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal of the first page that has one.
+    pub(super) fn main_storage_pages(
+        &self,
+        spu: u64,
+        ea: u64,
+        len: u64,
+        access: MfcAccess,
+    ) -> Result<Vec<AreaMainStorage>, MfcRefusal> {
+        let mut pages = Vec::new();
+        let mut at = 0;
+        while at < len {
+            let what = "its main storage runs past the last effective address";
+            let ea = ea.checked_add(at).ok_or(MfcRefusal::Unmodelled(what))?;
+            let page = self.main_storage_in_page(spu, ea, len - at, access)?;
+            at += page.range.length();
+            pages.push(page);
+        }
+        Ok(pages)
+    }
+
+    /// The main storage at the `len` bytes from `ea`, up to the end of the
+    /// page of `ea`.
+    fn main_storage_in_page(
+        &self,
+        spu: u64,
+        ea: u64,
+        len: u64,
+        access: MfcAccess,
+    ) -> Result<AreaMainStorage, MfcRefusal> {
         let page = self
             .translate(spu, ea, access)
             .map_err(MfcRefusal::Translation)?;
         let offset = ea - page.ea;
-        if offset + len > page.len {
-            return Err(MfcRefusal::Unmodelled("its main storage crosses a page"));
-        }
+        // An empty rest of the page would keep the walk over the pages at
+        // one address.
+        debug_assert!(offset < page.len, "the translator's page holds {ea:#x}");
+        let len = len.min(page.len - offset);
         let real = page.ra + offset;
         // [CBEA p:38 s:3.2] The effective address of a command can name the local store of an SPU.
         // The windows of an area show 0 for a byte or a bit that no source
@@ -115,7 +159,6 @@ pub(super) struct SpuMfcView<'a> {
     storage: SpuStorageView<'a>,
     queue: &'a DmaQueue,
     spu: u64,
-    unit: UnitId,
 }
 
 impl<'a> SpuMfcView<'a> {
@@ -129,7 +172,6 @@ impl<'a> SpuMfcView<'a> {
             storage,
             queue,
             spu: storage.areas.spu_of(unit)?,
-            unit,
         })
     }
 }
@@ -144,7 +186,7 @@ impl core::fmt::Debug for SpuMfcView<'_> {
 impl AreaMfc for SpuMfcView<'_> {
     fn queues_run(&self) -> bool {
         let area = self.storage.areas.0.get(&self.spu);
-        area.is_some_and(|area| !area.mfc.suspended && !area.mfc.purged)
+        area.is_some_and(|area| area.mfc.queues_run())
     }
 
     fn main_storage(
@@ -157,29 +199,34 @@ impl AreaMfc for SpuMfcView<'_> {
     }
 
     fn queued_byte(&self, put: &DmaRequest, lsa: u32) -> Result<(), MfcRefusal> {
-        let at = GuestAddr::new(u64::from(lsa));
-        let mut gets = self
-            .queue
-            .pending()
-            .map(|(get, _)| get)
-            .filter(|get| get.issuer() == self.unit && get.direction() == DmaDirection::Get)
-            .filter(|get| get.destination().contains_addr(at))
-            .peekable();
-        if gets.peek().is_none() {
-            return Err(MfcRefusal::UnwrittenLocalStore(lsa));
-        }
-        // The model completes a put of one bus request after each earlier
-        // transfer. The first requests of a longer put can come before the
-        // end of a get, unless a fence or a barrier holds them.
-        // [CBEA p:53 s:7.1.1] Data transfer commands can execute in any order unless noted.
-        let one_request = put.length() <= MFC_BUS_REQUEST_BYTES;
-        let floor = self.queue.ordering_floor(put);
-        if one_request || gets.any(|get| get.completion_time() <= floor) {
-            return Ok(());
-        }
-        let what = "it can read the local store before a queued get writes it";
-        Err(MfcRefusal::Unmodelled(what))
+        queued_byte(self.queue, put, lsa)
     }
+}
+
+/// See [`AreaMfc::queued_byte`]. The get can be in either queue of the MFC
+/// that issues `put`.
+pub(super) fn queued_byte(queue: &DmaQueue, put: &DmaRequest, lsa: u32) -> Result<(), MfcRefusal> {
+    let at = GuestAddr::new(u64::from(lsa));
+    let mut gets = queue
+        .pending()
+        .map(|(get, _)| get)
+        .filter(|get| get.issuer() == put.issuer() && get.direction() == DmaDirection::Get)
+        .filter(|get| get.destination().contains_addr(at))
+        .peekable();
+    if gets.peek().is_none() {
+        return Err(MfcRefusal::UnwrittenLocalStore(lsa));
+    }
+    // The model completes a put of one bus request after each earlier
+    // transfer. The first requests of a longer put can come before the
+    // end of a get, unless a fence or a barrier holds them.
+    // [CBEA p:53 s:7.1.1] Data transfer commands can execute in any order unless noted.
+    let one_request = put.length() <= MFC_BUS_REQUEST_BYTES;
+    let floor = queue.ordering_floor(put);
+    if one_request || gets.any(|get| get.completion_time() <= floor) {
+        return Ok(());
+    }
+    let what = "it can read the local store before a queued get writes it";
+    Err(MfcRefusal::Unmodelled(what))
 }
 
 impl Runtime {

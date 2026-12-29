@@ -243,6 +243,7 @@ topic:hw.spu.area_enable	What lv1 gives a physical SPU when a type 0 SPE is enab
 topic:hw.spu.area_readers	The kernel's loads of an SPE's area and the bits they keep.
 topic:hw.spu.area_registers	The registers of an SPE's area that CellGov answers.
 topic:hw.spu.area_reset	lv1's reset of a physical SPU.
+topic:hw.spu.area_save	How the kernel saves and loads the context of an SPU through its area.
 topic:hw.spu.area_slb	The SLB of a physical SPU and the kernel's stores to it
 topic:hw.spu.area_start	The kernel's start sequence of an SPU.
 topic:hw.spu.atomic_refusal	Fault responses to SPU atomic commands.

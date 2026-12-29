@@ -37,6 +37,21 @@ pub const MFC_CMD_STATUS_OFFSET: u32 = 0x0_3014;
 /// `hw.spu.dma_after_stop.proxy_queue`.
 pub const MFC_PROXY_QUEUE_DEPTH: u32 = 8;
 
+/// `MFC_QStatus`'s offset.
+///
+/// [CBEA p:87 s:8.3.2] MFC_QStatus is at offset x'03104' of the problem state area.
+pub const MFC_QSTATUS_OFFSET: u32 = 0x0_3104;
+
+/// `MFC_QStatus` E: the proxy command queue holds no command (bit 0).
+///
+/// [CBEA p:87 s:8.3.2] E is bit 0, and bits 16:31 count the free entries of the proxy command queue.
+pub const MFC_QSTATUS_E: u32 = 1 << 31;
+
+/// `Prxy_QueryType`'s offset.
+///
+/// [CBEA p:89 s:8.4.1] Prxy_QueryType is at offset x'03204' of the problem state area.
+pub const PRXY_QUERY_TYPE_OFFSET: u32 = 0x0_3204;
+
 /// `Prxy_QueryMask`'s offset.
 ///
 /// [CBEA p:90 s:8.4.2] Prxy_QueryMask is at offset x'0321C' of the problem state area.

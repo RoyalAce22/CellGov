@@ -7,32 +7,39 @@
 //! address of its main storage. If the model does not run the command, the
 //! kernel run stops before the commit of that load.
 //!
-//! The model runs the get commands. A command with the `s` modifier starts
-//! the SPU when its transfer completes.
+//! The model runs the get and put commands. A command with the `s` modifier
+//! starts the SPU when its transfer completes. A put of a local store byte
+//! that nothing wrote stops the run, because no source gives the byte. When
+//! the kernel prepares an SPU, its proxy get writes the start of the local
+//! store, and the SPU program that the get loads clears the rest.
 //!
 //! CellGov declares the time of a proxy command: no source gives it. The
 //! chosen time is that of a command of the same size from the SPU's own
 //! queue, because one issue mechanism of the MFC takes the commands of both
-//! queues. The time sets only when the command leaves the queue.
+//! queues.
 //! [CBE-Handbook p:515 s:19.2.6] The mechanism takes the oldest eligible proxy command when no command of the SPU's queue is eligible.
 //!
-//! The translation of a proxy command sets the R bit of its page table
-//! entry. CellGov chose to charge no guest time for that write, and no
-//! source gives it.
+//! CellGov chose these times also, and no source gives them:
+//! - The main storage of a command can reach several pages. The command
+//!   takes the time of its size, with no more time for the other pages. The
+//!   parts of a get land together at its end.
+//! - The translation of a command sets the R bit of its page table entries,
+//!   and the C bit for a put. That write takes no time.
 //!
-//! Facts: `topic:hw.spu.area_start`.
+//! Facts: `topic:hw.spu.area_start`, `topic:hw.spu.area_save`.
 
 use cellgov_dma::{
     validate, DmaCompletion, DmaDirection, DmaRequest, MfcCommandClass, MfcOrdering, MfcParameters,
 };
-use cellgov_exec::{AreaMainStorage, MfcAccess, MfcRefusal};
+use cellgov_exec::{MfcAccess, MfcRefusal};
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::spu::{MfcCmd, MfcTagId, SPU_LS_SIZE};
 use cellgov_ps3_abi::hw::spu_mfc::{MfcOpcodeClass, MfcQueues};
-use cellgov_ps3_abi::hw::spu_proxy::MFC_PROXY_QUEUE_DEPTH;
+use cellgov_ps3_abi::hw::spu_proxy::{MFC_PROXY_QUEUE_DEPTH, MFC_QSTATUS_E};
 use cellgov_trace::HostWriter;
 
 use super::spu_area::{SpuArea, SpuAreaRefusal};
+use super::spu_commands::queued_byte;
 use super::Runtime;
 
 /// A register of the problem state area that queues a proxy command or
@@ -43,6 +50,8 @@ pub(super) enum ProxyRegister {
     EffectiveAddress,
     Command,
     CommandStatus,
+    QueueStatus,
+    QueryType,
     QueryMask,
     TagStatus,
 }
@@ -91,6 +100,8 @@ impl ProxyCommands {
                 self.query_mask = Some(value as u32);
                 return;
             }
+            // The store of 0 cancels a query, and the model holds none.
+            (ProxyRegister::QueryType, _) => return,
             // [CBEA p:85 s:8.2] A second store of the local storage address starts the sequence again.
             (ProxyRegister::LocalStoreAddress, _) => LocalStore { lsa: value as u32 },
             (ProxyRegister::EffectiveAddress, LocalStore { lsa }) => Address { lsa, ea: value },
@@ -104,16 +115,20 @@ impl ProxyCommands {
     }
 }
 
-/// The ordering of the get command `cmd`, or `None` for a command that the
-/// model does not run.
-fn get_ordering(cmd: MfcCmd) -> Option<MfcOrdering> {
+/// The direction and the ordering of the transfer command `cmd`, or `None`
+/// for a command that the model does not run.
+fn transfer_form(cmd: MfcCmd) -> Option<(DmaDirection, MfcOrdering)> {
+    use DmaDirection::{Get, Put};
     let MfcOpcodeClass::Defined(command) = cmd.class() else {
         return None;
     };
     match command.mnemonic {
-        "get" | "gets" => Some(MfcOrdering::None),
-        "getf" | "getfs" => Some(MfcOrdering::Fence),
-        "getb" | "getbs" => Some(MfcOrdering::TagBarrier),
+        "get" | "gets" => Some((Get, MfcOrdering::None)),
+        "getf" | "getfs" => Some((Get, MfcOrdering::Fence)),
+        "getb" | "getbs" => Some((Get, MfcOrdering::TagBarrier)),
+        "put" | "puts" | "putr" => Some((Put, MfcOrdering::None)),
+        "putf" | "putfs" | "putrf" => Some((Put, MfcOrdering::Fence)),
+        "putb" | "putbs" | "putrb" => Some((Put, MfcOrdering::TagBarrier)),
         _ => None,
     }
 }
@@ -124,9 +139,31 @@ fn starts_spu(cmd: MfcCmd) -> bool {
     matches!(cmd.class(), MfcOpcodeClass::Defined(command) if command.queues == MfcQueues::ProxyOnly)
 }
 
+/// The refusal of a proxy command for the `refusal` of its MFC.
+fn proxy_refusal(refusal: MfcRefusal) -> SpuAreaRefusal {
+    match refusal {
+        MfcRefusal::Translation(error) => SpuAreaRefusal::ProxyTranslation(error),
+        MfcRefusal::Invalid(error) => SpuAreaRefusal::ProxyParameter(error),
+        MfcRefusal::UnwrittenLocalStore(byte) => SpuAreaRefusal::ProxyLocalStore(byte),
+        MfcRefusal::Unmodelled(what) => SpuAreaRefusal::ProxyUnmodelled(what),
+    }
+}
+
+/// The transfer of a proxy command that the model runs.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct ProxyTransfer {
+    /// The whole transfer, as if the first page held all its main storage.
+    whole: DmaRequest,
+    /// The part of the transfer in each page of its main storage, at the
+    /// real address of the page.
+    parts: Vec<DmaRequest>,
+    /// The bytes of the page table entries that the translation changes.
+    entry_writes: Vec<(ByteRange, u8)>,
+}
+
 impl Runtime {
     /// The transfer that a load of `MFC_CMDStatus` in `area` of `spu`
-    /// queues, with its main storage.
+    /// queues.
     ///
     /// # Errors
     ///
@@ -135,13 +172,14 @@ impl Runtime {
         &self,
         spu: u64,
         area: &SpuArea,
-    ) -> Result<(DmaRequest, AreaMainStorage), SpuAreaRefusal> {
+    ) -> Result<ProxyTransfer, SpuAreaRefusal> {
         let ProxySequence::Command { lsa, ea, command } = area.proxy.sequence else {
             return Err(SpuAreaRefusal::ProxySequence);
         };
         let unmodelled = SpuAreaRefusal::ProxyUnmodelled;
         let cmd = MfcCmd::new(command as u32);
-        let ordering = get_ordering(cmd).ok_or(SpuAreaRefusal::ProxyOpcode(cmd.opcode() as u16))?;
+        let (direction, ordering) =
+            transfer_form(cmd).ok_or(SpuAreaRefusal::ProxyOpcode(cmd.opcode() as u16))?;
         let params = MfcParameters {
             lsa,
             eah: (ea >> 32) as u32,
@@ -158,44 +196,78 @@ impl Runtime {
         if u64::from(lsa) + len > SPU_LS_SIZE as u64 {
             return Err(unmodelled("it runs past the end of the local store"));
         }
-        // [CBEA p:227 s:15.10] A suspended queue takes commands and runs none, and a queue in the purge state takes none.
-        if area.mfc.suspended || area.mfc.purged {
+        if !area.mfc.queues_run() {
             return Err(unmodelled("MFC_CNTL holds the queue suspended or purged"));
         }
         if self.dma_queue.proxy_view(area.unit).0 >= MFC_PROXY_QUEUE_DEPTH {
             return Err(unmodelled("the queue is full"));
         }
-        let source = self
+        let access = match direction {
+            DmaDirection::Get => MfcAccess::Get,
+            DmaDirection::Put => MfcAccess::Put,
+        };
+        let pages = self
             .spu_storage_view()
-            .main_storage(spu, ea, len, MfcAccess::Get)
-            .map_err(|refusal| match refusal {
-                MfcRefusal::Translation(error) => SpuAreaRefusal::ProxyTranslation(error),
-                MfcRefusal::Invalid(error) => SpuAreaRefusal::ProxyParameter(error),
-                MfcRefusal::UnwrittenLocalStore(_) => SpuAreaRefusal::UnwrittenLocalStore,
-                MfcRefusal::Unmodelled(what) => unmodelled(what),
-            })?;
-        let request = ByteRange::new(GuestAddr::new(u64::from(lsa)), len)
-            .and_then(|into| DmaRequest::new(DmaDirection::Get, source.range, into, area.unit))
-            .zip(MfcTagId::new(params.tag as u8))
-            .map(|(request, tag)| {
+            .main_storage_pages(spu, ea, len, access)
+            .map_err(proxy_refusal)?;
+        let main: Vec<ByteRange> = pages.iter().map(|page| page.range).collect();
+        let transfer = |main: ByteRange, tag| {
+            let local = ByteRange::new(GuestAddr::new(u64::from(lsa)), len)?;
+            let request = match direction {
+                DmaDirection::Get => DmaRequest::new(direction, main, local, area.unit)?,
+                DmaDirection::Put => {
+                    DmaRequest::new(direction, local, main, area.unit)?.with_local_store_source()
+                }
+            };
+            Some(
                 request
                     .with_proxy_queue()
                     .with_tag_id(tag)
                     .with_ordering(ordering)
-                    .with_command_word(cmd.raw())
-            })
+                    .with_command_word(cmd.raw()),
+            )
+        };
+        let (whole, parts) = main
+            .first()
+            .and_then(|first| ByteRange::new(first.start(), len))
+            .zip(MfcTagId::new(params.tag as u8))
+            .and_then(|(main, tag)| transfer(main, tag))
+            .and_then(|whole| Some((whole, whole.placed_in(&main)?)))
             .ok_or(unmodelled("its parameters give no transfer"))?;
-        Ok((request, source))
+        if whole.local_store_source() {
+            self.check_spu_proxy_source(area, &whole)
+                .map_err(proxy_refusal)?;
+        }
+        Ok(ProxyTransfer {
+            whole,
+            parts,
+            entry_writes: pages.into_iter().flat_map(|p| p.entry_writes).collect(),
+        })
+    }
+
+    /// Checks that a source gives each byte of the local store that `put`
+    /// reads: an earlier write, or a get that lands before the read.
+    ///
+    /// The put reads its bytes when they land, as a put of the SPU does.
+    fn check_spu_proxy_source(&self, area: &SpuArea, put: &DmaRequest) -> Result<(), MfcRefusal> {
+        let source = put.source();
+        let (mut at, end) = (source.start().raw(), source.end().raw());
+        while let Some(byte) = area.written.first_unwritten(at, end) {
+            // The local store ends below 2^32.
+            queued_byte(&self.dma_queue, put, byte as u32)?;
+            at = byte + 1;
+        }
+        Ok(())
     }
 
     /// Queues the checked proxy command of `spu` after the commit of a load
     /// of `MFC_CMDStatus`, and applies the changes that its translation
-    /// makes to the page table entry.
+    /// makes to the page table entries.
     pub(super) fn queue_spu_proxy_command(&mut self, spu: u64) {
         let Some(area) = self.spu_areas.0.get(&spu) else {
             return;
         };
-        let (request, source) = match self.next_spu_proxy_transfer(spu, area) {
+        let transfer = match self.next_spu_proxy_transfer(spu, area) {
             Ok(transfer) => transfer,
             Err(refusal) => {
                 self.lv2_host.log_invariant_break(
@@ -205,14 +277,14 @@ impl Runtime {
                 return;
             }
         };
-        crate::commit::queue_transfer(
+        crate::commit::queue_transfer_parts(
             &mut self.dma_queue,
             self.dma_latency.as_ref(),
             self.time,
-            &request,
-            None,
+            &transfer.whole,
+            &transfer.parts,
         );
-        for (range, byte) in source.entry_writes {
+        for (range, byte) in transfer.entry_writes {
             self.host_write_spu_area(spu, HostWriter::DmaCompletion, range, &[byte]);
         }
         if let Some(area) = self.spu_areas.0.get_mut(&spu) {
@@ -224,7 +296,7 @@ impl Runtime {
         self.project_spu_area(spu);
     }
 
-    /// Shows the bytes that the completed get `c` of either queue put in the
+    /// Shows the bytes that the landed get `c` of either queue put in the
     /// local store of a physical SPU, and starts the SPU after an `s`
     /// command.
     pub(super) fn note_spu_area_get(&mut self, c: &DmaCompletion, bytes: &[u8]) {
@@ -238,29 +310,43 @@ impl Runtime {
         let into = c.destination();
         let start = into.start().raw();
         area.written.insert(start, start + into.length());
-        let starts = c
-            .request()
-            .command_word()
-            .is_some_and(|word| starts_spu(MfcCmd::new(word)));
         let shown = ByteRange::new(GuestAddr::new(area.at.area + start), into.length());
         if let Some(shown) = shown {
             self.host_write_spu_area(spu, HostWriter::DmaCompletion, shown, bytes);
         }
-        if starts {
-            if let Err(err) = self.start_spu(spu) {
-                self.lv2_host.log_invariant_break(
-                    "runtime.spu_proxy_start_refused",
-                    format_args!("physical SPU {spu} takes no start: {err}"),
-                );
-            }
-        }
+        self.start_spu_after(c);
         self.project_spu_area(spu);
+    }
+
+    /// Starts the physical SPU whose proxy command ends with the landed
+    /// transfer `c`, if the command has the `s` modifier.
+    pub(super) fn start_spu_after(&mut self, c: &DmaCompletion) {
+        let request = c.request();
+        let starts = request
+            .command_word()
+            .is_some_and(|word| starts_spu(MfcCmd::new(word)));
+        // Only the last part of a command holds its slot.
+        if !starts || !request.holds_slot() {
+            return;
+        }
+        let Some(spu) = self.spu_areas.spu_of(c.issuer()) else {
+            return;
+        };
+        if self.spu_areas.0.get(&spu).is_none_or(|area| area.released) {
+            return;
+        }
+        if let Err(err) = self.start_spu(spu) {
+            self.lv2_host.log_invariant_break(
+                "runtime.spu_proxy_start_refused",
+                format_args!("physical SPU {spu} takes no start: {err}"),
+            );
+        }
     }
 
     /// The word of `register` of `area` and the bits of it that a source
     /// gives.
     pub(super) fn spu_proxy_word(&self, area: &SpuArea, register: ProxyRegister) -> (u64, u64) {
-        let (_, tags) = self.dma_queue.proxy_view(area.unit);
+        let (queued, tags) = self.dma_queue.proxy_view(area.unit);
         let mask = area.proxy.query_mask;
         let (word, known) = match register {
             ProxyRegister::LocalStoreAddress
@@ -269,6 +355,16 @@ impl Runtime {
             // The kernel stores the command again until the whole word is 0.
             // Facts: `hw.spu.area_start.command_status`.
             ProxyRegister::CommandStatus => (0, u32::MAX),
+            // Facts: `hw.spu.area_registers.new_queue_status`.
+            ProxyRegister::QueueStatus => {
+                let empty = if queued == 0 { MFC_QSTATUS_E } else { 0 };
+                let free = MFC_PROXY_QUEUE_DEPTH.saturating_sub(queued);
+                (empty | free, u32::MAX)
+            }
+            // The model takes no store that asks for a query.
+            // [CBEA p:89 s:8.4.1] A nonzero value is a query whose condition has not occurred.
+            // Facts: `hw.spu.area_registers.new_query_type`.
+            ProxyRegister::QueryType => (0, u32::MAX),
             ProxyRegister::QueryMask => (mask.unwrap_or(0), mask.map_or(0, |_| u32::MAX)),
             // [CBEA p:91 s:8.4.3] A selected group with no outstanding command gives 1, and a group outside the mask gives 0.
             ProxyRegister::TagStatus => (mask.unwrap_or(0) & !tags, mask.map_or(0, |_| u32::MAX)),
