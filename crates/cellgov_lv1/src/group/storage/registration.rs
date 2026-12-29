@@ -65,6 +65,11 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(36),
         },
         HashedSurface {
+            name: "the buffers, the due time and the status of a device command",
+            source: Some(DEVICE_COMMAND_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
             name: "the requests that the disk holds for the partition",
             source: Some(STORAGE_REQUEST_SOURCE),
             stamp: Stamp::Version(52),
@@ -184,8 +189,11 @@ impl LaneValue for StorageRequest {
     }
 }
 
-/// A command that lv1 started on a storage device for the partition,
-/// and holds until the device's controller replies.
+/// A command to the Blu-ray drive that lv1 holds for the partition, until
+/// the partition takes its status.
+///
+/// The drive runs the waiting commands one at a time, in the order of the
+/// calls. The waiting command with the lowest `due` is the one that runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeviceCommand {
     /// The device id on the storage bus.
@@ -194,10 +202,29 @@ pub struct DeviceCommand {
     pub tag: u8,
     /// The command id, the low word of the call's r4.
     pub command: u32,
-    /// The real address of CellGov's storage of the data buffer.
+    /// The real address of CellGov's storage of the data buffer, or 0 for
+    /// a call that names no data.
     pub data: u64,
     /// The data length, the low word of the call's r8.
     pub data_bytes: u64,
+    /// The logical partition address of the data buffer, the call's r7.
+    pub data_address: u64,
+    /// The real address of CellGov's storage of the command buffer, or 0
+    /// for a call that names no command buffer.
+    pub block: u64,
+    /// The command length, the low word of the call's r6.
+    pub block_bytes: u64,
+    /// The guest time at which the drive completes the command.
+    pub due: GuestTicks,
+    /// The status with which lv1 completed the command, or `None` while the
+    /// command waits.
+    pub completion: Option<u64>,
+    /// The unit that made the call. Only a refusal of the completion names
+    /// it, so the state hash leaves it out.
+    pub caller: UnitId,
+    /// The address of the call's `sc`, which the state hash also leaves
+    /// out.
+    pub pc: u64,
 }
 
 impl DeviceCommand {
@@ -216,6 +243,14 @@ impl LaneValue for DeviceCommand {
         lanes.lane(3, 0, u64::from(self.command));
         lanes.lane(4, 0, self.data);
         lanes.lane(5, 0, self.data_bytes);
+        lanes.lane(6, 0, self.data_address);
+        lanes.lane(7, 0, self.block);
+        lanes.lane(8, 0, self.block_bytes);
+        lanes.lane(9, 0, self.due.raw());
+        if let Some(status) = self.completion {
+            lanes.lane(10, 0, 1);
+            lanes.lane(11, 0, status);
+        }
     }
 }
 
@@ -337,6 +372,44 @@ impl StorageState {
             })
     }
 
+    /// The waiting command that the drive completes next, if any.
+    pub fn next_device_command(&self) -> Option<DeviceCommand> {
+        self.waiting_commands().min_by_key(|command| command.due)
+    }
+
+    /// The command that the drive completes at `tick`, if one is due.
+    pub(crate) fn device_command_due(&self, tick: GuestTicks) -> Option<DeviceCommand> {
+        self.next_device_command()
+            .filter(|command| command.due <= tick)
+    }
+
+    /// The command that the drive starts when it completes `running`, if
+    /// one waits.
+    pub(super) fn command_behind(&self, running: &DeviceCommand) -> Option<DeviceCommand> {
+        self.waiting_commands()
+            .filter(|command| command.due > running.due)
+            .min_by_key(|command| command.due)
+    }
+
+    /// The guest time at which the drive completes the last waiting command,
+    /// or `None` when no command waits.
+    pub(super) fn last_command_completion(&self) -> Option<GuestTicks> {
+        self.waiting_commands().map(|command| command.due).max()
+    }
+
+    fn waiting_commands(&self) -> impl Iterator<Item = DeviceCommand> + '_ {
+        self.device_commands()
+            .filter(|command| command.completion.is_none())
+    }
+
+    /// The guest time of the next completion of the disk or the drive, or
+    /// `None` when no request and no command waits.
+    pub fn next_completion(&self) -> Option<GuestTicks> {
+        let disk = self.next_disk_request().map(|request| request.due);
+        let drive = self.next_device_command().map(|command| command.due);
+        disk.into_iter().chain(drive).min()
+    }
+
     /// Each request that the disk holds, in tag order.
     pub fn disk_requests(&self) -> impl Iterator<Item = StorageRequest> + '_ {
         self.disk_requests.values().copied()
@@ -361,9 +434,11 @@ impl StorageState {
         self.waiting_disk_requests().min_by_key(|read| read.due)
     }
 
-    /// The request that the disk completes at `tick`, if one is due.
+    /// The request that the disk completes at `tick`, if one is due and no
+    /// command of the drive is due before it.
     pub(crate) fn disk_request_due(&self, tick: GuestTicks) -> Option<StorageRequest> {
-        self.next_disk_request().filter(|read| read.due <= tick)
+        self.next_disk_request()
+            .filter(|read| read.due <= tick && self.next_completion() == Some(read.due))
     }
 
     /// The guest time at which the disk completes the last waiting request,
@@ -401,6 +476,9 @@ impl StorageState {
             }
             StorageChange::DeviceCommandStarted(command) => {
                 self.commands.insert((command.device, command.tag), command);
+            }
+            StorageChange::DeviceCommandTaken { device, tag } => {
+                self.commands.remove(&(device, tag));
             }
             StorageChange::NotifyEventMaskSet(mask) => {
                 self.event_mask = Some(mask);
@@ -485,9 +563,17 @@ pub enum StorageChange {
     NotifyDeviceReported,
     /// lv1 holds this notification read waiting for a report.
     NotifyReadWaiting(WaitingRead),
-    /// lv1 started this command on a storage device, and holds its
-    /// request until the device's controller replies.
+    /// lv1 holds this command to the drive, in place of an earlier one of
+    /// the tag. The command runs, waits behind another one, or is complete.
     DeviceCommandStarted(DeviceCommand),
+    /// lv1 gave the partition the completed command of this device and tag,
+    /// and freed the tag.
+    DeviceCommandTaken {
+        /// The device id on the storage bus.
+        device: u64,
+        /// The tag of the command.
+        tag: u8,
+    },
     /// The disk holds this request, in place of an earlier one of the tag.
     DeviceRequested(StorageRequest),
     /// lv1 gave the partition the completed disk request of this tag, and

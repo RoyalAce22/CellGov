@@ -18,6 +18,8 @@ use super::*;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::UnsettledHostWrite;
 
+#[path = "storage_completion_drive_tests.rs"]
+mod drive;
 #[path = "storage_completion_flush_tests.rs"]
 mod flush;
 #[path = "storage_completion_mask_tests.rs"]

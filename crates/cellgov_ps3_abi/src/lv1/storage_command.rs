@@ -3,8 +3,8 @@
 //! storage device of type 5, and the flush of the flash device.
 //!
 //! A command that the command method refuses leaves the freed tag in r4.
-//! The reply's status and the three words of a controller query come
-//! from the controller, and no lv1 image read gives them.
+//! The reply's status and the three words of a controller query come from
+//! the drive. [`super::storage_packet`] has the drive that CellGov declares.
 //!
 //! Facts: `hcall:storage_send_device_command`, `topic:lv1.storage.device_of_type_5`,
 //! `topic:lv1.storage.request_method`, `topic:lv1.storage.command_dispatcher`,
@@ -37,8 +37,19 @@ pub struct StorageCommandHandler {
 pub const STORAGE_COMMAND_HANDLERS: &[StorageCommandHandler] = &[StorageCommandHandler {
     firmware: "4.93",
     handler: 0x30_94E4,
-    query_device: 2,
+    query_device: super::storage_packet::DRIVE_DEVICE_ID,
 }];
+
+const _: () = {
+    let mut row = 0;
+    while row < STORAGE_COMMAND_HANDLERS.len() {
+        assert!(
+            STORAGE_COMMAND_HANDLERS[row].query_device == super::storage_packet::DRIVE_DEVICE_ID,
+            "the lv1 storage state holds its device commands in one ring, the drive's"
+        );
+        row += 1;
+    }
+};
 
 /// The handler of the firmware version `firmware`, or `None` when no lv1
 /// image read shows it.

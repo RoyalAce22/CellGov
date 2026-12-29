@@ -16,6 +16,13 @@ fn query(device: u64, tag: u8) -> DeviceCommand {
         command: 0x1A,
         data: 0x4D_0160,
         data_bytes: 12,
+        data_address: 0x6400_0160,
+        block: 0x4D_0170,
+        block_bytes: 0x40,
+        due: GuestTicks::new(9_000),
+        completion: Some(0x0205_2400),
+        caller: UnitId::new(1),
+        pc: 0x100,
     }
 }
 
@@ -29,10 +36,22 @@ fn device_command_sync_term_lane_vector_golden() {
         lane(33, 3, 0x1A),
         lane(33, 4, 0x4D_0160),
         lane(33, 5, 12),
+        lane(33, 6, 0x6400_0160),
+        lane(33, 7, 0x4D_0170),
+        lane(33, 8, 0x40),
+        lane(33, 9, 9_000),
     ]
     .into_iter()
     .fold(0u128, u128::wrapping_add);
-    assert_eq!(started(&[query(2, 1)]).sync_term(), expected);
+    let waiting = DeviceCommand {
+        completion: None,
+        ..query(2, 1)
+    };
+    assert_eq!(started(&[waiting]).sync_term(), expected);
+    let completed = [lane(33, 10, 1), lane(33, 11, 0x0205_2400)]
+        .into_iter()
+        .fold(expected, u128::wrapping_add);
+    assert_eq!(started(&[query(2, 1)]).sync_term(), completed);
 }
 
 #[test]

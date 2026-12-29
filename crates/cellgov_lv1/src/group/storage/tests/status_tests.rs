@@ -1,6 +1,6 @@
 use super::*;
 use crate::group::state::StateChange;
-use crate::group::storage::NotifyRequest;
+use crate::group::storage::{DeviceCommand, NotifyRequest};
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -173,22 +173,51 @@ fn a_waiting_request_is_not_taken() {
 
 #[test]
 fn the_completed_request_past_a_waiting_one_gives_its_tag_and_status() {
-    let hv = hypervisor(Some(0), 0);
+    let mut hv = hypervisor(Some(0), 0);
+    let open_drive = [4, DRIVE_DEVICE_ID, SLOT_WORD_R5];
+    let opened = hv.dispatch(&call(OPEN_DEVICE, KERNEL_OPEN_SC, 0, &open_drive));
+    assert_eq!(answered(opened).r3, 0);
+    // The tag of each request, its status and the time of its completion. The
+    // request of tag 7 completed first.
+    let held = [
+        (2, None, 3_000),
+        (5, Some(0x1234), 2_000),
+        (7, Some(0x5678), 1_000),
+    ];
     let mut requests = StorageState::default();
-    for (tag, completion) in [(2, None), (5, Some(0x1234))] {
+    for (tag, completion, due) in held {
         requests.apply(StorageChange::NotifyRequested(NotifyRequest {
             tag,
             completion,
         }));
+        requests.apply(StorageChange::DeviceCommandStarted(DeviceCommand {
+            device: DRIVE_DEVICE_ID,
+            tag,
+            command: 0x1A,
+            data: BUFFER_ADDRESS,
+            data_bytes: 12,
+            data_address: BUFFER_ADDRESS,
+            block: 0,
+            block_bytes: 0,
+            due: GuestTicks::new(due),
+            completion: completion.map(|status| status + 1),
+            caller: UnitId::new(0),
+            pc: KERNEL_WRITE_SC,
+        }));
     }
-    let request = get_status(NOTIFICATION_DEVICE);
-    let answer = answered(storage_get_async_status(
-        &request,
-        Some("4.93"),
-        &requests,
-        hv.groups().device_bus(),
-    ));
-    assert_eq!(answer.outputs(), Some([5, 0x1234, 0, 0, 0, 0, 0]));
+    // The status method of the storage bus serves the drive too: slot 35 of
+    // the drive's method table holds its descriptor
+    // [OFW-4.93 lv1 a:0x35E488-0x35E48C] [OFW-4.93 lv1 a:0x255E48-0x255E7C].
+    for (device, status) in [(DRIVE_DEVICE_ID, 0x1235), (NOTIFICATION_DEVICE, 0x1234)] {
+        let answer = answered(storage_get_async_status(
+            &get_status(device),
+            Some("4.93"),
+            &requests,
+            hv.groups().device_bus(),
+        ));
+        let expected = Some([5, status, 0, 0, 0, 0, 0]);
+        assert_eq!(answer.outputs(), expected, "{device:#x}");
+    }
 }
 
 #[test]
@@ -240,9 +269,9 @@ fn a_device_above_6_other_than_minus_1_gets_no_entry() {
 }
 
 #[test]
-fn an_open_device_other_than_the_disk_and_the_flash_is_a_refusal() {
+fn an_open_device_other_than_the_drive_the_disk_and_the_flash_is_a_refusal() {
     let mut hv = hypervisor(Some(0), 1);
-    for device in [0, 1, 2] {
+    for device in [0, 1] {
         let open = call(OPEN_DEVICE, KERNEL_OPEN_SC, 0, &[4, device, SLOT_WORD_R5]);
         assert_eq!(answered(hv.dispatch(&open)).r3, 0);
         let request = get_status(device);

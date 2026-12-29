@@ -611,17 +611,24 @@ impl Hypervisor {
         Ok(answer)
     }
 
-    /// The disk's write of the sectors of the read that is due at the tick
-    /// of `event`, or `None` when no read is due. `memory` holds the buffer.
-    /// The source of the read's region gives the sectors that the partition
-    /// did not write.
+    /// The memory write of the storage request that is due at the tick of
+    /// `event`, or `None` when no request is due or the due one writes
+    /// nothing. `memory` holds the buffer.
+    ///
+    /// The write is one of these:
+    /// - the sectors of a read of the disk. The source of the read's region
+    ///   gives the sectors that the partition did not write;
+    /// - the reply words of a controller query of the Blu-ray drive.
+    ///
+    /// CellGov chose to complete a request of the disk before a command of
+    /// the drive that is due at the same tick.
     ///
     /// The request waits until [`Self::complete_storage_request`], which the
     /// runtime calls after the write lands.
     ///
     /// # Errors
     ///
-    /// Returns the refusal of the request's `storage_read` in these cases:
+    /// Returns the refusal of the request's hypercall in these cases:
     /// - no source gives the sectors, and [`Self::missing_sectors`] then
     ///   tells why;
     /// - a register file of `memory` cannot settle the write.
@@ -634,8 +641,15 @@ impl Hypervisor {
     ) -> Result<Option<Effect>, HypercallRefusal> {
         use crate::group::storage::device_read::{sector_write, transfer};
         use crate::StorageRequestKind;
-        let Some(read) = self.groups.storage().disk_request_due(event.tick) else {
-            return Ok(None);
+        let storage = self.groups.storage();
+        let Some(read) = storage.disk_request_due(event.tick) else {
+            let Some(command) = storage.device_command_due(event.tick) else {
+                return Ok(None);
+            };
+            let reply = crate::group::storage::drive::reply_write;
+            return reply(event, &command, memory).inspect_err(|refusal| {
+                self.refusal.get_or_insert(*refusal);
+            });
         };
         match read.kind {
             StorageRequestKind::Read => {}
@@ -696,11 +710,13 @@ impl Hypervisor {
         })
     }
 
-    /// Completes the disk request that is due at the tick of `event`, and
+    /// Completes the storage request of [`Self::due_sector_write`], and
     /// returns what the runtime applies. `memory` holds the bitmaps, the
-    /// sectors of [`Self::due_sector_write`] and the buffer of a write.
+    /// bytes of that write, the buffer of a disk write and the packet block
+    /// of the drive's next command.
     ///
-    /// The sectors of a write change before lv1's event comes.
+    /// The sectors of a write change before lv1's event comes. After the
+    /// event of a drive command, lv1 starts the command behind it.
     ///
     /// The answer is `None`, and the state does not change, when no request
     /// is due.
@@ -708,8 +724,9 @@ impl Hypervisor {
     /// # Errors
     ///
     /// Returns the refusal of the request's hypercall when the model does
-    /// not cover the completion. The state does not change. When the
-    /// hypervisor holds no earlier refusal, it keeps this one.
+    /// not cover the completion, or that of the drive's next command when
+    /// the model does not cover its start. The state does not change. When
+    /// the hypervisor holds no earlier refusal, it keeps this one.
     pub fn complete_storage_request(
         &mut self,
         event: &crate::StorageCompletion,
@@ -717,16 +734,31 @@ impl Hypervisor {
         msrs: &SavedMsrs,
         running: &RunningThreads,
     ) -> Result<Option<DeviceInterruptAnswer>, HypercallRefusal> {
-        let Some(read) = self.groups.storage().disk_request_due(event.tick) else {
-            return Ok(None);
+        use crate::group::storage::device_read::{completion_entry, CompletionInput};
+        let read = self.groups.storage().disk_request_due(event.tick);
+        let written = match &read {
+            Some(read) => self.sector_changes(read, memory)?,
+            None => Vec::new(),
         };
-        let written = self.sector_changes(&read, memory)?;
-        let firmware = self.firmware.as_deref();
-        let handler = crate::group::storage::device_read::completion_entry;
-        let (answer, changes) = handler(event, read, firmware, &self.groups, memory, msrs, running)
-            .inspect_err(|refusal| {
-                self.refusal.get_or_insert(*refusal);
-            })?;
+        let input = CompletionInput {
+            firmware: self.firmware.as_deref(),
+            groups: &self.groups,
+            memory,
+            msrs,
+            running,
+        };
+        let completed = match read {
+            Some(read) => completion_entry(event, read, &input),
+            None => match self.groups.storage().device_command_due(event.tick) {
+                Some(command) => {
+                    crate::group::storage::drive::command_completion(event, &command, &input)
+                }
+                None => return Ok(None),
+            },
+        };
+        let (answer, changes) = completed.inspect_err(|refusal| {
+            self.refusal.get_or_insert(*refusal);
+        })?;
         for change in written.into_iter().map(Into::into).chain(changes) {
             self.groups.apply(change);
         }

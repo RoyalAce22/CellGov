@@ -1,7 +1,9 @@
 use super::*;
 use crate::group::state::StateChange;
 use crate::Hypervisor;
+use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
+use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv1::call::OPEN_DEVICE;
 use cellgov_time::GuestTicks;
 
@@ -109,6 +111,13 @@ fn the_kernel_query_gets_tag_0_zeroes_the_three_words_and_waits() {
         command: 0x1A,
         data: DATA,
         data_bytes: 12,
+        data_address: DATA,
+        block: 0x4D_0170,
+        block_bytes: 0x40,
+        due: GuestTicks::new(41_728).saturating_add(drive::COMMAND_TIME),
+        completion: None,
+        caller: UnitId::new(0),
+        pc: KERNEL_COMMAND_SC,
     };
     assert_eq!(
         answer.changes,
@@ -123,15 +132,19 @@ fn the_kernel_query_gets_tag_0_zeroes_the_three_words_and_waits() {
 }
 
 #[test]
-fn a_query_while_a_command_of_the_device_waits_is_a_refusal() {
+fn queries_take_each_tag_in_order_and_the_next_one_gets_the_busy_status() {
+    // [OFW-4.93 lv1 a:0x25398C-0x2539CC]
     let memory = memory();
     let mut hv = opened(&[2], &memory);
-    answered(hv.dispatch_with(&command(&KERNEL_QUERY), &memory));
-    assert_eq!(hv.groups().storage().device_held_tags(2), 0b1);
-    let request = command(&KERNEL_QUERY);
+    for tag in 0..16 {
+        let answer = answered(hv.dispatch_with(&command(&KERNEL_QUERY), &memory));
+        let outputs = answer.outputs().map(|outputs| outputs[0]);
+        assert_eq!((answer.r3, outputs), (0, Some(tag)));
+    }
+    assert_eq!(hv.groups().storage().device_held_tags(2), u16::MAX);
     assert_eq!(
-        hv.dispatch_with(&request, &memory),
-        command_refusal(QUEUED, &request)
+        hv.dispatch_with(&command(&KERNEL_QUERY), &memory),
+        status(SEND_COMMAND_TAGS_FULL_STATUS)
     );
 }
 
@@ -235,8 +248,11 @@ fn inputs_outside_the_kernel_query_are_refusals() {
     let cases = [
         ([3, 0x1A, 0x4D_0170, 0x40, DATA, 0xC], DEVICE_METHOD),
         ([2, 0x10, 0x4D_0170, 0x40, DATA, 0xC], OTHER_COMMAND),
-        ([2, 0x1A, 0x4D_0170, 0x40, DATA, 0x8], SHORT_DATA),
-        ([2, 0x1A, 0x4D_0170, 0x40, DATA, 0], SHORT_DATA),
+        // This command can turn off the sense data of a failed packet. A
+        // model of it must also change the status of a refused packet.
+        ([2, 0x30, 0x4D_0170, 0x40, DATA, 0xC], OTHER_COMMAND),
+        ([2, 0x1A, 0x4D_0170, 0x40, DATA, 0x8], drive::SHORT_DATA),
+        ([2, 0x1A, 0x4D_0170, 0x40, DATA, 0], drive::SHORT_DATA),
     ];
     for (inputs, refusal) in cases {
         let request = command(&inputs);
@@ -244,6 +260,17 @@ fn inputs_outside_the_kernel_query_are_refusals() {
             hv.dispatch_with(&request, &memory),
             command_refusal(refusal, &request),
             "{inputs:x?}"
+        );
+    }
+    answered(hv.dispatch_with(&command(&KERNEL_QUERY), &memory));
+    for id in [0x10, 0x30] {
+        let mut inputs = KERNEL_QUERY;
+        inputs[1] = id;
+        let request = command(&inputs);
+        assert_eq!(
+            hv.dispatch_with(&request, &memory),
+            command_refusal(OTHER_COMMAND, &request),
+            "queued {id:#x}"
         );
     }
     let mut hv = opened(&[2], &memory);

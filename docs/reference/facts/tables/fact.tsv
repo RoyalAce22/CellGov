@@ -5219,6 +5219,8 @@ lv1.storage.command_dispatcher.6	4.93	lv1	0x272f84-0x273000	disasm	current	none	
 lv1.storage.command_dispatcher.7	4.93	lv1	0x272f84-0x273000	disasm	current	none	In the policy query, command 1 adds the byte at +0 of the command buffer, and command 2 adds the byte at +11.
 lv1.storage.command_dispatcher.8	4.93	lv1	0x272d20-0x272d44	disasm	current	none	While the current slot of the object's ring of 16 command slots at +6272 is free and the controller at +5688 is idle, the dispatcher starts the command and returns 0.
 lv1.storage.command_dispatcher.9	4.93	lv1	0x272d48-0x272dcc	disasm	current	none	Otherwise the dispatcher queues the command in a free slot, or returns `SEND_COMMAND_TAGS_FULL_STATUS` when no slot is free.
+lv1.storage.command_dispatcher.ring_advance	4.93	lv1	0x271f3c-0x271fa4	disasm	current	none	The function at 0x271EF0 frees the current slot of the ring and takes the next slot, unless that slot is free.
+lv1.storage.command_dispatcher.ring_start	4.93	lv1	0x272098-0x2720e8	disasm	current	none	The function at 0x271EF0 starts a queued command through the start function at 0x27212C.
 lv1.storage.controller_query.1	4.93	lv1	0x272990-0x27299c	disasm	current	none	For a data length below `CONTROLLER_QUERY_DATA_BYTES`, or a data buffer that the translation refused, the case completes the request with `CONTROLLER_QUERY_BAD_DATA_COMPLETION`.
 lv1.storage.controller_query.2	4.93	lv1	0x2729a0-0x2729bc	disasm	current	none	Otherwise the case calls the controller's query function with the real addresses of the three words at +0, +4 and +8 of the data buffer.
 lv1.storage.controller_query.3	4.93	lv1	0x25f8b0-0x25f8bc	disasm	current	none	The query function returns `CONTROLLER_BUSY_COMPLETION` while the word at +16 of the controller is 0. The case then completes the request with that status.
@@ -5228,9 +5230,20 @@ lv1.storage.controller_query.6	4.93	lv1	0x25f984-0x25f98c	disasm	current	none	Th
 lv1.storage.controller_query.7	4.93	lv1	0x25f990	disasm	current	none	The query function then sends the query to the controller.
 lv1.storage.controller_query.8	4.93	lv1	0x26a0dc-0x26a108	disasm	current	none	One path of the send stores to the controller's registers through caching-inhibited real addresses.
 lv1.storage.controller_query.9	4.93	lv1	0x273080-0x2730a0	disasm	current	none	The reply function completes the request under the tag at +5744 with the reply's status.
+lv1.storage.controller_query.packet	4.93	lv1	0x268828-0x268830	disasm	current	none	The query is the packet 4Ah, GET EVENT STATUS NOTIFICATION.
+lv1.storage.controller_query.reply_bytes	4.93	lv1	0x25f978-0x25f990	disasm	current	none	The query function asks for the notification class mask 10h and 8 bytes of reply.
+lv1.storage.controller_query.reply_function	4.93	lv1	0x3547a8-0x3547ac	disasm	current	none	The TOC slot 0x3547A8 holds the descriptor 0x3360A8, whose entry is the reply function of the query at 0x25EE30.
+lv1.storage.controller_query.reply_words	4.93	lv1	0x25ee4c-0x25ee78	disasm	current	none	The reply function stores the low 4 bits of byte 4 of the reply at +0, bit 1 of byte 5 at +4 and bit 0 of byte 5 at +8 of the data buffer.
 lv1.storage.controller_query_s_state_after_boot.1	none	none	none	capture	current	none	The policy check passes the query of the game OS partition: the first record of the table's entry 1 matches the partition's `ss.laid` value and passes each command.
 lv1.storage.controller_query_s_state_after_boot.2	none	none	none	capture	current	none	The current slot of device 2's ring is ready, and its controller is idle.
 lv1.storage.controller_query_s_state_after_boot.3	none	none	none	capture	current	none	Device 2 holds no request tag.
+lv1.storage.declared_drive.block_layout	none	none	none	outside	current	none	Linux names the words of the packet block from +32 the packet length, the blocks, the block size, the protocol and the direction, and the protocols 0 to 3 no data, programmed input, programmed output and DMA.
+lv1.storage.declared_drive.key_class	none	none	none	outside	current	none	The key classes 22h to FFh of the REPORT KEY packet are reserved.
+lv1.storage.declared_drive.media_event	none	none	none	outside	current	none	The media event code 0 reports that the media status did not change.
+lv1.storage.declared_drive.media_status	none	none	none	outside	current	none	In the media status byte, bit 1 is set while media are present, and bit 0 is set while the tray is open.
+lv1.storage.declared_drive.reserved_value	none	none	none	outside	current	none	A logical unit that receives a reserved code value in a field of the packet ends the command with the sense key ILLEGAL REQUEST and the additional sense code INVALID FIELD IN CDB.
+lv1.storage.declared_drive.sense_codes	none	none	none	outside	current	none	The sense key ILLEGAL REQUEST is 5, and INVALID FIELD IN CDB has the additional sense code 24h with the qualifier 0.
+lv1.storage.declared_drive.status_layout	none	none	none	outside	current	none	Linux takes the sense key, the additional sense code and its qualifier from the three low bytes of the lv1 status of a packet command.
 lv1.storage.device_completion.1	4.93	lv1	0x354d18-0x354d1c	disasm	current	none	The start function of storage device 3 gives the controller the callback of the descriptor 0x337608, at 0x270B04.
 lv1.storage.device_completion.10	4.93	lv1	0x27192c-0x271934	disasm	current	none	The function at 0x27192C sets bit 0 of the slot words of a device through the function at 0x25481C.
 lv1.storage.device_completion.11	4.93	lv1	0x2719ac-0x271a64	disasm	current	none	The constructor of the class of storage device 2 registers the function at 0x27192C as a callback of its controller.
@@ -5245,6 +5258,9 @@ lv1.storage.device_completion.6	4.93	lv1	0x35e110-0x35e114	disasm	current	none	S
 lv1.storage.device_completion.7	4.93	lv1	0x25d844-0x25d880	disasm	current	none	The status method of storage device 4 calls slot 35 of the disk with the kind 1 and returns its r3.
 lv1.storage.device_completion.8	4.93	lv1	0x35e2e0-0x35e2e4	disasm	current	none	Slot 35 of storage device 3 holds the descriptor 0x334D40, whose method is the status method at 0x255DF8.
 lv1.storage.device_completion.9	4.93	lv1	0x25481c-0x2548fc	disasm	current	none	The function at 0x25481C sets bits in the word at +56 of each open slot whose open r5 is negative.
+lv1.storage.device_completion.drive_status_method	4.93	lv1	0x35e488-0x35e48c	disasm	current	none	Slot 35 of storage device 2 holds the descriptor 0x334D40, whose method is the status method at 0x255DF8.
+lv1.storage.device_completion.media_interrupt	4.93	lv1	0x260524-0x260550	disasm	current	none	The function at 0x260524 stores a callback at +184 of the controller, and the constructor of storage device 2 gives it the function at 0x27192C.
+lv1.storage.device_completion.media_interrupt_call	4.93	lv1	0x269fb0-0x269fc0	disasm	current	none	The function at 0x269F8C, which names itself the media interrupt handler, calls the callback at +184 of the controller.
 lv1.storage.device_of_type_5.1	none	none	none	capture	current	none	Device 2's object holds the method table 0x35E370 at +0.
 lv1.storage.device_of_type_5.2	4.93	lv1	0x35e3a0-0x35e3a4	disasm	current	none	Slot 6 of the table holds the descriptor 0x338778.
 lv1.storage.device_of_type_5.3	4.93	lv1	0x338778-0x33877c	disasm	current	none	The entry of the descriptor 0x338778 is the ready method of the storage bus.
@@ -5385,6 +5401,40 @@ lv1.storage.notification_write.8	4.93	lv1	0x25a70c-0x25a720	disasm	current	none	
 lv1.storage.notification_write.9	4.93	lv1	0x25a728-0x25a7ac	disasm	current	none	For a partition other than 1, the method stores the event mask at +48 of the partition's open record.
 lv1.storage.notify_bus_request_word	4.93	lv1	none	capture	current	none	After boot, the storage bus object's request word at +3464 is zero in the reference capture.
 lv1.storage.open_empty_event_queue	4.93	lv1	0x2590e8-0x259258	disasm	current	none	Storage bus open initializes the notification record's event queue at +1392 to empty.
+lv1.storage.packet_command.block_copy	4.93	lv1	0x272348-0x272548	disasm	current	none	The case copies the packet block from the command buffer to +7792 of the device object when it starts the command.
+lv1.storage.packet_command.block_length	4.93	lv1	0x272340-0x272344	disasm	current	none	The case completes the command with the status 0x02050000 for a command length below 56.
+lv1.storage.packet_command.case	4.93	lv1	0x2721bc	disasm	current	none	The entry of the command 1 in the case table at 0x2721B8 selects the case at 0x272340.
+lv1.storage.packet_command.completion	4.93	lv1	0x27309c-0x2730a0	disasm	current	none	The reply function 0x27305C gives the low word of the status to the completion function at 0x25642C.
+lv1.storage.packet_command.controller_busy	4.93	lv1	0x2615b8-0x2615c4	disasm	current	none	The controller function returns 0x02000000 while the word at +16 of the controller is 0.
+lv1.storage.packet_command.data_check	4.93	lv1	0x272bb4-0x272bc4	disasm	current	none	For a protocol word of 1 or 2, a data length other than 0 with a data buffer that the translation refused completes the command with the status 0x02050000, and a data length of 0 starts the packet.
+lv1.storage.packet_command.dma_direction	4.93	lv1	0x266cb8-0x266cec	disasm	current	none	For the protocol 3, the first register byte of the command that carries the packet is 5 for the direction 1 and 1 for another direction.
+lv1.storage.packet_command.failed_start	4.93	lv1	0x272580-0x272584	disasm	current	none	When the controller function returns a status other than 0, the case completes the command with that status.
+lv1.storage.packet_command.mapping_adjacent	4.93	lv1	0x2289c4-0x228a30	disasm	current	none	The length that the lookup compares runs on through mappings that are adjacent on the bus.
+lv1.storage.packet_command.mapping_dma	4.93	lv1	0x26171c-0x2617b0	disasm	current	none	For the protocol 3, the controller function first tests its DMA engine, and then makes the same lookup.
+lv1.storage.packet_command.mapping_failure	4.93	lv1	0x26172c-0x261738	disasm	current	none	A failed lookup makes the controller idle, and the controller function returns 0x02000000.
+lv1.storage.packet_command.mapping_pio	4.93	lv1	0x2616c0-0x261770	disasm	current	none	For the protocols 1 and 2, the controller function looks up the data address in the DMA mappings of its device for the product of the words at +36 and +40.
+lv1.storage.packet_command.mapping_search	4.93	lv1	0x225b30-0x225b54	disasm	current	none	The lookup takes the mapping of the partition whose range holds the first byte.
+lv1.storage.packet_command.next_command	4.93	lv1	0x2730a4-0x2730d8	disasm	current	none	After the completion, the reply function calls the function at 0x271EF0, which starts the next queued command.
+lv1.storage.packet_command.no_data	4.93	lv1	0x272bb4-0x272bc4	disasm	withdrawn	lv1.storage.packet_command.data_check	For a protocol word of 1 or 2, a data length of 0 or an untranslated data buffer completes the command with the status 0x02050000.
+lv1.storage.packet_command.no_sense_status	4.93	lv1	0x263f08-0x263f38	disasm	current	none	When the key, the code and the qualifier are all 0, the status is 0x020B0000.
+lv1.storage.packet_command.packet_copy	4.93	lv1	0x268d60-0x268db4	disasm	current	none	The send function clears 12 bytes and copies the packet over them in the length at +32 of the block.
+lv1.storage.packet_command.packet_length	4.93	lv1	0x2615d0-0x2615e0	disasm	current	none	The controller function returns 0x02050000 when the packet length at +32 of the block is 0.
+lv1.storage.packet_command.programmed_io_data	4.93	lv1	0x27254c-0x272560	disasm	current	none	For the protocol word 1 or 2 at +44 of the block, the case goes to its check of the data buffer at 0x272BB4.
+lv1.storage.packet_command.protocol_types	4.93	lv1	0x261644-0x261684	disasm	current	none	The controller function gives the request the type 12 for the protocol 3, 13 for 1, 14 for 2 and 15 for another word.
+lv1.storage.packet_command.raw_error_command	4.93	lv1	0x272b80-0x272b98	disasm	current	none	The case of the command 0x30 gives the first word of the command buffer to the function at 0x2617B4.
+lv1.storage.packet_command.raw_error_hook	4.93	lv1	0x261634-0x26164c	disasm	current	none	While the byte at +995 of the controller is not 0, the controller function gives a packet the reply hook at 0x263B1C.
+lv1.storage.packet_command.raw_error_initial	4.93	lv1	0x262704-0x262724	disasm	current	none	The constructor of the controller stores 0 in the byte at +995.
+lv1.storage.packet_command.raw_error_status	4.93	lv1	0x263b6c-0x263bc4	disasm	current	none	The reply hook at 0x263B1C completes the packet with its error word, and its result 0 ends the reply before a REQUEST SENSE.
+lv1.storage.packet_command.raw_error_store	4.93	lv1	0x2617dc-0x2617ec	disasm	current	none	The function at 0x2617B4 stores 1 in the byte at +995 of the controller for a word other than 0, and 0 for the word 0.
+lv1.storage.packet_command.reply_dispatch	4.93	lv1	0x2654f8-0x26555c	disasm	current	none	The reply dispatcher sends the request types 12 to 15 to its code at 0x26568C, and the type 2 to the function at 0x263D2C.
+lv1.storage.packet_command.sense_packet	4.93	lv1	0x265560-0x2655c8	disasm	current	none	The code at 0x265560 sets the word at +112 of the request to 1 and sends the REQUEST SENSE packet as a request of type 2.
+lv1.storage.packet_command.sense_request	4.93	lv1	0x2656e0-0x2656e8	disasm	current	none	When the error word of a packet is not 0, the code at 0x26568C goes to 0x265560, which starts a REQUEST SENSE.
+lv1.storage.packet_command.sense_status	4.93	lv1	0x263f04-0x263f38	disasm	current	none	The status is 0x02000000 with the sense key in bits 16 to 19, the additional sense code in bits 8 to 15 and its qualifier in bits 0 to 7.
+lv1.storage.packet_command.shell_block	none	none	none	outside	current	none	The packet block of the shell has a packet length of 12, one block of 8 bytes, the protocol 3 and the direction 1.
+lv1.storage.packet_command.shell_failure	none	none	none	outside	current	none	The shell gives each failure of the command, also each lv1 status other than 0, the one result 0x8003120C.
+lv1.storage.packet_command.shell_packet	none	none	none	outside	current	none	The first packet of the shell is REPORT KEY, A4h, with the key class E0h, the key format 3 and an allocation length of 8.
+lv1.storage.packet_command.shell_retries	none	none	none	outside	current	none	The shell sends a failed REPORT KEY three more times, 3 seconds apart, and then goes on.
+lv1.storage.packet_command.start	4.93	lv1	0x272564-0x27257c	disasm	current	none	The case gives the logical partition address of the data, the partition and the block to the controller function at 0x26154C.
 lv1.storage.partition_one_notification_tag	4.93	lv1	none	capture	current	none	After boot, partition 1's notification request holds tag 0 in the reference capture.
 lv1.storage.read_queued_event_type	4.93	lv1	0x2592e4-0x25974c	disasm	current	none	The notification read reports an event from the open record's queue as a type-2 buffer.
 lv1.storage.region_manager_free_counts	4.93	lv1	none	capture	current	none	The reference capture shows a positive region free count for storage devices 1, 3 and 4.

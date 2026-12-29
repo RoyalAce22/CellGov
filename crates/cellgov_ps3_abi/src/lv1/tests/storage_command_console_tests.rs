@@ -1,10 +1,11 @@
 //! The lv1 state that decides the start of the controller query, and the
-//! policy for the flush, held to the console capture of that state after
-//! boot.
+//! policy for the packet command and the flush, held to the console capture
+//! of that state after boot.
 
 use super::*;
 use crate::lv1::partition::{LPAR_ID_GAME_OS, LPAR_ID_PME};
 use crate::lv1::repository::{field, first_field};
+use crate::lv1::storage_packet::{PACKET_COMMAND, REPORT_KEY};
 use crate::lv1::storage_registration::registration;
 
 /// The TOC slot that the policy check loads G from: r2 + 120
@@ -222,15 +223,18 @@ fn device_2() -> u64 {
 fn the_captured_policy_passes_the_storage_commands_of_the_game_os_partition() {
     assert_ne!(captured("table.tsv", policy_table()), 0);
     let rows = [
-        ("controller query", CONTROLLER_QUERY_COMMAND),
+        // For the packet command, the dispatcher adds byte 0 of the packet
+        // [OFW-4.93 lv1 a:0x272FF0-0x273000].
+        ("REPORT KEY packet", PACKET_COMMAND, REPORT_KEY),
+        ("controller query", CONTROLLER_QUERY_COMMAND, 0),
         // The disk's dispatcher asks the same check with the same index and
         // right [OFW-4.93 lv1 a:0x26F7AC-0x26F7D4].
-        ("flush", FLUSH_COMMAND),
+        ("flush", FLUSH_COMMAND, 0),
     ];
-    for (row, id) in rows {
+    for (row, id, packet_byte) in rows {
         // The dispatcher puts the command ID in the high 32 bits of `r5`
         // [OFW-4.93 lv1 a:0x272F94-0x272FA0].
-        let command = u64::from(id) << 32;
+        let command = (u64::from(id) << 32) | u64::from(packet_byte);
         let status = policy(LPAR_ID_GAME_OS, game_os_laid(), command);
         assert_eq!(status, 0, "{row}");
     }

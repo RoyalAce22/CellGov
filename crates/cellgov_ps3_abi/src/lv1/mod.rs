@@ -21,7 +21,8 @@
 //! - logical SPE: [`spe`];
 //! - storage: [`storage`], [`storage_read`], [`storage_device_read`],
 //!   [`storage_device_write`], [`storage_status`],
-//!   [`storage_registration`], [`storage_command`], [`storage_region`],
+//!   [`storage_registration`], [`storage_command`], [`storage_packet`],
+//!   [`storage_region`],
 //!   [`storage_region_acl`], [`storage_region_acl_set`],
 //!   [`storage_region_delete`], [`flash_region`];
 //! - GPU: [`gpu`];
@@ -64,6 +65,7 @@ pub mod storage;
 pub mod storage_command;
 pub mod storage_device_read;
 pub mod storage_device_write;
+pub mod storage_packet;
 pub mod storage_read;
 pub mod storage_region;
 pub mod storage_region_acl;

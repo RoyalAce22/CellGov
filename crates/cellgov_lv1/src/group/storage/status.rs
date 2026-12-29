@@ -1,6 +1,6 @@
 //! Hypercall 249, `storage_get_async_status`: lv1 gives the partition a
-//! completed request of the notification device, the disk or the flash
-//! device, and frees its tag.
+//! completed request of the notification device, the drive, the disk or the
+//! flash device, and frees its tag.
 //!
 //! Facts: `hcall:storage_get_async_status`, `topic:lv1.storage.status_method_of_the_storage_bus`.
 
@@ -8,6 +8,7 @@ use cellgov_ps3_abi::lv1::call::STORAGE_GET_ASYNC_STATUS;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};
 use cellgov_ps3_abi::lv1::storage_device_read::{DISK_DEVICE_ID, FLASH_DEVICE_ID};
+use cellgov_ps3_abi::lv1::storage_packet::DRIVE_DEVICE_ID;
 use cellgov_ps3_abi::lv1::storage_registration::registration;
 use cellgov_ps3_abi::lv1::storage_status::{
     storage_status_handler, ASYNC_STATUS_NONE_STATUS, ASYNC_STATUS_NOT_READY_STATUS,
@@ -42,7 +43,7 @@ const UNREAD_FIRMWARE: UnmodelledError =
 
 /// The call for an open device whose requests CellGov does not model.
 const DEVICE_METHOD: UnmodelledError = UnmodelledError::new(
-    "a storage_get_async_status for a storage device other than the disk and the flash",
+    "a storage_get_async_status for a storage device other than the drive, the disk and the flash",
 );
 
 /// The call for a device from 0 to 6 at a firmware whose storage bus table
@@ -134,11 +135,12 @@ pub(crate) fn storage_get_async_status(
 /// 3. a device with no completed request gets
 ///    [`ASYNC_STATUS_NONE_STATUS`].
 ///
-/// The model assumes that the slot word of the partition's disk open is 0.
-/// The one function that sets a slot word serves the class of device 2.
+/// The model assumes that the slot word of each open is 0. One function
+/// sets a slot word. It is the callback of a media interrupt of the drive,
+/// and the declared drive gives none.
 ///
-/// The call is a refusal for an open device other than the disk and the
-/// flash device, and at a firmware whose bus table no source gives.
+/// The call is a refusal for an open device other than the drive, the disk
+/// and the flash device, and at a firmware whose bus table no source gives.
 ///
 /// Facts: `topic:lv1.storage.device_completion`.
 fn device_status(
@@ -157,19 +159,30 @@ fn device_status(
     if devices.storage_device_open(device).is_none() {
         return lv1_answer(ASYNC_STATUS_NOT_READY_STATUS);
     }
-    if ![DISK_DEVICE_ID, FLASH_DEVICE_ID].contains(&device) {
-        return DEVICE_METHOD.refusal(request);
-    }
-    let completed = requests
-        .disk_requests()
-        .filter(|read| read.device == device)
-        .find_map(|read| read.completion.map(|status| (read.tag, status)));
-    let Some((tag, status)) = completed else {
+    let completed = match device {
+        DISK_DEVICE_ID | FLASH_DEVICE_ID => requests
+            .disk_requests()
+            .filter(|read| read.device == device)
+            .find_map(|read| Some((read.tag, read.completion?)))
+            .map(|(tag, status)| (tag, status, StorageChange::DeviceRequestTaken(tag))),
+        DRIVE_DEVICE_ID => requests
+            .device_commands()
+            .find_map(|command| Some((command.tag, command.completion?)))
+            .map(|(tag, status)| {
+                (
+                    tag,
+                    status,
+                    StorageChange::DeviceCommandTaken { device, tag },
+                )
+            }),
+        _ => return DEVICE_METHOD.refusal(request),
+    };
+    let Some((tag, status, taken)) = completed else {
         return lv1_answer(ASYNC_STATUS_NONE_STATUS);
     };
     let outputs = [u64::from(tag), status];
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), outputs);
-    answer.push_change(StorageChange::DeviceRequestTaken(tag));
+    answer.push_change(taken);
     HypercallDisposition::Answered(answer)
 }
 

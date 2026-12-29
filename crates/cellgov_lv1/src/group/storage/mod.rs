@@ -1,7 +1,8 @@
 //! The storage device hypercalls: flash, HDD and Blu-ray storage.
 //!
 //! The group answers `storage_read`, `storage_write` and
-//! `storage_get_async_status` for the disk and the flash device. It
+//! `storage_get_async_status` for the disk and the flash device, and the
+//! last one for the Blu-ray drive that CellGov declares in [`drive`]. It
 //! answers the same three hypercalls to the notification device, device -1
 //! of the storage bus:
 //! - `storage_read` (hypercall 245), which reports a storage device;
@@ -36,6 +37,7 @@ mod command;
 pub(crate) mod device_read;
 pub(crate) mod device_registration;
 pub(crate) mod device_write;
+pub(crate) mod drive;
 mod read;
 mod region;
 mod region_acl;

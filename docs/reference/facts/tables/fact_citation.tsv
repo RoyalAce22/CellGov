@@ -7136,6 +7136,8 @@ lv1.storage.command_dispatcher.7	[OFW-4.93 lv1 a:0x272F84-0x273000]
 lv1.storage.command_dispatcher.8	[OFW-4.93 lv1 a:0x272D20-0x272D44]
 lv1.storage.command_dispatcher.8	[OFW-4.93 lv1 a:0x272E20-0x272E80]
 lv1.storage.command_dispatcher.9	[OFW-4.93 lv1 a:0x272D48-0x272DCC]
+lv1.storage.command_dispatcher.ring_advance	[OFW-4.93 lv1 a:0x271F3C-0x271FA4]
+lv1.storage.command_dispatcher.ring_start	[OFW-4.93 lv1 a:0x272098-0x2720E8]
 lv1.storage.controller_query.1	[OFW-4.93 lv1 a:0x27227C-0x2722A8]
 lv1.storage.controller_query.1	[OFW-4.93 lv1 a:0x272990-0x27299C]
 lv1.storage.controller_query.2	[OFW-4.93 lv1 a:0x2729A0-0x2729BC]
@@ -7149,9 +7151,23 @@ lv1.storage.controller_query.6	[OFW-4.93 lv1 a:0x25F984-0x25F98C]
 lv1.storage.controller_query.7	[OFW-4.93 lv1 a:0x25F990]
 lv1.storage.controller_query.8	[OFW-4.93 lv1 a:0x26A0DC-0x26A108]
 lv1.storage.controller_query.9	[OFW-4.93 lv1 a:0x273080-0x2730A0]
+lv1.storage.controller_query.packet	[OFW-4.93 lv1 a:0x268828-0x268830]
+lv1.storage.controller_query.reply_bytes	[OFW-4.93 lv1 a:0x25F978-0x25F990]
+lv1.storage.controller_query.reply_function	[OFW-4.93 lv1 a:0x3547A8-0x3547AC]
+lv1.storage.controller_query.reply_words	[OFW-4.93 lv1 a:0x25EE4C-0x25EE78]
 lv1.storage.controller_query_s_state_after_boot.1	`CONTROLLER_QUERY_CAPTURE`
 lv1.storage.controller_query_s_state_after_boot.2	`CONTROLLER_QUERY_CAPTURE`
 lv1.storage.controller_query_s_state_after_boot.3	`CONTROLLER_QUERY_CAPTURE`
+lv1.storage.declared_drive.block_layout	Linux `drivers/scsi/ps3rom.c`, `lv1_atapi_cmnd_block`
+lv1.storage.declared_drive.block_layout	Linux `drivers/scsi/ps3rom.c`, `lv1_atapi_proto`
+lv1.storage.declared_drive.key_class	T10 MMC-6 revision 2g, 6.28.2.4, table 514, page 496
+lv1.storage.declared_drive.media_event	T10 MMC-6 revision 2g, 6.6.2.6.1, table 279, page 321
+lv1.storage.declared_drive.media_status	Linux `include/linux/cdrom.h`, `media_event_desc`
+lv1.storage.declared_drive.media_status	T10 MMC-6 revision 2g, 6.6.2.6.2, table 280, page 321
+lv1.storage.declared_drive.reserved_value	T10 SPC-3 revision 23, 4.3.1, page 22
+lv1.storage.declared_drive.sense_codes	Linux `drivers/scsi/sense_codes.h`, the entry 0x2400
+lv1.storage.declared_drive.sense_codes	Linux `include/scsi/scsi_proto.h`, `ILLEGAL_REQUEST`
+lv1.storage.declared_drive.status_layout	Linux `drivers/scsi/ps3rom.c`, `decode_lv1_status`
 lv1.storage.device_completion.1	[OFW-4.93 lv1 a:0x354D18-0x354D1C]
 lv1.storage.device_completion.10	[OFW-4.93 lv1 a:0x27192C-0x271934]
 lv1.storage.device_completion.11	[OFW-4.93 lv1 a:0x2719AC-0x271A64]
@@ -7168,6 +7184,9 @@ lv1.storage.device_completion.6	[OFW-4.93 lv1 a:0x35E110-0x35E114]
 lv1.storage.device_completion.7	[OFW-4.93 lv1 a:0x25D844-0x25D880]
 lv1.storage.device_completion.8	[OFW-4.93 lv1 a:0x35E2E0-0x35E2E4]
 lv1.storage.device_completion.9	[OFW-4.93 lv1 a:0x25481C-0x2548FC]
+lv1.storage.device_completion.drive_status_method	[OFW-4.93 lv1 a:0x35E488-0x35E48C]
+lv1.storage.device_completion.media_interrupt	[OFW-4.93 lv1 a:0x260524-0x260550]
+lv1.storage.device_completion.media_interrupt_call	[OFW-4.93 lv1 a:0x269FB0-0x269FC0]
 lv1.storage.device_of_type_5.1	`STORAGE_DEVICE_OPEN_CAPTURE`
 lv1.storage.device_of_type_5.2	[OFW-4.93 lv1 a:0x35E3A0-0x35E3A4]
 lv1.storage.device_of_type_5.3	[OFW-4.93 lv1 a:0x338778-0x33877C]
@@ -7349,6 +7368,45 @@ lv1.storage.notification_write.9	[OFW-4.93 lv1 a:0x25A728-0x25A7AC]
 lv1.storage.notification_write.9	[OFW-4.93 lv1 a:0x25A8CC-0x25A8D4]
 lv1.storage.notify_bus_request_word	`NOTIFY_REQUEST_CAPTURE`
 lv1.storage.open_empty_event_queue	[OFW-4.93 lv1 a:0x2590E8-0x259258]
+lv1.storage.packet_command.block_copy	[OFW-4.93 lv1 a:0x272348-0x272548]
+lv1.storage.packet_command.block_length	[OFW-4.93 lv1 a:0x272340-0x272344]
+lv1.storage.packet_command.case	[OFW-4.93 lv1 a:0x2721BC]
+lv1.storage.packet_command.completion	[OFW-4.93 lv1 a:0x27309C-0x2730A0]
+lv1.storage.packet_command.controller_busy	[OFW-4.93 lv1 a:0x2615B8-0x2615C4]
+lv1.storage.packet_command.data_check	[OFW-4.93 lv1 a:0x272BB4-0x272BC4]
+lv1.storage.packet_command.dma_direction	[OFW-4.93 lv1 a:0x266CB8-0x266CEC]
+lv1.storage.packet_command.failed_start	[OFW-4.93 lv1 a:0x272580-0x272584]
+lv1.storage.packet_command.mapping_adjacent	[OFW-4.93 lv1 a:0x2289C4-0x228A30]
+lv1.storage.packet_command.mapping_dma	[OFW-4.93 lv1 a:0x26171C-0x2617B0]
+lv1.storage.packet_command.mapping_failure	[OFW-4.93 lv1 a:0x26172C-0x261738]
+lv1.storage.packet_command.mapping_pio	[OFW-4.93 lv1 a:0x2616C0-0x261770]
+lv1.storage.packet_command.mapping_search	[OFW-4.93 lv1 a:0x225B30-0x225B54]
+lv1.storage.packet_command.next_command	[OFW-4.93 lv1 a:0x2730A4-0x2730D8]
+lv1.storage.packet_command.no_data	[OFW-4.93 lv1 a:0x272BB4-0x272BC4]
+lv1.storage.packet_command.no_sense_status	[OFW-4.93 lv1 a:0x263F08-0x263F38]
+lv1.storage.packet_command.packet_copy	[OFW-4.93 lv1 a:0x268D60-0x268DB4]
+lv1.storage.packet_command.packet_length	[OFW-4.93 lv1 a:0x2615D0-0x2615E0]
+lv1.storage.packet_command.programmed_io_data	[OFW-4.93 lv1 a:0x27254C-0x272560]
+lv1.storage.packet_command.protocol_types	[OFW-4.93 lv1 a:0x261644-0x261684]
+lv1.storage.packet_command.raw_error_command	[OFW-4.93 lv1 a:0x272278]
+lv1.storage.packet_command.raw_error_command	[OFW-4.93 lv1 a:0x27232C-0x272330]
+lv1.storage.packet_command.raw_error_command	[OFW-4.93 lv1 a:0x272B80-0x272B98]
+lv1.storage.packet_command.raw_error_hook	[OFW-4.93 lv1 a:0x261634-0x26164C]
+lv1.storage.packet_command.raw_error_hook	[OFW-4.93 lv1 a:0x336600-0x336604]
+lv1.storage.packet_command.raw_error_hook	[OFW-4.93 lv1 a:0x3547A0-0x3547A4]
+lv1.storage.packet_command.raw_error_initial	[OFW-4.93 lv1 a:0x262704-0x262724]
+lv1.storage.packet_command.raw_error_status	[OFW-4.93 lv1 a:0x263B6C-0x263BC4]
+lv1.storage.packet_command.raw_error_status	[OFW-4.93 lv1 a:0x2656BC-0x2656DC]
+lv1.storage.packet_command.raw_error_store	[OFW-4.93 lv1 a:0x2617DC-0x2617EC]
+lv1.storage.packet_command.reply_dispatch	[OFW-4.93 lv1 a:0x2654F8-0x26555C]
+lv1.storage.packet_command.sense_packet	[OFW-4.93 lv1 a:0x265560-0x2655C8]
+lv1.storage.packet_command.sense_request	[OFW-4.93 lv1 a:0x2656E0-0x2656E8]
+lv1.storage.packet_command.sense_status	[OFW-4.93 lv1 a:0x263F04-0x263F38]
+lv1.storage.packet_command.shell_block	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0x5176F0-0x517720
+lv1.storage.packet_command.shell_failure	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0x517728-0x517754
+lv1.storage.packet_command.shell_packet	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0x5176C8-0x517700
+lv1.storage.packet_command.shell_retries	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1, code at 0x5107C8-0x510818
+lv1.storage.packet_command.start	[OFW-4.93 lv1 a:0x272564-0x27257C]
 lv1.storage.partition_one_notification_tag	`NOTIFY_REQUEST_CAPTURE`
 lv1.storage.read_queued_event_type	[OFW-4.93 lv1 a:0x2592E4-0x25974C]
 lv1.storage.region_manager_free_counts	`CREATE_REGION_CAPTURE`

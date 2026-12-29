@@ -1,4 +1,5 @@
-//! Completes the disk's requests at their guest times.
+//! Completes the requests of the disk and the Blu-ray drive at their guest
+//! times.
 //!
 //! The hypervisor holds the requests and their times as part of its storage
 //! state, so a snapshot and the state hash cover them.
@@ -14,36 +15,40 @@ use crate::runtime::spaces::{resolve_space_memory, AddressSpaceId};
 use crate::runtime::Runtime;
 
 impl Runtime {
-    /// The tick at which the disk completes its next request, or `None`
-    /// while no request waits.
+    /// The tick of the next completion of the disk or the Blu-ray drive, or
+    /// `None` while no request waits.
     pub(super) fn next_storage_completion(&self) -> Option<GuestTicks> {
-        let storage = self.hypervisor.groups().storage();
-        storage.next_disk_request().map(|read| read.due)
+        self.hypervisor.groups().storage().next_completion()
     }
 
-    /// Whether a disk request is due at the runtime's time.
+    /// Whether a request of the disk or the drive is due at the runtime's
+    /// time.
     pub(super) fn storage_completion_is_due(&self) -> bool {
         self.next_storage_completion()
             .is_some_and(|tick| tick <= self.time)
     }
 
-    /// Completes the disk request that is due at the runtime's time, if any.
+    /// Completes one request of the disk or the drive that is due at the
+    /// runtime's time, if any.
     ///
-    /// The call lands the sectors of a read, then wakes or interrupts the
-    /// threads that lv1's event reaches. The event reads the memory with those
-    /// sectors in place. The hypervisor takes the sectors of a write from the
-    /// memory before the event.
+    /// The call lands what the device writes: the sectors of a disk read, or
+    /// the words of a drive query. It then wakes or interrupts the threads
+    /// that lv1's event reaches. The event reads the memory with those bytes
+    /// in place. The hypervisor takes the sectors of a write from the memory
+    /// before the event.
     ///
     /// The runtime completes nothing while it holds a run-stopping refusal.
     /// A refusal of the completion leaves the request waiting, and the run
-    /// stops with that refusal. If the refusal comes from the event, the
-    /// sectors of a read are already in memory, and a write changed no sector.
+    /// stops with that refusal. If the refusal comes from the event, or from
+    /// the start of the drive's next command, what the device writes is already
+    /// in memory, and a write changed no sector.
     pub(super) fn fire_storage_completion(&mut self) {
         if !self.storage_completion_is_due() || self.landed_refusal().is_some() {
             return;
         }
         let event = StorageCompletion {
-            // The disk makes the writes. They name the unit that ran last.
+            // The device and lv1 make the writes. They name the unit that ran
+            // last.
             unit: self.last_scheduled_unit.unwrap_or(UnitId::new(0)),
             tick: self.time,
         };

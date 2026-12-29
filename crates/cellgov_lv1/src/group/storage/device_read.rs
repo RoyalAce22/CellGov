@@ -477,31 +477,63 @@ pub(crate) fn sector_write(
 /// A flush has a callback of its own, which gives its status to the same
 /// completion function [OFW-4.93 lv1 a:0x26FB18-0x26FB5C].
 ///
-/// The changes complete the request and give lv1's event on the port that
-/// the partition connected to the device, when it connected one.
-///
 /// # Errors
 ///
-/// Returns the request's [`StorageRequest::refusal`] in these cases:
-/// - lv1's event, or the return of a woken or signalled thread, is a case
-///   that the model does not cover;
-/// - a register file of `memory` cannot settle the event's writes.
+/// Returns the request's [`StorageRequest::refusal`] for each error of
+/// [`device_event`].
 pub(crate) fn completion_entry(
     event: &StorageCompletion,
     read: StorageRequest,
-    firmware: Option<&str>,
-    groups: &GroupStates,
-    memory: &GuestMemory,
-    msrs: &SavedMsrs,
-    running: &RunningThreads,
+    input: &CompletionInput<'_>,
 ) -> Result<(DeviceInterruptAnswer, Vec<StateChange>), HypercallRefusal> {
-    let refusal = |error: UnmodelledError| read.refusal(error.what);
-    // The r3 and the return path of this answer reach no thread.
-    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    answer.push_change(StorageChange::DeviceRequested(StorageRequest {
+    let completed = StorageChange::DeviceRequested(StorageRequest {
         completion: Some(DEVICE_COMPLETION_STATUS),
         ..read
-    }));
+    });
+    device_event(event, read.device, completed, input).map_err(|error| read.refusal(error.what))
+}
+
+/// The state that lv1's completion of a storage request reads.
+pub(crate) struct CompletionInput<'a> {
+    /// The firmware version that the hypervisor answers for.
+    pub firmware: Option<&'a str>,
+    /// The state of each hypercall group.
+    pub groups: &'a GroupStates,
+    /// The memory that holds the bitmaps and what the device wrote.
+    pub memory: &'a GuestMemory,
+    /// The saved MSR of each thread.
+    pub msrs: &'a SavedMsrs,
+    /// The registers of each running or paused thread.
+    pub running: &'a RunningThreads,
+}
+
+/// lv1's completion of a request of the storage device `device`, where
+/// `completed` gives the request its status.
+///
+/// The changes are `completed` and lv1's event on the port that the
+/// partition connected to the device, when it connected one.
+///
+/// # Errors
+///
+/// Returns the case that the model does not cover:
+/// - lv1's event, or the return of a woken or signalled thread;
+/// - event writes that a register file of the memory cannot settle.
+pub(super) fn device_event(
+    event: &StorageCompletion,
+    device: u64,
+    completed: StorageChange,
+    input: &CompletionInput<'_>,
+) -> Result<(DeviceInterruptAnswer, Vec<StateChange>), UnmodelledError> {
+    let &CompletionInput {
+        firmware,
+        groups,
+        memory,
+        msrs,
+        running,
+    } = input;
+    // The r3 and the return path of this answer reach no thread.
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    answer.push_change(completed);
     let interrupt = groups.interrupt();
     let state = RaiseState {
         bitmaps: interrupt.bitmaps(),
@@ -514,12 +546,12 @@ pub(crate) fn completion_entry(
         unit: event.unit,
         tick: event.tick,
     };
-    if let Some(port) = groups.device_bus().storage_device_port(read.device) {
-        raise::event(origin, &state, port.port, &mut answer).map_err(refusal)?;
+    if let Some(port) = groups.device_bus().storage_device_port(device) {
+        raise::event(origin, &state, port.port, &mut answer)?;
     }
     let ppe_id = firmware.and_then(game_os_logical_ppe_id);
     let (resumed, interrupted) =
-        wake_returns(ppe_id, groups, memory, msrs, running, &answer.changes).map_err(refusal)?;
+        wake_returns(ppe_id, groups, memory, msrs, running, &answer.changes)?;
     let writes: Vec<ByteRange> = answer
         .effects
         .iter()
@@ -529,7 +561,7 @@ pub(crate) fn completion_entry(
         })
         .collect();
     if memory.unsettled_by(&writes, &[]).is_some() {
-        return Err(refusal(UNSETTLED));
+        return Err(UNSETTLED);
     }
     let done = DeviceInterruptAnswer {
         effects: answer.effects,

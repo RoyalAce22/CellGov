@@ -1,29 +1,29 @@
-//! Hypercall 248, `storage_send_device_command`: the controller query of
-//! storage device 2, and the flush of the flash device.
+//! Hypercall 248, `storage_send_device_command`: the controller query and
+//! the packet command of the Blu-ray drive, and the flush of the flash
+//! device.
 //!
-//! The call returns before the device replies. The model keeps the query
-//! pending and sends no completion event. The disk completes the flush as
-//! it completes a read.
+//! The call returns before the device replies. [`drive`] completes the
+//! commands of the drive. The disk completes the flush as it completes a
+//! read.
 //!
 //! Facts: `hcall:storage_send_device_command`, `topic:lv1.storage.request_method`,
-//! `topic:lv1.storage.command_dispatcher`, `topic:lv1.storage.controller_query`,
-//! `topic:lv1.storage.flash_command`.
+//! `topic:lv1.storage.command_dispatcher`, `topic:lv1.storage.flash_command`.
 
-use cellgov_effects::{Effect, WritePayload};
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::STORAGE_SEND_DEVICE_COMMAND;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};
 use cellgov_ps3_abi::lv1::storage_command::{
-    command_accepted, storage_command_handler, CONTROLLER_QUERY_COMMAND,
-    CONTROLLER_QUERY_DATA_BYTES, FLUSH_COMMAND, SEND_COMMAND_BAD_REQUEST_STATUS,
-    SEND_COMMAND_NOT_READY_STATUS, SEND_COMMAND_NO_DEVICE_STATUS, SEND_COMMAND_TAGS,
-    SEND_COMMAND_TAGS_FULL_STATUS,
+    command_accepted, storage_command_handler, CONTROLLER_QUERY_COMMAND, FLUSH_COMMAND,
+    SEND_COMMAND_BAD_REQUEST_STATUS, SEND_COMMAND_NOT_READY_STATUS, SEND_COMMAND_NO_DEVICE_STATUS,
+    SEND_COMMAND_TAGS, SEND_COMMAND_TAGS_FULL_STATUS,
 };
 use cellgov_ps3_abi::lv1::storage_device_read::FLASH_DEVICE_ID;
+use cellgov_ps3_abi::lv1::storage_packet::PACKET_COMMAND;
 use cellgov_ps3_abi::lv1::storage_registration::registration;
 
 use super::device_read::request_due;
+use super::drive::{self, command_due, COMMAND_BUFFER, DATA_BUFFER, OTHER_COMMAND};
 use super::registration::{
     DeviceCommand, StorageChange, StorageRequest, StorageRequestKind, StorageState,
 };
@@ -89,16 +89,6 @@ const DEVICE_METHOD: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command to a storage device other than device 2 and the flash",
 );
 
-/// The call whose command buffer CellGov holds no storage for.
-const COMMAND_BUFFER: UnmodelledError = UnmodelledError::new(
-    "a storage_send_device_command whose command buffer CellGov holds no storage for",
-);
-
-/// The call whose data buffer CellGov holds no storage for.
-const DATA_BUFFER: UnmodelledError = UnmodelledError::new(
-    "a storage_send_device_command whose data buffer CellGov holds no storage for",
-);
-
 /// The call whose data buffer ends past the memory region that holds its
 /// first byte.
 ///
@@ -109,31 +99,6 @@ const DATA_BUFFER: UnmodelledError = UnmodelledError::new(
 const DATA_PAST_REGION: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command whose data buffer ends past its memory region",
 );
-
-/// The call with an accepted command id other than the controller
-/// query.
-///
-/// The dispatcher asks lv1's policy, and starts the command through its
-/// own case of the table at 0x2721B8
-/// [OFW-4.93 lv1 a:0x272198-0x2721B4]. No read covers those cases.
-const OTHER_COMMAND: UnmodelledError =
-    UnmodelledError::new("a storage_send_device_command of a command id whose case is not read");
-
-/// The call while a command of the device waits for the controller.
-///
-/// The dispatcher queues the command in its ring of command slots
-/// [OFW-4.93 lv1 a:0x272D48-0x272DCC]. CellGov models no ring.
-const QUEUED: UnmodelledError = UnmodelledError::new(
-    "a storage_send_device_command while a command of the device waits for its controller",
-);
-
-/// The controller query whose data buffer is short or untranslated.
-///
-/// lv1 completes the request in the call
-/// [OFW-4.93 lv1 a:0x27227C-0x2722A8]. No read covers the device's
-/// completion state.
-const SHORT_DATA: UnmodelledError =
-    UnmodelledError::new("a controller query whose data buffer is short or untranslated");
 
 /// The flush of the flash device that names a command or a data buffer.
 ///
@@ -190,25 +155,27 @@ fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
 ///    the translation refuses, gets [`SEND_COMMAND_BAD_REQUEST_STATUS`],
 ///    with the lowest free tag of the device in r4.
 ///
-/// A controller query that passes them gets 0 and the lowest free tag of
-/// the device in r4. The answer carries these effects and changes:
-/// - the write of 0 to the three words at +0, +4 and +8 of the data
-///   buffer;
-/// - the command, which waits for the controller's reply.
+/// A controller query or a packet command that passes them gets 0 and the
+/// lowest free tag of the device in r4. The answer carries the command,
+/// which waits for the drive. While no command of the device waits, the
+/// call also starts the command, and carries the write of
+/// [`drive::start`]. Otherwise lv1 queues the command and starts it when
+/// the one before it completes. The ring has a slot for each tag, so it is
+/// never full.
 ///
 /// The model makes these assumptions:
 /// - The device's object holds no request that CellGov does not hold.
 ///   The game OS partition is the only partition that opened device 2.
-/// - lv1's policy lets the game OS partition send the controller query.
+/// - lv1's policy lets the game OS partition send the two commands.
 /// - The device's ring and its controller are idle while no command of
-///   the device waits. So the dispatcher starts the command in the call.
-/// - The controller takes the query.
+///   the device waits.
+/// - The controller takes the command.
 ///
 /// The capture
 /// [`CONTROLLER_QUERY_CAPTURE`](cellgov_ps3_abi::lv1::storage_command::CONTROLLER_QUERY_CAPTURE)
 /// shows this state after boot: device 2 holds no request tag, the
-/// policy passes the query, and the ring and the controller are idle.
-/// It does not show which partitions opened device 2.
+/// policy passes each command of the partition, and the ring and the
+/// controller are idle. It does not show which partitions opened device 2.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
@@ -218,9 +185,8 @@ fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
 /// - CellGov holds no storage for a buffer;
 /// - the data buffer ends past the memory region that holds its first
 ///   byte;
-/// - the command id is not the controller query;
-/// - a command of the device waits;
-/// - the data buffer is short or untranslated.
+/// - the command id is another one;
+/// - the call starts the command, and [`drive::start`] gives an error.
 pub(crate) fn storage_send_device_command(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -269,28 +235,45 @@ pub(crate) fn storage_send_device_command(
         return tagged_answer(SEND_COMMAND_BAD_REQUEST_STATUS, tag);
     }
     let command_bytes = u64::from(low_word(request.r(6)));
-    if command_bytes != 0 {
-        match buffer_real(state.regions, rm_size, request.r(5), command_bytes) {
-            BufferPlace::Real(_) => {}
+    let block = match command_bytes {
+        0 => 0,
+        bytes => match buffer_real(state.regions, rm_size, request.r(5), bytes) {
+            BufferPlace::Real(real) => real,
             BufferPlace::Lv1(_) => return tagged_answer(SEND_COMMAND_BAD_REQUEST_STATUS, tag),
             BufferPlace::Unheld => return command_refusal(COMMAND_BUFFER, request),
-        }
-    }
+        },
+    };
     // The dispatcher translates the low word of the data length. The
     // request function found the full length in the buffer's region, so
     // the shorter translation finds it too.
     let data_bytes = u64::from(low_word(request.r(8)));
-    let data = checked_data.filter(|_| data_bytes != 0);
-    if command != CONTROLLER_QUERY_COMMAND {
+    if ![CONTROLLER_QUERY_COMMAND, PACKET_COMMAND].contains(&command) {
         return command_refusal(OTHER_COMMAND, request);
     }
-    if held != 0 {
-        return command_refusal(QUEUED, request);
-    }
-    let Some(data) = data.filter(|_| data_bytes >= CONTROLLER_QUERY_DATA_BYTES) else {
-        return command_refusal(SHORT_DATA, request);
+    let held = DeviceCommand {
+        device,
+        tag,
+        command,
+        data: checked_data.unwrap_or(0),
+        data_bytes,
+        data_address: request.r(7),
+        block,
+        block_bytes: command_bytes,
+        due: command_due(state.commands, request.tick),
+        completion: None,
+        caller: request.unit,
+        pc: request.pc,
     };
-    controller_query(request, state.memory, device, tag, data, data_bytes)
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [u64::from(tag)]);
+    if state.commands.next_device_command().is_none() {
+        let (unit, tick) = (request.unit, request.tick);
+        match drive::start(&held, state.devices, state.memory, unit, tick) {
+            Ok(write) => answer.effects.extend(write),
+            Err(error) => return command_refusal(error, request),
+        }
+    }
+    answer.push_change(StorageChange::DeviceCommandStarted(held));
+    HypercallDisposition::Answered(answer)
 }
 
 /// The answer for the command r4 to the open flash device.
@@ -339,40 +322,6 @@ fn flash_command(request: &HypercallRequest, requests: &StorageState) -> Hyperca
         completion: None,
         caller: request.unit,
         pc: request.pc,
-    }));
-    HypercallDisposition::Answered(answer)
-}
-
-/// lv1's start of the controller query under `tag` on `device`, whose
-/// data buffer of `data_bytes` bytes is at the real address `data`.
-///
-/// The query is a refusal when `memory` does not hold the three words.
-fn controller_query(
-    request: &HypercallRequest,
-    memory: &GuestMemory,
-    device: u64,
-    tag: u8,
-    data: u64,
-    data_bytes: u64,
-) -> HypercallDisposition {
-    let words = ByteRange::new(GuestAddr::new(data), CONTROLLER_QUERY_DATA_BYTES)
-        .filter(|_| memory.holds(data, CONTROLLER_QUERY_DATA_BYTES));
-    let Some(range) = words else {
-        return command_refusal(DATA_BUFFER, request);
-    };
-    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [u64::from(tag)]);
-    answer.effects.push(Effect::SharedWriteIntent {
-        range,
-        bytes: WritePayload::new(vec![0; 12]),
-        source: request.unit,
-        source_time: request.tick,
-    });
-    answer.push_change(StorageChange::DeviceCommandStarted(DeviceCommand {
-        device,
-        tag,
-        command: CONTROLLER_QUERY_COMMAND,
-        data,
-        data_bytes,
     }));
     HypercallDisposition::Answered(answer)
 }
