@@ -124,15 +124,32 @@ pub fn redact_with_host(text: &str, host: &str) -> String {
 
 fn redact_spans(text: &str, host: Option<&[char]>) -> String {
     let chars: Vec<char> = text.chars().collect();
-    let mut spans = id_spans(&chars);
-    spans.extend(mac_spans(&chars));
+    let mut spans = identifier_spans(&chars);
     spans.extend(dotted_host_spans(&chars));
     spans.extend(host_port_spans(&chars));
     if let Some(host) = host {
         spans.extend(named_host_spans(&chars, host));
     }
+    replace_spans(&chars, spans)
+}
+
+/// `text` with every identifier that follows `IDPS` or `PSID` and every
+/// MAC-shaped token masked. Unlike [`redact`], it keeps each group of
+/// numbers that could be a host address.
+pub fn redact_identifiers(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    replace_spans(&chars, identifier_spans(&chars))
+}
+
+fn identifier_spans(chars: &[char]) -> Vec<Span> {
+    let mut spans = id_spans(chars);
+    spans.extend(mac_spans(chars));
+    spans
+}
+
+fn replace_spans(chars: &[char], mut spans: Vec<Span>) -> String {
     spans.sort_by_key(|(start, _, _)| *start);
-    let mut out = String::with_capacity(text.len());
+    let mut out = String::with_capacity(chars.len());
     let mut at = 0;
     for (start, end, mask) in spans {
         if start < at {

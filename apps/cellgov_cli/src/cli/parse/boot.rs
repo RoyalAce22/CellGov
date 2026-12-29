@@ -165,7 +165,8 @@ impl BootLogArgs {
         if self.no_log {
             return None;
         }
-        crate::boot_log::open(&self.directory(vfs_root), header)
+        let store = crate::cli::keys::install_root_of(vfs_root);
+        crate::boot_log::open(&self.directory(vfs_root), &store, header)
     }
 
     pub(crate) fn directory(&self, vfs_root: &Path) -> PathBuf {

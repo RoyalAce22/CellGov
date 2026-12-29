@@ -21,10 +21,15 @@ use std::path::{Path, PathBuf};
 
 /// Files that may call `std::env::temp_dir()`, workspace-relative with
 /// `/` separators, each with the reason it is not the helper's job.
-const ALLOWED: [(&str, &str); 3] = [
+const ALLOWED: [(&str, &str); 4] = [
     (
         "crates/cellgov_testkit/src/tests/scratch_tests.rs",
         "asserts where the helper puts a directory",
+    ),
+    (
+        "apps/cellgov_cli/src/boot_log/mask.rs",
+        "the boot log hides the name of the temp directory and writes \
+         nothing there",
     ),
     (
         "apps/cellgov_cli/src/game/bench/divergence.rs",

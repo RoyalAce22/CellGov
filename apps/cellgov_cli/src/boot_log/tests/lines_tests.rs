@@ -29,23 +29,23 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
 
     // A command with no log.
     err_line("log test: before");
-    assert!(open(&dir, &[]).is_none());
+    assert!(open(&dir, &scratch, &[]).is_none());
     assert!(!dir.exists());
 
     // A folder that the host refuses: the boot goes on without a log.
     let file = scratch.join("file");
     std::fs::write(&file, "").expect("write a file");
     hold();
-    assert!(open(&file, &[]).is_none());
+    assert!(open(&file, &scratch, &[]).is_none());
     out_line("log test: no log takes this");
     close();
 
     hold();
-    eprintln!("log test: held {}", 1);
-    let header = ["firmware: 4.93".to_string()];
-    let tty = open(&dir, &header).expect("open the log");
+    eprintln!("log test: held {}", dir.display());
+    let header = [format!("firmware: 4.93 {}", dir.display())];
+    let tty = open(&dir, &scratch, &header).expect("open the log");
     let guest = GuestOutput::muted().with_log(Some(tty));
-    println!("log test: outcome {}", "stop");
+    println!("log test: outcome {}", dir.display());
     guest.write(GuestStream::LogicalConsole, b"lv2(2): \x1b\r\n");
     guest.write(GuestStream::LogicalConsole, b"part");
     let run = runs(&dir).pop().expect("a run folder");
@@ -58,9 +58,9 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     let lines: Vec<&str> = report.lines().collect();
     assert!(lines[0].starts_with("CellGov "), "{report}");
     assert!(lines[1].starts_with("started "), "{report}");
-    assert!(lines[2].starts_with("command: "), "{report}");
-    assert_eq!(lines[3], "firmware: 4.93");
-    let printed = ["log test: held 1", "log test: outcome stop"];
+    assert!(lines[2].starts_with("command: cellgov"), "{report}");
+    assert_eq!(lines[3], "firmware: 4.93 <vfs>/log");
+    let printed = ["log test: held <vfs>/log", "log test: outcome <vfs>/log"];
     assert_eq!(own(&report), printed);
     close();
     err_line("log test: after");
@@ -77,7 +77,8 @@ fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
     // The second file exists, so the host refuses to create it.
     let folder = RunFolder::create(&scratch, now, 1).expect("create the run");
     std::fs::write(folder.path.join(REPORT_FILE), "").expect("write a file");
-    let refused = fill(folder, &[], &[], now).expect_err("the report file is there");
+    let mask = Mask::of_process(&scratch);
+    let refused = fill(folder, mask, &[], &[], now).expect_err("the report file is there");
     assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
     assert!(runs(&scratch).is_empty());
 }

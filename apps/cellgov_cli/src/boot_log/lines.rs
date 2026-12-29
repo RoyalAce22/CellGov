@@ -8,6 +8,7 @@ use cellgov_boot::GuestStream;
 
 use super::capped::{CappedFile, Report, Wrote, FILE_BYTES};
 use super::folder::{remove_old_runs, utc_text, RunFolder, REPORT_FILE, RUNS_KEPT, TTY_FILE};
+use super::mask::Mask;
 use crate::guest_output::{GuestOutputError, GuestReceiver};
 
 /// `std::println!`, with a copy of the line in the log of the boot.
@@ -73,6 +74,7 @@ enum Lines {
     Held(Vec<String>),
     Open {
         report: Report,
+        mask: Mask,
         /// Drops after `report`, so that the run counts as ended only after the
         /// report file closes.
         _folder: RunFolder,
@@ -91,7 +93,8 @@ pub(crate) fn hold() {
     cellgov_terminal::progress::copy_plain_lines(copy);
 }
 
-/// Copies `line` to the log, or does nothing in a command with no log.
+/// Copies `line` to the log with its host paths and console identifiers
+/// masked, or does nothing in a command with no log.
 pub(crate) fn copy(line: &str) {
     let refused = match &mut *lines() {
         Lines::Off => Ok(()),
@@ -99,7 +102,7 @@ pub(crate) fn copy(line: &str) {
             held.push(line.to_string());
             Ok(())
         }
-        Lines::Open { report, .. } => report.line(line),
+        Lines::Open { report, mask, .. } => report.line(&mask.line(line)),
     };
     if let Err(error) = refused {
         // The report took its last line, so the warning goes only to stderr.
@@ -111,15 +114,17 @@ pub(crate) fn copy(line: &str) {
 
 /// Starts the log of a boot in `log_dir`, if [`hold`] ran. The report starts
 /// with the version, the start time, the command line and `header`, and the
-/// held lines follow. The result takes the guest's text.
+/// held lines follow, each through the mask of [`copy`]. `store` encloses the
+/// PS3 VFS root. The result takes the guest's text.
 ///
 /// A refusal of the host gives a warning, and the boot gets no log.
-pub(crate) fn open(log_dir: &Path, header: &[String]) -> Option<TtyLog> {
+pub(crate) fn open(log_dir: &Path, store: &Path, header: &[String]) -> Option<TtyLog> {
     let mut state = lines();
     let Lines::Held(held) = std::mem::replace(&mut *state, Lines::Off) else {
         return None;
     };
-    let started = start(log_dir, header, &held, SystemTime::now());
+    let mask = Mask::of_process(store);
+    let started = start(log_dir, mask, header, &held, SystemTime::now());
     let (open, tty, old_runs) = match started {
         Ok(started) => started,
         Err(error) => {
@@ -148,26 +153,29 @@ type Started = (Lines, TtyLog, std::io::Result<()>);
 /// the old runs.
 fn start(
     log_dir: &Path,
+    mask: Mask,
     header: &[String],
     held: &[String],
     now: SystemTime,
 ) -> std::io::Result<Started> {
     let folder = RunFolder::create(log_dir, now, std::process::id())?;
-    let (open, tty) = fill(folder, header, held, now)?;
+    let (open, tty) = fill(folder, mask, header, held, now)?;
     Ok((open, tty, remove_old_runs(log_dir, RUNS_KEPT, now)))
 }
 
 /// Starts both files in `folder`, or removes it if the host refuses one.
 fn fill(
     folder: RunFolder,
+    mask: Mask,
     header: &[String],
     held: &[String],
     now: SystemTime,
 ) -> std::io::Result<(Lines, TtyLog)> {
-    match create_files(&folder.path, header, held, now) {
+    match create_files(&folder.path, &mask, header, held, now) {
         Ok((report, tty)) => {
             let open = Lines::Open {
                 report,
+                mask,
                 _folder: folder,
             };
             Ok((open, tty))
@@ -181,15 +189,14 @@ fn fill(
 
 fn create_files(
     run: &Path,
+    mask: &Mask,
     header: &[String],
     held: &[String],
     now: SystemTime,
 ) -> std::io::Result<(Report, TtyLog)> {
     let file = CappedFile::create(&run.join(TTY_FILE), FILE_BYTES)?;
     let mut report = Report::create(&run.join(REPORT_FILE), FILE_BYTES)?;
-    let command: Vec<String> = std::env::args_os()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
+    let args = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned());
     let first = [
         format!(
             "CellGov {} commit {}",
@@ -197,10 +204,13 @@ fn create_files(
             option_env!("BUILD_COMMIT").unwrap_or("unknown")
         ),
         format!("started {}", utc_text(now)),
-        format!("command: {}", command.join(" ")),
+        format!("command: {}", mask.command(args)),
     ];
-    for line in first.iter().chain(header).chain(held) {
+    for line in &first {
         report.line(line)?;
+    }
+    for line in header.iter().chain(held) {
+        report.line(&mask.line(line))?;
     }
     Ok((report, TtyLog { file }))
 }

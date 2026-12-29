@@ -2,10 +2,11 @@
 //! The executable fails ELF parsing after the boot prints its banner.
 
 use cellgov_testkit::paths::workspace_root;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use cellgov_testkit::param_sfo::build_param_sfo;
-use cellgov_testkit::scratch::scratch_labeled;
+use cellgov_testkit::scratch::{scratch_labeled, ScratchDir};
 
 /// Placeholder identity: nothing here names an installed content.
 pub(super) const TITLE_ID: &str = "TEST00000";
@@ -22,15 +23,24 @@ fn digest(fill: char) -> String {
 }
 
 pub(super) struct Store {
-    pub(super) root: cellgov_testkit::scratch::ScratchDir,
+    pub(super) root: PathBuf,
+    /// Removes the store on drop.
+    _scratch: ScratchDir,
 }
 
 impl Store {
     /// A store with firmware [`FIRMWARE`] and one base install of
     /// [`TITLE_ID`]; the record declares `system_ver` when given.
     pub(super) fn new(label: &str, system_ver: Option<&str>) -> Self {
+        Self::below(label, "store", system_ver)
+    }
+
+    /// [`Self::new`], with the store in `directory` of its scratch directory.
+    pub(super) fn below(label: &str, directory: &str, system_ver: Option<&str>) -> Self {
+        let scratch = scratch_labeled(label);
         let store = Self {
-            root: scratch_labeled(label),
+            root: scratch.join(directory),
+            _scratch: scratch,
         };
         store.write(
             &format!(".cellgov/installs/firmware/{FIRMWARE}.install.toml"),
@@ -136,6 +146,15 @@ impl Store {
 
     /// [`Self::boot`] with `flags` in the place of `--no-log`.
     pub(super) fn boot_with(&self, flags: &[&str]) -> (i32, String, String) {
+        self.boot_in(flags, &[])
+    }
+
+    /// [`Self::boot_with`] in an environment with `variables`.
+    pub(super) fn boot_in(
+        &self,
+        flags: &[&str],
+        variables: &[(&str, &Path)],
+    ) -> (i32, String, String) {
         let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
             .args(["boot", "run"])
             .args(flags)
@@ -149,6 +168,7 @@ impl Store {
             // An exported switch would boot with no firmware, and so
             // with no floor warning.
             .env_remove("CELLGOV_NO_FIRMWARE_DIR")
+            .envs(variables.iter().copied())
             .current_dir(workspace_root())
             .output()
             .expect("spawn cellgov boot run");

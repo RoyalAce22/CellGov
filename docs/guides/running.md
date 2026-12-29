@@ -64,8 +64,35 @@ millisecond, and the process id. The names sort by the start time.
 | `CellGov.log` | The CellGov version and commit, the start time, the command line, and each line that the command prints, up to the stop. The guest's text, the moving progress bar of a terminal and the message of a panic are not in it. |
 
 The commit does not show uncommitted changes, and a debug build names no
-commit. The command line can name a console identity, and the guest's text can
-name the console. Do not commit a log.
+commit.
+
+`CellGov.log` hides the directories of your computer and the identity of a
+console. The terminal still shows them.
+
+| In the line | In `CellGov.log` |
+| --- | --- |
+| A path below the directory that encloses the PS3 VFS root | `<vfs>/` and the part below it |
+| A path below the working directory | `<cwd>/` and the part below it |
+| A path below the temporary directory | `<tmp>/` and the part below it |
+| A path below your home directory | `<home>/` and the part below it |
+| Any other absolute path | `<path>/` and the last name |
+| A relative path that leaves the working directory, such as `../games/x.iso` | `<path>/` and the last name |
+| The path of the program | `cellgov` |
+| The value of `--console-identity` | `<console-identity>` |
+| Another MAC address | `<mac>` |
+| A console identifier after the word `IDPS` or `PSID` | `<id>` |
+
+If a path is below more than one of these directories, the longest one gives
+the label. A directory that is the root of a drive, of a network share or of a
+Unix host gives no label, so a path below it is any other absolute path.
+
+Any other relative path and a guest path such as `/dev_hdd0/game` stay as they
+are. A line does not say where a path with a space ends, so the log can also
+hide words that follow a path.
+
+`TTY.log` is not masked, and neither is a file that you ask for, such as an
+observation or a state trace. The guest's text can name the console. Do not
+commit a log.
 
 CellGov writes both files while the boot runs, so a killed boot leaves its
 text so far. A command that finds no title, firmware or executable to boot

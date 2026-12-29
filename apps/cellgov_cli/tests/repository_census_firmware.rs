@@ -109,10 +109,24 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         let report = read(&run.join("CellGov.log"));
         let firmware = format!("firmware: {fw} PUP {pup_sha256}");
         assert_eq!(report.lines().nth(3), Some(firmware.as_str()));
-        let title = format!("title: none, the LV2 kernel {}", kernel.display());
+        // The log hides the store and the temporary directory.
+        let below_store = kernel
+            .strip_prefix(root.join(DEFAULT_VFS_ROOT))
+            .expect("the store holds the kernel")
+            .display()
+            .to_string();
+        let title = format!(
+            "title: none, the LV2 kernel <vfs>/{}",
+            below_store.replace('\\', "/")
+        );
         assert_eq!(report.lines().nth(4), Some(title.as_str()));
+        let scratch_name = output.file_name().expect("a name").to_string_lossy();
+        let printed = stdout.replace(
+            &output.display().to_string(),
+            &format!("<tmp>/{scratch_name}"),
+        );
         let lines: Vec<_> = report.lines().skip(5).collect();
-        assert_eq!(lines, stdout.lines().collect::<Vec<_>>());
+        assert_eq!(lines, printed.lines().collect::<Vec<_>>());
 
         // The volume refuses a name that starts with a full stop. The refusal
         // comes after the check of the kernel, and it adds no log.
