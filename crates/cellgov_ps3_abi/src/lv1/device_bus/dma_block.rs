@@ -15,6 +15,8 @@
 //!
 //! [`GAME_OS_DMA_REGIONS`]: super::GAME_OS_DMA_REGIONS
 
+use super::STORAGE_DMA_ALLOCATORS;
+
 /// The address allocator of the partition's DMA regions of one device.
 ///
 /// Facts: `topic:lv1.device_bus.a_new_dma_block`, `lv1.device_bus.dma_bus_address.1`.
@@ -100,9 +102,6 @@ pub const DMA_ALLOCATORS: &[DmaAllocator] = &[
 /// segment.
 const _: () = {
     assert!(DMA_BUS_OFFSET.is_multiple_of(DMA_BLOCK_SIZE_MAX));
-    assert!(super::STORAGE_DMA_ALLOCATOR
-        .pool_base
-        .is_multiple_of(DMA_BLOCK_SIZE_MAX));
     let mut index = 0;
     while index < DMA_ALLOCATORS.len() {
         assert!(DMA_ALLOCATORS[index]
@@ -110,34 +109,32 @@ const _: () = {
             .is_multiple_of(DMA_BLOCK_SIZE_MAX));
         index += 1;
     }
+    let mut index = 0;
+    while index < STORAGE_DMA_ALLOCATORS.len() {
+        assert!(STORAGE_DMA_ALLOCATORS[index]
+            .pool_base
+            .is_multiple_of(DMA_BLOCK_SIZE_MAX));
+        index += 1;
+    }
 };
 
 /// The allocator of device `device` of bus `bus` at `firmware`, if
-/// [`DMA_ALLOCATORS`] holds it or it is [`STORAGE_DMA_ALLOCATOR`].
-///
-/// [`STORAGE_DMA_ALLOCATOR`]: super::STORAGE_DMA_ALLOCATOR
+/// [`DMA_ALLOCATORS`] or [`STORAGE_DMA_ALLOCATORS`] holds it.
 pub fn dma_allocator(firmware: &str, bus: u64, device: u64) -> Option<&'static DmaAllocator> {
     DMA_ALLOCATORS
         .iter()
-        .chain([&super::STORAGE_DMA_ALLOCATOR])
+        .chain(STORAGE_DMA_ALLOCATORS)
         .find(|allocator| {
             allocator.firmware == firmware && allocator.bus == bus && allocator.device == device
         })
 }
 
-/// The [`DmaAllocator::block_scale`] of device `device` of bus `bus`, or
-/// `None` for a device with no allocator row.
-///
-/// Every row of one device has one scale, so the call needs no firmware
-/// version.
-pub const fn dma_block_scale(bus: u64, device: u64) -> Option<u64> {
-    let storage = &super::STORAGE_DMA_ALLOCATOR;
-    if storage.bus == bus && storage.device == device {
-        return Some(storage.block_scale);
-    }
+/// The [`DmaAllocator::block_scale`] of the first row of `allocators` for
+/// device `device` of bus `bus`.
+const fn scale_in(allocators: &[DmaAllocator], bus: u64, device: u64) -> Option<u64> {
     let mut index = 0;
-    while index < DMA_ALLOCATORS.len() {
-        let allocator = &DMA_ALLOCATORS[index];
+    while index < allocators.len() {
+        let allocator = &allocators[index];
         if allocator.bus == bus && allocator.device == device {
             return Some(allocator.block_scale);
         }
@@ -146,19 +143,36 @@ pub const fn dma_block_scale(bus: u64, device: u64) -> Option<u64> {
     None
 }
 
-/// Each allocator row has the scale that [`dma_block_scale`] gives for its
-/// device.
-const _: () = {
+/// The [`DmaAllocator::block_scale`] of device `device` of bus `bus`, or
+/// `None` for a device with no allocator row.
+///
+/// Every row of one device has one scale, so the call needs no firmware
+/// version.
+pub const fn dma_block_scale(bus: u64, device: u64) -> Option<u64> {
+    match scale_in(DMA_ALLOCATORS, bus, device) {
+        Some(scale) => Some(scale),
+        None => scale_in(STORAGE_DMA_ALLOCATORS, bus, device),
+    }
+}
+
+/// Whether each row of `allocators` has the scale that [`dma_block_scale`]
+/// gives for its device.
+const fn scales_agree(allocators: &[DmaAllocator]) -> bool {
     let mut index = 0;
-    while index < DMA_ALLOCATORS.len() {
-        let allocator = &DMA_ALLOCATORS[index];
-        assert!(matches!(
+    while index < allocators.len() {
+        let allocator = &allocators[index];
+        if !matches!(
             dma_block_scale(allocator.bus, allocator.device),
             Some(scale) if scale == allocator.block_scale
-        ));
+        ) {
+            return false;
+        }
         index += 1;
     }
-};
+    true
+}
+
+const _: () = assert!(scales_agree(DMA_ALLOCATORS) && scales_agree(STORAGE_DMA_ALLOCATORS));
 
 /// The bus address that the address step adds
 /// [OFW-4.93 lv1 a:0x22D6B8-0x22D6F0].

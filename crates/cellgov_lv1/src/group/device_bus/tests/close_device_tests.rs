@@ -216,10 +216,10 @@ fn the_close_of_a_storage_bus_that_is_open_is_a_refusal() {
 
 #[test]
 fn a_close_of_a_device_that_lv1_finds_through_unmodelled_state_is_a_refusal() {
-    // The rows of an open storage device, the disk (3) and device 4, guard
-    // `STORAGE_LV1_DMA_ENTRIES_MAX`, which counts one open of each device
-    // for partition 1. A close of either device by the partition can break
-    // that count [OFW-4.93 lv1 a:0x25462C-0x254660]
+    // The rows of an open storage device, the drive (2), the disk (3) and
+    // device 4, guard `StorageDmaDevice::lv1_entries_max`, which counts one
+    // open of each device for partition 1. A close of a device by the
+    // partition can break that count [OFW-4.93 lv1 a:0x25462C-0x254660]
     // [OFW-4.93 lv1 a:0x25E360-0x25E374].
     //
     // A row: the bus, the device and whether the partition holds the
@@ -230,11 +230,12 @@ fn a_close_of_a_device_that_lv1_finds_through_unmodelled_state_is_a_refusal() {
         (2, 0, false),
         (3, 1, false),
         (4, 0, false),
+        (4, 2, true),
         (4, 3, true),
         (4, 4, true),
         (4, 6, false),
     ];
-    assert_eq!(cases.len(), 8);
+    assert_eq!(cases.len(), 9);
     for (bus, device, open) in cases {
         let mut state = DeviceBusState::default();
         if open {

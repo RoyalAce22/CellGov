@@ -5,7 +5,7 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::OPEN_DEVICE;
 use cellgov_ps3_abi::lv1::device_bus::{
     DMA_REGION_CAPTURE, DMA_REGION_PAGE_SHIFT_R3, DMA_REGION_SIZE_R3, DMA_REGION_TOO_LARGE_R3,
-    DMA_STORAGE_DEVICE, STORAGE_BUS,
+    STORAGE_BUS,
 };
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_time::GuestTicks;
@@ -324,21 +324,32 @@ fn the_hypervisor_answers_174_after_the_open_and_holds_the_region() {
         // The r5 of the kernel's storage device open
         // [OFW-4.93 lv2_kernel a:0x80000000000ac0fc]
         // [OFW-4.93 lv2_kernel a:0x80000000000ac118]. The address is that
-        // of the first segment of the disk controller's range for the
-        // partition [OFW-4.93 lv1 a:0x22CE2C-0x22CE40]
+        // of the first segment of the range of the device's controller for
+        // the partition [OFW-4.93 lv1 a:0x22CE14-0x22CE28]
+        // [OFW-4.93 lv1 a:0x22CE2C-0x22CE40]
         // [OFW-4.93 lv1 a:0x22D6B8-0x22D6F0].
         (
             0x8000_0000_0000_0000,
             DmaRegion {
                 bus: STORAGE_BUS,
-                device: DMA_STORAGE_DEVICE,
+                device: 2,
+                address: 0xC000_0000,
+                size: 0x4_0000,
+                page_shift: 16,
+            },
+        ),
+        (
+            0x8000_0000_0000_0000,
+            DmaRegion {
+                bus: STORAGE_BUS,
+                device: 4,
                 address: 0xC000_0000,
                 size: 0x1_0000,
                 page_shift: 16,
             },
         ),
     ];
-    assert_eq!(cases.len(), 2);
+    assert_eq!(cases.len(), 3);
     for (open_r5, region) in cases {
         let (bus, device) = (region.bus, region.device);
         let row = format!("bus {bus} device {device}");

@@ -1,12 +1,13 @@
 //! `free_device_dma_region` (175) for the devices of the storage bus,
 //! bus 4.
 //!
-//! The handler answers the call for device 4 and for each device that
-//! lv1's lookup finds absent; see [`cellgov_ps3_abi::lv1::device_bus`].
+//! The handler answers the call for devices 2 and 4 and for each device
+//! that lv1's lookup finds absent; see
+//! [`cellgov_ps3_abi::lv1::device_bus`].
 
 use cellgov_ps3_abi::lv1::device_bus::{
-    storage_bus_device_absent, DMA_FREE_NOT_OPEN_R3, DMA_FREE_NO_DEVICE_R3, DMA_FREE_NO_REGION_R3,
-    DMA_STORAGE_DEVICE, STORAGE_BUS, STORAGE_LV1_BUS_ADDRESSES,
+    storage_bus_device_absent, storage_dma_device, DMA_FREE_NOT_OPEN_R3, DMA_FREE_NO_DEVICE_R3,
+    DMA_FREE_NO_REGION_R3, STORAGE_BUS, STORAGE_LV1_BUS_ADDRESSES,
 };
 
 use super::dma_free::{free_held, lv1_answer};
@@ -14,22 +15,22 @@ use super::{DeviceBusState, OpenDevice};
 use crate::answer::{HypercallDisposition, UnmodelledError};
 use crate::request::HypercallRequest;
 
-/// The call for a device of bus 4 other than device 4, which the lookup
-/// can find.
+/// The call for a device of bus 4 other than devices 2 and 4, which the
+/// lookup can find.
 const OTHER_STORAGE_DEVICE: UnmodelledError = UnmodelledError::new(
-    "a free_device_dma_region for the storage bus or for a storage device other than device 4, \
-     whose lv1 free path is not modelled",
+    "a free_device_dma_region for the storage bus or for a storage device other than devices 2 \
+     and 4, whose lv1 free path is not modelled",
 );
 
 /// A call at a bus address where lv1 can hold a region of its own.
 const LV1_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
-    "a free_device_dma_region for storage device 4 at a bus address of lv1's own range, whose \
-     regions no lv1 read or console capture gives",
+    "a free_device_dma_region for storage device 2 or 4 at a bus address of lv1's own range, \
+     whose regions no lv1 read or console capture gives",
 );
 
 /// Answers the call for device r4 of bus 4, after the check of the bus id.
 ///
-/// lv1 frees the region of the disk's controller, then the second region
+/// lv1 frees the region of the device's controller, then the second region
 /// that it made for the device of storage device 0. The answer frees the
 /// one region that the state keeps for both.
 ///
@@ -38,10 +39,11 @@ const LV1_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
 ///
 /// The model refuses these calls:
 /// - a call for the storage bus or for a device from 0 to 6 other than
-///   device 4;
-/// - a call for device 4 at a bus address of lv1's own range.
+///   devices 2 and 4;
+/// - a call for device 2 or 4 at a bus address of lv1's own range.
 ///
-/// Facts: `topic:lv1.device_bus.dma_free_of_storage_device_4`,
+/// Facts: `topic:lv1.device_bus.dma_of_storage_device_2`,
+/// `topic:lv1.device_bus.dma_free_of_storage_device_4`,
 /// `topic:lv1.device_bus.storage_bus_lookup`.
 pub(super) fn free_storage_region(
     request: &HypercallRequest,
@@ -51,7 +53,7 @@ pub(super) fn free_storage_region(
     if storage_bus_device_absent(STORAGE_BUS, device) {
         return lv1_answer(DMA_FREE_NO_DEVICE_R3);
     }
-    if device != DMA_STORAGE_DEVICE {
+    if storage_dma_device(device).is_none() {
         return OTHER_STORAGE_DEVICE.refusal(request);
     }
     if state.storage_device_open(device).is_none() {

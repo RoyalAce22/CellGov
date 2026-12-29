@@ -14,14 +14,21 @@ const KERNEL_SC: u64 = 0x8000_0000_0009_5764;
 /// [OFW-4.93 lv2_kernel a:0x80000000000ac118].
 const KERNEL_OPEN_R5: u64 = 0x8000_0000_0000_0000;
 
-/// The region that the 4.93 kernel boot's call for device 4 gets.
-const KERNEL_REGION: DmaRegion = DmaRegion {
-    bus: STORAGE_BUS,
-    device: DMA_STORAGE_DEVICE,
-    address: 0xC000_0000,
-    size: 0x1_0000,
-    page_shift: 16,
-};
+/// The Blu-ray drive, storage device 2, and device 4, which holds the
+/// flash volumes.
+const DEVICES: [u64; 2] = [2, 4];
+
+/// The first region of 64 KB of storage device `device`. The 4.93 kernel
+/// boot's call for device 4 gets it.
+fn first_region(device: u64) -> DmaRegion {
+    DmaRegion {
+        bus: STORAGE_BUS,
+        device,
+        address: 0xC000_0000,
+        size: 0x1_0000,
+        page_shift: 16,
+    }
+}
 
 fn request(number: u64, registers: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
@@ -52,19 +59,20 @@ fn opened(device: u64) -> DeviceBusState {
     state
 }
 
-fn holding(region: DmaRegion) -> DeviceBusState {
-    let mut state = opened(DMA_STORAGE_DEVICE);
-    state.apply(DeviceBusChange::DmaRegionAllocated(region));
+/// Device `device` open with its [`first_region`].
+fn holding(device: u64) -> DeviceBusState {
+    let mut state = opened(device);
+    state.apply(DeviceBusChange::DmaRegionAllocated(first_region(device)));
     state
 }
 
-/// A mapping of the first page of [`KERNEL_REGION`] for device `device`
-/// of bus `bus`.
+/// A mapping at the start of [`first_region`] for device `device` of bus
+/// `bus`.
 fn first_page(bus: u64, device: u64) -> DeviceBusChange {
     DeviceBusChange::DmaRegionMapped(DmaMapping {
         bus,
         device,
-        bus_address: KERNEL_REGION.address,
+        bus_address: 0xC000_0000,
         lpar_address: 0x9A_0000,
         length: 0x1_0000,
     })
@@ -75,34 +83,44 @@ fn free(state: &DeviceBusState, call: &HypercallRequest) -> HypercallDisposition
 }
 
 #[test]
-fn a_free_for_device_4_frees_its_region_and_the_next_allocate_gets_the_address_again() {
-    let mut state = holding(KERNEL_REGION);
-    // A mapping of bus 1 at the same bus address does not stop the free of
-    // the region.
-    state.apply(first_page(1, 1));
-    let mut expected = HypercallAnswer::lv1_status(0, [0; 7]);
-    expected.push_change(DeviceBusChange::DmaRegionFreed(KERNEL_REGION));
-    assert_eq!(
-        free(&state, &free_call(DMA_STORAGE_DEVICE, 0xC000_0000)),
-        HypercallDisposition::Answered(expected)
-    );
-    state.apply(DeviceBusChange::DmaRegionFreed(KERNEL_REGION));
-    assert_eq!(state.dma_regions().count(), 0);
+fn a_free_for_a_storage_device_frees_its_region_and_the_next_allocate_gets_the_address_again() {
+    for (device, beside) in [(2, 4), (4, 2)] {
+        let region = first_region(device);
+        let mut state = holding(device);
+        // The other storage device keeps its region at the same bus
+        // address, and its mapping and that of bus 1 do not stop the free.
+        state.apply(DeviceBusChange::DmaRegionAllocated(first_region(beside)));
+        state.apply(first_page(STORAGE_BUS, beside));
+        state.apply(first_page(1, 1));
+        let mut expected = HypercallAnswer::lv1_status(0, [0; 7]);
+        expected.push_change(DeviceBusChange::DmaRegionFreed(region));
+        assert_eq!(
+            free(&state, &free_call(device, 0xC000_0000)),
+            HypercallDisposition::Answered(expected),
+            "{device}"
+        );
+        state.apply(DeviceBusChange::DmaRegionFreed(region));
+        assert_eq!(
+            state.dma_regions().collect::<Vec<_>>(),
+            [first_region(beside)]
+        );
 
-    // The free of the block's only region gives back its segment
-    // [OFW-4.93 lv1 a:0x22AC18-0x22AC3C], and the pick takes the first free
-    // segment in ascending order [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
-    let r = KERNEL_REGION;
-    let again = request(
-        ALLOCATE_DEVICE_DMA_REGION,
-        &[r.bus, r.device, r.size, r.page_shift, 0],
-    );
-    let mut expected = HypercallAnswer::lv1_status(0, [0xC000_0000, 0, 0, 0, 0, 0, 0]);
-    expected.push_change(DeviceBusChange::DmaRegionAllocated(KERNEL_REGION));
-    assert_eq!(
-        super::super::dma_region::allocate_region(&again, Some("4.93"), &state),
-        HypercallDisposition::Answered(expected)
-    );
+        // The free of the block's only region gives back its segment
+        // [OFW-4.93 lv1 a:0x22AC18-0x22AC3C], and the pick takes the first
+        // free segment in ascending order
+        // [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
+        let again = request(
+            ALLOCATE_DEVICE_DMA_REGION,
+            &[region.bus, device, region.size, region.page_shift, 0],
+        );
+        let mut expected = HypercallAnswer::lv1_status(0, [0xC000_0000, 0, 0, 0, 0, 0, 0]);
+        expected.push_change(DeviceBusChange::DmaRegionAllocated(region));
+        assert_eq!(
+            super::super::dma_region::allocate_region(&again, Some("4.93"), &state),
+            HypercallDisposition::Answered(expected),
+            "{device}"
+        );
+    }
 }
 
 #[test]
@@ -113,48 +131,52 @@ fn each_failed_check_of_a_bus_4_free_gets_its_status_and_no_change() {
     // 3. the region [OFW-4.93 lv1 a:0x2263BC-0x2263C8];
     // 4. its first byte [OFW-4.93 lv1 a:0x2262AC-0x2262B4];
     // 5. its mappings [OFW-4.93 lv1 a:0x2276B8-0x2276C4].
-    let held = holding(KERNEL_REGION);
-    let mut mapped = holding(KERNEL_REGION);
-    mapped.apply(first_page(STORAGE_BUS, DMA_STORAGE_DEVICE));
-    let cases = [
-        (&held, free_call(7, 0xC000_0000), 0x0000_0002_FFFF_FFFA),
-        (
-            &held,
-            free_call(u64::MAX - 1, 0xC000_0000),
-            0x0000_0002_FFFF_FFFA,
-        ),
-        (&opened(3), free_call(4, 0xA000_0000), 0x0000_0000_FFFF_FFF5),
-        (&opened(4), free_call(4, 0xC000_0000), 0x0000_0004_FFFF_FFFA),
-        (&held, free_call(4, 0xC001_0000), 0x0000_0004_FFFF_FFFA),
-        (&held, free_call(4, 0x9FFF_FFFF), 0x0000_0004_FFFF_FFFA),
-        (&mapped, free_call(4, 0xC000_0001), 0x0000_0004_FFFF_FFEF),
-        (&mapped, free_call(4, 0xC000_0000), 0x0000_0004_FFFF_FFF7),
-    ];
-    assert_eq!(cases.len(), 8);
-    for (state, call, r3) in cases {
-        assert_eq!(
-            free(state, &call),
-            HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7])),
-            "{:X?}",
-            call.inputs
-        );
+    for device in DEVICES {
+        let (open, held) = (opened(device), holding(device));
+        let mut mapped = holding(device);
+        mapped.apply(first_page(STORAGE_BUS, device));
+        let of = |bus_address| free_call(device, bus_address);
+        let cases = [
+            (&held, free_call(7, 0xC000_0000), 0x0000_0002_FFFF_FFFA),
+            (
+                &held,
+                free_call(u64::MAX - 1, 0xC000_0000),
+                0x0000_0002_FFFF_FFFA,
+            ),
+            (&opened(3), of(0xA000_0000), 0x0000_0000_FFFF_FFF5),
+            (&open, of(0xC000_0000), 0x0000_0004_FFFF_FFFA),
+            (&held, of(0xC001_0000), 0x0000_0004_FFFF_FFFA),
+            (&held, of(0x9FFF_FFFF), 0x0000_0004_FFFF_FFFA),
+            (&mapped, of(0xC000_0001), 0x0000_0004_FFFF_FFEF),
+            (&mapped, of(0xC000_0000), 0x0000_0004_FFFF_FFF7),
+        ];
+        assert_eq!(cases.len(), 8);
+        for (state, call, r3) in cases {
+            assert_eq!(
+                free(state, &call),
+                HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7])),
+                "{:X?}",
+                call.inputs
+            );
+        }
     }
 }
 
 #[test]
 fn a_bus_4_free_whose_answer_no_read_gives_is_a_refusal() {
-    let held = holding(KERNEL_REGION);
-    let mut cases = vec![
-        (free_call(4, 0xA000_0000), LV1_STORAGE_REGION),
-        (free_call(4, 0xBFFF_FFFF), LV1_STORAGE_REGION),
-    ];
-    for device in [0, 1, 2, 3, 5, 6, u64::MAX] {
-        cases.push((free_call(device, 0xC000_0000), OTHER_STORAGE_DEVICE));
+    let mut cases = Vec::new();
+    for device in DEVICES {
+        cases.push((device, 0xA000_0000, LV1_STORAGE_REGION));
+        cases.push((device, 0xBFFF_FFFF, LV1_STORAGE_REGION));
     }
-    assert_eq!(cases.len(), 9);
-    for (call, refusal) in cases {
+    for device in [0, 1, 3, 5, 6, u64::MAX] {
+        cases.push((device, 0xC000_0000, OTHER_STORAGE_DEVICE));
+    }
+    assert_eq!(cases.len(), 10);
+    for (device, bus_address, refusal) in cases {
+        let call = free_call(device, bus_address);
         assert_eq!(
-            free(&held, &call),
+            free(&holding(device), &call),
             refusal.refusal(&call),
             "{:X?}",
             call.inputs

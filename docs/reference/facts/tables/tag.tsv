@@ -297,6 +297,7 @@ topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1	The DMA map of devices 
 topic:lv1.device_bus.dma_map_of_storage_device_4	The path of map_device_dma_region for device 4 of the storage bus.
 topic:lv1.device_bus.dma_mapping_function	The DMA mapping function
 topic:lv1.device_bus.dma_mapping_lookup_at_208	The DMA mapping lookup at +208
+topic:lv1.device_bus.dma_of_storage_device_2	The paths of the DMA region and DMA mapping hypercalls for device 2 of the storage bus, the Blu-ray drive.
 topic:lv1.device_bus.dma_region_allocate_function_of_a_device	The DMA region allocate function of a device
 topic:lv1.device_bus.dma_region_allocate_path	The DMA region allocate path
 topic:lv1.device_bus.dma_region_entry_of_device_0	The DMA region entry of device 0
