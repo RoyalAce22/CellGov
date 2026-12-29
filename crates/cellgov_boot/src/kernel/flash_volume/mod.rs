@@ -25,7 +25,6 @@ mod error;
 mod geometry;
 mod place;
 mod source;
-mod tree;
 
 pub use error::FlashVolumeError;
 pub use source::FlashVolume;

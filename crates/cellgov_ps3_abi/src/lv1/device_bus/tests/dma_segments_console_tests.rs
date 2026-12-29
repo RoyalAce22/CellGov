@@ -337,18 +337,24 @@ fn each_captured_block_lies_in_its_devices_first_range_and_holds_its_only_held_s
 }
 
 #[test]
-fn the_partition_has_each_storage_allocator_and_holds_a_segment_for_device_4_only() {
+fn the_partition_holds_one_segment_for_the_disk_and_one_for_the_second_storage_regions() {
     let words = words();
     let bus = word(&words, SYSTEM_BUS_GLOBAL);
     // Each row gives the device, the word k of its controller's pool
-    // [OFW-4.93 lv1 a:0x3A996C-0x3A9990] [OFW-4.93 lv1 a:0x3A99D8-0x3A99F8],
-    // its segments and those that are held.
-    let cases: [(u64, u64, _, &[u64]); 2] =
-        [(2, 10, 0x24..0x28, &[]), (4, 11, 0x34..0x38, &[0x34])];
-    for (device, kind, segments, expected) in cases {
-        assert_ne!(
-            word(&words, bus + PARTITION_ALLOCATORS + 8 * kind),
-            0,
+    // [OFW-4.93 lv1 a:0x3A996C-0x3A9990] [OFW-4.93 lv1 a:0x3A99D8-0x3A99F8]
+    // [OFW-4.93 lv1 a:0x3A9B10-0x3A9B30], whether k is the index of its
+    // allocator [OFW-4.93 lv1 a:0x22D1D0-0x22D210], its segments and those
+    // that are held.
+    let cases: [(u64, u64, bool, _, &[u64]); 4] = [
+        (0, 12, false, 0x74..0x78, &[0x74]),
+        (2, 10, true, 0x24..0x28, &[]),
+        (3, 11, true, 0x34..0x38, &[0x34]),
+        (4, 11, true, 0x34..0x38, &[0x34]),
+    ];
+    for (device, kind, at_kind, segments, expected) in cases {
+        assert_eq!(
+            word(&words, bus + PARTITION_ALLOCATORS + 8 * kind) != 0,
+            at_kind,
             "the partition's allocator of device {device}"
         );
         let allocator = dma_allocator("4.93", STORAGE_BUS, device).expect("the allocator");

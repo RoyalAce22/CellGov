@@ -15,8 +15,8 @@
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::device_bus::{
-    dma_block_scale, dma_block_size, dma_page_size, dma_region_rounded_size, DmaAllocator,
-    DMA_BLOCK_SIZE_MAX, DMA_SEGMENT_SHIFT,
+    dma_block_scale, dma_block_size, dma_page_size, dma_pool_device, dma_region_rounded_size,
+    DmaAllocator, DMA_BLOCK_SIZE_MAX, DMA_SEGMENT_SHIFT,
 };
 
 use super::DmaRegion;
@@ -63,6 +63,7 @@ pub(crate) const EMPTY_POOL_LARGE: UnmodelledError = UnmodelledError::new(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct DmaBlock {
     pub(crate) bus: u64,
+    /// The [`dma_pool_device`] of the block's regions.
     pub(crate) device: u64,
     /// The bus address of the block's start, the first address of its
     /// segment.
@@ -87,7 +88,7 @@ impl DmaBlock {
         )?;
         Some(Self {
             bus: region.bus,
-            device: region.device,
+            device: dma_pool_device(region.bus, region.device),
             address: region.address & !(DMA_BLOCK_SIZE_MAX - 1),
             page_shift: region.page_shift,
             size,
@@ -96,7 +97,7 @@ impl DmaBlock {
 
     pub(crate) fn holds(&self, region: &DmaRegion) -> bool {
         self.bus == region.bus
-            && self.device == region.device
+            && self.device == dma_pool_device(region.bus, region.device)
             && self.address == region.address & !(DMA_BLOCK_SIZE_MAX - 1)
     }
 }

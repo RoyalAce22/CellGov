@@ -20,9 +20,9 @@ const KERNEL_OPEN_R5: u64 = 0x8000_0000_0000_0000;
 /// [OFW-4.93 lv2_kernel a:0x800000000007d50c-0x800000000007d5bc].
 const KERNEL_FLAGS: u64 = 0xE000_0000_0000_0000;
 
-/// The Blu-ray drive, storage device 2, and device 4, which holds the
-/// flash volumes.
-const DEVICES: [u64; 2] = [2, 4];
+/// The Blu-ray drive, the disk, and the device of the flash volumes, which
+/// wraps the disk.
+const DEVICES: [u64; 3] = [2, 3, 4];
 
 /// The mapping of the 4.93 kernel boot's call for device 4, for storage
 /// device `device`.
@@ -92,7 +92,7 @@ fn unmap(state: &DeviceBusState, call: &HypercallRequest) -> HypercallDispositio
 
 #[test]
 fn an_unmap_for_a_storage_device_removes_its_mapping_and_window_and_the_range_maps_again() {
-    for (device, beside) in [(2, 4), (4, 2)] {
+    for (device, beside) in [(2, 4), (3, 2), (4, 2)] {
         let m = first_mapping(device);
         let mut state = holding(device, true);
         // The pages of bus 1 and of the other storage device at the same
@@ -166,7 +166,7 @@ fn each_failed_check_of_a_bus_4_unmap_gets_its_status_and_no_change() {
                 unmap_call(u64::MAX - 1, 0xC000_0000, 0x1_0000),
                 0x0000_0002_FFFF_FFFA,
             ),
-            (&opened(3), of(0xA000_0000, 0x1_0000), 0x0000_0000_FFFF_FFF5),
+            (&opened(1), of(0xA000_0000, 0x1_0000), 0x0000_0000_FFFF_FFF5),
             (&region, of(0xC000_0000, 0x1_0000), 0x0000_0004_FFFF_FFFA),
             (&mapped, of(0xC001_0000, 0x1_0000), 0x0000_0004_FFFF_FFFA),
             (&mapped, of(0x9FFF_FFFF, 0x1_0000), 0x0000_0004_FFFF_FFFA),
@@ -192,14 +192,29 @@ fn a_bus_4_unmap_whose_answer_no_read_gives_is_a_refusal() {
         cases.push((device, 0xA000_0000, LV1_STORAGE_REGION));
         cases.push((device, 0xBFFF_FFFF, LV1_STORAGE_REGION));
     }
-    for device in [0, 1, 3, 5, 6, u64::MAX] {
+    for device in [0, 1, 5, 6, u64::MAX] {
         cases.push((device, 0xC000_0000, OTHER_STORAGE_DEVICE));
     }
-    assert_eq!(cases.len(), 10);
-    for (device, bus_address, refusal) in cases {
+    assert_eq!(cases.len(), 11);
+    let mut cases: Vec<_> = (cases.into_iter())
+        .map(|(device, bus_address, refusal)| (holding(device, true), device, bus_address, refusal))
+        .collect();
+    // The disk and device 4 share lv1's lists. The last byte of the other
+    // device's mapping is in it too.
+    for (device, holder) in [(3, 4), (4, 3)] {
+        for bus_address in [0xC000_0000, 0xC000_FFFF] {
+            let mut state = holding(holder, true);
+            state.apply(DeviceBusChange::StorageDeviceOpened(StorageDeviceOpen {
+                device,
+                r5: KERNEL_OPEN_R5,
+            }));
+            cases.push((state, device, bus_address, OTHER_DISK_DEVICE));
+        }
+    }
+    for (state, device, bus_address, refusal) in cases {
         let call = unmap_call(device, bus_address, 0x1_0000);
         assert_eq!(
-            unmap(&holding(device, true), &call),
+            unmap(&state, &call),
             refusal.refusal(&call),
             "{:X?}",
             call.inputs

@@ -37,6 +37,9 @@ pub mod runner;
 pub mod scratch;
 #[cfg(feature = "scratch")]
 pub mod store;
+// The same rule as for `fat`.
+#[cfg(feature = "scratch")]
+pub mod ufs;
 pub mod world;
 
 pub use fixtures::ScenarioFixture;

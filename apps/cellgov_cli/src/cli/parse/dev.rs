@@ -140,6 +140,9 @@ pub(crate) struct RepositoryCensusArgs {
     /// Serve the files of the `dev_flash3` tree beside the `--dev-flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash3`.
     #[arg(long, requires = "dev_flash")]
     pub dev_flash3: bool,
+    /// Serve the files of this tree to the kernel as the volume of `/dev_hdd0`. CellGov declares its layout.
+    #[arg(long, value_name = "DIR", requires = "dev_flash")]
+    pub dev_hdd0: Option<PathBuf>,
     /// Write the repository read table to this directory.
     #[arg(long, value_name = "DIR", default_value = "docs/reference/lv1")]
     pub output_dir: PathBuf,

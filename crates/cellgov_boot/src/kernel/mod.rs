@@ -13,9 +13,11 @@
 
 mod acquire;
 mod device_mmio;
+mod disk_volume;
 mod flash_volume;
 mod from_entry;
 mod gpu_access;
+mod host_tree;
 mod map;
 mod progress;
 mod segment_service;
@@ -27,6 +29,7 @@ pub use device_mmio::{
     DeviceMmioAccess, DeviceMmioCause, DeviceMmioError, DeviceOwnedAccess, DeviceOwnedCause,
     DeviceOwner, MmioRealRefusal,
 };
+pub use disk_volume::{DiskVolume, DiskVolumeError};
 pub use flash_volume::{FlashVolume, FlashVolumeError};
 pub use from_entry::{
     kernel_partition, run_kernel_from_entry, run_kernel_narrated, run_kernel_traced,
@@ -34,10 +37,23 @@ pub use from_entry::{
     KernelRunError, KernelRunStop, KernelServices, TracedKernelRun, RECENT_PCS,
 };
 pub use gpu_access::{GpuAccess, GpuWindow};
+pub use host_tree::HostTreeError;
 pub use map::{KernelImage, KernelMapError};
 pub use progress::{FirstProcess, KernelProgress, KernelWork};
 pub use segment_service::{SegmentServiceUnavailable, SelfSegmentService};
 pub use spe_area::{SpeAreaAccess, SpeAreaCause};
+
+#[cfg(test)]
+#[path = "tests/host_tree_support.rs"]
+mod host_tree_support;
+
+#[cfg(test)]
+#[path = "tests/host_tree_depth_tests.rs"]
+mod host_tree_depth_tests;
+
+#[cfg(test)]
+#[path = "tests/missing_tree_tests.rs"]
+mod missing_tree_tests;
 
 #[cfg(test)]
 #[path = "tests/map_tests.rs"]

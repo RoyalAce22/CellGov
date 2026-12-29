@@ -81,10 +81,20 @@ pub enum MissingSectors {
     /// The call does not set
     /// [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`](cellgov_ps3_abi::lv1::storage_device_read::DEVICE_READ_THROUGH_DEVICE_0_FLAG).
     ///
-    /// A source holds the bytes that the kernel reads with the bit. No
-    /// evidence shows the bytes of a transfer without it.
+    /// The kernel reads the regions of this device with the bit, and a source
+    /// holds the bytes that it reads. No evidence shows the bytes of a
+    /// transfer without the bit.
     #[error("no evidence shows the bytes of a transfer of region {region} of storage device {device} without flag bit 2")]
     FlagClear {
+        /// The storage device id.
+        device: u64,
+        /// The region, as the partition counts the device's regions.
+        region: u64,
+    },
+    /// The call sets the bit of [`Self::FlagClear`], and the kernel reads the
+    /// regions of this device without it.
+    #[error("no evidence shows the bytes of a transfer of region {region} of storage device {device} with flag bit 2")]
+    FlagSet {
         /// The storage device id.
         device: u64,
         /// The region, as the partition counts the device's regions.
@@ -110,7 +120,7 @@ impl MissingSectors {
                 (self, kind),
                 (_, StorageRequestKind::Read)
                     | (
-                        Self::NoSource { .. } | Self::FlagClear { .. },
+                        Self::NoSource { .. } | Self::FlagClear { .. } | Self::FlagSet { .. },
                         StorageRequestKind::Write
                     )
             ),
@@ -122,6 +132,12 @@ impl MissingSectors {
             }
             Self::FlagClear { .. } if matches!(kind, StorageRequestKind::Write) => {
                 "the completion of a storage_write with flag bit 2 clear, whose bytes no evidence shows"
+            }
+            Self::FlagSet { .. } if matches!(kind, StorageRequestKind::Write) => {
+                "the completion of a storage_write with flag bit 2 set, whose bytes no evidence shows"
+            }
+            Self::FlagSet { .. } => {
+                "the completion of a storage_read with flag bit 2 set, whose bytes no evidence shows"
             }
             Self::NoSource { .. } => {
                 "the completion of a storage_read of a storage region that has no sector source"

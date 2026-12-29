@@ -56,6 +56,13 @@ pub struct DmaRegion {
     pub page_shift: u64,
 }
 
+impl DmaRegion {
+    /// Whether the region holds the bus address `bus_address`.
+    pub(super) fn holds(&self, bus_address: u64) -> bool {
+        (bus_address.checked_sub(self.address)).is_some_and(|offset| offset < self.size)
+    }
+}
+
 /// Fields 1 to 5: the bus id, the device id, the address, the size and
 /// the page shift.
 impl LaneValue for DmaRegion {

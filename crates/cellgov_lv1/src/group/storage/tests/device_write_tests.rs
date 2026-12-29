@@ -211,10 +211,20 @@ fn a_write_whose_sectors_the_disk_cannot_take_is_a_refusal_and_waits() {
             Some(MissingSectors::FlagClear { device, region: 2 }),
             "the completion of a storage_write with flag bit 2 clear, whose bytes no evidence shows",
         ),
+        (
+            [DISK_DEVICE_ID, 1, 0, 1, 0xC, BUFFER_ADDRESS],
+            memory(),
+            Some(MissingSectors::FlagSet {
+                device: DISK_DEVICE_ID,
+                region: 1,
+            }),
+            "the completion of a storage_write with flag bit 2 set, whose bytes no evidence shows",
+        ),
         (KERNEL_WRITE, owned_buffer(), None, WRITE.refusals.buffer.what),
     ];
     for (args, memory, missing, what) in rows {
         let mut hv = opened();
+        hv.set_sector_source(DISK_DEVICE_ID, 1, Arc::new(SectorBytes(vec![0; 512])));
         assert_eq!(registers(write_at(&mut hv, TICK, &args)), [0, 0, 0]);
         let before = hv.groups().clone();
         let refused = write_refusal(what);

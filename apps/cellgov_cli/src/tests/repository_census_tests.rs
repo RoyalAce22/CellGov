@@ -14,6 +14,7 @@ fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs
         dev_flash: None,
         empty_dev_flash2: false,
         dev_flash3: false,
+        dev_hdd0: None,
         output_dir,
         max_steps: 100,
         guest_output: Default::default(),
@@ -47,6 +48,8 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
         "4000",
         "--empty-dev-flash2",
         "--dev-flash3",
+        "--dev-hdd0",
+        "trees/dev_hdd0",
     ]
     .into_iter()
     .map(str::to_string)
@@ -61,20 +64,24 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
     assert_eq!(args.pup_sha256, PUP_355);
     assert_eq!(args.dev_flash, Some(PathBuf::from("store/dev_flash")));
     assert!(args.empty_dev_flash2 && args.dev_flash3);
+    assert_eq!(args.dev_hdd0, Some(PathBuf::from("trees/dev_hdd0")));
     assert_eq!(args.output_dir, PathBuf::from("archive"));
     assert_eq!(args.max_steps, 4000);
 
     // The parser refuses --dev-flash without --output-dir. It also refuses
-    // --empty-dev-flash2 and --dev-flash3 without --dev-flash.
+    // each other volume without --dev-flash.
+    let (flash2, flash3) = ("--empty-dev-flash2", "--dev-flash3");
+    let hdd0 = ["--dev-hdd0", "trees/dev_hdd0"];
     let rows = [
-        ("--output-dir", 12, None),
-        ("--dev-flash", 10, Some("--dev-flash3")),
-        ("--dev-flash", 10, Some("--empty-dev-flash2")),
+        ("--output-dir", 12, vec![]),
+        ("--dev-flash", 10, vec![flash3, hdd0[0], hdd0[1]]),
+        ("--dev-flash", 10, vec![flash2, hdd0[0], hdd0[1]]),
+        ("--dev-flash", 10, vec![flash2, flash3]),
     ];
     for (needed, at, absent) in rows {
         let mut without = argv.clone();
         assert_eq!(without.drain(at..at + 2).next().as_deref(), Some(needed));
-        without.retain(|arg| Some(arg.as_str()) != absent);
+        without.retain(|arg| !absent.contains(&arg.as_str()));
         let error = crate::cli::parse::try_parse(&without).expect_err(needed);
         assert_eq!(
             error.kind(),
@@ -187,7 +194,7 @@ fn the_dev_flash3_volume_comes_from_the_tree_beside_dev_flash_and_is_never_empty
     let mut args = args(PUP_355, "3.55", "archive".into());
     args.dev_flash = Some(entry.join("dev_flash"));
     std::fs::create_dir_all(entry.join("dev_flash/d")).unwrap();
-    let without = flash_volumes(&args).unwrap();
+    let without = volumes(&args).unwrap();
     assert!(without.dev_flash.is_some() && without.dev_flash3.is_none());
 
     args.dev_flash3 = true;
@@ -198,7 +205,7 @@ fn the_dev_flash3_volume_comes_from_the_tree_beside_dev_flash_and_is_never_empty
          a dev_flash3_* package",
         tree.display()
     );
-    let message = || flash_volumes(&args).map(|_| ()).unwrap_err().to_string();
+    let message = || volumes(&args).map(|_| ()).unwrap_err().to_string();
     assert_eq!(message(), refusal, "no tree");
     std::fs::create_dir_all(tree.join("d")).unwrap();
     assert_eq!(message(), refusal, "a tree with no file");
@@ -207,10 +214,26 @@ fn the_dev_flash3_volume_comes_from_the_tree_beside_dev_flash_and_is_never_empty
     // The second path names the same tree, and ends with no name.
     for dev_flash in ["dev_flash", "dev_flash/d/.."] {
         args.dev_flash = Some(entry.join(dev_flash));
-        let services = flash_volumes(&args).unwrap();
+        let services = volumes(&args).unwrap();
         let identity = services.dev_flash3.unwrap().identity();
         assert_eq!(identity, volume.identity(), "{dev_flash}");
     }
+}
+
+#[test]
+fn the_dev_hdd0_volume_comes_from_the_tree_of_its_own_option() {
+    let entry = scratch_labeled("repository_census_dev_hdd0");
+    let mut args = args(PUP_355, "3.55", "archive".into());
+    assert!(volumes(&args).unwrap().dev_hdd0.is_none());
+    let tree = entry.join("dev_hdd0");
+    args.dev_hdd0 = Some(tree.clone());
+    let message = volumes(&args).map(|_| ()).unwrap_err().to_string();
+    let refusal = format!("/dev_hdd0 volume: list {}: ", tree.display());
+    assert!(message.starts_with(&refusal), "{message}");
+    std::fs::create_dir_all(tree.join("game")).unwrap();
+    let services = volumes(&args).unwrap();
+    let volume = DiskVolume::of_tree(&tree).unwrap();
+    assert_eq!(services.dev_hdd0.unwrap().identity(), volume.identity());
 }
 
 #[test]

@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use cellgov_lv1::SectorSourceError;
 
+use crate::kernel::host_tree::HostTreeError;
+
 /// Why a tree gives no volume of the flash device.
 ///
 /// A `path` that is a [`String`] is a path inside the tree, with `/` between
@@ -21,28 +23,9 @@ pub enum FlashVolumeError {
         /// The host path of the tree.
         tree: PathBuf,
     },
-    /// The host did not list a directory of the tree.
-    #[error("list {}: {source}", path.display())]
-    List {
-        /// The host path of the directory.
-        path: PathBuf,
-        /// The underlying failure.
-        source: std::io::Error,
-    },
-    /// The host did not tell the kind or the size of an entry.
-    #[error("inspect {}: {source}", path.display())]
-    Inspect {
-        /// The host path of the entry.
-        path: PathBuf,
-        /// The underlying failure.
-        source: std::io::Error,
-    },
-    /// An entry is a link or another special file.
-    #[error("{path} is neither a file nor a directory")]
-    Special {
-        /// The entry.
-        path: String,
-    },
+    /// The host gave no list of the tree.
+    #[error(transparent)]
+    Tree(#[from] HostTreeError),
     /// A name that the volume does not take, for one of these reasons:
     /// - The LV2 kernel's directory writer refuses one of its characters.
     /// - It has a character that is not ASCII, which the writer can convert

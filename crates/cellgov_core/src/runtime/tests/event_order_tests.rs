@@ -97,7 +97,8 @@ fn make_due_with_disks(rt: &mut Runtime, tick: GuestTicks, issuer: UnitId, disks
             region: 2,
             start: 0,
             count: 1,
-            flags: 4,
+            // The kernel sets flag bit 2 for the flash device only.
+            flags: if device == 4 { 4 } else { 0 },
             buffer,
             due: tick,
             completion: None,

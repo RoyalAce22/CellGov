@@ -23,8 +23,13 @@ const KERNEL_FLAGS: u64 = 0xE000_0000_0000_0000;
 /// The Blu-ray drive, storage device 2.
 const DRIVE: u64 = 2;
 
+/// The disk, storage device 3.
+const DISK: u64 = 3;
+
 /// The storage device that holds the flash volumes, device 4.
 const FLASH: u64 = 4;
+
+const DEVICES: [u64; 3] = [DRIVE, DISK, FLASH];
 
 /// The first region of `size` bytes of storage device `device`, with
 /// pages of 64 KB. The 4.93 kernel boot's call for device 4 has 64 KB.
@@ -142,6 +147,8 @@ fn a_map_for_a_storage_device_carries_one_mapping_and_one_window_at_the_call_add
         (DRIVE, 3, false),
         (DRIVE, 61, false),
         (DRIVE, 61, true),
+        (DISK, 0, false),
+        (DISK, 59, true),
         (FLASH, 0, false),
         (FLASH, 0, true),
         (FLASH, 1, false),
@@ -159,7 +166,7 @@ fn a_map_for_a_storage_device_carries_one_mapping_and_one_window_at_the_call_add
                 bus_address: 0xC080_0000,
                 ..first_mapping(device)
             }));
-            let other = DRIVE + FLASH - device;
+            let other = if device == DRIVE { FLASH } else { DRIVE };
             for index in 0..4 {
                 state.apply(DeviceBusChange::DmaRegionMapped(page(other, index)));
             }
@@ -207,7 +214,7 @@ fn each_failed_check_of_a_bus_4_map_gets_its_status_and_no_change() {
     };
     let mut memory = MemoryState::default();
     memory.create(small_pages);
-    for device in [DRIVE, FLASH] {
+    for device in DEVICES {
         let held = holding(first_region(device, 0x1_0000));
         let open = opened(device);
         let wide = holding(first_region(device, 0x2_0000));
@@ -221,7 +228,7 @@ fn each_failed_check_of_a_bus_4_map_gets_its_status_and_no_change() {
                 0x0000_0002_FFFF_FFFA,
             ),
             (
-                &opened(3),
+                &opened(1),
                 first_call(device, |_| {}),
                 0x0000_0000_FFFF_FFF5,
             ),
@@ -290,7 +297,7 @@ fn each_failed_check_of_a_bus_4_map_gets_its_status_and_no_change() {
 #[test]
 fn a_bus_4_map_whose_answer_no_read_gives_is_a_refusal() {
     let mut cases = Vec::new();
-    for (device, count) in [(DRIVE, 62), (FLASH, 60)] {
+    for (device, count) in [(DRIVE, 62), (DISK, 60), (FLASH, 60)] {
         cases.push((
             holding_mapped_pages(device, count),
             call(page(device, count), KERNEL_FLAGS),
@@ -304,14 +311,39 @@ fn a_bus_4_map_whose_answer_no_read_gives_is_a_refusal() {
             ));
         }
     }
-    for device in [0, 1, 3, 5, 6, u64::MAX] {
+    for device in [0, 1, 5, 6, u64::MAX] {
         cases.push((
             holding(first_region(device, 0x1_0000)),
             first_call(device, |_| {}),
             OTHER_STORAGE_DEVICE,
         ));
     }
-    assert_eq!(cases.len(), 12);
+    // The disk and device 4 share lv1's lists and its table of 64 mappings.
+    for (device, holder) in [(DISK, FLASH), (FLASH, DISK)] {
+        let mut state = holding_mapped_pages(holder, 30);
+        state.apply(DeviceBusChange::StorageDeviceOpened(StorageDeviceOpen {
+            device,
+            r5: KERNEL_OPEN_R5,
+        }));
+        cases.push((
+            state.clone(),
+            call(page(device, 63), KERNEL_FLAGS),
+            OTHER_DISK_DEVICE,
+        ));
+        state.apply(DeviceBusChange::DmaRegionAllocated(DmaRegion {
+            address: page_address(64),
+            ..first_region(device, 0x40_0000)
+        }));
+        for index in 64..94 {
+            state.apply(DeviceBusChange::DmaRegionMapped(page(device, index)));
+        }
+        cases.push((
+            state,
+            call(page(device, 94), KERNEL_FLAGS),
+            FULL_MAPPING_TABLE,
+        ));
+    }
+    assert_eq!(cases.len(), 18);
     for (state, call, refusal) in cases {
         assert_eq!(
             map(&state, &call),

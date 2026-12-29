@@ -380,6 +380,11 @@ const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
     ),
     (
         "4.93",
+        "sys/internal/libfs_utility.sprx",
+        &[(0x0, 0x3_19D0), (0x3_19D0, 0x49F8)],
+    ),
+    (
+        "4.93",
         "vsh/module/ps3_savedata_plugin.sprx",
         &[(0x0, 0x7_9624), (0x7_9630, 0x4178)],
     ),

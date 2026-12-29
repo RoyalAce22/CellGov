@@ -9,20 +9,21 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use cellgov_boot::kernel::{run_kernel_with_services, FlashVolume, KernelServices};
 use cellgov_install::firmware_verify::load_manifest;
-use cellgov_install::keys::KeyVault;
 use cellgov_install::manifest::Sha256;
-use cellgov_install::self_image::{into_plaintext_elf, KeyPolicy};
-use cellgov_install::store::DEFAULT_VFS_ROOT;
-use cellgov_lv1::{SectorSource, SectorSourceError};
+use cellgov_lv1::SectorSource;
 use cellgov_testkit::fat::FatReader;
 use cellgov_testkit::scratch::scratch_labeled;
 
 #[path = "common/installed_firmware.rs"]
 mod installed_firmware;
+#[path = "common/kernel_mount.rs"]
+mod kernel_mount;
+
+use kernel_mount::{kernel_elf, mount_results, patch, RecordedVolume};
 
 /// The number of sectors in region 2 of the flash device.
 const REGION_SECTORS: u64 = 0x6_3E00;
@@ -84,52 +85,15 @@ fn an_independent_reader_finds_each_file_of_the_installed_tree() {
     }
 }
 
-/// A [`FlashVolume`] that keeps the first sector and the sector count of
-/// each read, in order.
-#[derive(Debug)]
-struct RecordedVolume {
-    volume: FlashVolume,
-    /// A [`SectorSource`] is `Sync` and `read` takes `&self`, so a lock guards the list.
-    reads: Mutex<Vec<(u64, usize)>>,
-}
-
-impl SectorSource for RecordedVolume {
-    fn identity(&self) -> [u8; 32] {
-        self.volume.identity()
-    }
-
-    fn read(&self, start: u64, sectors: &mut [u8]) -> Result<(), SectorSourceError> {
-        let mut reads = self.reads.lock().expect("the lock of the reads");
-        reads.push((start, sectors.len() / 512));
-        self.volume.read(start, sectors)
-    }
-}
-
-/// The kernel `elf` with `number` as the number of the flash device in the
-/// kernel's own mount. The kernel loads the number 1 with `li r9, 1`
+/// The kernel loads the number of its flash device for its own mount with
+/// `li r9, 1`
 /// [OFW-4.93 lv2_kernel a:0x800000000026C944].
-fn with_flash_number(elf: &[u8], number: u8) -> Vec<u8> {
-    const LOAD_NUMBER: u64 = 0x8000_0000_0026_C944;
-    // The first program header follows the ELF header, and its segment holds
-    // the code.
-    let field = |at: usize| u64::from_be_bytes(elf[at..at + 8].try_into().expect("8 bytes"));
-    let (offset, vaddr) = (field(0x48), field(0x50));
-    let at = usize::try_from(LOAD_NUMBER - vaddr + offset).expect("an offset in the file");
-    assert_eq!(elf[at..at + 4], [0x39, 0x20, 0, 1], "li r9, 1");
-    let mut elf = elf.to_vec();
-    elf[at + 3] = number;
-    elf
-}
+const LOAD_NUMBER: u64 = 0x8000_0000_0026_C944;
 
 #[test]
 fn the_kernel_mounts_each_volume_and_finds_a_program_through_12_bit_links() {
     let tree = installed_firmware::dev_flash();
-    let store = installed_firmware::workspace_root().join(DEFAULT_VFS_ROOT);
-    let vault = KeyVault::load_for_vfs(&store).unwrap_or_else(|e| panic!("the keys: {e}"));
-    let kernel = tree.with_file_name("core_os").join("lv2_kernel.self");
-    let raw = std::fs::read(&kernel).unwrap_or_else(|e| panic!("{}: {e}", kernel.display()));
-    let elf = into_plaintext_elf(raw, &vault, KeyPolicy::AppOnly)
-        .unwrap_or_else(|e| panic!("decrypt {}: {e}", kernel.display()));
+    let elf = kernel_elf(&tree);
     // A made-up tree with the program that the kernel opens after its mount.
     // The entry of the program is in the third cluster of its directory, so
     // the kernel's lookup must follow the 12-bit links of that directory.
@@ -171,11 +135,14 @@ fn the_kernel_mounts_each_volume_and_finds_a_program_through_12_bit_links() {
         ),
     ];
     for (name, number, volume, first_reads) in volumes {
-        let source = Arc::new(RecordedVolume {
-            volume,
-            reads: Mutex::default(),
-        });
-        let elf = with_flash_number(&elf, number);
+        let source = Arc::new(RecordedVolume::new(volume));
+        let mut elf = elf.clone();
+        patch(
+            &mut elf,
+            LOAD_NUMBER,
+            [0x39, 0x20, 0, 1],
+            [0x39, 0x20, 0, number],
+        );
         let firmware = installed_firmware::TEST_FIRMWARE_VERSION;
         // The other regions have no source, so a read of one stops the run.
         let mut services = KernelServices::default();
@@ -186,7 +153,7 @@ fn the_kernel_mounts_each_volume_and_finds_a_program_through_12_bit_links() {
         }
         let run = run_kernel_with_services(&elf, firmware, 100_000, &services)
             .unwrap_or_else(|e| panic!("start the kernel: {e}"));
-        let reads = source.reads.lock().expect("the lock of the reads");
+        let reads = source.reads();
         assert_eq!(
             reads.get(..first_reads.len()),
             Some(first_reads),
@@ -194,12 +161,7 @@ fn the_kernel_mounts_each_volume_and_finds_a_program_through_12_bit_links() {
         );
         // The kernel prints the result after the mount returns.
         let console = String::from_utf8_lossy(&run.console);
-        let results: Vec<_> = console
-            .lines()
-            .filter_map(|line| line.split_once("mounting the flash file system : "))
-            .map(|(_, result)| result)
-            .collect();
-        assert_eq!(results, ["OK"], "{name}: {console}");
+        assert_eq!(mount_results(&run), ["OK"], "{name}: {console}");
     }
 }
 

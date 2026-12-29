@@ -13,18 +13,22 @@ use super::super::from_entry::{run_started_kernel, start_kernel};
 use super::super::{run_kernel_with_services, FlashVolume, KernelServices};
 use super::*;
 
-/// The run of a kernel that spins while the flash device has a read of the
+/// The run of a kernel that spins while a storage device has a read of the
 /// first sector of `region`, with the parts of `services`.
-fn run_with_read(region: u64, services: &KernelServices) -> super::super::KernelRun {
+fn run_with_read(
+    (device, region): (u64, u64),
+    services: &KernelServices,
+) -> super::super::KernelRun {
     let (mut rt, threads) = start_kernel(&kernel_elf(&[B_SELF]), "4.93", 50).unwrap();
     let request = StorageRequest {
         kind: StorageRequestKind::Read,
-        device: 4,
+        device,
         tag: 0,
         region,
         start: 0,
         count: 1,
-        flags: 4,
+        // The kernel sets flag bit 2 for the flash device only.
+        flags: if device == 4 { 4 } else { 0 },
         buffer: 0x9_0000,
         due: GuestTicks::new(1),
         completion: None,
@@ -59,67 +63,81 @@ fn dev_flash3(source: Arc<dyn SectorSource>) -> KernelServices {
 
 #[test]
 fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
-    let device = 4;
     let sector: Arc<dyn SectorSource> = Arc::new(SectorBytes(vec![0x5A; 512]));
     let nothing: Arc<dyn SectorSource> = Arc::new(SectorBytes(Vec::new()));
     let volume: Arc<dyn SectorSource> = Arc::new(FlashVolume::empty_dev_flash2());
-    let no_source = |region| Some(MissingSectors::NoSource { device, region });
-    let past_end = |region| {
+    let no_source = |device, region| Some(MissingSectors::NoSource { device, region });
+    let past_end = |device, region| {
         Some(MissingSectors::Source {
             device,
             region,
             source: SectorSourceError::PastEnd { sector: 0 },
         })
     };
-    // The region of the read, the parts of the run, each region with a source
-    // and its identity, and the reason for no sectors.
+    // The device and the region of the read, the parts of the run, each region
+    // with a source and its identity, and the reason for no sectors.
     let rows = [
-        (2, KernelServices::default(), vec![], no_source(2)),
+        ((4, 2), KernelServices::default(), vec![], no_source(4, 2)),
         (
-            2,
+            (4, 2),
             dev_flash(nothing.clone()),
-            vec![(2, nothing.identity())],
-            past_end(2),
+            vec![(4, 2, nothing.identity())],
+            past_end(4, 2),
         ),
         (
-            2,
+            (4, 2),
             dev_flash(sector.clone()),
-            vec![(2, sector.identity())],
+            vec![(4, 2, sector.identity())],
             None,
         ),
         (
-            2,
+            (4, 2),
             dev_flash2(volume.clone()),
-            vec![(3, volume.identity())],
-            no_source(2),
+            vec![(4, 3, volume.identity())],
+            no_source(4, 2),
         ),
-        (3, KernelServices::default(), vec![], no_source(3)),
+        ((4, 3), KernelServices::default(), vec![], no_source(4, 3)),
         (
-            3,
+            (4, 3),
             dev_flash(sector.clone()),
-            vec![(2, sector.identity())],
-            no_source(3),
+            vec![(4, 2, sector.identity())],
+            no_source(4, 3),
         ),
         (
-            3,
+            (4, 3),
             dev_flash2(volume.clone()),
-            vec![(3, volume.identity())],
+            vec![(4, 3, volume.identity())],
             None,
         ),
         (
-            4,
+            (4, 4),
             dev_flash2(volume.clone()),
-            vec![(3, volume.identity())],
-            no_source(4),
+            vec![(4, 3, volume.identity())],
+            no_source(4, 4),
         ),
         (
-            4,
+            (4, 4),
             dev_flash3(sector.clone()),
-            vec![(4, sector.identity())],
+            vec![(4, 4, sector.identity())],
             None,
         ),
         (
-            4,
+            (3, 1),
+            dev_flash(sector.clone()),
+            vec![(4, 2, sector.identity())],
+            no_source(3, 1),
+        ),
+        (
+            (3, 1),
+            KernelServices {
+                dev_hdd0: Some(sector.clone()),
+                ..KernelServices::default()
+            },
+            vec![(3, 1, sector.identity())],
+            None,
+        ),
+        (
+            (4, 4),
             KernelServices {
                 dev_flash: Some(nothing.clone()),
                 dev_flash2: Some(volume.clone()),
@@ -127,18 +145,14 @@ fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
                 ..KernelServices::default()
             },
             vec![
-                (2, nothing.identity()),
-                (3, volume.identity()),
-                (4, sector.identity()),
+                (4, 2, nothing.identity()),
+                (4, 3, volume.identity()),
+                (4, 4, sector.identity()),
             ],
             None,
         ),
     ];
-    for (row, (region, services, sources, missing)) in rows.into_iter().enumerate() {
-        let identities: Vec<_> = sources
-            .into_iter()
-            .map(|(region, identity)| (device, region, identity))
-            .collect();
+    for (row, (region, services, identities, missing)) in rows.into_iter().enumerate() {
         let run = run_with_read(region, &services);
         assert_eq!(run.sector_identities, identities, "row {row}");
         let refused = matches!(

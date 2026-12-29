@@ -16,8 +16,9 @@ use cellgov_ps3_abi::format::fat::{
 };
 
 use super::geometry::{Geometry, ROOT_BYTES};
-use super::tree::{join, Node, NodeKind};
+
 use super::FlashVolumeError;
+use crate::kernel::host_tree::{join, Node, NodeKind};
 
 /// The date of each entry, 1980-01-01: the first that the format holds.
 const ENTRY_DATE: u16 = 0x0021;

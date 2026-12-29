@@ -12,8 +12,8 @@
 //! - `allocate_device_dma_region`, `free_device_dma_region` and
 //!   `map_device_dma_region` for devices 0, 1 and 2 of bus 1;
 //! - `allocate_device_dma_region`, `free_device_dma_region`,
-//!   `map_device_dma_region` and `unmap_device_dma_region` for devices 2
-//!   and 4 of the storage bus, and for each bus 4 device that lv1 finds
+//!   `map_device_dma_region` and `unmap_device_dma_region` for devices 2 to
+//!   4 of the storage bus, and for each bus 4 device that lv1 finds
 //!   absent;
 //! - `map_device_mmio_region` for devices 0 and 1 of bus 1, and for
 //!   device 2 of bus 1 that the partition does not hold open;
@@ -45,6 +45,7 @@ mod storage_dma_free;
 mod storage_dma_map;
 mod storage_dma_region;
 mod storage_dma_unmap;
+mod storage_pair;
 
 pub use dma_map::DmaMapping;
 pub use dma_region::DmaRegion;

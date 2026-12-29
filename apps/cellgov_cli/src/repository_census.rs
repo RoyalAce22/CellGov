@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use cellgov_boot::kernel::{
     run_kernel_narrated, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess, DeviceOwnedCause,
-    FlashVolume, FlashVolumeError, GpuAccess, GpuWindow, KernelPosition, KernelRun, KernelRunError,
-    KernelRunStop, KernelServices, KernelWork, SegmentServiceUnavailable, SelfSegmentService,
-    SpeAreaAccess, SpeAreaCause,
+    DiskVolume, DiskVolumeError, FlashVolume, FlashVolumeError, GpuAccess, GpuWindow,
+    KernelPosition, KernelRun, KernelRunError, KernelRunStop, KernelServices, KernelWork,
+    SegmentServiceUnavailable, SelfSegmentService, SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
@@ -42,6 +42,8 @@ enum RepositoryCensusError {
     DevFlash(#[from] FlashVolumeError),
     #[error("/dev_flash3 volume: {0}")]
     DevFlash3(#[source] FlashVolumeError),
+    #[error("/dev_hdd0 volume: {0}")]
+    DevHdd0(#[from] DiskVolumeError),
     #[error(transparent)]
     DevFlashManifest(#[from] FirmwareVerifyError),
     #[error("--dev-flash holds firmware {version} of PUP {found}, and --pup-sha256 is {expected}")]
@@ -501,7 +503,7 @@ fn emit(
         check_dev_flash_pup(tree, &args.pup_sha256)?;
     }
     check_committed_kernel(&args.pup_sha256, elf)?;
-    let mut services = flash_volumes(args)?;
+    let mut services = volumes(args)?;
     let no_segments = match SelfSegmentService::new(&ProcessKeyVault) {
         Ok(service) => {
             services.segments = Some(Arc::new(service));
@@ -530,13 +532,14 @@ fn emit(
     Ok(boot)
 }
 
-/// The volumes of the flash device that `args` selects.
+/// The volumes of the flash device and of the disk that `args` selects.
 ///
 /// # Errors
 ///
 /// - Returns [`RepositoryCensusError::DevFlash`] if the `--dev-flash` tree gives no volume.
 /// - Returns [`RepositoryCensusError::DevFlash3`] if the tree beside it gives no volume.
-fn flash_volumes(args: &RepositoryCensusArgs) -> Result<KernelServices, RepositoryCensusError> {
+/// - Returns [`RepositoryCensusError::DevHdd0`] if the `--dev-hdd0` tree gives no volume.
+fn volumes(args: &RepositoryCensusArgs) -> Result<KernelServices, RepositoryCensusError> {
     let mut services = KernelServices::default();
     if let Some(tree) = &args.dev_flash {
         services.dev_flash = Some(Arc::new(FlashVolume::of_tree(tree)?));
@@ -554,6 +557,9 @@ fn flash_volumes(args: &RepositoryCensusArgs) -> Result<KernelServices, Reposito
     }
     if args.empty_dev_flash2 {
         services.dev_flash2 = Some(Arc::new(FlashVolume::empty_dev_flash2()));
+    }
+    if let Some(tree) = &args.dev_hdd0 {
+        services.dev_hdd0 = Some(Arc::new(DiskVolume::of_tree(tree)?));
     }
     Ok(services)
 }
@@ -696,7 +702,12 @@ fn census_rows(
             });
         }
         // Each other reason is the same on each host, so the boot is a census end.
-        Some(MissingSectors::NoSource { .. } | MissingSectors::FlagClear { .. }) | None => {}
+        Some(
+            MissingSectors::NoSource { .. }
+            | MissingSectors::FlagClear { .. }
+            | MissingSectors::FlagSet { .. },
+        )
+        | None => {}
     }
     lv1_archive::repository_read_rows_of(pup_sha256, &boot.repository_reads)
         .map_err(RepositoryCensusError::from)

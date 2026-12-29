@@ -664,7 +664,9 @@ topic:lv2.semaphore	LV2 facts about semaphore.
 topic:lv2.semaphore.host_dispatch	Semaphore syscall results and waiter delivery.
 topic:lv2.spu	LV2 facts about spu.
 topic:lv2.storage.device_transfer	The 4.93 kernel's read and write calls for a storage device
+topic:lv2.ufs.format	the values with which the shell's formatter makes a UFS volume
 topic:lv2.ufs.mount	what the kernel's UFS driver reads, checks and writes at a mount
+topic:lv2.ufs.shell_check	what the shell's file system check reads and compares before the shell mounts `/dev_hdd0`
 topic:lv2_config_events	LV2 configuration service event and listener behavior.
 topic:lv2_file_descriptors	LV2 file descriptors and filesystem errors.
 topic:lv2_memory_geometry	LV2 address area and memory container granules.

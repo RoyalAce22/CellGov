@@ -3,8 +3,10 @@
 use super::geometry::{Geometry, DEV_FLASH, DEV_FLASH3};
 use super::place::Placed;
 use super::support::tree;
-use super::tree::{Node, NodeKind};
+
 use super::{FlashVolume, FlashVolumeError};
+use crate::kernel::host_tree::{Node, NodeKind};
+use crate::kernel::host_tree_support::{directory, file};
 
 #[cfg(windows)]
 #[path = "held_file_tests.rs"]
@@ -13,20 +15,6 @@ mod held;
 /// The place of each node of `root` in the `/dev_flash` volume.
 fn place(root: &[Node]) -> Result<Placed, FlashVolumeError> {
     super::place::place(root, DEV_FLASH)
-}
-
-fn file(name: &str, size: u64) -> Node {
-    Node {
-        name: name.to_owned(),
-        kind: NodeKind::File(size),
-    }
-}
-
-fn directory(name: &str, nodes: Vec<Node>) -> Node {
-    Node {
-        name: name.to_owned(),
-        kind: NodeKind::Directory(nodes),
-    }
 }
 
 /// `count` files of no bytes, each with one directory entry.
@@ -177,17 +165,6 @@ fn the_order_in_which_the_host_lists_a_directory_has_no_effect() {
 }
 
 #[test]
-fn a_missing_tree_gives_no_volume() {
-    let root = tree([]);
-    let missing = root.join("dev_flash");
-    let error = FlashVolume::of_tree(&missing).unwrap_err();
-    assert!(
-        matches!(&error, FlashVolumeError::List { path, .. } if *path == missing),
-        "{error}"
-    );
-}
-
-#[test]
 fn a_name_that_is_not_unicode_gives_no_volume() {
     #[cfg(unix)]
     let name: std::ffi::OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'a', 0xFF]);
@@ -197,7 +174,7 @@ fn a_name_that_is_not_unicode_gives_no_volume() {
     std::fs::write(root.join("d").join(name), b"file").unwrap();
     assert_eq!(
         FlashVolume::of_tree(&root).unwrap_err().to_string(),
-        "the volume cannot hold the name of d/a\u{FFFD}"
+        "the name of d/a\u{FFFD} is not Unicode"
     );
 }
 

@@ -1762,6 +1762,7 @@ lv1.device_bus.dma_map_of_storage_device_4.6	4.93	lv1	0x25d640-0x25d668	disasm	c
 lv1.device_bus.dma_map_of_storage_device_4.7	4.93	lv1	0x25e0bc-0x25e0f4	disasm	current	none	The map method of storage device 4 calls the DMA map function of a device at 0x227218 for the device at +3552, the disk, and returns a nonzero status.
 lv1.device_bus.dma_map_of_storage_device_4.8	4.93	lv1	0x25e0a4	disasm	current	none	The map method of storage device 4 gives the disk a mark of its own, so a check that fails below storage device 4 marks no register of the call.
 lv1.device_bus.dma_map_of_storage_device_4.9	4.93	lv1	0x25e128-0x25e21c	disasm	current	none	The map method of storage device 4 keeps the mapping in the first free entry of a table of 64, and undoes the map and returns -2 when no entry is free.
+lv1.device_bus.dma_map_of_storage_device_4.held_second_segment	none	none	none	capture	current	none	On the reference console after boot, 0x74 is the only held I/O segment from 0x74 to 0x77, the segments of `STORAGE_PAIR_DMA_ALLOCATOR`.
 lv1.device_bus.dma_mapping_function.1	4.93	lv1	0x225e78-0x225eb4	disasm	current	none	The function fills the mapping with the partition, the offset of the bus address in the region, the logical partition address and the length. It does not keep the flags.
 lv1.device_bus.dma_mapping_function.2	4.93	lv1	0x225eb8-0x225f50	disasm	current	none	The function links the mapping into the region's list at +72.
 lv1.device_bus.dma_mapping_function.3	4.93	lv1	0x225eb8-0x225f10	disasm	current	none	The function keeps each region's list sorted by the offset at +16, highest first.
@@ -1894,7 +1895,7 @@ lv1.device_bus.dma_region_pool_of_each_device.17	4.93	lv1	0x22cd9c-0x22cdac	disa
 lv1.device_bus.dma_region_pool_of_each_device.18	4.93	lv1	0x22cde4-0x22cdf8	disasm	current	none	For k = 8, the ranges start at 0x4_4000_0000 and 0x4_2000_0000.
 lv1.device_bus.dma_region_pool_of_each_device.19	4.93	lv1	0x22cdfc-0x22ce10	disasm	current	none	For k = 9, the ranges start at 0x5_4000_0000 and 0x5_2000_0000.
 lv1.device_bus.dma_region_pool_of_each_device.2	4.93	lv1	0x22cf80-0x22cf88	disasm	current	none	The search and the address step take the same pool.
-lv1.device_bus.dma_region_pool_of_each_device.20	4.93	lv1	0x22cccc-0x22ccf8	disasm	current	none	The first range of an address allocator has the size 0x4000_0000, and the second range has the size 0x2000_0000.
+lv1.device_bus.dma_region_pool_of_each_device.20	4.93	lv1	0x22cccc-0x22ccf8	disasm	withdrawn	lv1.device_bus.dma_region_pool_of_each_device.range_sizes	The first range of an address allocator has the size 0x4000_0000, and the second range has the size 0x2000_0000.
 lv1.device_bus.dma_region_pool_of_each_device.3	4.93	lv1	0x22b838-0x22b844	disasm	current	none	Index 3 selects +56 of the system bus object, which holds device 1.
 lv1.device_bus.dma_region_pool_of_each_device.4	4.93	lv1	0x3a9ac4	disasm	current	none	Index 4 selects +64 of the system bus object, which holds device 2.
 lv1.device_bus.dma_region_pool_of_each_device.5	4.93	lv1	0x22ca78-0x22ca84	disasm	current	none	The search and the free take their address allocator from a table of the backend at the index k, the word at +160 of the pool.
@@ -1902,6 +1903,9 @@ lv1.device_bus.dma_region_pool_of_each_device.6	4.93	lv1	0x3a9750-0x3a9780	disas
 lv1.device_bus.dma_region_pool_of_each_device.7	4.93	lv1	0x3a9924-0x3a9938	disasm	current	none	lv1's init gives index 0 the word 2.
 lv1.device_bus.dma_region_pool_of_each_device.8	4.93	lv1	0x3a9a4c-0x3a9a5c	disasm	current	none	lv1's init gives index 3 the word 8.
 lv1.device_bus.dma_region_pool_of_each_device.9	4.93	lv1	0x3a9aa0-0x3a9ab0	disasm	current	none	lv1's init gives index 4 the word 9.
+lv1.device_bus.dma_region_pool_of_each_device.range_sizes	4.93	lv1	0x22cd38-0x22cd84	disasm	current	none	The first range of an address allocator has the size 0x4000_0000, and the second range has the size 0x4000_0000 for the index 16 and 0x2000_0000 for each other index.
+lv1.device_bus.dma_region_pool_of_each_device.second_range_of_index_16	4.93	lv1	0x22ce44-0x22ce58	disasm	current	none	For the pool words 12 and 14, the second range of the address allocator starts at 0x7_0000_0000.
+lv1.device_bus.dma_region_pool_of_each_device.shared_allocator	4.93	lv1	0x22d1d0-0x22d210	disasm	current	none	The search for a DMA region takes the address allocator of index 16 for the pool words 12 and 14.
 lv1.device_bus.dma_region_slot_free_function.1	4.93	lv1	0x23d678-0x23d698	disasm	current	none	The function holds the lock at +0 of the slot object.
 lv1.device_bus.dma_region_slot_free_function.2	4.93	lv1	0x23d69c-0x23d6b4	disasm	current	none	The function clears the mark and calls the device's free function for the device at +24 of the slot object, with the partition and the bus address.
 lv1.device_bus.dma_region_slot_free_function.3	4.93	lv1	0x23d6b8-0x23d6c0	disasm	current	none	A nonzero r3 of the device's free function is the answer, sign-extended, with the mark that the device's free function stored.
@@ -6548,20 +6552,39 @@ lv2.uart.vsh_init_delay	none	none	none	image_search	stated	none	`vsh.self` sleep
 lv2.uart.vsh_init_retries	none	none	none	image_search	stated	none	`vsh.self` retries `sys_uart_initialize` up to ten times.
 lv2.uart.vsh_receive_mode	none	none	none	image_search	stated	none	The receive wrapper in `vsh.self` uses mode 1.
 lv2.uart.vsh_send_mode	none	none	none	image_search	stated	none	The send wrapper in `vsh.self` uses mode 2.
+lv2.ufs.format.old_flags	4.93	sys/internal/libfs_utility.sprx	0xd474-0xd478	disasm	current	none	The formatter stores 0x80 at +211 of the superblock.
+lv2.ufs.format.sizes	4.93	sys/internal/libfs_utility.sprx	0x13000-0x13038	disasm	current	none	The formatter makes fragments of 4096 bytes, and blocks of 8 fragments but at most 16384 bytes.
+lv2.ufs.format.soft_updates	4.93	sys/internal/libfs_utility.sprx	0xd490-0xd4c0	disasm	current	none	The formatter sets bit 0x2 of the flags at +1312 of the superblock.
+lv2.ufs.format.tuning	4.93	sys/internal/libfs_utility.sprx	0x1305c-0x130dc	disasm	current	none	The formatter takes 8 percent for the free space, 8192 bytes for each inode, 131072 divided by the block size for the blocks that follow each other, an eighth of the block size for the blocks of a file in one group, 16384 bytes for an average file and 64 files for an average directory.
 lv2.ufs.mount.block_size	4.93	lv2_kernel	0x80000000002ca8d0-0x80000000002ca8e4	disasm	current	none	The UFS mount refuses a superblock whose block size at +48 is above 65536 or below 1376.
 lv2.ufs.mount.forced_sectors	4.93	lv2_kernel	0x80000000002bc0cc-0x80000000002bc234	disasm	current	none	When the word at +52 of that block is not 2048, the UFS mount method takes 4096-byte sectors for a device for which the function at 0x80000000002a6a78 does not return 0.
+lv2.ufs.mount.group_magic	4.93	lv2_kernel	0x80000000001f1ac0-0x80000000001f1ad8	disasm	current	none	The UFS driver compares the word at +4 of the map of a cylinder group with 0x00090255 before it uses the map.
 lv2.ufs.mount.hdd0_device_id	4.93	lv2_kernel	0x800000000019fcf4-0x800000000019fdc4	disasm	current	none	The kernel gives `CELL_FS_UTILITY:HDD0` the device id 0x0101000100000007.
+lv2.ufs.mount.initialized_inodes	4.93	lv2_kernel	0x80000000001f44cc-0x80000000001f4540	disasm	current	none	When the UFS driver needs more inodes of a cylinder group, it clears the whole block of inodes at the count at +120 of the group's map, and adds the inodes of one block to the count.
 lv2.ufs.mount.magic	4.93	lv2_kernel	0x80000000002ca898-0x80000000002ca8cc	disasm	current	none	The UFS mount takes a superblock whose word at +1372 is 0x00011954 or 0x19540119.
 lv2.ufs.mount.mount_write	4.93	lv2_kernel	0x80000000002cb190-0x80000000002cb1a8	disasm	current	none	A writable UFS mount sets the byte at +208 of the superblock to 1 and the byte at +209 to 0, and then calls the superblock update at 0x80000000002c868c.
+lv2.ufs.mount.probe_flags	4.93	lv2_kernel	0x80000000002bc074-0x80000000002bc0b4	disasm	current	none	The UFS mount method passes 0 as the flags of its first read of the block device.
 lv2.ufs.mount.probe_fragment	4.93	lv2_kernel	0x80000000002bc0c0-0x80000000002bc0e4	disasm	current	none	When the word at +52 of that block is 2048, the UFS mount method takes 512-byte sectors.
 lv2.ufs.mount.probe_read	4.93	lv2_kernel	0x80000000002bc070-0x80000000002bc0b4	disasm	current	none	Before it mounts, the UFS mount method calls slot 0 of the block device with the offset 0x14000 and the length 4096.
+lv2.ufs.mount.shell_arguments	none	none	none	outside	current	none	The shell mounts `/dev_hdd0` with the device `CELL_FS_IOS:PATA1_HDD_DRIVE`, the number 0 and the type `CELL_FS_UFS`.
 lv2.ufs.mount.soft_updates	4.93	lv2_kernel	0x80000000002cb16c-0x80000000002cb204	disasm	current	none	A writable UFS mount calls the function at 0x80000000001feec0 when the flags at +1312 have bit 0x2 set.
 lv2.ufs.mount.summaries	4.93	lv2_kernel	0x80000000002cad3c-0x80000000002cad80	disasm	current	none	The UFS mount reads the cylinder group summaries, whose size is the word at +156, from the fragment at +1096.
+lv2.ufs.mount.summary_area	4.93	lv2_kernel	0x80000000002cac4c-0x80000000002cac7c	disasm	current	none	The UFS mount gives 0x80010038 when the size at +156 and 5 bytes for each cylinder group are together more than 0x20000 bytes.
 lv2.ufs.mount.superblock_location	4.93	lv2_kernel	0x80000000002caaa0-0x80000000002caabc	disasm	current	none	For the magic 0x19540119, the UFS mount takes a superblock only when the doubleword at +1000 is its place in bytes or the byte at +211 has bit 0x80 clear.
 lv2.ufs.mount.superblock_places	4.93	lv2_kernel	0x80000000002ca83c-0x80000000002ca894	disasm	current	none	The UFS mount reads 8192 bytes for the superblock at the byte 65536, and then at the bytes of the list at 0x80000000002fb5bc, which are 8192, 0 and 262144.
 lv2.ufs.mount.superblock_update	4.93	lv2_kernel	0x80000000002c8718-0x80000000002c8864	disasm	current	none	The superblock update writes the cylinder group summaries, and then the superblock at the byte that the doubleword at +1000 gives.
 lv2.ufs.mount.type_name	4.93	lv2_kernel	0x80000000002980e4-0x80000000002980f4	disasm	current	none	The kernel registers a file system type with the name `CELL_FS_UFS`.
 lv2.ufs.mount.unclean	4.93	lv2_kernel	0x80000000002ca90c-0x80000000002ca974	disasm	current	none	A writable UFS mount with no force option gives 0x80010009 for a volume whose byte at +209 is 0, unless the flags at +1312 have bit 0x2 set and bit 0x4 clear.
+lv2.ufs.shell_check.clean_byte	4.93	sys/internal/libfs_utility.sprx	0x253d8-0x253e4	disasm	current	none	`fsck_cfs -F` gives 7 for a file system that is not mounted when the byte at +209 of its superblock is 1.
+lv2.ufs.shell_check.command	none	none	none	outside	current	none	The shell calls `fsck_cfs -F hdd0` before it mounts `/dev_hdd0`.
+lv2.ufs.shell_check.full_check	4.93	sys/internal/libfs_utility.sprx	0x251e4-0x251f4	disasm	current	none	`fsck_cfs -F` gives 4 when the flags at +1312 have bit 0x4 set.
+lv2.ufs.shell_check.group_end	4.93	sys/internal/libfs_utility.sprx	0x29a9c-0x29aa4	disasm	current	none	The check marks no fragment as free after the end of a cylinder group.
+lv2.ufs.shell_check.last_copy	4.93	sys/internal/libfs_utility.sprx	0x2a998-0x2a9f4	disasm	current	none	The check compares 21 words of the superblock with those of the copy in the last cylinder group.
+lv2.ufs.shell_check.mounted_result	none	none	none	outside	current	none	The shell mounts `/dev_hdd0` only when `fsck_cfs -F hdd0` gives 0 or 7.
+lv2.ufs.shell_check.no_superblock	4.93	sys/internal/libfs_utility.sprx	0x251a0-0x251ac	disasm	current	none	`fsck_cfs -F` gives 3 when it finds no superblock.
+lv2.ufs.shell_check.soft_updates	4.93	sys/internal/libfs_utility.sprx	0x251f8-0x25200	disasm	current	none	`fsck_cfs -F` gives 5 when the flags at +1312 have bit 0x2 clear.
+lv2.ufs.shell_check.superblock	4.93	sys/internal/libfs_utility.sprx	0x2a924-0x2a938	disasm	current	none	The check takes a superblock with the magic 0x19540119 when the doubleword at +1000 is its place in bytes, the word at +44 is more than 0 and the word at +48 is more than 4095.
+lv2.ufs.shell_check.unclean_result	4.93	sys/internal/libfs_utility.sprx	0x253d8-0x253ec	disasm	current	none	`fsck_cfs -F` gives 0 for a file system that is not mounted when the byte at +209 of its superblock is not 1.
 lv2.usbd.short_device_list	none	none	none	capture	current	none	The USB device-list call returns a device count of three while filling an eight-byte buffer with two records.
 math.multilinear.key_independence	none	none	none	document	current	none	Choosing the input after the hash function preserves the error bound when the choice of input is independent of the function.
 math.multilinear.output_subset	none	none	none	document	current	none	Strong universality over an output also holds for any subset of its bits.

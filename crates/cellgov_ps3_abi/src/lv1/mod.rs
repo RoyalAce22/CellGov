@@ -24,7 +24,7 @@
 //!   [`storage_registration`], [`storage_command`], [`storage_packet`],
 //!   [`storage_region`],
 //!   [`storage_region_acl`], [`storage_region_acl_set`],
-//!   [`storage_region_delete`], [`flash_region`];
+//!   [`storage_region_delete`], [`flash_region`], [`disk_region`];
 //! - GPU: [`gpu`];
 //! - network device: [`network`];
 //! - virtual UART: [`uart`], [`device_id`].
@@ -40,6 +40,7 @@ pub mod console_try_flush;
 pub mod dabr;
 pub mod device_bus;
 pub mod device_id;
+pub mod disk_region;
 pub mod dispatch;
 pub mod end_of_interrupt;
 pub mod event_port;

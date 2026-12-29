@@ -2,8 +2,6 @@
 
 use std::borrow::Cow;
 use std::fmt;
-use std::fs::File;
-use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use cellgov_install::manifest::{sha256_of, MANIFEST_FILE};
@@ -12,15 +10,13 @@ use cellgov_ps3_abi::format::fat::SECTOR_BYTES;
 
 use super::geometry::{Geometry, DEV_FLASH, DEV_FLASH2, DEV_FLASH3};
 use super::place::{place, Placed, Run, RunContent};
-use super::tree::{holds_file, host_path, walk, Node};
 use super::FlashVolumeError;
+use crate::kernel::host_tree::{digest_file, holds_file, read_checked, walk, Node};
 
 /// The volume of one region of the flash device.
 ///
-/// The volume keeps no file content. It keeps a digest of each cluster, and
-/// reads a file again for each read of its sectors. A read whose bytes do
-/// not match their digest gives no bytes, so a run never sees a tree other
-/// than the one it started with.
+/// The volume keeps no file content. It keeps a digest of each cluster, as
+/// [`host_tree`](crate::kernel::host_tree) describes.
 pub struct FlashVolume {
     geometry: Geometry,
     /// The host tree of the files. It is the empty path for a volume with no
@@ -94,7 +90,7 @@ impl FlashVolume {
                     digests.extend(clusters.map(|c| sha256_of(&padded(c, cluster_bytes))));
                 }
                 RunContent::File { path, size } => {
-                    digest_file(root, path, *size, cluster_bytes, &mut digests)?;
+                    digest_file(root, path, u64::from(*size), cluster_bytes, &mut digests)?;
                 }
             }
         }
@@ -165,16 +161,14 @@ impl FlashVolume {
                 let end = entries.len().min(at + cluster_bytes);
                 Ok(padded(&entries[at..end], cluster_bytes))
             }
-            RunContent::File { path, size } => {
-                let mut file = open(&self.root, path)?;
-                file.seek(SeekFrom::Start(at as u64))
-                    .map_err(|error| host_refusal(path, &error))?;
-                let bytes = read_cluster(&mut file, path, *size as usize - at, cluster_bytes)?;
-                if sha256_of(&bytes) != self.digests[cluster] {
-                    return Err(changed(path));
-                }
-                Ok(bytes)
-            }
+            RunContent::File { path, size } => read_checked(
+                &self.root,
+                path,
+                u64::from(*size),
+                at as u64,
+                cluster_bytes,
+                &self.digests[cluster],
+            ),
         }
     }
 }
@@ -208,68 +202,9 @@ impl SectorSource for FlashVolume {
     }
 }
 
-/// Puts the digest of each cluster of the file `path` at the end of
-/// `digests`. The file has `size` bytes, and a cluster has `cluster_bytes`
-/// bytes.
-pub(super) fn digest_file(
-    root: &Path,
-    path: &str,
-    size: u32,
-    cluster_bytes: usize,
-    digests: &mut Vec<[u8; 32]>,
-) -> Result<(), SectorSourceError> {
-    let mut file = open(root, path)?;
-    let size = size as usize;
-    for at in (0..size).step_by(cluster_bytes) {
-        let cluster = read_cluster(&mut file, path, size - at, cluster_bytes)?;
-        digests.push(sha256_of(&cluster));
-    }
-    // A longer file than the walk saw is another tree.
-    match file.read(&mut [0]) {
-        Ok(0) => Ok(()),
-        Ok(_) => Err(changed(path)),
-        Err(error) => Err(host_refusal(path, &error)),
-    }
-}
-
-/// The next cluster of `file`, which has `left` bytes left.
-fn read_cluster(
-    file: &mut File,
-    path: &str,
-    left: usize,
-    cluster_bytes: usize,
-) -> Result<Vec<u8>, SectorSourceError> {
-    let mut bytes = vec![0; cluster_bytes];
-    file.read_exact(&mut bytes[..left.min(cluster_bytes)])
-        .map_err(|error| host_refusal(path, &error))?;
-    Ok(bytes)
-}
-
-fn open(root: &Path, path: &str) -> Result<File, SectorSourceError> {
-    File::open(host_path(root, path)).map_err(|error| host_refusal(path, &error))
-}
-
 /// `content` with zeros up to the end of its cluster.
 fn padded(content: &[u8], cluster_bytes: usize) -> Vec<u8> {
     let mut cluster = content.to_vec();
     cluster.resize(cluster_bytes, 0);
     cluster
-}
-
-fn changed(path: &str) -> SectorSourceError {
-    SectorSourceError::Changed {
-        name: path.to_owned(),
-    }
-}
-
-/// The refusal for the host error `error` of the file `path`. A missing or a
-/// shorter file is a changed one.
-fn host_refusal(path: &str, error: &std::io::Error) -> SectorSourceError {
-    match error.kind() {
-        ErrorKind::NotFound | ErrorKind::UnexpectedEof => changed(path),
-        _ => SectorSourceError::Unreadable {
-            name: path.to_owned(),
-            reason: error.to_string(),
-        },
-    }
 }

@@ -7,7 +7,8 @@ fn only_the_bus_and_the_device_of_one_row_together_have_its_block_scale() {
         (1, 0, Some(0)),
         (1, 3, None),
         (1, 4, None),
-        (STORAGE_BUS, 0, None),
+        (STORAGE_BUS, 0, Some(0x80)),
+        (STORAGE_BUS, 1, None),
         (STORAGE_BUS, 2, Some(0x80)),
         (STORAGE_BUS, 4, Some(0x80)),
     ];

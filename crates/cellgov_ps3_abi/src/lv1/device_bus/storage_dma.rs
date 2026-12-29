@@ -1,8 +1,8 @@
-//! The facts of the DMA region and DMA mapping hypercalls for devices 2
-//! and 4 of the storage bus.
+//! The facts of the DMA region and DMA mapping hypercalls for devices 2,
+//! 3 and 4 of the storage bus.
 //!
 //! Device 2 is the Blu-ray drive. Device 4 wraps device 3, the disk. A
-//! region of either device is a region of the bus 1 device of its
+//! region of each device is a region of the bus 1 device of its
 //! controller, and lv1 returns the address of that region. lv1 makes a
 //! second region for the bus 1 device of storage device 0.
 //!
@@ -16,6 +16,7 @@
 use std::ops::Range;
 
 use super::{DmaAllocator, STORAGE_BUS};
+use crate::lv1::storage_device_read::{DISK_DEVICE_ID, FLASH_DEVICE_ID};
 
 /// A storage device whose DMA region and mapping paths CellGov read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,8 +30,8 @@ pub struct StorageDmaDevice {
 
 /// Each storage device whose DMA paths CellGov read, by device id.
 ///
-/// The drive has tables of its own. Device 4 uses the tables of the disk.
-/// Each device that uses a table gives it at most two entries of lv1:
+/// The drive has tables of its own. Devices 3 and 4 use the tables of the
+/// disk. Each device that uses a table gives it at most two entries of lv1:
 /// - the buffer that lv1 allocates and maps while the device has none
 ///   [OFW-4.93 lv1 a:0x255638-0x255644] [OFW-4.93 lv1 a:0x2556B0-0x2556D8];
 /// - the buffer that lv1's own storage driver allocates and maps for
@@ -45,10 +46,31 @@ pub const STORAGE_DMA_DEVICES: &[StorageDmaDevice] = &[
         lv1_entries_max: 2,
     },
     StorageDmaDevice {
+        device: 3,
+        lv1_entries_max: 4,
+    },
+    StorageDmaDevice {
         device: 4,
         lv1_entries_max: 4,
     },
 ];
+
+/// The device whose id stands for the address allocator and the tables
+/// from which lv1 serves the DMA calls for device `device` of bus `bus`.
+///
+/// Storage device 4 passes each call to the disk that it wraps, so devices
+/// 3 and 4 share one allocator and one pair of tables, and 4 stands for
+/// both. Each other device stands for itself.
+///
+/// Facts: `topic:lv1.device_bus.dma_region_of_storage_device_4`,
+/// `topic:lv1.device_bus.dma_map_of_storage_device_4`.
+pub const fn dma_pool_device(bus: u64, device: u64) -> u64 {
+    if bus == STORAGE_BUS && device == DISK_DEVICE_ID {
+        FLASH_DEVICE_ID
+    } else {
+        device
+    }
+}
 
 /// The row of [`STORAGE_DMA_DEVICES`] for device `device` of the storage
 /// bus, if any.
@@ -57,13 +79,14 @@ pub fn storage_dma_device(device: u64) -> Option<&'static StorageDmaDevice> {
 }
 
 /// The address allocator of the partition's DMA regions of each device of
-/// [`STORAGE_DMA_DEVICES`] at 4.93.
+/// [`STORAGE_DMA_DEVICES`] at 4.93, and [`STORAGE_PAIR_DMA_ALLOCATOR`].
 ///
-/// It is the allocator of the device's controller.
+/// The allocator of a device is that of its controller.
 ///
 /// Facts: `topic:lv1.device_bus.dma_of_storage_device_2`,
 /// `topic:lv1.device_bus.dma_region_of_storage_device_4`.
 pub const STORAGE_DMA_ALLOCATORS: &[DmaAllocator] = &[
+    STORAGE_PAIR_DMA_ALLOCATOR,
     DmaAllocator {
         firmware: "4.93",
         bus: STORAGE_BUS,
@@ -71,6 +94,15 @@ pub const STORAGE_DMA_ALLOCATORS: &[DmaAllocator] = &[
         range_base: 0x2_4000_0000,
         range_size: 0x4000_0000,
         pool_base: 0x2_0000_0000,
+        block_scale: 0x80,
+    },
+    DmaAllocator {
+        firmware: "4.93",
+        bus: STORAGE_BUS,
+        device: 3,
+        range_base: 0x3_4000_0000,
+        range_size: 0x4000_0000,
+        pool_base: 0x3_0000_0000,
         block_scale: 0x80,
     },
     DmaAllocator {
@@ -84,15 +116,27 @@ pub const STORAGE_DMA_ALLOCATORS: &[DmaAllocator] = &[
     },
 ];
 
-/// The count of I/O segments in the range from which lv1 takes the
-/// partition's second regions, those of storage device 0's bus 1 device
-/// [OFW-4.93 lv1 a:0x22CE44-0x22CE58] [OFW-4.93 lv1 a:0x22CD80].
+/// The address allocator of the partition's second regions, those of storage
+/// device 0's bus 1 device, at 4.93.
 ///
-/// The devices of [`STORAGE_DMA_DEVICES`] share the range.
+/// The devices of [`STORAGE_DMA_DEVICES`] share it. lv1 also gives it to the
+/// pools of the word 14. CellGov answers no DMA call for storage device 0,
+/// whose row it is, or for a device of those pools.
 ///
 /// Facts: `topic:lv1.device_bus.dma_of_storage_device_2`,
-/// `topic:lv1.device_bus.dma_map_of_storage_device_4`.
-pub const STORAGE_PAIR_DMA_SEGMENTS: usize = 4;
+/// `lv1.device_bus.dma_map_of_storage_device_4.23`,
+/// `lv1.device_bus.dma_map_of_storage_device_4.24`,
+/// `lv1.device_bus.dma_region_pool_of_each_device.range_sizes`,
+/// `lv1.device_bus.dma_region_pool_of_each_device.shared_allocator`.
+pub const STORAGE_PAIR_DMA_ALLOCATOR: DmaAllocator = DmaAllocator {
+    firmware: "4.93",
+    bus: STORAGE_BUS,
+    device: 0,
+    range_base: 0x7_4000_0000,
+    range_size: 0x4000_0000,
+    pool_base: 0x7_0000_0000,
+    block_scale: 0x80,
+};
 
 /// The count of entries in the table of DMA regions of the drive and of
 /// the disk, and in the table of DMA mappings of each.

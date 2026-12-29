@@ -53,6 +53,18 @@ pub const DEVICE_READ_NO_ACCESS_CHECK_FLAG: u64 = 1 << 1;
 /// of `/dev_flash`.
 pub const DEVICE_READ_THROUGH_DEVICE_0_FLAG: u64 = 1 << 2;
 
+/// Whether the kernel's read of a volume of storage device `device` has
+/// [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`] set.
+///
+/// The kernel's file system driver takes the bytes that such a read gives
+/// as the plain volume. The driver of `/dev_hdd0` reads the disk with no
+/// flag, and compares the bytes with those of a superblock.
+///
+/// Facts: `lv2.ufs.mount.probe_flags`, `lv2.ufs.mount.magic`.
+pub const fn kernel_reads_through_device_0(device: u64) -> bool {
+    device == FLASH_DEVICE_ID
+}
+
 /// The status of a read of a region that the device does not hold:
 /// `LV1_NO_ENTRY` (-6) [OFW-4.93 lv1 a:0x2550B4] [OFW-4.93 lv1 a:0x25B6C8].
 pub const DEVICE_READ_NO_REGION_STATUS: i64 = LV1_NO_ENTRY;

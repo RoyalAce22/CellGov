@@ -1,5 +1,5 @@
 //! Container and on-disk formats: ELF / PRX, SCE / SELF, PUP, the
-//! CoreOS package, the dev_flash tree, the FAT volume, the dev_hdd0
+//! CoreOS package, the dev_flash tree, the FAT and UFS volumes, the dev_hdd0
 //! layout, PARAM.SFO and the title tree.
 
 pub mod core_os;
@@ -11,3 +11,4 @@ pub mod param_sfo;
 pub mod pup;
 pub mod sce;
 pub mod title_tree;
+pub mod ufs;

@@ -76,7 +76,7 @@ fn a_file_that_the_host_cannot_read_is_unreadable_and_not_changed() {
 fn the_digest_refuses_a_file_of_another_size_than_the_walk_saw() {
     let root = tree([("a", &b"four"[..])]);
     for (row, size) in [("shorter", 5), ("longer", 3)] {
-        let result = super::source::digest_file(&root, "a", size, 4096, &mut Vec::new());
+        let result = crate::kernel::host_tree::digest_file(&root, "a", size, 4096, &mut Vec::new());
         let error = result.expect_err(row);
         assert!(
             matches!(&error, SectorSourceError::Changed { name } if name == "a"),

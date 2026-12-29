@@ -17,8 +17,13 @@ const KERNEL_OPEN_R5: u64 = 0x8000_0000_0000_0000;
 /// The Blu-ray drive, storage device 2.
 const DRIVE: u64 = 2;
 
+/// The disk, storage device 3.
+const DISK: u64 = 3;
+
 /// The storage device that holds the flash volumes, device 4.
 const FLASH: u64 = 4;
+
+const DEVICES: [u64; 3] = [DRIVE, DISK, FLASH];
 
 /// The size and the page shift of the 4.93 kernel boot's call for device
 /// 4: 64 KB with pages of 64 KB.
@@ -110,10 +115,10 @@ type Held<'a> = &'a [(u64, u64)];
 /// held, the shape of the call and the answer's address.
 type AddressRow = (u64, Held<'static>, bool, (u64, u64), u64);
 
-/// The drive and device 4 open. The regions of each device of `held` have
-/// the kernel's shape and follow each other from [`FIRST_ADDRESS`].
+/// Each device of [`DEVICES`] open. The regions of each device of `held`
+/// have the kernel's shape and follow each other from [`FIRST_ADDRESS`].
 fn holding(held: Held<'_>) -> DeviceBusState {
-    let mut state = opened(&[DRIVE, FLASH]);
+    let mut state = opened(&DEVICES);
     for &(device, count) in held {
         for index in 0..count {
             state.apply(DeviceBusChange::DmaRegionAllocated(DmaRegion {
@@ -125,10 +130,10 @@ fn holding(held: Held<'_>) -> DeviceBusState {
     state
 }
 
-/// The drive and device 4 open, with a region of 256 MB in each of the
+/// Each device of [`DEVICES`] open, with a region of 256 MB in each of the
 /// four segments of `device`'s range.
 fn full_range(device: u64) -> DeviceBusState {
-    let mut state = opened(&[DRIVE, FLASH]);
+    let mut state = opened(&DEVICES);
     for segment in 0..4 {
         state.apply(DeviceBusChange::DmaRegionAllocated(DmaRegion {
             address: FIRST_ADDRESS + segment * 0x1000_0000,
@@ -138,8 +143,9 @@ fn full_range(device: u64) -> DeviceBusState {
     state
 }
 
-/// The drive and device 4 open, with 4 regions of the drive in 3 segments
-/// of its own range, whose second regions hold all 4 segments of theirs.
+/// Each device of [`DEVICES`] open, with 4 regions of the drive in 3
+/// segments of its own range, whose second regions hold all 4 segments of
+/// theirs.
 ///
 /// Device 4's region of 4 KB makes the first block of the second regions,
 /// of 512 KB. The drive's first region of 256 KB takes the block's second
@@ -150,7 +156,7 @@ fn full_range(device: u64) -> DeviceBusState {
 /// [OFW-4.93 lv1 a:0x22AFF4-0x22B004]. Each other page shift needs a new
 /// block in both ranges.
 fn second_range_full_beside_a_free_segment() -> DeviceBusState {
-    let mut state = opened(&[DRIVE, FLASH]);
+    let mut state = opened(&DEVICES);
     let flash = region(STORAGE_BUS, FLASH, (0x1000, 12));
     let drive = |address, shape| {
         DeviceBusChange::DmaRegionAllocated(DmaRegion {
@@ -175,20 +181,35 @@ fn second_range_full_beside_a_free_segment() -> DeviceBusState {
 fn a_region_of_a_storage_device_gets_the_address_of_lv1s_block_search() {
     // A first region gets the first segment, beside regions of bus 1 too.
     // Another page shift needs a block of its own, in the next segment of
-    // 256 MB. With 3 regions of the two devices, the 4 segments of the
-    // second regions have a free one
+    // 256 MB. The second regions of the kernel's shape share one block of
+    // 8 MB in a range that the three devices share
     // [OFW-4.93 lv1 a:0x22CE44-0x22CE58] [OFW-4.93 lv1 a:0x22CD80]. A
     // region of bus 1 takes no segment of that range.
     //
     // Facts: `topic:lv1.device_bus.dma_block_search`,
     // `topic:lv1.device_bus.a_new_dma_block`,
     // `topic:lv1.device_bus.dma_of_storage_device_2`.
-    let cases: [AddressRow; 19] = [
+    //
+    // The disk and device 4 share one allocator, so a region of one is
+    // beside the regions of the other.
+    let cases: [AddressRow; 28] = [
+        (DISK, &[], false, KERNEL_SHAPE, FIRST_ADDRESS),
+        (DISK, &[(DRIVE, 3)], false, KERNEL_SHAPE, FIRST_ADDRESS),
+        (DISK, &[(FLASH, 1)], false, (0x1000, 12), 0xD000_0000),
+        (DISK, &[(FLASH, 2)], false, KERNEL_SHAPE, 0xC002_0000),
+        (
+            DISK,
+            &[(DISK, 3), (DRIVE, 1)],
+            false,
+            KERNEL_SHAPE,
+            0xC003_0000,
+        ),
         (DRIVE, &[], false, DRIVE_SHAPE, FIRST_ADDRESS),
         (DRIVE, &[], true, DRIVE_SHAPE, FIRST_ADDRESS),
         (DRIVE, &[(DRIVE, 1)], false, (0x1000, 12), 0xD000_0000),
         (DRIVE, &[(DRIVE, 1)], false, DRIVE_SHAPE, 0xC004_0000),
         (DRIVE, &[(DRIVE, 3)], false, KERNEL_SHAPE, 0xC003_0000),
+        (DRIVE, &[(DRIVE, 61)], false, KERNEL_SHAPE, 0xC03D_0000),
         (DRIVE, &[(FLASH, 3)], false, DRIVE_SHAPE, FIRST_ADDRESS),
         (
             DRIVE,
@@ -203,12 +224,21 @@ fn a_region_of_a_storage_device_gets_the_address_of_lv1s_block_search() {
         (FLASH, &[], true, (0x1000, 12), FIRST_ADDRESS),
         (FLASH, &[], true, KERNEL_SHAPE, FIRST_ADDRESS),
         (FLASH, &[], true, (0x1000_0000, 24), FIRST_ADDRESS),
+        (FLASH, &[(DISK, 1)], false, KERNEL_SHAPE, 0xC001_0000),
         (FLASH, &[(DRIVE, 3)], false, KERNEL_SHAPE, FIRST_ADDRESS),
         (FLASH, &[(FLASH, 1)], false, (0x1000, 12), 0xD000_0000),
         (FLASH, &[(FLASH, 1)], false, KERNEL_SHAPE, 0xC001_0000),
         (FLASH, &[(FLASH, 1)], false, (0x2_0000, 16), 0xC002_0000),
         (FLASH, &[(FLASH, 3)], false, KERNEL_SHAPE, 0xC003_0000),
         (FLASH, &[(FLASH, 3)], true, KERNEL_SHAPE, 0xC003_0000),
+        (FLASH, &[(FLASH, 59)], false, KERNEL_SHAPE, 0xC03B_0000),
+        (
+            FLASH,
+            &[(DISK, 30), (DRIVE, 61)],
+            false,
+            KERNEL_SHAPE,
+            0xC01E_0000,
+        ),
     ];
     for (device, held, beside_bus_1, shape, address) in cases {
         let mut state = holding(held);
@@ -240,16 +270,18 @@ fn each_failed_check_of_a_bus_4_call_gets_its_status_and_no_change() {
     // 5. a new block in a full range, whose -2 the region methods pass on
     //    [OFW-4.93 lv1 a:0x258714-0x258758] [OFW-4.93 lv1 a:0x25DBD0-0x25DBDC]
     //    [OFW-4.93 lv1 a:0x2269F8-0x226A28].
-    let (none, other) = (DeviceBusState::default(), opened(&[3]));
-    let open = opened(&[DRIVE, FLASH]);
-    for (device, beside) in [(DRIVE, FLASH), (FLASH, DRIVE)] {
-        let full = full_range(device);
-        let mut full_beside = full_range(device);
-        full_beside.apply(DeviceBusChange::DmaRegionAllocated(region(
-            STORAGE_BUS,
-            beside,
-            KERNEL_SHAPE,
-        )));
+    let (none, other) = (DeviceBusState::default(), opened(&[1]));
+    let open = opened(&DEVICES);
+    // The regions of the disk and of device 4 fill one range.
+    for (device, holder) in [
+        (DRIVE, DRIVE),
+        (DISK, DISK),
+        (DISK, FLASH),
+        (FLASH, DISK),
+        (FLASH, FLASH),
+    ] {
+        let full = full_range(holder);
+        let second_full = second_range_full_beside_a_free_segment();
         let of = |shape, flags| request(device, shape, flags);
         let cases = [
             (&open, request(7, (0, 13), 3), 0x0000_0002_FFFF_FFFA),
@@ -268,7 +300,7 @@ fn each_failed_check_of_a_bus_4_call_gets_its_status_and_no_change() {
             (&open, of((0x2_0000_0000, 24), 0), 0x0000_0000_FFFF_FFEF),
             (&full, kernel_call(device), 0x0000_0000_FFFF_FFFE),
             (&full, of((0x100_0000, 24), 0), 0x0000_0000_FFFF_FFFE),
-            (&full_beside, kernel_call(device), 0x0000_0000_FFFF_FFFE),
+            (&second_full, of((0x100_0000, 24), 0), 0x0000_0000_FFFF_FFFE),
         ];
         assert_eq!(cases.len(), 13);
         for (state, call, r3) in cases {
@@ -287,6 +319,16 @@ fn a_bus_4_call_whose_answer_no_read_gives_is_a_refusal() {
     let open = holding(&[]);
     let mut cases = vec![
         (
+            holding(&[(DISK, 60)]),
+            kernel_call(DISK),
+            FULL_REGION_TABLE.what,
+        ),
+        (
+            holding(&[(DISK, 30), (FLASH, 30)]),
+            kernel_call(FLASH),
+            FULL_REGION_TABLE.what,
+        ),
+        (
             holding(&[(DRIVE, 62)]),
             kernel_call(DRIVE),
             FULL_REGION_TABLE.what,
@@ -296,58 +338,25 @@ fn a_bus_4_call_whose_answer_no_read_gives_is_a_refusal() {
             kernel_call(FLASH),
             FULL_REGION_TABLE.what,
         ),
-        (
-            second_range_full_beside_a_free_segment(),
-            request(DRIVE, (0x100_0000, 24), 0),
-            FULL_PAIR_RANGE.what,
-        ),
-        (
-            holding(&[(DRIVE, 4)]),
-            kernel_call(DRIVE),
-            FULL_PAIR_RANGE.what,
-        ),
-        (
-            holding(&[(DRIVE, 61)]),
-            kernel_call(DRIVE),
-            FULL_PAIR_RANGE.what,
-        ),
-        (
-            holding(&[(FLASH, 4)]),
-            kernel_call(FLASH),
-            FULL_PAIR_RANGE.what,
-        ),
-        (
-            holding(&[(FLASH, 59)]),
-            kernel_call(FLASH),
-            FULL_PAIR_RANGE.what,
-        ),
-        (
-            holding(&[(FLASH, 4)]),
-            kernel_call(DRIVE),
-            FULL_PAIR_RANGE.what,
-        ),
-        (
-            holding(&[(DRIVE, 3), (FLASH, 1)]),
-            kernel_call(DRIVE),
-            FULL_PAIR_RANGE.what,
-        ),
-        (
-            holding(&[(DRIVE, 1), (FLASH, 3)]),
-            kernel_call(FLASH),
-            FULL_PAIR_RANGE.what,
-        ),
     ];
-    for device in [DRIVE, FLASH] {
+    for device in DEVICES {
         cases.push((
             open.clone(),
             request(device, (0x2000_0000, 24), 0),
             dma_pool::EMPTY_POOL_LARGE.what,
         ));
     }
-    for device in [0, 1, 3, 5, 6, u64::MAX] {
+    // The own range of the disk is empty while the range of the second
+    // regions holds the drive's.
+    cases.push((
+        holding(&[(DRIVE, 1)]),
+        request(DISK, (0x2000_0000, 24), 0),
+        dma_pool::EMPTY_POOL_LARGE.what,
+    ));
+    for device in [0, 1, 5, 6, u64::MAX] {
         cases.push((open.clone(), kernel_call(device), OTHER_STORAGE_DEVICE.what));
     }
-    assert_eq!(cases.len(), 18);
+    assert_eq!(cases.len(), 13);
     for (state, call, what) in cases {
         assert_eq!(
             allocate(&state, &call),
@@ -360,7 +369,7 @@ fn a_bus_4_call_whose_answer_no_read_gives_is_a_refusal() {
 
 #[test]
 fn a_bus_4_call_at_a_firmware_with_no_storage_allocator_is_a_refusal() {
-    for device in [DRIVE, FLASH] {
+    for device in DEVICES {
         let call = kernel_call(device);
         assert_eq!(
             allocate_storage_region(&call, "4.92", &opened(&[device])),

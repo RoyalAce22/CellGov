@@ -16,9 +16,10 @@ use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv1::storage_command::FLUSH_COMMAND;
 use cellgov_ps3_abi::lv1::storage_device_read::{
-    device_read_check, DeviceTransferCheck, DEVICE_COMPLETION_STATUS, DEVICE_READ_ALL_REGIONS_FLAG,
-    DEVICE_READ_NULL_BUFFER_STATUS, DEVICE_READ_THROUGH_DEVICE_0_FLAG,
-    DEVICE_REQUEST_TAGS_FULL_STATUS, DISK_DEVICE_ID, FLASH_DEVICE_ID, FLASH_REQUEST_TAG_BIT,
+    device_read_check, kernel_reads_through_device_0, DeviceTransferCheck,
+    DEVICE_COMPLETION_STATUS, DEVICE_READ_ALL_REGIONS_FLAG, DEVICE_READ_NULL_BUFFER_STATUS,
+    DEVICE_READ_THROUGH_DEVICE_0_FLAG, DEVICE_REQUEST_TAGS_FULL_STATUS, DISK_DEVICE_ID,
+    FLASH_DEVICE_ID, FLASH_REQUEST_TAG_BIT,
 };
 use cellgov_ps3_abi::lv1::storage_read::{
     STORAGE_READ_NOT_READY_STATUS, STORAGE_READ_NO_DEVICE_STATUS,
@@ -383,7 +384,8 @@ impl StorageRequest {
 ///
 /// Returns a [`MissingSectors`] in these cases:
 /// - no source of `sources` holds the region;
-/// - `held` does not set [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`].
+/// - [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`] is not in `held` as the kernel
+///   has it for the device; see [`kernel_reads_through_device_0`].
 pub(super) fn region_source<'a>(
     held: &StorageRequest,
     firmware: Option<&str>,
@@ -398,10 +400,12 @@ pub(super) fn region_source<'a>(
         .get(device, region)
         .zip(sector_bytes)
         .ok_or(MissingSectors::NoSource { device, region })?;
-    if held.flags & DEVICE_READ_THROUGH_DEVICE_0_FLAG == 0 {
-        return Err(MissingSectors::FlagClear { device, region });
+    let through_device_0 = held.flags & DEVICE_READ_THROUGH_DEVICE_0_FLAG != 0;
+    match (kernel_reads_through_device_0(device), through_device_0) {
+        (true, false) => Err(MissingSectors::FlagClear { device, region }),
+        (false, true) => Err(MissingSectors::FlagSet { device, region }),
+        _ => Ok(found),
     }
-    Ok(found)
 }
 
 /// The bytes that the disk transfers for `read`.

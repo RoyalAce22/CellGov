@@ -560,6 +560,15 @@ fn a_completion_without_the_requests_sectors_is_a_refusal_and_the_request_waits(
             "the completion of a storage_read with flag bit 2 clear, whose bytes no evidence shows",
         ),
         (
+            [DISK_DEVICE_ID, 1, 0, 1, 4, BUFFER_ADDRESS],
+            None,
+            MissingSectors::FlagSet {
+                device: DISK_DEVICE_ID,
+                region: 1,
+            },
+            "the completion of a storage_read with flag bit 2 set, whose bytes no evidence shows",
+        ),
+        (
             [device, region, 7, 2, 4, BUFFER_ADDRESS],
             None,
             past_end,
@@ -580,6 +589,7 @@ fn a_completion_without_the_requests_sectors_is_a_refusal_and_the_request_waits(
     ];
     for (args, failure, missing, what) in rows {
         let mut hv = opened();
+        hv.set_sector_source(DISK_DEVICE_ID, 1, Arc::new(SectorBytes(region_bytes())));
         if let Some(failure) = failure {
             hv.set_sector_source(device, region, Arc::new(Failing(failure)));
         }
