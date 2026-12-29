@@ -33,7 +33,7 @@ fn key(thread: u8) -> IrqStateBitmapKey {
 }
 
 /// The connection of the context's outlet to plug 9 of `thread`.
-fn outlet_on(thread: u8) -> InterruptChange {
+pub(super) fn outlet_on(thread: u8) -> InterruptChange {
     InterruptChange::OutletPlugConnect(EventReceivePort {
         id: OUTLET,
         connection: Some(key(thread)),
@@ -44,7 +44,7 @@ fn outlet_on(thread: u8) -> InterruptChange {
 /// A runtime with a GPU context whose outlet is on plug 9 of thread 1. The
 /// mask doubleword of thread 1 holds `mask`, and the first display event
 /// comes at [`FIRST`].
-fn runtime_with_context(mask: u64) -> Runtime {
+pub(super) fn runtime_with_context(mask: u64) -> Runtime {
     let mut rt = runtime(mask);
     let interrupts = [
         InterruptChange::BitmapRegistered(IrqStateBitmapRegistration {
@@ -93,7 +93,7 @@ fn next_event(rt: &Runtime) -> Option<u64> {
 }
 
 /// Moves the next display event to `tick`.
-fn set_due(rt: &mut Runtime, tick: u64) {
+pub(super) fn set_due(rt: &mut Runtime, tick: u64) {
     let due = GpuChange::DisplayEventDue(Some(GuestTicks::new(tick)));
     rt.hypervisor.apply_change_unchecked(due.into());
 }

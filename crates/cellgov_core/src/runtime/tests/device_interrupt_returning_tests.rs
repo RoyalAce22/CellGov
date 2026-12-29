@@ -129,6 +129,34 @@ fn woken_by_decrementer(msr: u64) -> (Runtime, Shared) {
     woken(msr, script, vec![DEADLINE])
 }
 
+/// The decrementer ends the pause of thread 1 at [`DEADLINE`]. One step of
+/// thread 0 starts before that tick and ends `past` ticks after it. The line
+/// is high at the end of the step.
+fn deadline_in_a_step(msr: u64, past: u64) -> (Runtime, Shared) {
+    let mut rt = runtime_with_both_plugs(&[(DEVICE, HIGH)]);
+    rt.route_register_line(DEVICE, INTERRUPT);
+    let script = vec![call(SEND_SC, PAUSE, &[0])];
+    let (_, thread_1) = spawn(&mut rt, 1, script, None, msr, SEND_SC + 4);
+    thread_1.borrow_mut().decrementer_deadlines = vec![DEADLINE];
+    let mut step = rt.step().expect("the pause");
+    rt.commit_step(&mut step).expect("commit");
+    bind(&mut rt, INTERRUPT, OUTLET, OTHER_PLUG);
+    let ticks = DEADLINE - rt.time().raw() + past;
+    register(&mut rt, 0, vec![Step::Idle(ticks)], None);
+    run(&mut rt);
+    let writes = thread_1.borrow().decrementer_writes.clone();
+    assert_eq!(writes, [(0, DEADLINE)], "past {past}");
+    (rt, thread_1)
+}
+
+fn line_after_the_deadline(msr: u64) -> (Runtime, Shared) {
+    deadline_in_a_step(msr, 5)
+}
+
+fn line_at_the_deadline(msr: u64) -> (Runtime, Shared) {
+    deadline_in_a_step(msr, 0)
+}
+
 /// Both lines are high in the sample that follows thread 1's `pause`.
 fn two_lines(msr: u64) -> (Runtime, Shared) {
     let mut rt = runtime_with_both_plugs(&[(DEVICE, HIGH), (DEVICE + 4, HIGH)]);
@@ -160,9 +188,27 @@ fn a_high_line_interrupts_a_plug_thread_that_holds_a_syscall_return() {
     let quiet = (0, KERNEL_MSR);
     let vector = (VECTOR, RAISED_MSR);
     let ee_off = (None, 1, (0, EE_OFF_MSR));
-    let rows: [(&str, Scenario, u64, Taken); 10] = [
+    //
+    // A line that rises after the deadline finds the thread in its return. A
+    // line that rises at the deadline ends the pause itself, because lv1
+    // drains the external interrupts before it tests the decrementer.
+    // Facts: `lv1.dispatch.interrupt_order.external_first`,
+    // `lv1.dispatch.interrupt_order.pause_return`.
+    let rows: [(&str, Scenario, u64, Taken); 12] = [
         ("connect", own_plug_connect, KERNEL_MSR, (HANDLER, 0, quiet)),
         ("connect", own_plug_connect, EE_OFF_MSR, ee_off),
+        (
+            "deadline, then line",
+            line_after_the_deadline,
+            KERNEL_MSR,
+            (HANDLER, 0, quiet),
+        ),
+        (
+            "deadline with line",
+            line_at_the_deadline,
+            KERNEL_MSR,
+            (RETURN, 0, vector),
+        ),
         (
             "decrementer",
             woken_by_decrementer,

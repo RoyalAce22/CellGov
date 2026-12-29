@@ -207,11 +207,6 @@ impl Runtime {
                 self.dispatch_syscall(result, source);
             }
         }
-        // The drained batch and the call can each change a device's line,
-        // an outlet's binding or its pending byte.
-        if batch_applied && self.landed_refusal().is_none() {
-            self.sample_device_lines(source);
-        }
         // A store of the batch can queue the block that an SPE waits for.
         if batch_applied {
             self.find_segment_commands();
@@ -242,6 +237,15 @@ impl Runtime {
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);
         let (mut due, mut timer_due) = fired;
+        // The drained batch and the call can each change a device's line,
+        // an outlet's binding or its pending byte. The source parked above,
+        // so an event before the sample can end its wait.
+        if batch_applied {
+            let (earlier_due, earlier_timer_due) =
+                self.sample_device_lines_after_earlier_events(source);
+            due.extend(earlier_due);
+            timer_due.extend(earlier_timer_due);
+        }
         if !refused {
             let (dispatch_due, dispatch_timer_due) = self.fire_due_events(self.time);
             due.extend(dispatch_due);

@@ -1,33 +1,77 @@
 //! Routes register-file interrupt lines to lv1.
 //!
 //! When a batch applies on the full commit path, the runtime samples
-//! every routed device interrupt once after any syscall. It takes the
-//! interrupts in ascending order of their lowest register file address.
-//! [`cellgov_lv1::DeviceLines::sample`] gives the line that files share.
-//! A pending refusal skips sampling.
-//! Sampling unchanged lines lets new bindings see an already-high line.
-//! A device-entry refusal ends sampling and stops the next step.
+//! every routed device interrupt once after any syscall. The sample comes
+//! after the events due before the commit's tick. A decrementer that ends a
+//! pause earlier in the step then ends it at its own tick, before the line.
+//!
+//! For a commit with no system call and no store to the area of an SPU, the
+//! sample comes before the events due at the commit's tick. If a paused
+//! thread's decrementer ends at that tick, the line ends the pause, because
+//! lv1 drains the external interrupts before it tests the decrementer.
+//!
+//! CellGov chose these times, and no source gives them:
+//! - A line rises at the end of the step that raised it.
+//! - The interrupts that the areas of SPUs send at a tick come before the
+//!   line, and the other external interrupts of the tick come after it.
+//! - A system call, or a store to the area of an SPU, comes after the events
+//!   due at its tick. The line of that commit then also comes after them, and
+//!   a decrementer that ends at the tick ends the pause before the line.
+//!
+//! Facts: `topic:lv1.dispatch.interrupt_order`.
 
 use cellgov_event::UnitId;
 use cellgov_lv1::{DeviceInterrupt, DeviceInterruptAnswer};
 use cellgov_mem::Line;
+use cellgov_time::GuestTicks;
 
 use crate::runtime::hypercall::{running_threads, saved_msrs};
 use crate::runtime::spaces::{resolve_space_memory, AddressSpaceId};
+use crate::runtime::unit_clocks::FiredEvents;
 use crate::runtime::Runtime;
 
 impl Runtime {
-    /// Gives the hypervisor the line of each routed device interrupt, after
-    /// the commit of a batch of `source` that applied.
+    /// Samples the device lines after the commit of a batch of `source` that
+    /// applied, and returns the events that it fired ahead of the sample.
+    ///
+    /// Those events are the ones due before the commit's tick that
+    /// [`Self::fire_due_events`] can fire. The runtime samples no line when it
+    /// holds a run-stopping refusal, also one that such an event latched.
+    ///
+    /// Before the call, the caller syncs the unit clocks at the commit's tick.
+    /// The call syncs them again after the sample, which can wake a unit.
+    pub(in crate::runtime) fn sample_device_lines_after_earlier_events(
+        &mut self,
+        source: UnitId,
+    ) -> FiredEvents {
+        let mut fired = FiredEvents::default();
+        if self.hypervisor.device_lines().is_empty() || self.landed_refusal().is_some() {
+            return fired;
+        }
+        if let Some(before) = self.time.raw().checked_sub(1) {
+            fired = self.fire_due_events(GuestTicks::new(before));
+            if self.landed_refusal().is_some() {
+                return fired;
+            }
+        }
+        self.sample_device_lines(source);
+        self.wake_reservation_lost_waiters();
+        self.registry.sync_clocks(self.time);
+        fired
+    }
+
+    /// Gives the hypervisor the line of each routed device interrupt.
+    ///
+    /// The interrupts go in the order of
+    /// [`cellgov_lv1::DeviceLines::sample`], which also gives the lines that
+    /// did not change. Thus a new binding sees a line that is already high. A
+    /// refused event ends the pass and stops the next step.
     ///
     /// The register files and lv1's memory are at real addresses, in the
     /// boot address space. The event's writes carry `source`, the unit
     /// whose commit sampled the line.
-    pub(in crate::runtime) fn sample_device_lines(&mut self, source: UnitId) {
+    fn sample_device_lines(&mut self, source: UnitId) {
         let lines = self.hypervisor.device_lines();
-        if lines.is_empty() {
-            return;
-        }
         let storage = resolve_space_memory(&self.memory, &self.spaces, AddressSpaceId::BOOT);
         for (interrupt, line) in lines.sample(storage) {
             if !self.raise_device_line(source, interrupt, line) {

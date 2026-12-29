@@ -12,6 +12,12 @@ use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 
 use super::*;
 
+#[path = "device_interrupt_parked_source_tests.rs"]
+mod parked_source;
+
+#[path = "device_interrupt_refused_event_tests.rs"]
+mod refused_event;
+
 #[path = "device_interrupt_running_tests.rs"]
 mod running;
 
@@ -63,11 +69,9 @@ fn key() -> IrqStateBitmapKey {
     }
 }
 
-/// A runtime of [`runtime`] with a register file of one word at each
-/// address of `files`, with the line [`bit_0`]. The hypervisor holds
-/// thread 1's bitmap, as hypercall 41 leaves it.
-fn runtime_with(files: &[(u64, RegisterWord)]) -> Runtime {
-    let mut rt = runtime(PLUG_BIT);
+/// Declares a register file of one word at each address of `files`, with the
+/// line [`bit_0`].
+fn declare_files(rt: &mut Runtime, files: &[(u64, RegisterWord)]) {
     rt.memory
         .declare_unmodelled(DEVICE, 0x1000)
         .expect("the device page");
@@ -76,6 +80,13 @@ fn runtime_with(files: &[(u64, RegisterWord)]) -> Runtime {
             .declare_registers_with_line(&[file], 0, no_store, None, bit_0)
             .expect("the register file");
     }
+}
+
+/// A runtime of [`runtime`] with the `files` of [`declare_files`]. The
+/// hypervisor holds thread 1's bitmap, as hypercall 41 leaves it.
+fn runtime_with(files: &[(u64, RegisterWord)]) -> Runtime {
+    let mut rt = runtime(PLUG_BIT);
+    declare_files(&mut rt, files);
     let bitmap = InterruptChange::BitmapRegistered(IrqStateBitmapRegistration {
         key: key(),
         lpar_address: BITMAP,
