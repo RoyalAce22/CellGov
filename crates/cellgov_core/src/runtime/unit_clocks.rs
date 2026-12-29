@@ -8,7 +8,8 @@
 //! 1. the DMA completions;
 //! 2. the step of a type 1 SPE's program segment request;
 //! 3. the end of a flip timer, or the display event if no flip timer ends;
-//! 4. the completion of a disk request;
+//! 4. the storage completion: of a disk request, or of a command of the
+//!    Blu-ray drive if no disk request is due;
 //! 5. the timer wakes.
 //!
 //! One pass fires one event for each of the items 2 to 4. If one of them
@@ -20,11 +21,12 @@
 //! and then its own timer list. So the wake of a paused thread's decrementer
 //! comes after each external interrupt. lv1 keeps a flip timer in that timer
 //! list, and CellGov does not follow lv1 there: a flip timer ends before the
-//! display event, the disk completion and the timer wakes of its tick.
+//! display event, the storage completion and the timer wakes of its tick.
 //!
 //! CellGov chose these parts, and no source gives them:
 //! - The DMA completions come first, because a transfer is no interrupt.
 //! - The external interrupts keep the order of the list among themselves.
+//! - A disk request completes before a drive command that is due at its tick.
 //! - The order also holds for two events that two hardware threads take.
 //! - The timer wakes of the other kinds fire with the decrementer wakes.
 //!
@@ -52,7 +54,7 @@ impl Runtime {
     /// - a step of an SPE's program segment request;
     /// - a timer deadline;
     /// - the end of a flip timer;
-    /// - the completion of a disk request.
+    /// - the completion of a disk request or of a drive command.
     ///
     /// A suspended queue never completes the transfers it holds, so they
     /// are not events.
@@ -69,8 +71,8 @@ impl Runtime {
     /// pass rechecks the lowest clock, which a wake can lower. With no
     /// runnable unit, only `cap` bounds firing. A run-stopping refusal
     /// prevents new passes. The pass that meets it also skips each
-    /// remaining segment request step, display event, disk completion, search
-    /// for a segment command and timer wake.
+    /// remaining segment request step, display event, storage completion,
+    /// search for a segment command and timer wake.
     /// Restores the runtime's time on return.
     pub(super) fn fire_due_events(&mut self, cap: GuestTicks) -> FiredEvents {
         let now = self.time;
@@ -95,7 +97,7 @@ impl Runtime {
             // A transfer or a sector can queue the block that an SPE waits
             // for. The timer wakes read whether the SPE still waits.
             self.find_segment_commands();
-            // The segment, display and disk calls fire one event each. The
+            // The segment, display and storage calls fire one event each. The
             // wakes wait for the pass that leaves none of them due.
             if self.event_before_the_wakes_is_due() {
                 // `fire_timer_wakes` traces the invariant breaks of its pass.
