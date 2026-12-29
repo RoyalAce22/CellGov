@@ -629,6 +629,8 @@ topic:lv1.uart.av_manager	The AV manager's commands on port 0 of the virtual UAR
 topic:lv1.uart.configure_step	The configure step
 topic:lv1.uart.dispatcher_manager	The dispatcher manager
 topic:lv1.uart.dispatcher_manager_s_requests	The dispatcher manager's requests
+topic:lv1.uart.eeprom_bytes	The EEPROM bytes that GameOS asks the update manager for
+topic:lv1.uart.eeprom_write_request	The request for a write of an EEPROM byte
 topic:lv1.uart.endpoint_and_its_peer	The endpoint and its peer
 topic:lv1.uart.interrupt_status	The interrupt status
 topic:lv1.uart.irq_outlet	The irq outlet

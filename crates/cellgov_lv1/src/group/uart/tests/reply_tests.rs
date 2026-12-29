@@ -147,6 +147,7 @@ fn counts_other_than_the_reply_s_are_a_refusal() {
                 service: 0x19000,
                 request: Some(0x19002),
                 authority: None,
+                eeprom_offset: None,
                 part: SIZE_PART,
             })),
             "{request:#x} {reply:#x}"
@@ -197,7 +198,7 @@ fn a_request_with_no_source_for_its_reply_gets_the_reason_for_its_service() {
     assert_eq!(cases.len(), 5);
     for (firmware, service, id, identity, part) in cases {
         assert_eq!(
-            dispatcher_reply_with(
+            dispatcher_reply_of(
                 firmware,
                 &identity,
                 &after_header(header(0, service, 0x38, 0x38)),
@@ -207,6 +208,7 @@ fn a_request_with_no_source_for_its_reply_gets_the_reason_for_its_service() {
                 service,
                 request: Some(id),
                 authority: None,
+                eeprom_offset: None,
                 part,
             })),
             "{firmware} {service:#x} {id:#x} {identity:?}"

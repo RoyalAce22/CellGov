@@ -121,8 +121,8 @@ pub use group::storage::{
     StorageRequestKind, StorageState, WaitingRead,
 };
 pub use group::uart::{
-    PendingRequest, ReceivedBytes, UartChange, UartState, VirtualUartIrq, VirtualUartPortParams,
-    VirtualUartShadowWrite, UART_SHADOW_DOUBLEWORDS,
+    EepromWrite, PendingRequest, ReceivedBytes, UartChange, UartState, VirtualUartIrq,
+    VirtualUartPortParams, VirtualUartShadowWrite, UART_SHADOW_DOUBLEWORDS,
 };
 pub use handlers::{answer, answered_numbers, answers};
 pub use identity::{ConsoleIdentity, SYNTHETIC_CONSOLE_IDENTITY};

@@ -14,7 +14,8 @@
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_IDENTITY_DISPATCHER_REQUESTS`],
 //!   with the status of its row and the data bytes of a console identity;
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_EEPROM_DISPATCHER_REQUESTS`],
-//!   with the status and the EEPROM byte of its row.
+//!   with the status of its row and the EEPROM byte that [`eeprom_reply`]
+//!   gives.
 //!
 //! Each row holds for the authority ids that it permits. lv1 checks the
 //! request's authority id before a service gets the request
@@ -32,12 +33,13 @@ use cellgov_ps3_abi::lv1::uart::{
     dispatcher_header_tag, dispatcher_reply_header, game_os_dispatcher_reply,
     game_os_eeprom_dispatcher_request, game_os_identity_dispatcher_request,
     game_os_random_dispatcher_request, DispatcherAccess, DISPATCHER_AUTHORITY_OFFSET,
-    DISPATCHER_EEPROM_DATA_OFFSET, DISPATCHER_EEPROM_OFFSET_OFFSET, DISPATCHER_HEADER_BYTES,
-    DISPATCHER_PARTITION_ID_OFFSET, DISPATCHER_RANDOM_DATA_BYTES, DISPATCHER_REPLY_DATA_OFFSET,
-    DISPATCHER_REPLY_STATUS_OFFSET, GAME_OS_DISPATCHER_PARTITION_ID,
-    GAME_OS_FIRST_DISPATCHER_REQUEST, GAME_OS_FIRST_DISPATCHER_SERVICE,
+    DISPATCHER_EEPROM_DATA_OFFSET, DISPATCHER_HEADER_BYTES, DISPATCHER_PARTITION_ID_OFFSET,
+    DISPATCHER_RANDOM_DATA_BYTES, DISPATCHER_REPLY_DATA_OFFSET, DISPATCHER_REPLY_STATUS_OFFSET,
+    GAME_OS_DISPATCHER_PARTITION_ID, GAME_OS_FIRST_DISPATCHER_REQUEST,
+    GAME_OS_FIRST_DISPATCHER_SERVICE,
 };
 
+use super::eeprom::{eeprom_reply, EepromWrite, WrittenBytes};
 use super::request::{PendingRequest, REQUEST_PREFIX_BYTES};
 use super::write::refuse;
 use crate::answer::{HypercallDisposition, HypercallRefusal};
@@ -65,10 +67,6 @@ pub(super) const DEVICE_TYPE_PART: &str =
 /// authority id.
 pub(super) const AUTHORITY_PART: &str = "the status of the reply for the request's authority id";
 
-/// The part of the reply to a request for an EEPROM byte at another offset
-/// than the offset whose byte a source gives.
-pub(super) const EEPROM_OFFSET_PART: &str = "a reply for the request's EEPROM offset";
-
 /// The part of the reply to a request whose sizes are not the sizes of
 /// the reply that a source gives.
 pub(super) const SIZE_PART: &str = "a reply with these request and reply sizes";
@@ -90,13 +88,17 @@ struct ServedReply {
     /// The offset of `data` in the reply bytes.
     data_offset: usize,
     data: Vec<u8>,
+    /// The EEPROM byte that the request writes.
+    eeprom: Option<EepromWrite>,
 }
 
 /// The part of a reply that no source gives.
-struct Missing {
-    part: &'static str,
+pub(super) struct Missing {
+    pub(super) part: &'static str,
     /// The request's authority id, when `part` depends on it.
-    authority: Option<u64>,
+    pub(super) authority: Option<u64>,
+    /// The request's EEPROM offset, when `part` depends on it.
+    pub(super) eeprom_offset: Option<u32>,
 }
 
 impl From<&'static str> for Missing {
@@ -104,7 +106,29 @@ impl From<&'static str> for Missing {
         Self {
             part,
             authority: None,
+            eeprom_offset: None,
         }
+    }
+}
+
+/// Why a request of the tables gets no reply.
+pub(super) enum Unserved {
+    /// No source gives a part of the reply.
+    Missing(Missing),
+    /// A source gives what lv1 does for the request, and CellGov does not
+    /// model it. The text is the refusal's.
+    Unmodelled(&'static str),
+}
+
+impl From<Missing> for Unserved {
+    fn from(missing: Missing) -> Self {
+        Self::Missing(missing)
+    }
+}
+
+impl From<&'static str> for Unserved {
+    fn from(part: &'static str) -> Self {
+        Self::Missing(part.into())
     }
 }
 
@@ -128,13 +152,23 @@ fn check_authority(body: &[u8], access: DispatcherAccess) -> Result<(), Missing>
         Err(Missing {
             part: AUTHORITY_PART,
             authority: Some(sent),
+            eeprom_offset: None,
         })
     }
 }
 
+/// The state that a reply depends on.
+#[derive(Clone, Copy)]
+pub(super) struct ReplyState<'a> {
+    /// The console identity whose data bytes a reply of the identity table
+    /// holds.
+    pub(super) identity: &'a ConsoleIdentity,
+    /// The EEPROM bytes that the partition wrote.
+    pub(super) eeprom: &'a WrittenBytes,
+}
+
 /// The reply that CellGov builds for request `request` of service
-/// `service` at `firmware`, with the data bytes of `identity` for a
-/// request of the identity table.
+/// `service` at `firmware`, after `state`.
 ///
 /// `body` holds the request bytes after the request header.
 ///
@@ -144,17 +178,18 @@ fn check_authority(body: &[u8], access: DispatcherAccess) -> Result<(), Missing>
 /// - no table gives the request;
 /// - `body` ends before the end of its authority id, or the row does not
 ///   permit that id;
-/// - the request is of the EEPROM table, and `body` ends before the end of
-///   its EEPROM offset, or holds another EEPROM offset than the row;
-/// - the request is 0x19002, and the product code of `identity` is not
-///   the device type of the reply's row.
+/// - the request is 0x19002, and the product code of the console identity
+///   is not the device type of the reply's row.
+///
+/// Returns the [`Unserved`] of [`eeprom_reply`] when the request is of the
+/// EEPROM table and that function gives no reply.
 fn served_reply(
     firmware: &str,
-    identity: &ConsoleIdentity,
+    state: ReplyState<'_>,
     service: u32,
     request: u64,
     body: &[u8],
-) -> Result<ServedReply, Missing> {
+) -> Result<ServedReply, Unserved> {
     if let Some(random) = game_os_random_dispatcher_request(firmware, service, request) {
         check_authority(body, random.access)?;
         return Ok(ServedReply {
@@ -162,6 +197,7 @@ fn served_reply(
             status: random.status,
             data_offset: DISPATCHER_REPLY_DATA_OFFSET,
             data: SYNTHETIC_RANDOM_DATA.to_vec(),
+            eeprom: None,
         });
     }
     if let Some(row) = game_os_identity_dispatcher_request(firmware, service, request) {
@@ -170,25 +206,21 @@ fn served_reply(
             bytes: row.bytes,
             status: row.status,
             data_offset: DISPATCHER_REPLY_DATA_OFFSET,
-            data: identity.reply_data(row.data),
+            data: state.identity.reply_data(row.data),
+            eeprom: None,
         });
     }
     if let Some(row) = game_os_eeprom_dispatcher_request(firmware, service, request) {
         // lv1 makes its access check before the service reads the offset
         // [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18].
         check_authority(body, row.access)?;
-        let offset = body
-            .get(DISPATCHER_EEPROM_OFFSET_OFFSET..)
-            .and_then(|rest| rest.first_chunk())
-            .ok_or(SIZE_PART)?;
-        if u32::from_be_bytes(*offset) != row.offset {
-            return Err(EEPROM_OFFSET_PART.into());
-        }
+        let reply = eeprom_reply(row, state.eeprom, body)?;
         return Ok(ServedReply {
             bytes: row.bytes,
             status: row.status,
             data_offset: DISPATCHER_EEPROM_DATA_OFFSET,
-            data: vec![row.value],
+            data: vec![reply.value],
+            eeprom: reply.write,
         });
     }
     let reply = game_os_dispatcher_reply(firmware, service, request)
@@ -196,7 +228,7 @@ fn served_reply(
     check_authority(body, reply.access)?;
     let first =
         service == GAME_OS_FIRST_DISPATCHER_SERVICE && request == GAME_OS_FIRST_DISPATCHER_REQUEST;
-    if first && !identity.has_device_type(&reply.data) {
+    if first && !state.identity.has_device_type(&reply.data) {
         return Err(DEVICE_TYPE_PART.into());
     }
     Ok(ServedReply {
@@ -204,6 +236,7 @@ fn served_reply(
         status: reply.status,
         data_offset: DISPATCHER_REPLY_DATA_OFFSET,
         data: reply.data.to_vec(),
+        eeprom: None,
     })
 }
 
@@ -246,6 +279,9 @@ pub(super) enum NoReply {
     Overrun,
     /// No source gives a part of the reply to the complete request.
     Unsourced(Unsourced),
+    /// CellGov does not model what lv1 does for the complete request. The
+    /// text is the refusal's.
+    Unmodelled(&'static str),
 }
 
 /// A complete request, and the part of its reply that no source gives.
@@ -258,6 +294,8 @@ pub(super) struct Unsourced {
     pub(super) request: Option<u64>,
     /// The request's authority id, when `part` depends on it.
     pub(super) authority: Option<u64>,
+    /// The request's EEPROM offset, when `part` depends on it.
+    pub(super) eeprom_offset: Option<u32>,
     /// The part of the reply that no source gives.
     pub(super) part: &'static str,
 }
@@ -270,6 +308,7 @@ impl NoReply {
             Self::Unkept => UNKEPT_REFUSAL,
             Self::Incomplete => INCOMPLETE_REFUSAL,
             Self::Overrun => OVERRUN_REFUSAL,
+            Self::Unmodelled(what) => what,
             Self::Unsourced(unsourced) => {
                 return HypercallDisposition::Refused(HypercallRefusal::DispatcherRequest {
                     unit: request.unit,
@@ -277,6 +316,7 @@ impl NoReply {
                     service: unsourced.service,
                     request: unsourced.request,
                     authority: unsourced.authority,
+                    eeprom_offset: unsourced.eeprom_offset,
                     part: unsourced.part,
                 })
             }
@@ -285,9 +325,9 @@ impl NoReply {
     }
 }
 
-/// The bytes that the dispatcher manager writes to its port when the
-/// partition's write of `last` completes `pending`, with the data bytes
-/// of [`SYNTHETIC_CONSOLE_IDENTITY`](crate::SYNTHETIC_CONSOLE_IDENTITY); see [`dispatcher_reply_with`].
+/// The bytes of the reply of [`dispatcher_reply_with`] with the console
+/// identity [`SYNTHETIC_CONSOLE_IDENTITY`](crate::SYNTHETIC_CONSOLE_IDENTITY)
+/// and no written EEPROM byte.
 ///
 /// # Errors
 ///
@@ -298,17 +338,39 @@ pub(super) fn dispatcher_reply(
     pending: &PendingRequest,
     last: &[u8],
 ) -> Result<Vec<u8>, NoReply> {
-    dispatcher_reply_with(
-        firmware,
-        &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
-        pending,
-        last,
-    )
+    let identity = &crate::identity::SYNTHETIC_CONSOLE_IDENTITY;
+    dispatcher_reply_of(firmware, identity, pending, last)
 }
 
-/// The bytes that the dispatcher manager writes to its port when the
-/// partition's write of `last` completes `pending`, with the data bytes
-/// of `identity` in a reply to a request of the identity table.
+/// The bytes of the reply of [`dispatcher_reply_with`] with the console
+/// identity `identity` and no written EEPROM byte.
+///
+/// # Errors
+///
+/// Returns the [`NoReply`] of [`dispatcher_reply_with`].
+#[cfg(test)]
+fn dispatcher_reply_of(
+    firmware: &str,
+    identity: &ConsoleIdentity,
+    pending: &PendingRequest,
+    last: &[u8],
+) -> Result<Vec<u8>, NoReply> {
+    let eeprom = &WrittenBytes::default();
+    let state = ReplyState { identity, eeprom };
+    dispatcher_reply_with(firmware, state, pending, last).map(|reply| reply.bytes)
+}
+
+/// What the dispatcher manager does for a complete request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct DispatcherReply {
+    /// The bytes that it writes to its port.
+    pub(super) bytes: Vec<u8>,
+    /// The EEPROM byte that the request writes.
+    pub(super) eeprom: Option<EepromWrite>,
+}
+
+/// The reply of the dispatcher manager when the partition's write of
+/// `last` completes `pending`, after `state`.
 ///
 /// # Errors
 ///
@@ -320,17 +382,17 @@ pub(super) fn dispatcher_reply(
 /// - no table that CellGov builds a reply from gives the header's service
 ///   and the request id at `firmware`;
 /// - the request's table row does not permit its authority id;
-/// - the request asks for an EEPROM byte at another offset than its table
-///   row;
-/// - the request is 0x19002, and the product code of `identity` is not
-///   the device type that its table row gives;
+/// - the request is for an EEPROM byte, and [`eeprom_reply`] gives no
+///   reply;
+/// - the request is 0x19002, and the product code of the console identity
+///   is not the device type that its table row gives;
 /// - the header's counts are not the counts of that reply.
 pub(super) fn dispatcher_reply_with(
     firmware: &str,
-    identity: &ConsoleIdentity,
+    state: ReplyState<'_>,
     pending: &PendingRequest,
     last: &[u8],
-) -> Result<Vec<u8>, NoReply> {
+) -> Result<DispatcherReply, NoReply> {
     let Some(kept) = usize::try_from(pending.sent)
         .ok()
         .filter(|&sent| sent <= REQUEST_PREFIX_BYTES)
@@ -357,6 +419,7 @@ pub(super) fn dispatcher_reply_with(
             service,
             request: id,
             authority: missing.authority,
+            eeprom_offset: missing.eeprom_offset,
             part: missing.part,
         })
     };
@@ -364,7 +427,11 @@ pub(super) fn dispatcher_reply_with(
     let reply_bytes = dispatcher_header_reply_bytes(&header);
     let id_known = id.ok_or_else(|| unsourced(unserved_part(service)))?;
     let mut body = bytes[HEADER..].to_vec();
-    let reply = served_reply(firmware, identity, service, id_known, &body).map_err(missing)?;
+    let served = served_reply(firmware, state, service, id_known, &body);
+    let reply = served.map_err(|unserved| match unserved {
+        Unserved::Missing(part) => missing(part),
+        Unserved::Unmodelled(what) => NoReply::Unmodelled(what),
+    })?;
     if request_bytes != reply.bytes as usize || reply_bytes != reply.bytes {
         return Err(unsourced(SIZE_PART));
     }
@@ -381,7 +448,10 @@ pub(super) fn dispatcher_reply_with(
         .ok_or_else(|| unsourced(SIZE_PART))?
         .copy_from_slice(&reply.data);
     let tag = dispatcher_header_tag(&header);
-    Ok([&dispatcher_reply_header(tag, reply_bytes)[..], &body].concat())
+    Ok(DispatcherReply {
+        bytes: [&dispatcher_reply_header(tag, reply_bytes)[..], &body].concat(),
+        eeprom: reply.eeprom,
+    })
 }
 
 #[cfg(test)]

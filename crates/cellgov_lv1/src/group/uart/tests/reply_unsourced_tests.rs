@@ -1,4 +1,5 @@
 use super::*;
+use crate::group::uart::eeprom::EEPROM_OFFSET_PART;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART;
 use cellgov_time::GuestTicks;
@@ -55,6 +56,7 @@ fn request_0x5003_at_a_firmware_with_no_image_read_gets_the_refusal_for_its_serv
             service: 0x5000,
             request: Some(0x5003),
             authority: None,
+            eeprom_offset: None,
             part: REQUEST_PART,
         }))
     );
@@ -68,6 +70,7 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
             0x5000,
             0x5002,
             None,
+            None,
             REQUEST_PART,
             "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: CellGov does not model the \
              reply to request 0x5002 of service 0x5000 on the dispatcher manager's port: no source \
@@ -75,9 +78,20 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
              gives from its own state",
         ),
         (
+            0x6000,
+            0x600B,
+            None,
+            Some(0x48C06),
+            EEPROM_OFFSET_PART,
+            "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: CellGov does not model the \
+             reply to request 0x600b for the EEPROM offset 0x48c06 of service 0x6000 on the \
+             dispatcher manager's port: no source gives a reply for this EEPROM offset",
+        ),
+        (
             0x19000,
             0x19003,
             Some(0x12),
+            None,
             AUTHORITY_PART,
             "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: CellGov does not model the \
              reply to request 0x19003 with the authority id 0x0000000000000012 of service 0x19000 \
@@ -85,11 +99,12 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
              request's authority id",
         ),
     ];
-    for (service, request, authority, part, message) in cases {
+    for (service, request, authority, eeprom_offset, part, message) in cases {
         let unsourced = NoReply::Unsourced(Unsourced {
             service,
             request: Some(request),
             authority,
+            eeprom_offset,
             part,
         });
         let refusal = HypercallRefusal::DispatcherRequest {
@@ -98,6 +113,7 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
             service,
             request: Some(request),
             authority,
+            eeprom_offset,
             part,
         };
         assert_eq!(
@@ -118,6 +134,7 @@ fn the_refusal_of_a_request_with_no_request_id_says_so() {
         service: 0x19000,
         request: None,
         authority: None,
+        eeprom_offset: None,
         part: SERVICE_REQUEST_PART,
     };
     assert_eq!(
@@ -155,6 +172,7 @@ fn request_0x5003_with_counts_other_than_0x40_gets_the_refusal_of_its_sizes() {
                 service: 0x5000,
                 request: Some(0x5003),
                 authority: None,
+                eeprom_offset: None,
                 part: SIZE_PART,
             })),
             "{request:#x} {reply:#x}"
@@ -171,6 +189,7 @@ fn another_request_of_service_0x5000_gets_the_refusal_for_its_service() {
             service: 0x5000,
             request: Some(0x5002),
             authority: None,
+            eeprom_offset: None,
             part: REQUEST_PART,
         }))
     );
@@ -186,6 +205,7 @@ fn a_request_of_service_0x5000_with_fewer_than_8_request_bytes_has_no_request_id
                 service: 0x5000,
                 request: None,
                 authority: None,
+                eeprom_offset: None,
                 part: REQUEST_PART,
             })),
             "{request:#x}"

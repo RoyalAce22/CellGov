@@ -212,6 +212,7 @@ fn unsourced(
         service,
         request: id,
         authority: None,
+        eeprom_offset: None,
         part,
     })
 }

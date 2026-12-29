@@ -374,7 +374,7 @@ pub enum HypercallRefusal {
         "hypercall {} from {unit:?} at pc 0x{pc:016x}: CellGov does not model the reply to {} of \
          service 0x{service:x} on the dispatcher manager's port: no source gives {part}",
         cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART,
-        RequestId { request: *request, authority: *authority }
+        RequestId { request: *request, authority: *authority, eeprom_offset: *eeprom_offset }
     )]
     DispatcherRequest {
         /// The unit that made the call.
@@ -388,6 +388,8 @@ pub enum HypercallRefusal {
         request: Option<u64>,
         /// The authority id of the request, when `part` depends on it.
         authority: Option<u64>,
+        /// The EEPROM offset of the request, when `part` depends on it.
+        eeprom_offset: Option<u32>,
         /// The part of the reply that no source gives.
         part: &'static str,
     },
@@ -511,6 +513,7 @@ impl HypercallRefusal {
 struct RequestId {
     request: Option<u64>,
     authority: Option<u64>,
+    eeprom_offset: Option<u32>,
 }
 
 impl std::fmt::Display for RequestId {
@@ -519,10 +522,13 @@ impl std::fmt::Display for RequestId {
             Some(id) => write!(f, "request 0x{id:x}")?,
             None => f.write_str("a request with no request id")?,
         }
-        match self.authority {
-            Some(id) => write!(f, " with the authority id 0x{id:016x}"),
-            None => Ok(()),
+        if let Some(id) = self.authority {
+            write!(f, " with the authority id 0x{id:016x}")?;
         }
+        if let Some(offset) = self.eeprom_offset {
+            write!(f, " for the EEPROM offset 0x{offset:05x}")?;
+        }
+        Ok(())
     }
 }
 

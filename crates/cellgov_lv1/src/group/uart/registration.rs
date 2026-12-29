@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes;
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
+use super::eeprom::{EepromWrite, WrittenBytes};
 use super::irq::{self, VirtualUartIrq};
 use super::param;
 use super::read;
@@ -60,6 +61,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(VIRTUAL_UART_SHADOW_SOURCE),
             stamp: Stamp::Version(30),
         },
+        HashedSurface {
+            name: "the EEPROM bytes that the partition changed through the update manager",
+            source: Some(EEPROM_BYTE_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -84,12 +90,17 @@ pub(crate) const VIRTUAL_UART_RECEIVED_SOURCE: u8 = 243;
 /// with key 0, while a bit is set.
 pub(crate) const VIRTUAL_UART_SHADOW_SOURCE: u8 = 244;
 
+/// The lane source of the changed EEPROM bytes: one object for each byte,
+/// keyed by its EEPROM offset.
+pub(crate) const EEPROM_BYTE_SOURCE: u8 = 245;
+
 /// The virtual UART group's state:
 /// - the interrupt configuration of the partition's virtual UART;
 /// - the triggers and the interrupt mask of each port;
 /// - the bytes of the request that is not complete on each port;
 /// - the bytes in the receive buffer of each port;
-/// - the interrupt shadow of the ports.
+/// - the interrupt shadow of the ports;
+/// - the EEPROM bytes that the partition changed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UartState {
     irq: Option<VirtualUartIrq>,
@@ -98,9 +109,15 @@ pub struct UartState {
     received: BTreeMap<u64, ReceivedBytes>,
     /// lv1's init function clears the shadow [OFW-4.93 lv1 a:0x2F130C-0x2F1318].
     shadow: [u64; UART_SHADOW_DOUBLEWORDS],
+    eeprom: WrittenBytes,
 }
 
 impl UartState {
+    /// The EEPROM bytes that the partition changed.
+    pub(super) fn written_eeprom(&self) -> &WrittenBytes {
+        &self.eeprom
+    }
+
     /// The virtual UART's interrupt shadow, one bit for each port; see
     /// [`cellgov_ps3_abi::lv1::uart::virtual_uart_shadow_bit`].
     pub fn shadow(&self) -> [u64; UART_SHADOW_DOUBLEWORDS] {
@@ -178,12 +195,13 @@ impl UartState {
                     *doubleword = write.value;
                 }
             }
+            UartChange::EepromWritten(write) => self.eeprom.set(write),
         }
     }
 
     /// The sync-state terms of the interrupt configuration, the ports'
-    /// values, the requests that are not complete, the receive buffers and
-    /// the shadow. An empty state adds no term.
+    /// values, the requests that are not complete, the receive buffers, the
+    /// shadow and the changed EEPROM bytes. An empty state adds no term.
     pub fn sync_term(&self) -> u128 {
         let shadow = if self.shadow == [0; UART_SHADOW_DOUBLEWORDS] {
             0
@@ -215,9 +233,10 @@ impl UartState {
                     request,
                 ))
             });
+        let eeprom = requests.wrapping_add(self.eeprom.sync_term());
         (0u64..)
             .zip(self.received.values())
-            .fold(requests, |sum, (index, received)| {
+            .fold(eeprom, |sum, (index, received)| {
                 sum.wrapping_add(lanes::value_term(
                     VIRTUAL_UART_RECEIVED_SOURCE,
                     index,
@@ -240,6 +259,8 @@ pub enum UartChange {
     ReceiveBufferSet(ReceivedBytes),
     /// The call left this doubleword in the virtual UART's shadow.
     ShadowSet(VirtualUartShadowWrite),
+    /// The call completed a request that writes this EEPROM byte.
+    EepromWritten(EepromWrite),
 }
 
 impl From<UartChange> for StateChange {

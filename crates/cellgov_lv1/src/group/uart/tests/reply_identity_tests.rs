@@ -44,6 +44,7 @@ fn identity_refusal(id: u64, part: &'static str) -> Result<Vec<u8>, NoReply> {
         service: 0x19000,
         request: Some(id),
         authority: None,
+        eeprom_offset: None,
         part,
     }))
 }

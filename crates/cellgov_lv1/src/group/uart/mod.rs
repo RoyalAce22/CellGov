@@ -11,6 +11,7 @@
 
 mod av_manager;
 mod buffer;
+mod eeprom;
 pub(crate) mod irq;
 mod param;
 mod read;
@@ -24,6 +25,7 @@ mod status;
 mod system_manager;
 mod write;
 
+pub use eeprom::EepromWrite;
 pub use irq::VirtualUartIrq;
 pub use receive::ReceivedBytes;
 pub(crate) use registration::GROUP;

@@ -324,8 +324,22 @@ fn a_completing_write_with_no_reply_gets_the_refusal_that_names_its_reason() {
             service: 0x19000,
             request: Some(0x19002),
             authority: None,
+            eeprom_offset: None,
             part: reply::SIZE_PART,
         })
+    );
+    // lv1 also writes the byte 0x48C42 to a repository node
+    // [OFW-4.93 lv1 a:0x4F552C-0x4F5548].
+    let mut second_effect = after_header(params(rx_buffer_size() - 1, 0), &[]);
+    second_effect.apply(UartChange::RequestBytesSent(
+        PendingRequest::empty(PORT).with(&EEPROM_HEADER),
+    ));
+    assert_eq!(
+        write_after(&second_effect, &eeprom_request(0x600C, 0x48C42, 1)),
+        refused(
+            "a write of the EEPROM byte 0x48c42 through the update manager, after which lv1 \
+             writes the same byte to the repository node ss.param.hddcopy.mode"
+        )
     );
 }
 
@@ -336,50 +350,63 @@ fn a_completing_write_with_no_reply_gets_the_refusal_that_names_its_reason() {
 /// [OFW-4.93 lv2_kernel a:0x8000000000221edc-0x8000000000221ee0].
 const EEPROM_HEADER: [u8; 16] = [0, 0, 0, 7, 0, 0, 0x60, 0, 0, 0, 0, 0x38, 0, 0, 0, 0x38];
 
-/// The 0x38 request bytes of that request, as the kernel sends them in
-/// CellGov's boot: the two ids, the authority id that the caller gives and
-/// the EEPROM offset [OFW-4.93 lv2_kernel a:0x800000000004fadc-0x800000000004fafc].
-fn eeprom_request() -> Vec<u8> {
+/// The 0x38 request bytes of request `id` for the EEPROM byte at `offset`,
+/// with `byte` at +48. For a read of 0x48C0A with the byte 0, the kernel
+/// sends these bytes in CellGov's boot: the two ids, the authority id that
+/// the caller gives and the EEPROM offset
+/// [OFW-4.93 lv2_kernel a:0x800000000004fadc-0x800000000004fafc].
+fn eeprom_request(id: u64, offset: u32, byte: u8) -> Vec<u8> {
     let mut bytes = vec![0u8; 0x38];
-    bytes[..8].copy_from_slice(&0x600Bu64.to_be_bytes());
+    bytes[..8].copy_from_slice(&id.to_be_bytes());
     bytes[8..16].copy_from_slice(&0x6000u64.to_be_bytes());
     bytes[32..40].copy_from_slice(&0x1050_0000_0300_0001u64.to_be_bytes());
-    bytes[40..44].copy_from_slice(&0x48C0Au32.to_be_bytes());
+    bytes[40..44].copy_from_slice(&offset.to_be_bytes());
+    bytes[48] = byte;
     bytes
 }
 
 /// The reply to [`eeprom_request`]: status 0, the partition's id at +24,
-/// and the byte 0xFF at +48, where the kernel reads it
+/// and `byte` at +48, where the kernel reads it
 /// [OFW-4.93 lv2_kernel a:0x8000000000221e2c-0x8000000000221e34].
 ///
-/// The status 0 follows from the console capture `lv2_eeprom_flag_kept`. The
-/// byte 0xFF is the value in a private backup of the reference console.
+/// The status 0 of a read follows from the console capture
+/// `lv2_eeprom_flag_kept`.
 ///
-/// Facts: `lv1.uart.kernel_s_eeprom_request.console_flag`,
-/// `lv1.uart.kernel_s_eeprom_request.console_byte`.
-fn eeprom_reply() -> Vec<u8> {
-    let mut body = eeprom_request();
+/// Facts: `lv1.uart.kernel_s_eeprom_request.console_flag`.
+fn eeprom_reply(id: u64, offset: u32, byte: u8) -> Vec<u8> {
+    let mut body = eeprom_request(id, offset, byte);
     body[24..32].copy_from_slice(&PARTITION_ID.to_be_bytes());
-    body[48] = 0xFF;
     let header = [0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x38];
     [&header[..], &body].concat()
 }
 
 #[test]
 fn the_hypervisor_queues_the_reply_and_the_kernel_s_reads_take_it_in_order() {
+    // Facts: `lv1.uart.kernel_s_eeprom_request.console_byte`.
     for (header, body, reply) in [
         (KERNEL_HEADER, kernel_request(), kernel_reply()),
-        (EEPROM_HEADER, eeprom_request(), eeprom_reply()),
+        (
+            EEPROM_HEADER,
+            eeprom_request(0x600B, 0x48C0A, 0),
+            eeprom_reply(0x600B, 0x48C0A, 0xFF),
+        ),
     ] {
-        exchange(&header, &body, &reply);
+        exchange(&mut hypervisor(), &header, &body, &reply);
     }
 }
 
-/// Sends `header` and the 0x38 request bytes `body` with two writes, and
-/// asserts that the kernel's reads take the bytes of `reply`.
-fn exchange(header: &[u8; 16], body: &[u8], reply: &[u8]) {
+#[path = "write_reply_eeprom_tests.rs"]
+mod eeprom_round_trip;
+
+fn hypervisor() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv
+}
+
+/// Sends `header` and the 0x38 request bytes `body` to `hv` with two
+/// writes, and asserts that the kernel's reads take the bytes of `reply`.
+fn exchange(hv: &mut Hypervisor, header: &[u8; 16], body: &[u8], reply: &[u8]) {
     let read_at = 0x0010_0000;
     let storage = storage(&[(HEADER_ADDRESS, header), (REQUEST_ADDRESS, body)]);
     let dispatch = |hv: &mut Hypervisor, r: &HypercallRequest| match hv.dispatch_with(r, &storage) {
@@ -388,16 +415,16 @@ fn exchange(header: &[u8; 16], body: &[u8], reply: &[u8]) {
     };
     let read = |size| request(READ_VIRTUAL_UART, KERNEL_READ_SC, read_at, size);
     assert_eq!(
-        dispatch(&mut hv, &write_request(HEADER_ADDRESS, 16)).outputs(),
+        dispatch(hv, &write_request(HEADER_ADDRESS, 16)).outputs(),
         Some([16, 0, 0, 0, 0, 0, 0])
     );
     let header_kept = PendingRequest::empty(PORT).with(header);
     assert_eq!(hv.groups().uart().pending_request(PORT), header_kept);
-    let empty = dispatch(&mut hv, &read(16));
+    let empty = dispatch(hv, &read(16));
     assert_eq!((empty.outputs(), empty.effects.len()), (Some([0; 7]), 0));
     assert_eq!(hv.groups().uart().pending_request(PORT), header_kept);
     assert_eq!(
-        dispatch(&mut hv, &write_request(REQUEST_ADDRESS, 0x38)).outputs(),
+        dispatch(hv, &write_request(REQUEST_ADDRESS, 0x38)).outputs(),
         Some([0x38, 0, 0, 0, 0, 0, 0])
     );
     assert_eq!(
@@ -407,7 +434,7 @@ fn exchange(header: &[u8; 16], body: &[u8], reply: &[u8]) {
     assert_eq!(hv.groups().uart().received(PORT), reply);
     let mut taken = Vec::new();
     for size in [16, 0x38] {
-        let answer = dispatch(&mut hv, &read(size));
+        let answer = dispatch(hv, &read(size));
         assert_eq!(answer.outputs(), Some([size, 0, 0, 0, 0, 0, 0]));
         let [Effect::SharedWriteIntent { range, bytes, .. }] = answer.effects.as_slice() else {
             panic!("one write: {:?}", answer.effects);

@@ -107,13 +107,19 @@ pub const DEVICE_ID_ACCESS_RULES: &[AuthorityRule] = &[
     },
 ];
 
-/// The internal rules of the 4.93 policy manager for request 0x600B, by
-/// their order in the image.
+/// The internal rules of the 4.93 policy manager for the requests 0x600B
+/// and 0x600C, by their order in the image.
 ///
-/// The process of the dispatcher manager builds the rules at start
-/// [OFW-4.93 lv1 a:0x5C580C-0x5C5828] [OFW-4.93 lv1 a:0x5C58DC-0x5C58E8]
-/// [OFW-4.93 lv1 a:0x5C59A8-0x5C5A8C]. The access class of the request is
-/// 0x54 [OFW-4.93 lv1 a:0x5D7370-0x5D737C].
+/// The process of the dispatcher manager builds the rules at start, with
+/// the same ids and masks for both access classes:
+/// - 0x54, the class of request 0x600B
+///   [OFW-4.93 lv1 a:0x5D7370-0x5D737C]
+///   [OFW-4.93 lv1 a:0x5C580C-0x5C5828] [OFW-4.93 lv1 a:0x5C58DC-0x5C58E8]
+///   [OFW-4.93 lv1 a:0x5C59A8-0x5C5A8C];
+/// - 0x55, the class of request 0x600C
+///   [OFW-4.93 lv1 a:0x5D7380-0x5D738C]
+///   [OFW-4.93 lv1 a:0x5C582C-0x5C5850] [OFW-4.93 lv1 a:0x5C58F4-0x5C5900]
+///   [OFW-4.93 lv1 a:0x5C59B8-0x5C5A90].
 pub const EEPROM_ACCESS_RULES: &[AuthorityRule] = &[
     AuthorityRule::exact(0x1070_0003_FF00_0001),
     AuthorityRule {

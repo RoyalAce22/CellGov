@@ -353,7 +353,8 @@ fn dispatcher_write(
 ///
 /// The port status step uses the new receive buffer length. If it succeeds,
 /// the answer clears the pending request and appends the reply.
-/// See [`shadow::status_step`].
+/// See [`shadow::status_step`]. The answer to a request that writes an
+/// EEPROM byte also carries that byte.
 ///
 /// The call is a refusal in these cases, in this order:
 /// - [`reply::dispatcher_reply_with`] gives no reply;
@@ -369,19 +370,28 @@ fn completing_write(
     pending: &PendingRequest,
     bytes: &[u8],
 ) -> HypercallDisposition {
-    let reply = match reply::dispatcher_reply_with(firmware, input.identity, pending, bytes) {
+    let state = reply::ReplyState {
+        identity: input.identity,
+        eeprom: input.uart.written_eeprom(),
+    };
+    let reply = match reply::dispatcher_reply_with(firmware, state, pending, bytes) {
         Ok(reply) => reply,
         Err(no_reply) => return no_reply.refusal(request),
     };
-    reply_answer(
+    let mut disposition = reply_answer(
         request,
         input,
         firmware,
         row,
         bytes.len() as u64,
-        &reply,
+        &reply.bytes,
         "a dispatcher manager reply that is more than the free bytes of the port's receive buffer",
-    )
+    );
+    if let (HypercallDisposition::Answered(answer), Some(write)) = (&mut disposition, reply.eeprom)
+    {
+        answer.push_change(UartChange::EepromWritten(write));
+    }
+    disposition
 }
 
 /// The answer to a write of `written` bytes to which the service of port

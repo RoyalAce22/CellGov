@@ -77,8 +77,8 @@ fn a_changed_identity_changes_only_the_answered_data_bytes() {
     for (id, bytes) in REQUESTS {
         let (pending, body) = identity_request(id, bytes);
         let synthetic =
-            dispatcher_reply_with("4.93", &SYNTHETIC_CONSOLE_IDENTITY, &pending, &body).unwrap();
-        let changed = dispatcher_reply_with("4.93", &other, &pending, &body).unwrap();
+            dispatcher_reply_of("4.93", &SYNTHETIC_CONSOLE_IDENTITY, &pending, &body).unwrap();
+        let changed = dispatcher_reply_of("4.93", &other, &pending, &body).unwrap();
         assert_eq!(
             data_of(&synthetic),
             identity_data(&SYNTHETIC_CONSOLE_IDENTITY, id),
