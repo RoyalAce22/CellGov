@@ -20,7 +20,7 @@ use cellgov_ps3_abi::lv1::storage_device_read::DISK_DEVICE_ID;
 use cellgov_ps3_abi::lv1::storage_registration::registration;
 
 use super::command::UNSOURCED_TABLE;
-use super::device_read::disk_mapped;
+use super::device_mapping::disk_mapped;
 use super::drive::{writes_reach, COMMAND_BUFFER};
 use super::registration::{StorageRequest, StorageRequestKind};
 use crate::answer::{HypercallRefusal, UnmodelledError};
@@ -44,7 +44,6 @@ pub(super) const SHORT_BLOCK: UnmodelledError =
 pub(super) const SHORT_DATA: UnmodelledError =
     UnmodelledError::new("an ATA command to the disk whose data buffer is shorter than 512 bytes");
 
-/// The ATA command other than IDENTIFY DEVICE.
 const OTHER_ATA_COMMAND: UnmodelledError =
     UnmodelledError::new("an ATA command to the disk other than IDENTIFY DEVICE");
 
@@ -54,12 +53,12 @@ const TRANSFER: UnmodelledError = UnmodelledError::new(
     "an IDENTIFY DEVICE to the disk whose block does not name a read of 512 bytes by programmed I/O",
 );
 
-/// The IDENTIFY DEVICE whose data no DMA mapping holds in full. lv1
+/// The IDENTIFY DEVICE whose data the rule of [`disk_mapped`] refuses. lv1
 /// completes the command with an error when its lookup of the data fails.
 ///
 /// Facts: `lv1.storage.disk_command.mapping`.
 const UNMAPPED_DATA: UnmodelledError = UnmodelledError::new(
-    "an IDENTIFY DEVICE to the disk whose data buffer no DMA mapping of the disk holds in full",
+    "an IDENTIFY DEVICE to the disk whose data buffer the DMA mappings of the disk do not hold in full",
 );
 
 /// The queued command whose block lv1's event changes.

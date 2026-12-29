@@ -34,10 +34,6 @@ fn allocator(device: u64) -> &'static DmaAllocator {
 
 #[test]
 fn each_storage_allocator_is_that_of_the_devices_captured_controller() {
-    // Controller 0 takes slot 1 of the system bus object, and another
-    // controller takes slot 2. Slot 1 has the pool base 2 x 2^32 and slot
-    // 2 has 3 x 2^32.
-    //
     // Facts: `topic:lv1.device_bus.dma_of_storage_device_2`,
     // `lv1.device_bus.dma_region_of_storage_device_4.19`,
     // `lv1.device_bus.dma_region_of_storage_device_4.20`,
@@ -57,8 +53,6 @@ fn each_storage_allocator_is_that_of_the_devices_captured_controller() {
         };
         assert_eq!(allocator(device), &expected);
     }
-    // The second regions take slot 7, whose pool base is 7 x 2^32.
-    //
     // Facts: `lv1.device_bus.dma_map_of_storage_device_4.22`,
     // `lv1.device_bus.dma_map_of_storage_device_4.23`,
     // `lv1.device_bus.dma_map_of_storage_device_4.24`.

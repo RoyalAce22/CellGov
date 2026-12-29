@@ -32,7 +32,6 @@ pub use superblock::{
 #[path = "tests/support.rs"]
 mod support;
 
-/// Puts `field` at the byte `at` of `bytes`.
 fn put(bytes: &mut [u8], at: usize, field: &[u8]) {
     bytes[at..at + field.len()].copy_from_slice(field);
 }

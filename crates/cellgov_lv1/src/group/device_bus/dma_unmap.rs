@@ -15,9 +15,10 @@ use cellgov_ps3_abi::lv1::device_bus::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::storage_dma_unmap::unmap_storage_region;
-use super::{DeviceBusChange, DeviceBusState, OpenDevice};
+use super::{DeviceBusChange, DeviceBusState, DmaMapping, OpenDevice};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
+use crate::group::storage::device_mapping::unmap_takes_a_buffer;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -25,8 +26,16 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: UNMAP_DEVICE_DMA_REGION,
     name: "unmap_device_dma_region",
     cost: None,
-    handler: |request, input| unmap_region(request, input.firmware, input.groups.device_bus()),
+    handler: |request, input| {
+        let (firmware, groups) = (input.firmware, input.groups);
+        let takes_a_buffer = |mapping: &DmaMapping| unmap_takes_a_buffer(mapping, firmware, groups);
+        unmap_region(request, firmware, groups.device_bus(), &takes_a_buffer)
+    },
 }];
+
+/// Whether a DMA mapping holds the buffer of a request that the disk has not
+/// completed.
+pub(super) type TakesABuffer<'a> = &'a dyn Fn(&DmaMapping) -> bool;
 
 /// The call at a firmware whose handler no lv1 image read shows.
 const UNREAD_FIRMWARE: UnmodelledError =
@@ -57,7 +66,7 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// The partition must supply the mapping's first address and length. A successful answer removes each DMA window of the mapping.
 ///
-/// For bus 4, see [`unmap_storage_region`].
+/// For bus 4, see [`unmap_storage_region`]. Only that function calls `takes_a_buffer`.
 ///
 /// The model assumes that lv1's region list for the device holds only lv1's captured regions and
 /// the partition's regions. It also assumes that lv1's IOPTE clears succeed.
@@ -76,6 +85,7 @@ pub(crate) fn unmap_region(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &DeviceBusState,
+    takes_a_buffer: TakesABuffer<'_>,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| dma_unmap_handler(fw).is_some()) else {
         return UNREAD_FIRMWARE.refusal(request);
@@ -88,7 +98,7 @@ pub(crate) fn unmap_region(
         return lv1_answer(DMA_UNMAP_NO_BUS_R3);
     }
     if bus == STORAGE_BUS {
-        return unmap_storage_region(request, state);
+        return unmap_storage_region(request, state, takes_a_buffer);
     }
     if bus != OPEN_DEVICE_READ_BUS {
         return OTHER_BUS.refusal(request);

@@ -23,7 +23,7 @@ pub enum FlashVolumeError {
         /// The host path of the tree.
         tree: PathBuf,
     },
-    /// The host gave no list of the tree.
+    /// The tree gave no list of its names.
     #[error(transparent)]
     Tree(#[from] HostTreeError),
     /// A name that the volume does not take, for one of these reasons:

@@ -15,8 +15,8 @@
 //!   without them.
 //! - Each file and directory has the access bits 0777, the owner 0, the
 //!   group 0 and the time stamps 0.
-//! - Files and directories follow each other in the order of the names, and
-//!   each starts a block.
+//! - Files and directories follow each other in the order of the names. Each
+//!   directory and each file with content starts a block.
 //!
 //! Facts: `topic:lv2.ufs.mount`, `topic:lv2.ufs.shell_check`,
 //! `topic:lv2.ufs.format`.

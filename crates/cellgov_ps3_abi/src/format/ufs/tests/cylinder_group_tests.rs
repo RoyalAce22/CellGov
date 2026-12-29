@@ -4,7 +4,7 @@ use super::*;
 #[test]
 fn a_group_map_holds_each_field_and_each_free_part_and_zeros_elsewhere() {
     // The group has 23 blocks and 2 fragments of one more.
-    let mut group = CylinderGroup::new(2, 128, 3, 2, 96, 94);
+    let mut group = CylinderGroup::new(2, 128, 3, 2, 100, 94);
     group.set_free(36, 58, true);
     group.set_free(48, 5, false);
     assert_eq!(
@@ -35,9 +35,9 @@ fn a_group_map_holds_each_field_and_each_free_part_and_zeros_elsewhere() {
         // cg_clusteroff.
         (92, 168),
         (96, 184),
-        (100, 231),
-        (104, 192),
-        (108, 228),
+        (100, 236),
+        (104, 196),
+        (108, 232),
         // cg_nclusterblks, cg_niblk and cg_initediblk.
         (112, 23),
         (116, 128),
@@ -48,12 +48,19 @@ fn a_group_map_holds_each_field_and_each_free_part_and_zeros_elsewhere() {
         (188, 0xF0FF_E0FF),
         (192, 0xFFFF_FF3F),
         // One run of 3 free blocks, and one of 8 or more.
-        (204, 1),
-        (224, 1),
+        (208, 1),
+        (228, 1),
         // The free blocks 9 to 11 and 14 to 22.
-        (228, 0x00CE_7F00),
+        (232, 0x00CE_7F00),
     ];
     assert_eq!(words(&bytes), expected);
+    let mut last = CylinderGroup::new(0, 128, 0, 0, 96, 96);
+    last.set_free(88, 8, true);
+    assert_eq!(
+        last.to_bytes()[200..204],
+        u32::to_be_bytes(1),
+        "a run of 2 free blocks at the end of the group"
+    );
 }
 
 #[test]

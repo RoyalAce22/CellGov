@@ -1,4 +1,4 @@
-//! The trees that give no volume.
+//! The trees at and past the limits of the volume.
 
 use super::geometry::{Geometry, DEV_HDD0};
 use super::place::place;
@@ -50,11 +50,6 @@ fn a_tree_that_the_volume_cannot_hold_is_refused_by_name() {
         ),
         (
             SMALL,
-            vec![directory("d", empty_files(638))],
-            "the volume has no room for d/98".into(),
-        ),
-        (
-            SMALL,
             vec![file("a", SMALL_LARGEST + 1)],
             "the volume has no room for a".into(),
         ),
@@ -62,6 +57,11 @@ fn a_tree_that_the_volume_cannot_hold_is_refused_by_name() {
             SMALL,
             vec![file("a", SMALL_LARGEST), directory("b", vec![])],
             "the volume has no room for b".into(),
+        ),
+        (
+            SMALL,
+            vec![directory("d", empty_files(638))],
+            "the volume has no room for d/98".into(),
         ),
     ];
     for (geometry, nodes, message) in rows {
@@ -78,7 +78,8 @@ fn a_tree_that_just_fits_has_a_place() {
         (DEV_HDD0, file("big", LARGEST)),
         (DEV_HDD0, directory("d", directories(32_765))),
         (DEV_HDD0, file(&"n".repeat(255), 1)),
-        // With the root and "d", the 640 inodes less the first two.
+        // With the root and "d", these files use all 640 inodes but the
+        // first two.
         (SMALL, directory("d", empty_files(636))),
         (SMALL, file("a", SMALL_LARGEST)),
     ];

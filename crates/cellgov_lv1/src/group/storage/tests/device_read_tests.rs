@@ -7,6 +7,7 @@ use crate::group::memory::region::MemoryRegion;
 use crate::{Hypervisor, IrqStateBitmapKey, SectorBytes, SectorSource, SectorSourceError};
 use cellgov_ps3_abi::lv1::call::STORAGE_GET_ASYNC_STATUS;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
+use cellgov_ps3_abi::lv1::storage_registration::STORAGE_BUS_ID;
 use cellgov_ps3_abi::lv1::storage_status::{
     ASYNC_STATUS_NONE_STATUS, ASYNC_STATUS_NOT_READY_STATUS, ASYNC_STATUS_NO_DEVICE_STATUS,
 };
@@ -17,6 +18,9 @@ mod register_owned;
 
 #[path = "device_read_buffer_tests.rs"]
 mod buffer;
+
+#[path = "device_mapping_tests.rs"]
+mod mapping;
 
 #[path = "device_read_flush_tests.rs"]
 mod flush;

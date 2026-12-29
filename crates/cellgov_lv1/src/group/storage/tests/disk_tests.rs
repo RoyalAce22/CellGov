@@ -165,7 +165,7 @@ fn a_queued_command_whose_block_the_event_writes_is_a_refusal() {
 fn a_command_that_the_model_does_not_cover_is_a_refusal_by_name() {
     let transfer = "an IDENTIFY DEVICE to the disk whose block does not name a read of 512 bytes by programmed I/O";
     let unmapped =
-        "an IDENTIFY DEVICE to the disk whose data buffer no DMA mapping of the disk holds in full";
+        "an IDENTIFY DEVICE to the disk whose data buffer the DMA mappings of the disk do not hold in full";
     let with = |at: usize, value: u64| {
         let mut args = IDENTIFY;
         args[at] = value;

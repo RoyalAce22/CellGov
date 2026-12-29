@@ -83,7 +83,8 @@ fn an_independent_reader_finds_each_name_and_byte_of_a_tree() {
 #[test]
 fn files_and_inodes_go_on_in_the_next_cylinder_group() {
     // 150 files need the inodes of two groups. The file "c" takes blocks of
-    // the first two groups, and the small files take those of the others.
+    // the first two groups. The small files take blocks of the second group
+    // and of later groups.
     let mut files = vec![("c".to_owned(), pattern(89 * 16384 + 9))];
     files.extend((0..150).map(|n| (format!("d/{n}"), vec![n as u8])));
     let root = tree(files.iter().map(|(p, b)| (p.as_str(), b.as_slice())));
@@ -96,9 +97,11 @@ fn files_and_inodes_go_on_in_the_next_cylinder_group() {
 fn each_size_of_region_gives_a_volume_that_mounts() {
     let files = [("a/b".to_owned(), pattern(10_000))];
     let root = tree([(files[0].0.as_str(), files[0].1.as_slice())]);
-    // The rows of the layout test, and a region with a map for each length
-    // of the last block.
-    let fragments = [48, 512, 73_904, 73_905, 73_906, 73_914, 76_247];
+    // The regions of the layout test and two more. Together, their last
+    // blocks have each length from 1 to 4 fragments.
+    let fragments = [
+        48, 512, 73_904, 73_905, 73_906, 73_914, 76_243, 76_244, 76_245, 76_247,
+    ];
     for fragments in fragments {
         let geometry = Geometry::of_region(8 * fragments);
         let volume = DiskVolume::of_geometry(geometry, &root).unwrap();

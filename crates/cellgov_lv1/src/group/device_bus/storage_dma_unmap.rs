@@ -10,7 +10,7 @@ use cellgov_ps3_abi::lv1::device_bus::{
     DMA_UNMAP_NO_MAPPING_R3, STORAGE_BUS, STORAGE_LV1_BUS_ADDRESSES,
 };
 
-use super::dma_unmap::{lv1_answer, unmap_held};
+use super::dma_unmap::{lv1_answer, unmap_held, TakesABuffer};
 use super::{DeviceBusState, OpenDevice};
 use crate::answer::{HypercallDisposition, UnmodelledError};
 use crate::request::HypercallRequest;
@@ -37,7 +37,22 @@ const LV1_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
      whose mappings no lv1 read or console capture gives",
 );
 
+/// A call that unmaps the buffer of a request that the disk has not
+/// completed.
+///
+/// lv1 removes the mapping. A request that waits behind another one then
+/// completes with an error. No source shows how a transfer that is under way
+/// ends.
+///
+/// Facts: `topic:lv1.storage.transfer_mapping`.
+const BUFFER_IN_USE: UnmodelledError = UnmodelledError::new(
+    "an unmap_device_dma_region for the disk or the flash device that unmaps the buffer of a \
+     request that the disk has not completed",
+);
+
 /// Answers the call for device r4 of bus 4, after the check of the bus id.
+/// `takes_a_buffer` tells whether a mapping holds the buffer of a request
+/// that the disk has not completed.
 ///
 /// lv1 removes the mapping of the device's controller, then the second
 /// mapping that it made for the device of storage device 0. The answer
@@ -53,7 +68,8 @@ const LV1_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
 /// - a call for the storage bus or for a device from 0 to 6 other than
 ///   devices 2 to 4;
 /// - a call for device 2, 3 or 4 at a bus address of lv1's own range;
-/// - a call for device 3 at a mapping of device 4, or the reverse.
+/// - a call for device 3 at a mapping of device 4, or the reverse;
+/// - a call that unmaps a mapping for which `takes_a_buffer` is true.
 ///
 /// Facts: `topic:lv1.device_bus.dma_of_storage_device_2`,
 /// `topic:lv1.device_bus.dma_unmap_of_storage_device_4`,
@@ -61,6 +77,7 @@ const LV1_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
 pub(super) fn unmap_storage_region(
     request: &HypercallRequest,
     state: &DeviceBusState,
+    takes_a_buffer: TakesABuffer<'_>,
 ) -> HypercallDisposition {
     let (device, bus_address) = (request.r(4), request.r(5));
     if storage_bus_device_absent(STORAGE_BUS, device) {
@@ -77,6 +94,14 @@ pub(super) fn unmap_storage_region(
         device,
     };
     if let Some(answer) = unmap_held(request, state, device) {
+        // The call that names a mapping by its first byte and its length
+        // unmaps it.
+        let unmapped = state
+            .mappings_of(device)
+            .find(|mapping| (mapping.bus_address, mapping.length) == (bus_address, request.r(6)));
+        if unmapped.is_some_and(|mapping| takes_a_buffer(&mapping)) {
+            return BUFFER_IN_USE.refusal(request);
+        }
         return answer;
     }
     let held_by_other = state.pool_mappings_of(device).any(|mapping| {

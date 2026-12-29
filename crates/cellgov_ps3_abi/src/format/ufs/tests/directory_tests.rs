@@ -27,7 +27,8 @@ fn no_entry_crosses_a_part_and_the_last_one_runs_to_its_end() {
         entry(4, EntryKind::Directory, &fills),
         entry(5, EntryKind::File, &long),
         entry(6, EntryKind::File, &long),
-        entry(7, EntryKind::File, b"abc"),
+        entry(7, EntryKind::File, b"abcd"),
+        entry(8, EntryKind::File, b"abc"),
     ];
     let bytes = directory_bytes(&entries);
     let expected = [
@@ -38,7 +39,8 @@ fn no_entry_crosses_a_part_and_the_last_one_runs_to_its_end() {
         (288, 4, 224, 4, 215),
         (512, 5, 512, 8, 255),
         (1024, 6, 264, 8, 255),
-        (1288, 7, 248, 8, 3),
+        (1288, 7, 16, 8, 4),
+        (1304, 8, 232, 8, 3),
     ];
     assert_eq!(bytes.len(), 1536);
     assert_eq!(heads(&bytes), expected);

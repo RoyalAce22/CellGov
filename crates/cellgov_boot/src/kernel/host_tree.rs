@@ -22,7 +22,7 @@ use cellgov_ps3_abi::lv2::fs::CELL_FS_MAX_PATH_LENGTH;
 /// program can open it.
 pub(super) const DEPTH_LIMIT: usize = CELL_FS_MAX_PATH_LENGTH / 2;
 
-/// Why the host gives no list of a tree.
+/// Why a tree gives no list of its names.
 ///
 /// A `path` that is a [`String`] is a path inside the tree, with `/` between
 /// its names.

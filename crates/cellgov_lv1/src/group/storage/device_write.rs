@@ -51,7 +51,7 @@ pub(super) const WRITE: Transfer = Transfer {
             "a storage_write to a storage device whose buffer ends past its memory region",
         ),
         unmapped_buffer: UnmodelledError::new(
-            "a storage_write to a storage device whose buffer no DMA mapping of the disk holds in full",
+            "a storage_write to a storage device whose buffer the DMA mappings of the disk do not hold in full",
         ),
     },
 };

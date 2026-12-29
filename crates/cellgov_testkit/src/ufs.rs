@@ -1,8 +1,8 @@
 //! A reader and a checker of a UFS2 volume by the rules of the LV2 kernel's
 //! UFS driver and of the shell's file system check.
 //!
-//! The reader shares no code and no constant with a generator of a volume.
-//! Thus a wrong value in the generator cannot also be wrong in the reader.
+//! The reader shares no code and no constant with a generator of a volume,
+//! so it checks the generator independently.
 //!
 //! An address in a comment tells which code of firmware 4.93 has the check.
 //! The other checks compare parts of the volume with each other, by the
@@ -38,7 +38,7 @@ pub struct UfsEntry {
 struct Used {
     /// The fragments that an inode reaches.
     fragments: BTreeSet<u64>,
-    /// The directory entries that name each inode.
+    /// The number of directory entries that name each inode.
     links: BTreeMap<u32, u16>,
     directories: BTreeSet<u32>,
 }
@@ -82,8 +82,8 @@ fn shell_takes(bytes: &[u8], place: u64) -> bool {
     location && u32_at(bytes, 44) > 0 && u32_at(bytes, 48) > 4095
 }
 
-/// The fields that the shell's check compares with the last copy of the
-/// superblock
+/// The offsets of the fields that the shell's check compares with the last
+/// copy of the superblock
 /// [OFW-4.93 sys/internal/libfs_utility.sprx a:0x2AA00-0x2AA0C]
 /// [OFW-4.93 sys/internal/libfs_utility.sprx a:0x2AB50-0x2AC8C].
 const COMPARED: [usize; 21] = [
@@ -92,15 +92,17 @@ const COMPARED: [usize; 21] = [
 
 impl<'a> UfsReader<'a> {
     /// Mounts the volume at the start of a device of `device_sectors`
-    /// sectors for writes, after the check of the shell.
+    /// sectors, after the checks of the shell and of the kernel's mount for
+    /// writes.
     ///
-    /// `read(first, buffer)` fills `buffer` with the sectors from `first`.
+    /// `read(first, buffer)` fills `buffer` with the sectors of 512 bytes
+    /// from `first`.
     ///
     /// # Panics
     ///
     /// Panics if one of these conditions is true:
     ///
-    /// - A check of the kernel's mount refuses the volume.
+    /// - The kernel's mount refuses the volume, or writes a message about it.
     /// - The shell's check does not give its result for a clean volume.
     /// - A field of the superblock does not agree with the other fields, or
     ///   the volume does not fit in the device.
@@ -120,12 +122,12 @@ impl<'a> UfsReader<'a> {
         reader
     }
 
-    /// The word of the superblock at `at`.
+    /// The word of the superblock at the byte `at`.
     fn word(&self, at: usize) -> u64 {
         u64::from(u32_at(&self.superblock, at))
     }
 
-    /// The doubleword of the superblock at `at`.
+    /// The doubleword of the superblock at the byte `at`.
     fn long(&self, at: usize) -> u64 {
         u64_at(&self.superblock, at)
     }
@@ -163,7 +165,8 @@ impl<'a> UfsReader<'a> {
         read
     }
 
-    /// Checks the superblock's fields against each other.
+    /// Checks the fields of the superblock against each other and against the
+    /// size of the device.
     fn check_geometry(&self, device_sectors: u64) {
         let (block, fragment) = (self.block_bytes(), self.fragment_bytes());
         assert!(block.is_power_of_two() && fragment.is_power_of_two());
@@ -216,7 +219,7 @@ impl<'a> UfsReader<'a> {
         let flags = self.word(1312);
         let clean = self.superblock[209] != 0;
         assert!(clean || flags & 0x6 == 0x2, "the volume is not clean");
-        // The kernel's area holds the summaries, and 5 bytes for each group.
+        // One area of the kernel holds the summaries and 5 bytes for each group.
         // [OFW-4.93 lv2_kernel a:0x80000000002CAC4C-0x80000000002CAC7C]
         assert!(self.word(156) + 5 * self.groups() <= 0x2_0000, "fs_cssize");
         // The kernel writes a message for each of these. It clears the counts
@@ -462,8 +465,8 @@ impl<'a> UfsReader<'a> {
         assert_eq!([1008, 1016, 1024, 1032].map(|at| self.long(at)), total);
     }
 
-    /// Checks the group `group`, and gives its directories, free blocks, free
-    /// inodes and free fragments.
+    /// Checks the group `group`, and gives its counts of directories, free
+    /// blocks, free inodes and free fragments.
     fn check_group(&self, group: u64, used: &Used) -> [u64; 4] {
         let base = group * self.group_fragments();
         let size = (self.long(1080) - base).min(self.group_fragments());
@@ -549,8 +552,8 @@ impl<'a> UfsReader<'a> {
     }
 
     /// Checks the used inodes of the group `group` against its map `map`, and
-    /// gives its directories. The group has `initialized` inodes that a
-    /// checker reads.
+    /// gives the number of its directories. A checker reads the first
+    /// `initialized` inodes of the group.
     fn check_inodes(&self, group: u64, map: &[u8], initialized: u64, used: &Used) -> u64 {
         assert!(initialized <= self.group_inodes(), "cg_initediblk");
         // The kernel clears the whole block of inodes that holds the first one

@@ -168,8 +168,8 @@ pub(crate) const IO_PAGE_TABLE_SOURCE: u8 = 187;
 /// its index in the order of [`DeviceBusState::dma_blocks`].
 pub(crate) const DMA_BLOCK_SOURCE: u8 = 188;
 
-/// The lane source of the second regions: one object for each region of a
-/// storage device, keyed by its index in device and address order.
+/// The lane source of the second regions: one object for each second region,
+/// keyed by its index in the device and address order of the first regions.
 pub(crate) const STORAGE_PAIR_SOURCE: u8 = 189;
 
 /// The lane source of the blocks of the second regions: one object for each
@@ -319,8 +319,8 @@ impl DeviceBusState {
     }
 
     /// Each block that holds a DMA region of the partition, in bus and
-    /// device order. The blocks of one device are in the order of lv1's
-    /// list, the order in which lv1 made them.
+    /// [`dma_pool_device`] order. The blocks of one allocator are in the order
+    /// of lv1's list, the order in which lv1 made them.
     ///
     /// Facts: `lv1.device_bus.a_new_dma_block.9`.
     pub(crate) fn dma_blocks(&self) -> impl Iterator<Item = DmaBlock> + '_ {
@@ -359,7 +359,7 @@ impl DeviceBusState {
         })
     }
 
-    /// Adds the block of `region` at the tail of its device's blocks,
+    /// Adds the block of `region` at the tail of its allocator's blocks,
     /// unless a block holds the region.
     fn add_dma_block(&mut self, region: &DmaRegion) {
         if self.dma_blocks().any(|block| block.holds(region)) {
@@ -588,12 +588,14 @@ pub enum DeviceBusChange {
     /// The call opened this device.
     Opened(OpenDevice),
     /// lv1 gave the partition this DMA region. When no block holds the
-    /// region, the change adds a block at the tail of the device's blocks
-    /// [OFW-4.93 lv1 a:0x22B268-0x22B278].
+    /// region, the change adds a block at the tail of the allocator's blocks
+    /// [OFW-4.93 lv1 a:0x22B268-0x22B278]. For a storage region, the change
+    /// also adds its second region.
     DmaRegionAllocated(DmaRegion),
     /// lv1 freed this DMA region of the partition. When the region was the
     /// last one of its block, the change removes the block
     /// [OFW-4.93 lv1 a:0x22ABBC-0x22AC14] [OFW-4.93 lv1 a:0x22AC68-0x22AC98].
+    /// For a storage region, the change also removes its second region.
     DmaRegionFreed(DmaRegion),
     /// lv1 made this DMA mapping for the partition.
     DmaRegionMapped(DmaMapping),

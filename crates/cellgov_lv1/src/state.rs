@@ -632,6 +632,8 @@ impl Hypervisor {
     /// Returns the refusal of the request's hypercall in these cases:
     /// - no source gives the sectors, and [`Self::missing_sectors`] then
     ///   tells why;
+    /// - no source gives the storage bus table of the firmware, which the
+    ///   identification data needs;
     /// - a register file of `memory` cannot settle the write.
     ///
     /// When the hypervisor holds no earlier refusal, it keeps this one.

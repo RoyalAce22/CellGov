@@ -25,6 +25,7 @@ use cellgov_ps3_abi::lv1::storage_packet::{
 use cellgov_ps3_abi::lv1::storage_registration::STORAGE_BUS_ID;
 use cellgov_time::{usec_to_ticks, GuestTicks};
 
+use super::device_mapping::held_in_full;
 use super::device_read::{device_event, CompletionInput, StorageCompletion};
 use super::registration::{DeviceCommand, StorageChange, StorageState};
 use crate::answer::{HypercallRefusal, UnmodelledError};
@@ -39,12 +40,10 @@ use crate::group::state::StateChange;
 /// caller records the tag before the event comes.
 pub(super) const COMMAND_TIME: GuestTicks = GuestTicks::new(usec_to_ticks(100));
 
-/// A command whose data buffer CellGov holds no storage for.
 pub(super) const DATA_BUFFER: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command whose data buffer CellGov holds no storage for",
 );
 
-/// A command whose command buffer CellGov holds no storage for.
 pub(super) const COMMAND_BUFFER: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command whose command buffer CellGov holds no storage for",
 );
@@ -52,16 +51,14 @@ pub(super) const COMMAND_BUFFER: UnmodelledError = UnmodelledError::new(
 /// A command id to the drive other than the controller query and the packet
 /// command, or one to the disk other than the ATA command.
 ///
-/// The dispatcher of the drive asks lv1's policy, and starts the command
-/// through its own case of the table at 0x2721B8
-/// [OFW-4.93 lv1 a:0x272198-0x2721B4]. No read covers those cases in full,
-/// nor the other cases of the disk.
+/// No image read covers in full the case of such a command, for the drive or
+/// for the disk.
 ///
 /// The command 30h can make lv1 complete a failed packet without its sense
 /// data. The status of a refused packet in this model holds only while no
 /// command 30h runs.
 ///
-/// Facts: `topic:lv1.storage.packet_command`.
+/// Facts: `topic:lv1.storage.packet_command`, `topic:lv1.storage.command_dispatcher`.
 pub(super) const OTHER_COMMAND: UnmodelledError =
     UnmodelledError::new("a storage_send_device_command of a command id whose case is not read");
 
@@ -125,7 +122,6 @@ const PACKET: UnmodelledError = UnmodelledError::new(
     "a packet to the Blu-ray drive other than REPORT KEY with the key class E0h",
 );
 
-/// The completion whose memory write reaches a device register file.
 const UNSETTLED: UnmodelledError = UnmodelledError::new(
     "the completion of a device command with a memory write that a device register file cannot settle",
 );
@@ -154,26 +150,14 @@ impl DeviceCommand {
         })
     }
 
-    /// Whether each DMA mapping that holds the first byte of this command's
-    /// data buffer holds all of its `bytes` bytes, and there is one.
-    ///
-    /// lv1 takes one mapping of the first byte, and fails when that mapping
-    /// and those adjacent to it are too short
-    /// [OFW-4.93 lv1 a:0x225B30-0x225B60] [OFW-4.93 lv1 a:0x26A3F0-0x26A3FC].
-    /// The model does not know which one lv1 takes, so each one must do.
+    /// Whether the DMA mappings of the drive hold the `bytes` bytes of this
+    /// command's data buffer, by the rule of [`held_in_full`].
     fn data_mapped(&self, devices: &DeviceBusState, bytes: u64) -> bool {
         let drive = OpenDevice {
             bus: STORAGE_BUS_ID,
             device: self.device,
         };
-        devices
-            .mappings_of(drive)
-            .filter_map(|mapping| {
-                let offset = self.data_address.checked_sub(mapping.lpar_address)?;
-                mapping.length.checked_sub(offset).filter(|&left| left > 0)
-            })
-            .min()
-            .is_some_and(|shortest| bytes <= shortest)
+        held_in_full(devices.mappings_of(drive), self.data_address, bytes)
     }
 
     /// Whether one of `writes` changes the packet block of this command.

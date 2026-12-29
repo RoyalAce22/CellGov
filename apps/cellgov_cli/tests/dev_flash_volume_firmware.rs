@@ -85,8 +85,8 @@ fn an_independent_reader_finds_each_file_of_the_installed_tree() {
     }
 }
 
-/// The kernel loads the number of its flash device for its own mount with
-/// `li r9, 1`
+/// The address of the `li r9, 1` that gives the kernel's own mount the number
+/// of its flash device
 /// [OFW-4.93 lv2_kernel a:0x800000000026C944].
 const LOAD_NUMBER: u64 = 0x8000_0000_0026_C944;
 

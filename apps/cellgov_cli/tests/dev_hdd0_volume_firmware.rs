@@ -71,14 +71,11 @@ fn the_kernels_ufs_driver_mounts_the_volume_and_finds_a_program() {
     let run = run_kernel_with_services(&elf, firmware, 400_000, &services)
         .unwrap_or_else(|e| panic!("start the kernel: {e}"));
     let console = String::from_utf8_lossy(&run.console);
-    // The kernel prints the first line after the mount returns, and the second
-    // one after it reads the start of the program.
     assert_eq!(mount_results(&run), ["OK"], "{console}");
     assert!(
         console.contains("Found the system process image file"),
         "{console}"
     );
-    // The volume has its first data at the fragment 2340, the sector 18720.
     let expected = [
         // The fragment size in the first copy of the superblock.
         // [OFW-4.93 lv2_kernel a:0x80000000002BC070-0x80000000002BC0B4]
@@ -87,12 +84,10 @@ fn the_kernels_ufs_driver_mounts_the_volume_and_finds_a_program() {
         (128, 16),
         // The summaries [OFW-4.93 lv2_kernel a:0x80000000002CAD3C-0x80000000002CAD80].
         (18720, 16),
-        // The first block of inodes, then the root, `sys` and `internal`.
         (224, 32),
         (18752, 8),
         (18784, 8),
         (18816, 8),
-        // The second block of inodes, and the program.
         (256, 32),
         (18848, 8),
     ];

@@ -57,7 +57,6 @@ pub struct DmaRegion {
 }
 
 impl DmaRegion {
-    /// Whether the region holds the bus address `bus_address`.
     pub(super) fn holds(&self, bus_address: u64) -> bool {
         (bus_address.checked_sub(self.address)).is_some_and(|offset| offset < self.size)
     }
@@ -188,7 +187,7 @@ pub(crate) fn allocate_region(
 }
 
 /// The answer to a call that passed lv1's checks, while the partition
-/// holds the regions `held` of the device of `allocator` in `state`.
+/// holds in `state` the regions `held` that `allocator` serves.
 pub(super) fn region_beside(
     request: &HypercallRequest,
     allocator: &DmaAllocator,

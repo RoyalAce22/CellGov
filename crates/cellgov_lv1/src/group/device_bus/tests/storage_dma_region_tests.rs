@@ -192,7 +192,7 @@ fn a_region_of_a_storage_device_gets_the_address_of_lv1s_block_search() {
     //
     // The disk and device 4 share one allocator, so a region of one is
     // beside the regions of the other.
-    let cases: [AddressRow; 28] = [
+    let cases: [AddressRow; 29] = [
         (DISK, &[], false, KERNEL_SHAPE, FIRST_ADDRESS),
         (DISK, &[(DRIVE, 3)], false, KERNEL_SHAPE, FIRST_ADDRESS),
         (DISK, &[(FLASH, 1)], false, (0x1000, 12), 0xD000_0000),
@@ -210,6 +210,7 @@ fn a_region_of_a_storage_device_gets_the_address_of_lv1s_block_search() {
         (DRIVE, &[(DRIVE, 1)], false, DRIVE_SHAPE, 0xC004_0000),
         (DRIVE, &[(DRIVE, 3)], false, KERNEL_SHAPE, 0xC003_0000),
         (DRIVE, &[(DRIVE, 61)], false, KERNEL_SHAPE, 0xC03D_0000),
+        (DRIVE, &[(DRIVE, 61)], true, KERNEL_SHAPE, 0xC03D_0000),
         (DRIVE, &[(FLASH, 3)], false, DRIVE_SHAPE, FIRST_ADDRESS),
         (
             DRIVE,
@@ -245,7 +246,7 @@ fn a_region_of_a_storage_device_gets_the_address_of_lv1s_block_search() {
         if beside_bus_1 {
             state.apply(DeviceBusChange::DmaRegionAllocated(region(
                 1,
-                1,
+                DRIVE,
                 (0x4_0000, 16),
             )));
         }
@@ -257,6 +258,26 @@ fn a_region_of_a_storage_device_gets_the_address_of_lv1s_block_search() {
             }),
             "{device} {held:?} {beside_bus_1} {shape:X?}"
         );
+    }
+
+    let mut state = holding(&[]);
+    let calls = [
+        (FLASH, KERNEL_SHAPE, FIRST_ADDRESS),
+        (DISK, KERNEL_SHAPE, 0xC001_0000),
+        (DISK, (0x80_0000, 16), 0xD000_0000),
+        (DISK, KERNEL_SHAPE, 0xC002_0000),
+    ];
+    for (device, shape, address) in calls {
+        let answer = DmaRegion {
+            address,
+            ..region(STORAGE_BUS, device, shape)
+        };
+        assert_eq!(
+            allocate(&state, &request(device, shape, 0)),
+            allocated(answer),
+            "{device} {shape:X?}"
+        );
+        state.apply(DeviceBusChange::DmaRegionAllocated(answer));
     }
 }
 
@@ -270,7 +291,7 @@ fn each_failed_check_of_a_bus_4_call_gets_its_status_and_no_change() {
     // 5. a new block in a full range, whose -2 the region methods pass on
     //    [OFW-4.93 lv1 a:0x258714-0x258758] [OFW-4.93 lv1 a:0x25DBD0-0x25DBDC]
     //    [OFW-4.93 lv1 a:0x2269F8-0x226A28].
-    let (none, other) = (DeviceBusState::default(), opened(&[1]));
+    let none = DeviceBusState::default();
     let open = opened(&DEVICES);
     // The regions of the disk and of device 4 fill one range.
     for (device, holder) in [
@@ -280,6 +301,8 @@ fn each_failed_check_of_a_bus_4_call_gets_its_status_and_no_change() {
         (FLASH, DISK),
         (FLASH, FLASH),
     ] {
+        let others: Vec<u64> = DEVICES.into_iter().filter(|&d| d != device).collect();
+        let other = opened(&others);
         let full = full_range(holder);
         let second_full = second_range_full_beside_a_free_segment();
         let of = |shape, flags| request(device, shape, flags);

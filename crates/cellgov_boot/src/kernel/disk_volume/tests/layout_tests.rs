@@ -7,7 +7,8 @@ use std::time::{Duration, SystemTime};
 use cellgov_lv1::{SectorSource, SectorSourceError};
 
 use super::geometry::{Geometry, DEV_HDD0};
-use super::support::{fragments, mount, pattern, put, tree, SMALL};
+use super::place::{place, RunContent};
+use super::support::{file, fragments, mount, pattern, put, tree, SMALL};
 use super::DiskVolume;
 
 #[test]
@@ -23,7 +24,10 @@ fn a_group_is_as_large_as_its_map_and_the_last_group_allow() {
         // the groups are smaller.
         (73_905, (2, 71_636, 35_840)),
         (73_914, (2, 71_644, 35_840)),
-        // 28 fragments and 578 blocks of inodes, with one fragment of data.
+        (73_904 + 2_339, (2, 73_900, 36_992)),
+        (73_904 + 2_340, (2, 73_904, 36_992)),
+        // The last group has 28 fragments, 578 blocks of inodes and 1 fragment
+        // of data.
         (73_904 + 2_341, (2, 73_904, 36_992)),
     ];
     for (region, (groups, group_fragments, group_inodes)) in rows {
@@ -91,10 +95,25 @@ fn files_and_directories_take_rising_blocks_and_inodes_in_the_order_of_their_nam
 }
 
 #[test]
+fn a_double_indirect_block_names_each_indirect_block_below_it() {
+    let blocks = 12 + 2 * 2048 + 1;
+    let placed = place(&[file("a", blocks * 16384)], DEV_HDD0).unwrap();
+    let inode = placed.inodes[3];
+    let [single, double, triple] = inode.indirect;
+    assert_eq!((double, triple), (single + 4 * 2049, 0));
+    let below = [double + 4, double + 4 + 4 * 2049];
+    let run = placed.runs.iter().find(|run| run.first == double).unwrap();
+    let pointers = below.into_iter().flat_map(u64::to_be_bytes).collect();
+    assert_eq!(run.content, RunContent::Bytes(pointers));
+    assert_eq!(inode.sectors, (blocks + 4) * 32);
+}
+
+#[test]
 fn each_group_has_a_copy_of_the_superblock() {
     let root = tree([("a", &b"a"[..])]);
     let volume = DiskVolume::of_geometry(SMALL, &root).unwrap();
     let superblock = fragments(&volume, 16, 2);
+    assert!(superblock.iter().any(|&byte| byte != 0));
     for group in 0..5 {
         let copy = fragments(&volume, 256 * group + 20, 2);
         assert!(copy == superblock, "{group}");
@@ -139,7 +158,7 @@ fn a_read_of_any_range_gives_the_bytes_of_the_whole_region() {
 }
 
 #[test]
-fn only_the_names_and_the_bytes_of_the_files_change_the_volume() {
+fn only_the_region_and_the_names_and_bytes_of_the_files_change_the_volume() {
     let files = [("b/c", &b"c"[..]), ("a", b"a"), ("b/d", b"d"), ("e", b"")];
     let volume = |geometry, root: &std::path::Path| {
         let volume = DiskVolume::of_geometry(geometry, root).unwrap();
@@ -158,7 +177,13 @@ fn only_the_names_and_the_bytes_of_the_files_change_the_volume() {
     drop(file);
     assert!(volume(SMALL, &second) == first);
 
-    let changes = [("a", &b"A"[..]), ("b/f", b""), ("e", b"e"), ("g/", b"")];
+    let changes = [
+        ("a", &b"A"[..]),
+        ("a", b"a\0"),
+        ("b/f", b""),
+        ("e", b"e"),
+        ("g/", b""),
+    ];
     for (path, bytes) in changes {
         let changed = tree(files);
         put(&changed, path, bytes);

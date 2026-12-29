@@ -6,8 +6,8 @@
 //!   names of its own directories follow, one directory after the other.
 //! - A directory takes the next free blocks for its entries. Then each of its
 //!   names takes blocks, a directory with all that is below it.
-//! - Each file and directory starts a block. An indirect block comes before
-//!   the first block that it names.
+//! - Each directory and each file with content starts a block. An indirect
+//!   block comes before the first block that it names.
 
 use cellgov_ps3_abi::format::fat::SECTOR_BYTES;
 use cellgov_ps3_abi::format::ufs::{

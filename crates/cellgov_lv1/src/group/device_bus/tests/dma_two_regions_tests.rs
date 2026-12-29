@@ -153,7 +153,7 @@ fn a_mapping_over_two_regions_has_a_window_in_the_storage_of_each_until_its_unma
             UNMAP_DEVICE_DMA_REGION,
             &[bus, device, m.bus_address, m.length],
         );
-        let unmap = answered(unmap_region(&unmap, Some("4.93"), &state));
+        let unmap = answered(unmap_region(&unmap, Some("4.93"), &state, &|_| false));
         assert_eq!(unmap.r3, 0, "bus {bus} device {device}");
         for change in unmap.dma_windows {
             storage

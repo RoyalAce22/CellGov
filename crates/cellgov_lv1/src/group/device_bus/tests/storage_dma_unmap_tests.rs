@@ -87,7 +87,7 @@ fn holding(device: u64, mapped: bool) -> DeviceBusState {
 }
 
 fn unmap(state: &DeviceBusState, call: &HypercallRequest) -> HypercallDisposition {
-    super::super::dma_unmap::unmap_region(call, Some("4.93"), state)
+    super::super::dma_unmap::unmap_region(call, Some("4.93"), state, &|_| false)
 }
 
 #[test]
@@ -154,6 +154,12 @@ fn each_failed_check_of_a_bus_4_unmap_gets_its_status_and_no_change() {
     // 5. its length [OFW-4.93 lv1 a:0x226534-0x22653C].
     for device in DEVICES {
         let (region, mapped) = (holding(device, false), holding(device, true));
+        let sibling = opened(if device == 3 { 4 } else { 3 });
+        let mut elsewhere = holding(if device == 2 { 4 } else { 2 }, true);
+        elsewhere.apply(DeviceBusChange::StorageDeviceOpened(StorageDeviceOpen {
+            device,
+            r5: KERNEL_OPEN_R5,
+        }));
         let of = |bus_address, length| unmap_call(device, bus_address, length);
         let cases = [
             (
@@ -166,14 +172,15 @@ fn each_failed_check_of_a_bus_4_unmap_gets_its_status_and_no_change() {
                 unmap_call(u64::MAX - 1, 0xC000_0000, 0x1_0000),
                 0x0000_0002_FFFF_FFFA,
             ),
-            (&opened(1), of(0xA000_0000, 0x1_0000), 0x0000_0000_FFFF_FFF5),
+            (&sibling, of(0xA000_0000, 0x1_0000), 0x0000_0000_FFFF_FFF5),
             (&region, of(0xC000_0000, 0x1_0000), 0x0000_0004_FFFF_FFFA),
+            (&elsewhere, of(0xC000_0000, 0x1_0000), 0x0000_0004_FFFF_FFFA),
             (&mapped, of(0xC001_0000, 0x1_0000), 0x0000_0004_FFFF_FFFA),
             (&mapped, of(0x9FFF_FFFF, 0x1_0000), 0x0000_0004_FFFF_FFFA),
             (&mapped, of(0xC000_1000, 0), 0x0000_0004_FFFF_FFEF),
             (&mapped, of(0xC000_0000, 0x1000), 0x0000_0008_FFFF_FFEF),
         ];
-        assert_eq!(cases.len(), 8);
+        assert_eq!(cases.len(), 9);
         for (state, call, r3) in cases {
             assert_eq!(
                 unmap(state, &call),

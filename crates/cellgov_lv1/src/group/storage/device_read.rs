@@ -26,9 +26,10 @@ use cellgov_ps3_abi::lv1::storage_read::{
     STORAGE_READ_NOT_READY_STATUS, STORAGE_READ_NO_DEVICE_STATUS,
 };
 use cellgov_ps3_abi::lv1::storage_region_acl::{region_access_lists, DeviceAccess};
-use cellgov_ps3_abi::lv1::storage_registration::{registration, StorageDevice, STORAGE_BUS_ID};
+use cellgov_ps3_abi::lv1::storage_registration::{registration, StorageDevice};
 use cellgov_time::{usec_to_ticks, GuestTicks};
 
+use super::device_mapping::{disk_mapped, start_finds_buffer};
 use super::disk;
 use super::registration::{StorageChange, StorageRequest, StorageRequestKind, StorageState};
 use super::write::{buffer_real, lv1_answer, BufferPlace, NotifyState};
@@ -36,7 +37,6 @@ use super::written_sectors::SectorPlace;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::device_interrupt::DeviceInterruptAnswer;
 use crate::external::wake_returns;
-use crate::group::device_bus::{DeviceBusState, OpenDevice};
 use crate::group::interrupt::raise::{self, Caller, RaiseOrigin, RaiseState};
 use crate::group::memory::region::real_mode_size;
 use crate::group::state::{GroupStates, StateChange};
@@ -85,16 +85,28 @@ const BUFFER_PAST_REGION: UnmodelledError = UnmodelledError::new(
     "a storage_read of a storage device whose buffer ends past its memory region",
 );
 
-/// The read whose buffer no one DMA mapping of the disk or the flash device
-/// holds in full.
+/// The read whose buffer no DMA mapping of the disk or the flash device
+/// holds, or a mapping of its first byte does not hold in full.
 ///
 /// lv1 accepts such a buffer when a mapping holds its first byte, or when
-/// its memory region holds it. No image read shows how the controller's
-/// transfer to the unmapped bytes ends.
+/// its memory region holds it. It then looks for the mapping when it starts
+/// the transfer. When that lookup fails, it completes the request with an
+/// error.
 ///
-/// Facts: `topic:lv1.storage.device_request`.
+/// Facts: `topic:lv1.storage.device_request`, `topic:lv1.storage.transfer_mapping`.
 const UNMAPPED_BUFFER: UnmodelledError = UnmodelledError::new(
-    "a storage_read of a storage device whose buffer no DMA mapping of the disk holds in full",
+    "a storage_read of a storage device whose buffer the DMA mappings of the disk do not hold in full",
+);
+
+/// The start of a queued request whose buffer the DMA mappings no longer hold
+/// in full, because the partition mapped a part of it again.
+///
+/// lv1 completes the request with an error when its lookup takes the short
+/// mapping.
+///
+/// Facts: `topic:lv1.storage.transfer_mapping`.
+const UNMAPPED_AT_START: UnmodelledError = UnmodelledError::new(
+    "a queued storage request whose buffer the DMA mappings of the disk do not hold in full when the disk starts it",
 );
 
 /// The completion of a request whose writes reach a device register file.
@@ -139,8 +151,8 @@ pub(super) struct TransferRefusals {
     pub buffer: UnmodelledError,
     /// The call whose buffer ends past the memory region of its first byte.
     pub buffer_past_region: UnmodelledError,
-    /// The call whose buffer no one DMA mapping of the disk or the flash
-    /// device holds in full.
+    /// The call whose buffer the DMA mappings of the disk and the flash
+    /// device do not hold; see [`disk_mapped`].
     pub unmapped_buffer: UnmodelledError,
 }
 
@@ -311,28 +323,6 @@ fn completed_in_call(
     HypercallDisposition::Answered(answer)
 }
 
-/// Whether one DMA mapping of the disk or the flash device holds all of the
-/// `bytes` bytes at `buffer`.
-pub(super) fn disk_mapped(devices: &DeviceBusState, buffer: u64, bytes: u64) -> bool {
-    // Both devices give lv1 the DMA device of the disk's controller, so a
-    // mapping for one of them serves the other
-    // [OFW-4.93 lv1 a:0x25D640-0x25D668] [OFW-4.93 lv1 a:0x26D9D8-0x26D9E4].
-    [DISK_DEVICE_ID, FLASH_DEVICE_ID]
-        .into_iter()
-        .flat_map(|device| {
-            devices.mappings_of(OpenDevice {
-                bus: STORAGE_BUS_ID,
-                device,
-            })
-        })
-        .any(|mapping| {
-            buffer
-                .checked_sub(mapping.lpar_address)
-                .and_then(|offset| mapping.length.checked_sub(offset))
-                .is_some_and(|left| bytes <= left)
-        })
-}
-
 /// The end of the disk's work on the request that is due, as the runtime
 /// gives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -386,8 +376,8 @@ impl StorageRequest {
 ///
 /// Returns a [`MissingSectors`] in these cases:
 /// - no source of `sources` holds the region;
-/// - [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`] is not in `held` as the kernel
-///   has it for the device; see [`kernel_reads_through_device_0`].
+/// - `held` and the kernel differ on [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`]
+///   for the device; see [`kernel_reads_through_device_0`].
 pub(super) fn region_source<'a>(
     held: &StorageRequest,
     firmware: Option<&str>,
@@ -491,7 +481,8 @@ pub(crate) fn sector_write(
 ///
 /// Returns a [`StorageRequest::refusal`]:
 /// - that of `read` for each error of [`device_event`];
-/// - that of the request behind it for each error of its start.
+/// - that of the request behind it for each error of its start, and when the
+///   DMA mappings do not hold its buffer; see [`start_finds_buffer`].
 pub(crate) fn completion_entry(
     event: &StorageCompletion,
     read: StorageRequest,
@@ -507,6 +498,9 @@ pub(crate) fn completion_entry(
         let devices = input.groups.device_bus();
         disk::start_behind(&next, &answer.effects, devices, input.memory)
             .map_err(|error| next.refusal(error.what))?;
+        if !start_finds_buffer(&next, input.firmware, input.groups) {
+            return Err(next.refusal(UNMAPPED_AT_START.what));
+        }
     }
     Ok((answer, changes))
 }

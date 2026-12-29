@@ -42,6 +42,13 @@ pub(super) const NETWORK_DEVICE: OpenDevice = OpenDevice {
 
 /// The close of a device that lv1 finds through state that CellGov does
 /// not model.
+///
+/// The close of a storage device cancels the partition's requests in the table
+/// of that device. The table of the disk also holds the requests of the flash
+/// device, so an answer to a close of the disk must cancel each request of
+/// [`StorageState::disk_requests`](crate::StorageState::disk_requests).
+///
+/// Facts: `topic:lv1.storage.request_cancel`.
 const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
     "a close of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or of devices 0 \
      to 6 of bus 4, which lv1 finds through state that CellGov does not model",

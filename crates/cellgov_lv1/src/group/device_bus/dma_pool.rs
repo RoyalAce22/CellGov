@@ -1,5 +1,5 @@
 //! lv1's search for the address of a DMA region, over the blocks and the
-//! regions that the partition holds of one device.
+//! regions of one address allocator.
 //!
 //! The model assumes that:
 //! - each block occupies one segment;
@@ -46,14 +46,14 @@ pub(crate) const ROUNDED_SIZE_ZERO: UnmodelledError = UnmodelledError::new(
      depends on an order of the regions that is not modelled",
 );
 
-/// A call of more than a segment while the partition holds no region of
-/// the device.
+/// A call of more than a segment while the device's address allocator holds
+/// no region.
 pub(crate) const EMPTY_POOL_LARGE: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region of more than 256 MB for a device while the partition holds \
      no region of the device, whose block of more than one I/O segment is not modelled",
 );
 
-/// One block of a device's address allocator that holds a region of the
+/// One block of lv1's address allocators that holds a region for the
 /// partition.
 ///
 /// The region that made the block gives its size and its page shift, and
@@ -145,8 +145,7 @@ fn fit(
 }
 
 /// The bus address that lv1 gives a region of `size` bytes with pages of
-/// 2^`page_shift` bytes, while the partition holds the regions `held` of
-/// the device of `allocator`.
+/// 2^`page_shift` bytes, while `allocator` holds the regions `held`.
 ///
 /// `held` is in address order, and `blocks` gives the blocks of those
 /// regions in the order of lv1's list. The first block of the same page

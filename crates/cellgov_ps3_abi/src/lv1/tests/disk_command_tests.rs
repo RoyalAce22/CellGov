@@ -4,9 +4,8 @@ fn word(data: &[u8; IDENTIFICATION_BYTES], word: usize) -> u16 {
     u16::from_le_bytes([data[2 * word], data[2 * word + 1]])
 }
 
-/// The answer of the 4.93 kernel's own question whether the disk with the
-/// identification `data` has sectors of 4096 bytes, or `None` when the
-/// kernel takes `data` for an error
+/// Whether the 4.93 kernel takes the disk of `data` to have sectors of 4096
+/// bytes. `None` means that the kernel takes `data` for an error
 /// [OFW-4.93 lv2_kernel a:0x80000000002A6C00-0x80000000002A6CD0]
 /// [OFW-4.93 lv2_kernel a:0x80000000002A6D68-0x80000000002A6DBC].
 fn kernel_forces_4096(data: &[u8; IDENTIFICATION_BYTES]) -> Option<bool> {

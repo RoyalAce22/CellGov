@@ -220,6 +220,13 @@ fn each_failed_check_of_a_bus_4_map_gets_its_status_and_no_change() {
         let wide = holding(first_region(device, 0x2_0000));
         let mut mapped = holding(first_region(device, 0x1_0000));
         mapped.apply(DeviceBusChange::DmaRegionMapped(first_mapping(device)));
+        let sibling = opened(if device == DISK { FLASH } else { DISK });
+        let other_controller = if device == DRIVE { FLASH } else { DRIVE };
+        let mut elsewhere = holding(first_region(other_controller, 0x1_0000));
+        elsewhere.apply(DeviceBusChange::StorageDeviceOpened(StorageDeviceOpen {
+            device,
+            r5: KERNEL_OPEN_R5,
+        }));
         let cases = [
             (&open, first_call(7, |_| {}), 0x0000_0002_FFFF_FFFA),
             (
@@ -227,12 +234,13 @@ fn each_failed_check_of_a_bus_4_map_gets_its_status_and_no_change() {
                 first_call(u64::MAX - 1, |_| {}),
                 0x0000_0002_FFFF_FFFA,
             ),
-            (
-                &opened(1),
-                first_call(device, |_| {}),
-                0x0000_0000_FFFF_FFF5,
-            ),
+            (&sibling, first_call(device, |_| {}), 0x0000_0000_FFFF_FFF5),
             (&open, first_call(device, |_| {}), 0x0000_0008_FFFF_FFFA),
+            (
+                &elsewhere,
+                first_call(device, |_| {}),
+                0x0000_0008_FFFF_FFFA,
+            ),
             (
                 &held,
                 first_call(device, |m| (m.bus_address, m.length) = (0xC001_0000, 0)),
@@ -282,7 +290,7 @@ fn each_failed_check_of_a_bus_4_map_gets_its_status_and_no_change() {
                 0x0000_0000_FFFF_FFEF,
             ),
         ];
-        assert_eq!(cases.len(), 14);
+        assert_eq!(cases.len(), 15);
         for (state, call, r3) in cases {
             assert_eq!(
                 super::super::dma_map::map_region(&call, Some("4.93"), state, &memory),

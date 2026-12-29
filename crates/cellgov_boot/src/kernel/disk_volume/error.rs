@@ -10,7 +10,7 @@ use crate::kernel::host_tree::HostTreeError;
 /// of the tree is the empty path.
 #[derive(Debug, thiserror::Error)]
 pub enum DiskVolumeError {
-    /// The host gave no list of the tree.
+    /// The tree gave no list of its names.
     #[error(transparent)]
     Tree(#[from] HostTreeError),
     /// A name has more bytes than a directory entry holds.

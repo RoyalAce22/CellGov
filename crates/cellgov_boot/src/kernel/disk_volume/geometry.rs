@@ -103,8 +103,10 @@ impl Geometry {
     }
 
     /// The fragments of the volume that can hold files and directories. The
-    /// count leaves out the first sectors of the volume, and the parts of
-    /// each group from its copy of the superblock to its inodes.
+    /// count leaves out these parts:
+    /// - the first sectors of the volume;
+    /// - the parts of each group from its copy of the superblock to its inodes;
+    /// - the summaries.
     pub fn data_fragments(&self) -> u64 {
         self.fragments
             - BACKUP_FRAGMENT
@@ -128,7 +130,7 @@ impl Geometry {
         let data = if group == 0 {
             self.first_data()
         } else {
-            // The first sectors of the volume are free in each other group.
+            // In each other group, the fragments before the superblock copy are free.
             map.set_free(0, BACKUP_FRAGMENT as u32, true);
             self.data_start()
         };
@@ -153,7 +155,7 @@ impl Geometry {
     /// The summary of each group, where `map` gives the map of a group that
     /// is not empty.
     pub fn summaries(&self, map: impl Fn(u64) -> Option<CylinderGroup>) -> Vec<Summary> {
-        // Each empty group between the first and the last one has the same map.
+        // Each empty group between the first and the last one has the same summary.
         let mut middle = None;
         (0..self.groups)
             .map(|group| match map(group) {

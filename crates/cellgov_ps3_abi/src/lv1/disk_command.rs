@@ -78,10 +78,10 @@ impl AtaBlock {
     }
 }
 
-/// The serial number of the declared disk. CellGov made it up.
+/// The serial number of the declared disk. CellGov invented it.
 const SERIAL_NUMBER: &[u8] = b"CELLGOV";
 
-/// The model name of the declared disk. CellGov made it up.
+/// The model name of the declared disk. CellGov invented it.
 const MODEL_NAME: &[u8] = b"CellGov declared disk";
 
 /// The identification data of the disk that CellGov declares, which has
@@ -93,7 +93,7 @@ const MODEL_NAME: &[u8] = b"CellGov declared disk";
 ///   addresses and 48-bit addresses;
 /// - its logical and its physical sectors have 512 bytes;
 /// - its size, which is `sectors`;
-/// - its made-up model name and its made-up serial number.
+/// - its invented model name and its invented serial number.
 ///
 /// Each other word is 0.
 ///

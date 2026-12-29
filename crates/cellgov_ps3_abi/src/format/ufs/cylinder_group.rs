@@ -79,7 +79,6 @@ pub const fn cylinder_group_bytes(inodes: usize, fragments: usize) -> usize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CylinderGroup {
     index: u32,
-    /// The inodes of the group.
     inodes: u32,
     /// The used inodes, which are the first ones of the group.
     used_inodes: u32,

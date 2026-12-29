@@ -20,7 +20,7 @@ use crate::kernel::host_tree::{digest_file, read_checked, walk};
 /// The volume of the region of the disk that holds `/dev_hdd0`.
 ///
 /// The volume keeps no file content. It keeps a digest of each block of a
-/// file, as [`host_tree`](crate::kernel::host_tree) describes.
+/// file, as the `host_tree` module describes.
 pub struct DiskVolume {
     geometry: Geometry,
     /// The host tree of the files.

@@ -68,8 +68,6 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
     assert_eq!(args.output_dir, PathBuf::from("archive"));
     assert_eq!(args.max_steps, 4000);
 
-    // The parser refuses --dev-flash without --output-dir. It also refuses
-    // each other volume without --dev-flash.
     let (flash2, flash3) = ("--empty-dev-flash2", "--dev-flash3");
     let hdd0 = ["--dev-hdd0", "trees/dev_hdd0"];
     let rows = [

@@ -1,4 +1,4 @@
-//! A view of a structure that shows each byte that is not 0.
+//! A view of a structure that shows each word that is not 0.
 
 /// The offset and the value of each big-endian word of `bytes` that is not 0.
 pub fn words(bytes: &[u8]) -> Vec<(usize, u32)> {

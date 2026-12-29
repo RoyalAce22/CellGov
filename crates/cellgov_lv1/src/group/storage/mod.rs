@@ -35,6 +35,7 @@
 //! - the sectors that the partition wrote.
 
 mod command;
+pub(crate) mod device_mapping;
 pub(crate) mod device_read;
 pub(crate) mod device_registration;
 pub(crate) mod device_write;

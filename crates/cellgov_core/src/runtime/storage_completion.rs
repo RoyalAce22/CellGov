@@ -31,18 +31,20 @@ impl Runtime {
     /// Completes one request of the disk or the drive that is due at the
     /// runtime's time, if any.
     ///
-    /// The call lands what the device writes: the sectors of a disk read, the
-    /// identification data of the disk, or the words of a drive query. It
-    /// then wakes or interrupts the threads
-    /// that lv1's event reaches. The event reads the memory with those bytes
-    /// in place. The hypervisor takes the sectors of a write from the memory
-    /// before the event.
+    /// The call lands what the device writes:
+    /// - the sectors of a disk read;
+    /// - the identification data of the disk;
+    /// - the words of a drive query.
+    ///
+    /// It then wakes or interrupts the threads that lv1's event reaches. The
+    /// event reads the memory with those bytes in place. The hypervisor takes
+    /// the sectors of a write from the memory before the event.
     ///
     /// The runtime completes nothing while it holds a run-stopping refusal.
     /// A refusal of the completion leaves the request waiting, and the run
-    /// stops with that refusal. If the refusal comes from the event, or from
-    /// the start of the device's next command, what the device writes is
-    /// already in memory, and a write changed no sector.
+    /// stops with that refusal. A refusal can come from the event, or from the
+    /// start of the device's next command. In those two cases, what the device
+    /// writes is already in memory, and a write changed no sector.
     pub(super) fn fire_storage_completion(&mut self) {
         if !self.storage_completion_is_due() || self.landed_refusal().is_some() {
             return;

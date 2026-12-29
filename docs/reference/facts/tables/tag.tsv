@@ -616,8 +616,10 @@ topic:lv1.storage.region_manager_s_set_function	The region manager's set functio
 topic:lv1.storage.region_managers_after_boot	The region managers after boot
 topic:lv1.storage.region_table_write	The region table write
 topic:lv1.storage.registration	The registration
+topic:lv1.storage.request_cancel	The cancel of the requests that a storage device holds for a partition.
 topic:lv1.storage.request_method	The request method
 topic:lv1.storage.status_method_of_the_storage_bus	The status method of the storage bus
+topic:lv1.storage.transfer_mapping	The DMA mapping of the buffer of a storage device's transfer.
 topic:lv1.uart	The virtual UART hypercalls and services.
 topic:lv1.uart.4_93_kernel_s_call_of_configure_virtual_uart_irq	The 4.93 kernel's call of `configure_virtual_uart_irq`
 topic:lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param	The 4.93 kernel's calls of `get_virtual_uart_param`

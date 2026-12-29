@@ -381,7 +381,7 @@ const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
     (
         "4.93",
         "sys/internal/libfs_utility.sprx",
-        &[(0x0, 0x3_19D0), (0x3_19D0, 0x49F8)],
+        &[(0x0, 0x3_19D0), (0x3_19D0, 0x1_6370)],
     ),
     (
         "4.93",

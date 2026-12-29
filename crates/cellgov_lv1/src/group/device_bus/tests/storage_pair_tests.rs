@@ -50,6 +50,7 @@ fn the_second_regions_of_two_devices_share_one_range() {
         blocks,
         [(0xC000_0000, 16, 0x80_0000), (0xD000_0000, 12, 0x8_0000)]
     );
+    assert_eq!(pairs.address_of_next(0x1_0000, 16), Ok(Some(0xC004_0000)));
 
     pairs.keep(&BTreeSet::from([drive]));
     assert_eq!(addresses(&pairs), [(DRIVE, 0xC000_0000, 0xC002_0000)]);

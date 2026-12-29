@@ -135,6 +135,12 @@ fn each_failed_check_of_a_bus_4_free_gets_its_status_and_no_change() {
         let (open, held) = (opened(device), holding(device));
         let mut mapped = holding(device);
         mapped.apply(first_page(STORAGE_BUS, device));
+        let sibling = opened(if device == 3 { 4 } else { 3 });
+        let mut elsewhere = holding(if device == 2 { 4 } else { 2 });
+        elsewhere.apply(DeviceBusChange::StorageDeviceOpened(StorageDeviceOpen {
+            device,
+            r5: KERNEL_OPEN_R5,
+        }));
         let of = |bus_address| free_call(device, bus_address);
         let cases = [
             (&held, free_call(7, 0xC000_0000), 0x0000_0002_FFFF_FFFA),
@@ -143,14 +149,15 @@ fn each_failed_check_of_a_bus_4_free_gets_its_status_and_no_change() {
                 free_call(u64::MAX - 1, 0xC000_0000),
                 0x0000_0002_FFFF_FFFA,
             ),
-            (&opened(1), of(0xA000_0000), 0x0000_0000_FFFF_FFF5),
+            (&sibling, of(0xA000_0000), 0x0000_0000_FFFF_FFF5),
             (&open, of(0xC000_0000), 0x0000_0004_FFFF_FFFA),
+            (&elsewhere, of(0xC000_0000), 0x0000_0004_FFFF_FFFA),
             (&held, of(0xC001_0000), 0x0000_0004_FFFF_FFFA),
             (&held, of(0x9FFF_FFFF), 0x0000_0004_FFFF_FFFA),
             (&mapped, of(0xC000_0001), 0x0000_0004_FFFF_FFEF),
             (&mapped, of(0xC000_0000), 0x0000_0004_FFFF_FFF7),
         ];
-        assert_eq!(cases.len(), 8);
+        assert_eq!(cases.len(), 9);
         for (state, call, r3) in cases {
             assert_eq!(
                 free(state, &call),

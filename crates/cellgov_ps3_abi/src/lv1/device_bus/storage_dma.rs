@@ -119,9 +119,8 @@ pub const STORAGE_DMA_ALLOCATORS: &[DmaAllocator] = &[
 /// The address allocator of the partition's second regions, those of storage
 /// device 0's bus 1 device, at 4.93.
 ///
-/// The devices of [`STORAGE_DMA_DEVICES`] share it. lv1 also gives it to the
-/// pools of the word 14. CellGov answers no DMA call for storage device 0,
-/// whose row it is, or for a device of those pools.
+/// The devices of [`STORAGE_DMA_DEVICES`] share it. CellGov answers no DMA
+/// call for storage device 0, the device of this row.
 ///
 /// Facts: `topic:lv1.device_bus.dma_of_storage_device_2`,
 /// `lv1.device_bus.dma_map_of_storage_device_4.23`,

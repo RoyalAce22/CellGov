@@ -106,7 +106,7 @@ fn mapped(rows: &[GameOsDmaMapping]) -> DeviceBusState {
 }
 
 fn unmap(state: &DeviceBusState, call: &HypercallRequest) -> HypercallDisposition {
-    unmap_region(call, Some("4.93"), state)
+    unmap_region(call, Some("4.93"), state, &|_| false)
 }
 
 fn answered(r3: u64) -> HypercallDisposition {
@@ -355,7 +355,7 @@ fn an_unmap_at_a_firmware_with_no_read_handler_is_a_refusal() {
     let call = unmap_of(network_mapping());
     for firmware in [None, Some("4.92"), Some("")] {
         assert_eq!(
-            unmap_region(&call, firmware, &state),
+            unmap_region(&call, firmware, &state, &|_| false),
             refused(&call, UNREAD_FIRMWARE.what),
             "{firmware:?}"
         );

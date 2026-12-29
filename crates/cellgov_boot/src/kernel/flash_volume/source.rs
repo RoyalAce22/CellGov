@@ -16,7 +16,7 @@ use crate::kernel::host_tree::{digest_file, holds_file, read_checked, walk, Node
 /// The volume of one region of the flash device.
 ///
 /// The volume keeps no file content. It keeps a digest of each cluster, as
-/// [`host_tree`](crate::kernel::host_tree) describes.
+/// the `host_tree` module describes.
 pub struct FlashVolume {
     geometry: Geometry,
     /// The host tree of the files. It is the empty path for a volume with no

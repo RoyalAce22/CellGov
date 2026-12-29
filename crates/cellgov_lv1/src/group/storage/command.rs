@@ -66,7 +66,7 @@ pub(crate) struct CommandState<'a> {
     pub devices: &'a DeviceBusState,
     /// The partition's memory regions, which locate the buffers.
     pub regions: &'a MemoryState,
-    /// The caller's real address space, which holds the data buffer.
+    /// The caller's real address space, which holds the two buffers.
     pub memory: &'a GuestMemory,
 }
 
@@ -168,7 +168,8 @@ fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
 /// the one before it completes. The ring has a slot for each tag, so it is
 /// never full.
 ///
-/// [`ata_command`] answers a command to the disk that passes them.
+/// [`ata_command`] answers a command to the disk that passes the numbered
+/// checks.
 ///
 /// The model makes these assumptions:
 /// - The device's object holds no request that CellGov does not hold.
@@ -192,7 +193,7 @@ fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
 /// - CellGov holds no storage for a buffer;
 /// - the data buffer ends past the memory region that holds its first
 ///   byte;
-/// - the command id is another one;
+/// - lv1 accepts the command id, and CellGov does not model its command;
 /// - the call starts the command, and [`drive::start`] gives an error.
 pub(crate) fn storage_send_device_command(
     request: &HypercallRequest,
@@ -260,28 +261,45 @@ pub(crate) fn storage_send_device_command(
             BufferPlace::Unheld => return command_refusal(COMMAND_BUFFER, request),
         },
     };
-    // The dispatcher translates the low word of the data length. The
-    // request function found the full length in the buffer's region, so
-    // the shorter translation finds it too.
-    let data_bytes = u64::from(low_word(request.r(8)));
+    let data = checked_data.unwrap_or(0);
     if to_disk {
         if command != ATA_COMMAND {
             return command_refusal(OTHER_COMMAND, request);
         }
-        return ata_command(request, state, tag, block, checked_data.unwrap_or(0));
+        return ata_command(request, state, tag, block, data);
     }
     if ![CONTROLLER_QUERY_COMMAND, PACKET_COMMAND].contains(&command) {
         return command_refusal(OTHER_COMMAND, request);
     }
+    drive_command(request, state, tag, block, data)
+}
+
+/// The answer for a controller query or a packet command to the drive that
+/// passes the checks of [`storage_send_device_command`]: 0 and `tag`. `block`
+/// and `data` are the real addresses of the two buffers.
+///
+/// While no command of the drive waits, the call also makes the checks of
+/// [`drive::start`], and it is a refusal for each error of them.
+fn drive_command(
+    request: &HypercallRequest,
+    state: &CommandState<'_>,
+    tag: u8,
+    block: u64,
+    data: u64,
+) -> HypercallDisposition {
+    // The dispatcher translates the low word of the data length. The
+    // request function found the full length in the buffer's region, so
+    // the shorter translation finds it too.
+    let data_bytes = u64::from(low_word(request.r(8)));
     let held = DeviceCommand {
-        device,
+        device: request.r(3),
         tag,
-        command,
-        data: checked_data.unwrap_or(0),
+        command: low_word(request.r(4)),
+        data,
         data_bytes,
         data_address: request.r(7),
         block,
-        block_bytes: command_bytes,
+        block_bytes: u64::from(low_word(request.r(6))),
         due: command_due(state.commands, request.tick),
         completion: None,
         caller: request.unit,
@@ -317,8 +335,10 @@ pub(crate) fn storage_send_device_command(
 /// - The command takes [`REQUEST_TIME`](super::device_read::REQUEST_TIME),
 ///   as a read does. No source gives its time.
 ///
-/// The call is a refusal when a length is too short, when CellGov holds no
-/// storage for the data, and for each error of [`disk::start`].
+/// The call is a refusal in these cases:
+/// - a length is too short;
+/// - CellGov holds no storage for the data;
+/// - [`disk::start`] gives an error.
 ///
 /// Facts: `topic:lv1.storage.disk_command`.
 fn ata_command(
