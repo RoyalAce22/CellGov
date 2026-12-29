@@ -42,7 +42,7 @@ struct Site {
     reason: &'static str,
 }
 
-const SITES: [Site; 13] = [
+const SITES: [Site; 14] = [
     Site {
         path: "apps/cellgov_cli/src/cli/cli_gen.rs",
         count: 1,
@@ -114,6 +114,12 @@ const SITES: [Site; 13] = [
         reason: "reads whether stderr is a terminal and its width, and writes no byte",
     },
     Site {
+        path: "crates/cellgov_terminal/src/ending.rs",
+        count: 1,
+        shield: Shield::Reason,
+        reason: "reports a refused Ctrl-C handler, and a test process gets its one handler",
+    },
+    Site {
         path: "crates/cellgov_terminal/src/interrupt.rs",
         count: 1,
         shield: Shield::Reason,
@@ -121,7 +127,7 @@ const SITES: [Site; 13] = [
     },
     Site {
         path: "crates/cellgov_terminal/src/progress/bar.rs",
-        count: 5,
+        count: 4,
         shield: Shield::Reason,
         reason: "the progress bar draws on stderr by contract; a bar that an in-process test \
                  starts is `Off`, or `Plain` with no totals, which writes no line inside its \

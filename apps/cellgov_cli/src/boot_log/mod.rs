@@ -9,13 +9,15 @@
 //! shows the message as it is.
 
 mod capped;
+mod ending;
 mod folder;
 #[macro_use]
 mod lines;
 mod mask;
 mod record;
 
+pub(crate) use ending::{close, CloseOnPanic, Stop};
 pub(crate) use lines::{
-    close, copy, err_block, err_line, hold, open, out_block, out_line, warn_line, TtyLog,
+    copy, err_block, err_line, hold, open, out_block, out_line, stopped, warn_line, TtyLog,
 };
 pub(crate) use record::Level;

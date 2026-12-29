@@ -74,17 +74,18 @@ use cli::scenarios::{report, run_scenario, SCENARIOS};
 use cli::store::read;
 
 fn main() {
+    let _log = boot_log::CloseOnPanic;
     let argv = collect_args_or_die();
     let Cli { globals, command } = parse::parse_or_exit(&argv);
-    let code = match dispatch(&command, &globals) {
-        Ok(code) => code,
+    let (code, failed) = match dispatch(&command, &globals) {
+        Ok(code) => (code, false),
         Err(error) => match cli::exit::report(error) {
-            Some(code) => code,
+            Some(code) => (code, true),
             None => cellgov_terminal::interrupt::exit_interrupted(),
         },
     };
     // The exit runs no destructor.
-    boot_log::close();
+    boot_log::close(code.value(), failed);
     std::process::exit(i32::from(code.value()));
 }
 

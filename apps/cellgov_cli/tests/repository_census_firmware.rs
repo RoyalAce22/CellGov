@@ -132,6 +132,13 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         let parts = boot_log_messages::take_guest_prints(&mut logged, text.as_bytes());
         // No message comes while the kernel runs, so one record has all its text.
         assert_eq!(parts, [text.as_bytes()]);
+        let end = boot_log_messages::take_end(&mut logged);
+        let steps = end.strip_prefix("exit 0, boot stopped, ");
+        let steps = steps.unwrap_or_else(|| panic!("{end}"));
+        assert!(
+            stdout.contains(&format!(" in {steps}; stopped at ")),
+            "{end}"
+        );
         let printed = printed.lines().map(|line| ("INFO".into(), line.into()));
         assert_eq!(logged, printed.collect::<Vec<(String, String)>>());
 

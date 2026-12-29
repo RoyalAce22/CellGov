@@ -34,6 +34,27 @@ pub fn take_guest_prints<'a>(messages: &mut Vec<(String, String)>, tty: &'a [u8]
     parts
 }
 
+/// Takes the last record out of `messages`, and returns how the run ended,
+/// without the time that it took.
+///
+/// # Panics
+///
+/// Panics if the last record does not say at `INFO` how the run ended. Panics
+/// if an earlier record also says it.
+pub fn take_end(messages: &mut Vec<(String, String)>) -> String {
+    let (level, text) = messages.pop().expect("a last record");
+    assert_eq!(level, "INFO", "{text}");
+    let start = "run: ended, ";
+    let end = text
+        .strip_prefix(start)
+        .and_then(|end| end.rsplit_once(", "));
+    let (how, time) = end.unwrap_or_else(|| panic!("the form of {text:?}"));
+    let seconds = time.strip_suffix(" s").expect("a unit");
+    let _: f64 = seconds.parse().expect("a time");
+    assert!(!messages.iter().any(|(_, text)| text.starts_with(start)));
+    how.to_string()
+}
+
 /// The level and the text of each record of `report` after its `head` lines.
 ///
 /// The text has no time and no level. It also has no source that the log

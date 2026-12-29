@@ -149,18 +149,32 @@ impl Store {
         self.boot_in(flags, &[])
     }
 
-    /// [`Self::boot_with`] in an environment with `variables`. The boot ends
-    /// after one step, unless `flags` has a `--max-steps`.
+    /// [`Self::boot_with`] in an environment with `variables`.
     pub(super) fn boot_in(
         &self,
         flags: &[&str],
         variables: &[(&str, &Path)],
     ) -> (i32, String, String) {
+        let out = self
+            .command(flags, variables)
+            .output()
+            .expect("spawn cellgov boot run");
+        (
+            out.status.code().expect("the process was not signalled"),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    }
+
+    /// The command of [`Self::boot_in`]. The boot ends after one step, unless
+    /// `flags` has a `--max-steps`.
+    pub(super) fn command(&self, flags: &[&str], variables: &[(&str, &Path)]) -> Command {
         let steps: &[&str] = match flags.contains(&"--max-steps") {
             true => &[],
             false => &["--max-steps", "1"],
         };
-        let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cellgov"));
+        command
             .args(["boot", "run"])
             .args(flags)
             .arg("--title-manifest")
@@ -175,14 +189,8 @@ impl Store {
             // with no floor warning.
             .env_remove("CELLGOV_NO_FIRMWARE_DIR")
             .envs(variables.iter().copied())
-            .current_dir(workspace_root())
-            .output()
-            .expect("spawn cellgov boot run");
-        (
-            out.status.code().expect("the process was not signalled"),
-            String::from_utf8_lossy(&out.stdout).into_owned(),
-            String::from_utf8_lossy(&out.stderr).into_owned(),
-        )
+            .current_dir(workspace_root());
+        command
     }
 }
 

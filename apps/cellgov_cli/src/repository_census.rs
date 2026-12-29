@@ -165,6 +165,10 @@ pub(crate) fn run(
     let log = args.log.clone();
     let guest = guest.with_later_log(move || log.open(&vfs_root, &header));
     let boot = emit(&StderrSink { guest }, args, &elf, &mut out).map_err(failed)?;
+    crate::boot_log::stopped(crate::boot_log::Stop {
+        outcome: "boot stopped",
+        steps: boot.steps,
+    });
     let end = format!(
         "firmware {} PUP {} -> {} reads of {} nodes in {} steps; stopped at {}; \
          {}; {} ({} under {})",

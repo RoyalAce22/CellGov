@@ -76,11 +76,50 @@ number of bytes before it in the file.
 - A text that is not in `TTY.log`, because that file is cut or the host refused
   it, has no record.
 
+## The end
+
+The last record says how the run ended, and the host time that it took:
+
+```text
+   12.004512 INFO  run: ended, exit 10, guest fault, 6 steps, 12.0 s
+```
+
+| Text after `run: ended,` | The run |
+| --- | --- |
+| `exit 10, guest fault, 6 steps` | The command ended with this exit code, after a boot with this outcome and this number of steps. |
+| `exit 1, error` | The command ended with an error. The error is an `ERROR` record. |
+| `exit 101, panic` | A panic ended the command. |
+| `Ctrl-C` | Ctrl-C ended the command. On Windows, Ctrl-Break does the same. |
+
+The outcomes of `boot run` are `process exit`, `checkpoint`, `guest fault`,
+`step cap`, `guest time overflow` and `lost wake response`. The outcome of
+`dev repository-census` is `boot stopped`, and its end line says where the boot
+stopped.
+
+A panic is an `ERROR` record with its message, its thread and its source line:
+
+```text
+    0.031877 ERROR panic: thread 'main': no such region
+             |   at apps/cellgov_cli/src/main.rs:80:5
+```
+
+If the boot goes on after a panic of another thread, the log has the panic and
+later the usual end.
+
+A log with no last record belongs to a run that still goes on, that was killed or
+that crashed, or to a file that the host refused. Ctrl-C also leaves no last
+record if the host does not finish a write to the log in time: 250 ms for a
+write that already runs, and 1 s with the last record.
+
+If you close the console window on Windows, the last record is `Ctrl-C` or is
+missing, because Windows does not wait for the write. If you close the terminal
+on Unix, the run is killed.
+
 ## The levels
 
 | Level | Meaning | Example |
 | --- | --- | --- |
-| `ERROR` | The boot or the command failed. | `outcome: FAULT at step 6`, or the error that ends the command |
+| `ERROR` | The boot or the command failed, or a thread panicked. | `outcome: FAULT at step 6`, or the error that ends the command |
 | `WARN` | Something is not right, and the boot goes on. | `warning: base declares system version 03.4000, and the selected firmware 1.00 is older` |
 | `INFO` | What each boot reports. | `steps: 1000000` |
 | `DEBUG` | What a debug flag asked for, and where the guest's text is. | the bytes of `--dump-mem-boot`, the block of `--profile` |
@@ -113,6 +152,6 @@ These records say what is missing:
   979.120442 WARN  boot log: cut: 5120 records are missing here
 ```
 
-The first one stands where the file is full. When the boot ends by itself, the
+The first one stands where the file is full. When the run ends, the
 second one and up to 64 KiB of the last records follow. If no record is
 missing, the second one is not there.

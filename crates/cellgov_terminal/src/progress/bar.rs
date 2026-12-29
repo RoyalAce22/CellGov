@@ -7,6 +7,7 @@ use super::frame::{
 use super::state::{ProgressState, Snapshot};
 use super::task::Task;
 use crate::caps::{RenderMode, TermCaps};
+use crate::ending::{install_interrupt_hook, install_panic_hook};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
@@ -115,35 +116,6 @@ fn live_bar_slot() -> std::sync::MutexGuard<'static, Option<Arc<BarStop>>> {
     LIVE_BAR
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// Restores the terminal before the previous panic hook prints.
-fn install_panic_hook() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        let prev = std::panic::take_hook();
-        std::panic::set_hook(Box::new(move |info| {
-            quiesce_for_panic();
-            prev(info);
-        }));
-    });
-}
-
-/// Registers the non-unwinding Ctrl-C cleanup.
-/// The handler can run during a render tick, so [`quiesce_for_panic`] bounds its wait.
-fn install_interrupt_hook() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        let installed = ctrlc::set_handler(|| crate::interrupt::exit_interrupted());
-        if let Err(e) = installed {
-            let mut err = std::io::stderr();
-            let _ = writeln!(
-                err,
-                "cellgov: no Ctrl-C handler installed ({e}); an interrupted bar \
-                 leaves the cursor hidden"
-            );
-        }
-    });
 }
 
 /// Stop the live bar and restore the terminal.

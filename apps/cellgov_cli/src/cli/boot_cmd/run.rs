@@ -149,7 +149,25 @@ pub(crate) fn run_game(
         }
     };
     let code = classify_run_game_exit(&summary);
+    crate::boot_log::stopped(crate::boot_log::Stop {
+        outcome: outcome_text(&summary, code),
+        steps: summary.steps,
+    });
     Ok(CommandExitCode::new(code))
+}
+
+/// The outcome of a boot that ended with `code`, for its log.
+fn outcome_text(summary: &game::RunSummary, code: i32) -> &'static str {
+    if code == EXIT_RUN_GAME_CRITICAL_ANOMALY {
+        return "lost wake response";
+    }
+    match summary.outcome {
+        BootOutcome::ProcessExit => "process exit",
+        BootOutcome::RsxWriteCheckpoint | BootOutcome::PcReached(_) => "checkpoint",
+        BootOutcome::Fault => "guest fault",
+        BootOutcome::MaxSteps => "step cap",
+        BootOutcome::TimeOverflow => "guest time overflow",
+    }
 }
 
 pub(super) fn boot_run_error(error: &impl std::fmt::Display) -> CommandError {
@@ -195,6 +213,10 @@ fn classify_run_game_exit(summary: &game::RunSummary) -> i32 {
 #[cfg(test)]
 #[path = "tests/boot_run_finish_line_tests.rs"]
 mod boot_run_finish_line_tests;
+
+#[cfg(test)]
+#[path = "tests/boot_run_outcome_tests.rs"]
+mod boot_run_outcome_tests;
 
 #[cfg(test)]
 #[path = "tests/boot_run_override_finish_line_tests.rs"]

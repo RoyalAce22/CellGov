@@ -3,5 +3,6 @@
 //! Instrumented code uses [`progress::ProgressSink`] and can pass `&()` to discard progress.
 
 pub mod caps;
+pub mod ending;
 pub mod interrupt;
 pub mod progress;

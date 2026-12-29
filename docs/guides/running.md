@@ -61,7 +61,7 @@ millisecond, and the process id. The names sort by the start time.
 | File | Contents |
 | --- | --- |
 | `TTY.log` | The bytes that the guest prints, unchanged. |
-| `CellGov.log` | The CellGov version and commit, the start time, the command line, and each message that the command prints, up to the stop. The moving progress bar of a terminal and the message of a panic are not in it, and neither is the guest's text, except for the last text of a guest that ended its process and what `--trace` quotes. |
+| `CellGov.log` | The CellGov version and commit, the start time, the command line, and each message that the command prints, up to the stop. The last line says how the run ended. The moving progress bar of a terminal is not in it, and neither is the guest's text, except for the last text of a guest that ended its process and what `--trace` quotes. |
 
 In `CellGov.log`, each message has the time since the start of the run and a
 level such as `INFO` or `ERROR`. The terminal shows neither. When the guest
@@ -102,9 +102,14 @@ observation or a state trace. The guest's text can name the console. Do not
 commit a log.
 
 CellGov writes both files while the boot runs, so a killed boot leaves its
-text so far. A command that finds no title, firmware or executable to boot
-leaves no log. Neither does a census that refuses its kernel, PUP, firmware
-or `--dev-flash` tree.
+text so far. The last line of `CellGov.log`, such as
+`run: ended, exit 10, guest fault, 6 steps, 12.0 s`, is there after a normal
+end, an error, a panic and Ctrl-C. A log without it belongs to a killed run, or
+to one that still goes on.
+
+A command that finds no title, firmware or executable to boot leaves no log.
+Neither does a census that refuses its kernel, PUP, firmware or `--dev-flash`
+tree.
 
 A new boot keeps the last 10 runs, itself included, and removes the older
 ones that ended. An older folder with no log goes only a day after its start,
@@ -112,7 +117,7 @@ because its boot may still be starting. A new boot removes only files that a
 boot wrote. A file of your own in a run folder stays, and so does that folder.
 
 Each file holds the first 64 MiB. `CellGov.log` says where it was cut, and a
-boot that ends by itself then adds up to 64 KiB of its last messages. If
+boot that is not killed then adds up to 64 KiB of its last messages. If
 `TTY.log` is cut, `CellGov.log` says so. A folder that cannot be written gives
 a warning, and the boot goes on.
 

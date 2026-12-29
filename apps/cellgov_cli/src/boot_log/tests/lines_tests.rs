@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use cellgov_testkit::scratch::scratch_labeled;
 
+use super::super::ending::close;
 use super::*;
 use crate::cli::parse::{try_parse, BootCommand, Command, DevCommand};
 use crate::guest_output::GuestOutput;
@@ -66,7 +67,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     hold();
     assert!(open(&file, &scratch, &[]).is_none());
     out_line(Level::Info, "log test: no log takes this");
-    close();
+    close(0, false);
 
     hold();
     warn_line(&format!("log test: held {}", dir.display()));
@@ -133,7 +134,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
         "WARN  log test: refused\n",
         "WARN  log test: refused\n",
     ]);
-    close();
+    close(0, false);
     err_line(Level::Error, "log test: after");
     let after = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
     assert_eq!(own(&after), printed);

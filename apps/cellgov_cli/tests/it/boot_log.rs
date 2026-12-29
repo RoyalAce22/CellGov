@@ -1,6 +1,9 @@
 //! The log of a boot from a synthetic store. Its executable fails ELF
 //! parsing after the boot starts its log, runs up to the step cap, faults, or
 //! prints and ends its process.
+//!
+//! The test that sends Ctrl-C to a boot is Unix only. To send it to one
+//! process, Windows needs a call that the workspace lint on `unsafe` refuses.
 
 use std::path::{Path, PathBuf};
 
@@ -10,7 +13,7 @@ use super::boot_firmware_floor_warning::{Store, FIRMWARE, TITLE_ID};
 
 #[path = "../common/boot_log_messages.rs"]
 mod boot_log_messages;
-use boot_log_messages::{messages, take_guest_prints};
+use boot_log_messages::{messages, take_end, take_guest_prints};
 
 /// The executable of the title, below the store.
 const EBOOT: &str = "dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN";
@@ -176,11 +179,12 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
 /// The level and the start of each message that a log must have one time.
 type Levels<'a> = &'a [(&'a str, &'a str)];
 
-/// The name of a case, its executable, its flags, its exit code and its levels.
-type LevelRow<'a> = (&'a str, &'a [u8], &'a [&'a str], i32, Levels<'a>);
+/// The name of a case, its executable, its flags, its exit code, the outcome
+/// in its last record and its levels.
+type LevelRow<'a> = (&'a str, &'a [u8], &'a [&'a str], i32, &'a str, Levels<'a>);
 
 #[test]
-fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
+fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same() {
     // Primary opcode 0 is no instruction of the PPU.
     let fault = program(&[0], b"");
     let traced = [
@@ -191,12 +195,13 @@ fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
         "--budget",
         "1",
     ];
-    let rows: [LevelRow<'_>; 3] = [
+    let rows: [LevelRow<'_>; 4] = [
         (
             "an executable that the boot refuses",
             b"\x7fELF",
             &[],
             1,
+            "error",
             &[
                 ("INFO", "BENCH_BOOT_INPUTS_RESOLVED: "),
                 ("WARN", "warning: base declares system version "),
@@ -209,6 +214,7 @@ fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
             &endless_loop(),
             &traced,
             11,
+            "step cap, 1 steps",
             &[
                 ("INFO", "steps: 1"),
                 ("INFO", "outcome: "),
@@ -225,13 +231,22 @@ fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
             &fault,
             &["--budget", "1"],
             10,
-            &[("INFO", "steps: "), ("ERROR", "outcome: ")],
+            "guest fault, 1 steps",
+            &[("INFO", "steps: 1"), ("ERROR", "outcome: ")],
+        ),
+        (
+            "a guest that ends its process",
+            &printer(),
+            &["--max-steps", "4096"],
+            0,
+            "process exit, 5 steps",
+            &[("INFO", "steps: 5"), ("INFO", "outcome: ")],
         ),
     ];
     let store = Store::new("boot_log_levels", Some("03.4000"));
     let capture = |name: &str| store.root.join(name);
     let (returns, stores, samples) = (capture("returns"), capture("stores"), capture("samples"));
-    for (row, eboot, flags, code, expected) in rows {
+    for (row, eboot, flags, code, outcome, expected) in rows {
         std::fs::write(store.root.join(EBOOT), eboot).expect("write the executable");
         // The synthetic firmware has no module. Without it, the boot has no
         // firmware to compare with the declared version.
@@ -256,7 +271,9 @@ fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
 
         let run = entries(&store.root.join("log")).pop().expect("a run");
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
-        let messages = messages(&report, 3);
+        let mut messages = messages(&report, 3);
+        let end = take_end(&mut messages);
+        assert_eq!(end, format!("exit {code}, {outcome}"), "{row}:\n{report}");
         for (level, start) in expected {
             let found: Vec<&str> = messages
                 .iter()
@@ -269,6 +286,138 @@ fn a_log_gives_each_message_its_level_and_the_streams_stay_the_same() {
         let expected = expected.iter().filter(|(level, _)| *level == "ERROR");
         assert_eq!(errors.count(), expected.count(), "{row}:\n{report}");
     }
+}
+
+#[test]
+fn a_panic_of_the_command_is_in_the_log_before_the_last_record() {
+    let store = Store::new("boot_log_panic", None);
+    std::fs::write(store.root.join(EBOOT), endless_loop()).expect("write the executable");
+    // `println!` panics on a stdout that has no reader.
+    let (reader, stdout) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    let out = store
+        .command(
+            &["--budget", "1"],
+            &[("CELLGOV_NO_FIRMWARE_DIR", Path::new("1"))],
+        )
+        .stdout(stdout)
+        .output()
+        .expect("spawn cellgov boot run");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(101), "{stderr}");
+
+    let run = entries(&store.root.join("log")).pop().expect("a run");
+    let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+    let mut messages = messages(&report, 3);
+    assert_eq!(take_end(&mut messages), "exit 101, panic", "{report}");
+    let (level, text) = messages.pop().expect("the panic");
+    let (first, place) = text.split_once("\n  at ").expect("a place");
+    let message = first.strip_prefix("panic: thread 'main': ");
+    let message = message.unwrap_or_else(|| panic!("{report}"));
+    assert_eq!(level, "ERROR", "{report}");
+    assert!(stderr.contains(message), "{message:?}: {stderr}");
+    assert!(place.contains(".rs:"), "{report}");
+}
+
+/// `command` in a process that starts with SIGINT ignored. A shell script
+/// starts its background commands so.
+#[cfg(unix)]
+fn with_interrupt_ignored(command: &std::process::Command) -> std::process::Command {
+    let mut shell = std::process::Command::new("sh");
+    shell
+        .args(["-c", "trap '' INT; exec \"$0\" \"$@\""])
+        .arg(command.get_program())
+        .args(command.get_args());
+    for (name, value) in command.get_envs() {
+        match value {
+            Some(value) => shell.env(name, value),
+            None => shell.env_remove(name),
+        };
+    }
+    if let Some(directory) = command.get_current_dir() {
+        shell.current_dir(directory);
+    }
+    shell
+}
+
+/// Sends SIGINT to a boot with no end of its own, after the log of the boot
+/// has its budget line. Returns the status of a boot that ends within `limit`
+/// after the signal, and the log. It kills a boot that continues.
+#[cfg(unix)]
+fn interrupt_a_boot(
+    ignored: bool,
+    limit: std::time::Duration,
+) -> (Option<std::process::ExitStatus>, String) {
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    use sysinfo::{Pid, ProcessesToUpdate, Signal, System};
+
+    const START_LIMIT: Duration = Duration::from_secs(8);
+    const POLL: Duration = Duration::from_millis(5);
+
+    let store = Store::new(&format!("boot_log_interrupt_{ignored}"), None);
+    std::fs::write(store.root.join(EBOOT), endless_loop()).expect("write the executable");
+    let log = store.root.join("log");
+    let mut command = store.command(
+        &["--max-steps", "1099511627776"],
+        &[("CELLGOV_NO_FIRMWARE_DIR", Path::new("1"))],
+    );
+    if ignored {
+        command = with_interrupt_ignored(&command);
+    }
+    let mut child = command
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn cellgov boot run");
+    let start = Instant::now();
+    let report = || -> String {
+        let run = log.is_dir().then(|| entries(&log).pop()).flatten();
+        run.and_then(|run| std::fs::read_to_string(run.join("CellGov.log")).ok())
+            .unwrap_or_default()
+    };
+    while start.elapsed() < START_LIMIT && !report().contains(" budget: ") {
+        std::thread::sleep(POLL);
+    }
+    let pid = Pid::from_u32(child.id());
+    let mut system = System::new();
+    system.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
+    let process = system.process(pid).expect("the boot runs");
+    assert_eq!(process.kill_with(Signal::Interrupt), Some(true));
+    let sent = Instant::now();
+    let mut status = child.try_wait().expect("ask for the status");
+    while status.is_none() && sent.elapsed() < limit {
+        std::thread::sleep(POLL);
+        status = child.try_wait().expect("ask for the status");
+    }
+    if status.is_none() {
+        child.kill().expect("stop the boot");
+        child.wait().expect("reap the boot");
+    }
+    (status, report())
+}
+
+#[cfg(unix)]
+#[test]
+fn ctrl_c_ends_a_boot_and_its_log_unless_the_boot_started_with_it_ignored() {
+    use std::time::Duration;
+
+    const END: Duration = Duration::from_secs(8);
+    const GOES_ON: Duration = Duration::from_secs(1);
+
+    let (status, report) = interrupt_a_boot(false, END);
+    let status = status.unwrap_or_else(|| panic!("the boot did not end:\n{report}"));
+    assert!(
+        cellgov_terminal::interrupt::was_interrupted(status),
+        "{status}:\n{report}"
+    );
+    assert_eq!(take_end(&mut messages(&report, 3)), "Ctrl-C", "{report}");
+
+    let (status, report) = interrupt_a_boot(true, GOES_ON);
+    assert_eq!(status, None, "{report}");
+    assert!(report.contains(" budget: "), "{report}");
+    assert!(!report.contains("run: ended"), "{report}");
 }
 
 #[test]

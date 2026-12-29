@@ -27,6 +27,8 @@ use crate::game::sink::warn_first_invariant_break;
 pub struct RunSummary {
     /// The terminal state the step loop reached.
     pub outcome: BootOutcome,
+    /// The steps that the step loop took.
+    pub steps: usize,
     /// Whether a counter makes that result suspect; see
     /// [`RunAnomalies::had_critical_anomaly`].
     pub had_critical_anomaly: bool,
@@ -112,6 +114,7 @@ pub fn run_game(
 
     Ok(RunSummary {
         outcome: loop_out.boot_outcome,
+        steps: loop_out.steps,
         had_critical_anomaly: counters.had_critical_anomaly(),
     })
 }

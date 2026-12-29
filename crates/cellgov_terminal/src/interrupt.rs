@@ -2,16 +2,47 @@
 //! A Unix shell loop stops for SIGINT from its child. An exit code of 130 does not stop the loop.
 
 use std::process::ExitStatus;
+use std::sync::mpsc;
+use std::time::Duration;
 
 /// The Windows status for the default Ctrl-C action.
 #[cfg(windows)]
 const CONTROL_C_EXIT: u32 = 0xC000_013A;
 
-/// Restores the terminal and propagates the default Ctrl-C action.
+/// The longest wait for each step before the end of the process.
+const STEP_LIMIT: Duration = Duration::from_secs(1);
+
+/// Runs `step` on a thread of its own, and waits for it up to [`STEP_LIMIT`].
+///
+/// Another thread can hold the lock of stderr during a write that the host does not finish, for
+/// example to a pipe that nothing reads. The wait for that lock has no limit.
+fn run_in_time(step: fn()) {
+    let (done, is_done) = mpsc::channel();
+    let started = std::thread::Builder::new()
+        .name("interrupt".to_string())
+        .spawn(move || {
+            step();
+            let _ = done.send(());
+        });
+    match started {
+        // A step that panics drops `done`, which ends the wait.
+        Ok(_) => {
+            let _ = is_done.recv_timeout(STEP_LIMIT);
+        }
+        Err(_) => step(),
+    }
+}
+
+/// Restores the terminal, tells the [recorder](crate::ending::record_ends) and propagates the
+/// default Ctrl-C action.
+///
+/// If the host blocks one of the first two steps, the process still ends, unless the thread start
+/// of that step failed.
 ///
 /// Call this from a Ctrl-C handler or after [`was_interrupted`] identifies an interrupted child.
 pub fn exit_interrupted() -> ! {
-    crate::progress::release_terminal();
+    run_in_time(crate::progress::release_terminal);
+    run_in_time(crate::ending::interrupted);
     #[cfg(unix)]
     {
         use std::io::Write as _;
