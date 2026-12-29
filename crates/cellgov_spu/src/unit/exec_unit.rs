@@ -407,20 +407,25 @@ impl ExecutionUnit for SpuExecutionUnit {
         }
     }
 
+    /// The storage limit can change after the stop, so the address wraps at
+    /// the present limit.
+    ///
+    /// [CBEA p:95 s:8.5.3] a read of SPU_NPC gives the local storage address of the instruction that a start would run next.
     fn stop_registers(&self) -> Option<StopRegisters> {
         self.state.stop.map(|stop| StopRegisters {
             status: stop.status_word(),
-            npc: stop.npc | u32::from(stop.interrupts_enabled),
+            npc: self.state.insn_addr(stop.npc) | u32::from(stop.interrupts_enabled),
         })
     }
 
     /// [CBEA p:95 s:8.5.3] a restart resumes at SPU_NPC; [CBEA p:94 s:8.5.2] it clears the C, I, S, H and P bits.
     /// [CBEA p:96 s:8.5.3] `SPU_NPC[IE]` is the interrupt-enable state at start.
+    /// [SPU-ISA p:31 s:3] the resume address wraps at the LSLR, as every local-storage address does.
     fn restart(&mut self) -> Result<(), RestartError> {
         let stop = self.state.stop.take().ok_or(RestartError::NotStopped)?;
         // [CBE-Handbook p:695 s:24.3.3.4] a hint stays loaded until another hint or a synchronizing event, a sync or a start, replaces it.
         self.pipeline.clear_hints();
-        self.state.pc = stop.npc;
+        self.state.pc = self.state.insn_addr(stop.npc);
         self.state.set_interrupts_enabled(stop.interrupts_enabled);
         self.status = UnitStatus::Runnable;
         Ok(())
@@ -585,6 +590,22 @@ impl ExecutionUnit for SpuExecutionUnit {
     fn halt_decrementer(&mut self, halted: bool, now: GuestTicks) {
         self.state.set_clock(now);
         self.state.set_decrementer_halt(halted);
+    }
+
+    fn local_storage_limit(&self) -> Option<u32> {
+        Some(self.state.lslr())
+    }
+
+    /// [SPU-ISA p:31 s:3] the limit must not change while the SPU runs.
+    fn set_local_storage_limit(&mut self, limit: u32) -> Result<(), ProblemStateError> {
+        if self.status == UnitStatus::Faulted {
+            return Err(ProblemStateError::Refused);
+        }
+        if self.state.stop.is_none() {
+            return Err(ProblemStateError::Running);
+        }
+        self.state.set_lslr(limit);
+        Ok(())
     }
 
     /// [CBEA p:239 s:16.4] SPU_Cfg sets each signal-notification register to overwrite or to OR.

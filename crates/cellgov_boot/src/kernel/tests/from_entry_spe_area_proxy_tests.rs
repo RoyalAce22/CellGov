@@ -389,7 +389,7 @@ fn only_the_s_form_of_a_command_starts_the_spu_at_its_next_pc_after_the_transfer
 fn a_command_or_an_access_that_the_model_does_not_take_stops_by_its_own_name() {
     use SpuAreaRefusal::{
         PartialRegister, ProxyLocalStore, ProxyOpcode, ProxySequence, ProxyTranslation,
-        ProxyUnmodelled, ReadOnly, StoreBits, UnknownBits,
+        ProxyUnmodelled, ReadOnly, StoreBits,
     };
     let status = lwz(10, PROXY, COMMAND_STATUS);
     let edited = |code: &[u32], more: &[u32]| [code, more].concat();
@@ -556,12 +556,6 @@ fn a_command_or_an_access_that_the_model_does_not_take_stops_by_its_own_name() {
             stw(10, PROXY, LSA),
             0x3004,
             StoreBits(0x4_0000),
-        ),
-        (
-            vec![],
-            lwz(10, PROXY, TAG_STATUS),
-            0x322C,
-            UnknownBits(0xFFFF_FFFF),
         ),
         // The command that started the SPU consumed its parameters.
         (started, status, 0x3014, ProxySequence),

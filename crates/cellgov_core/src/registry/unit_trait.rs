@@ -295,6 +295,20 @@ pub trait RegisteredUnit: 'static {
     /// [`ExecutionUnit::halt_decrementer`].
     fn halt_decrementer(&mut self, halted: bool, now: GuestTicks);
 
+    /// The local storage limit. See [`ExecutionUnit::local_storage_limit`].
+    fn local_storage_limit(&self) -> Option<u32>;
+
+    /// Sets the local storage limit. See
+    /// [`ExecutionUnit::set_local_storage_limit`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ProblemStateError::NoProblemState`] for a unit without a local
+    ///   store.
+    /// - [`ProblemStateError::Running`] while the unit runs.
+    /// - [`ProblemStateError::Refused`] for a unit that CellGov refused.
+    fn set_local_storage_limit(&mut self, limit: u32) -> Result<(), ProblemStateError>;
+
     /// Set a signal-notification register's mode. See
     /// [`ExecutionUnit::set_signal_logical_or`].
     ///
@@ -644,6 +658,16 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
     #[inline]
     fn halt_decrementer(&mut self, halted: bool, now: GuestTicks) {
         ExecutionUnit::halt_decrementer(self, halted, now);
+    }
+
+    #[inline]
+    fn local_storage_limit(&self) -> Option<u32> {
+        ExecutionUnit::local_storage_limit(self)
+    }
+
+    #[inline]
+    fn set_local_storage_limit(&mut self, limit: u32) -> Result<(), ProblemStateError> {
+        ExecutionUnit::set_local_storage_limit(self, limit)
     }
 
     #[inline]

@@ -233,8 +233,16 @@ const SLB_INVALIDATE_ENTRY: u32 = 0x120;
 /// The high half of the word of V in `SLB_ESID`.
 const SLB_V: u32 = (SLB_VALID >> 16) as u32;
 
+/// The offsets of `SPU_PrivCntl` and `SPU_LSLR` in the page of [`CONTROL`].
+const PRIV_CNTL: u32 = 0x40;
+const STORAGE_LIMIT: u32 = 0x58;
+
 #[path = "from_entry_spe_area_command_tests.rs"]
 mod command;
+
+#[path = "from_entry_spe_area_control_tests.rs"]
+mod control;
+use control::{EXTRA, EXTRA_PAGE};
 
 #[path = "from_entry_spe_area_translation_tests.rs"]
 mod translation;
@@ -512,6 +520,14 @@ fn the_status_call_of_an_enabled_spe_gives_the_consoles_words_and_fills_the_shad
 #[test]
 fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
     use SpeAreaCause::{Refused, Unmodelled};
+    use SpuAreaRefusal::ImplementationRegister;
+    // The registers of an SPU's context that no source gives.
+    // [OFW-4.93 lv2_kernel a:0x8000000000043C40-0x8000000000043C80]
+    // [OFW-4.93 lv2_kernel a:0x8000000000044D20-0x8000000000044D2C]
+    // [OFW-4.93 lv2_kernel a:0x8000000000044E34-0x8000000000044E58]
+    let queues = Refused(ImplementationRegister("MFC_CSR_ImplRegs"));
+    let controls = Refused(ImplementationRegister("MFC_Cntl1_ImplRegs"));
+    let commands = Refused(ImplementationRegister("PV2_ImplRegs"));
     let select = |channel| [li(10, channel), std(10, CONTROL, INDEX)];
     let channel_store = |channel, half, value| {
         let [number, index] = select(channel);
@@ -528,6 +544,25 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
             Refused(SpuAreaRefusal::UnwrittenLocalStore),
         ),
         (
+            vec![li(10, 0x1FF), std(10, CONTROL, STORAGE_LIMIT)],
+            stw(10, LS, 0x200),
+            0x200,
+            Refused(SpuAreaRefusal::PastStorageLimit),
+        ),
+        // S of MFC_MSSync before the first request.
+        (
+            vec![],
+            lwz(8, EXTRA, 0),
+            0x4_0000,
+            Refused(SpuAreaRefusal::UnknownBits(1)),
+        ),
+        (
+            vec![li(10, 2)],
+            stw(10, PROBLEM, 0x1C),
+            0x4_401C,
+            Refused(SpuAreaRefusal::RunRequest(2)),
+        ),
+        (
             vec![],
             lwz(10, PROBLEM, 0x24),
             0x4_4024,
@@ -538,24 +573,6 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
             stw(27, PROBLEM, 0x24),
             0x4_4024,
             Refused(SpuAreaRefusal::ReadOnly),
-        ),
-        (
-            vec![li(10, 2)],
-            stw(10, PROBLEM, 0x1C),
-            0x4_401C,
-            Refused(SpuAreaRefusal::RunRequest(2)),
-        ),
-        (
-            vec![],
-            lwz(10, MFC, 0),
-            0x6_3000,
-            Refused(SpuAreaRefusal::PartialRegister),
-        ),
-        (
-            vec![],
-            std(28, MFC, 0),
-            0x6_3000,
-            Refused(SpuAreaRefusal::StoreBits(0x2000)),
         ),
         (vec![], ld(10, SLB, SLB_INDEX), 0x6_1108, unknown),
         // The SPU has the entries 0 to 7.
@@ -573,8 +590,52 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
             0x6_1120,
             Refused(SpuAreaRefusal::SlbClass),
         ),
-        // SPU_LSLR.
-        (vec![], std(27, CONTROL, 0x58), 0x6_4058, Unmodelled),
+        (vec![], ld(8, EXTRA, 0), 0x6_2000, queues),
+        (vec![], std(8, EXTRA, 0x2F8), 0x6_22F8, queues),
+        (
+            vec![],
+            lwz(10, MFC, 0),
+            0x6_3000,
+            Refused(SpuAreaRefusal::PartialRegister),
+        ),
+        (
+            vec![],
+            std(28, MFC, 0),
+            0x6_3000,
+            Refused(SpuAreaRefusal::StoreBits(0x2000)),
+        ),
+        (vec![], ld(8, EXTRA, 0x8), 0x6_3008, controls),
+        // S and A of SPU_PrivCntl [CBEA p:234 s:16.1].
+        (
+            vec![],
+            std(27, CONTROL, PRIV_CNTL),
+            0x6_4040,
+            Refused(SpuAreaRefusal::StoreBits(1)),
+        ),
+        (
+            vec![li(10, 6)],
+            std(10, CONTROL, PRIV_CNTL),
+            0x6_4040,
+            Refused(SpuAreaRefusal::StoreBits(2)),
+        ),
+        (
+            vec![li(10, 0x1FE)],
+            std(10, CONTROL, STORAGE_LIMIT),
+            0x6_4058,
+            Refused(SpuAreaRefusal::StorageLimitValue(0x1FE)),
+        ),
+        // The SPU branches to itself.
+        (
+            vec![
+                lis(10, 0x3200),
+                stw(10, LS, 0),
+                stw(27, PROBLEM, 0x1C),
+                li(10, 0x1FF),
+            ],
+            std(10, CONTROL, STORAGE_LIMIT),
+            0x6_4058,
+            Refused(SpuAreaRefusal::StorageLimitInUse),
+        ),
         // The mask enables Mb. The message raises the count of the event
         // status unless Mb was pending before, and no store gave the
         // pending events.
@@ -621,15 +682,29 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
             0x6_4070,
             unknown,
         ),
+        // A reserved doubleword.
+        (vec![], std(27, CONTROL, 0x80), 0x6_4080, Unmodelled),
+        (vec![], std(8, EXTRA, 0x8), 0x6_5008, commands),
+        (vec![], ld(8, EXTRA, 0x20), 0x6_5020, commands),
     ];
     for (setup, access, offset, cause) in cases {
         let mut program = Program::new();
+        // An access whose base register is EXTRA reaches a page of its own.
+        if (access >> 16) & 0x1F == EXTRA {
+            program.map_extra(offset as u32 & !0xFFF);
+        }
         program.push([li(27, 1), li(28, 0x2001)]);
         program.push(setup);
         let at = program.last(access);
-        let ea = u64::from((ESID_EA << 16) | (4 << 12) | 0x58);
-        let expected = stop(cause, at, offset, (cause == Unmodelled).then_some(ea));
-        assert_eq!(program.run().stop, expected, "{access:#010x}");
+        let ea = match cause {
+            Unmodelled => Some(u64::from((ESID_EA << 16) | (4 << 12) | 0x80)),
+            Refused(ImplementationRegister(_)) => {
+                Some(u64::from((ESID_EA << 16) | (EXTRA_PAGE << 12)) | (offset & 0xFFF))
+            }
+            _ => None,
+        };
+        let expected = stop(cause, at, offset, ea);
+        assert_eq!(program.run().stop, expected, "{offset:#x} {access:#010x}");
     }
 }
 

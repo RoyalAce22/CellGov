@@ -1163,13 +1163,36 @@ hw.spu.area_enable.page_table_call	4.93	lv1	0x2fbc04-0x2fbc10	disasm	current	non
 hw.spu.area_enable.slb_reset	4.93	lv1	0x2fc36c	disasm	current	none	The function at 0x2FC300 ends with a branch to the function at 0x2F8A6C, which resets the SLB, for the physical SPU of the SPE's record.
 hw.spu.area_enable.state_register	4.93	lv1	0x2fc318-0x2fc328	disasm	current	none	The function at 0x2FC300, which the enable of a type 0 SPE calls, stores the doubleword at +16 of the SPE's record to `MFC_SR1` of the physical SPU.
 hw.spu.area_enable.state_register_word	4.93	lv1	0x2fc268-0x2fc280	disasm	current	none	The constructor of an SPE's record stores 0x33 at +16 of the record.
+hw.spu.area_readers.channels	4.93	lv2_kernel	0x8000000000042634-0x8000000000042648	disasm	current	none	After its last channel store, the function at 0x800000000004255C keeps only Ss of `MFC_CNTL`.
 hw.spu.area_readers.configuration	4.93	lv2_kernel	0x80000000000371f4-0x800000000003720c	disasm	current	none	The function at 0x80000000000371F4 loads the doubleword of `SPU_Cfg` and stores its low word for the caller.
+hw.spu.area_readers.decrementer_program	4.93	lv2_kernel	0x80000000000437b8-0x80000000000437c8	disasm	current	none	The function at 0x80000000000436E4 keeps only R of its `SPU_Status` load.
 hw.spu.area_readers.initialize	4.93	lv2_kernel	0x8000000000036b90-0x8000000000036cd8	disasm	current	none	Before its first channel store, the function at 0x8000000000036B90 keeps only R of `SPU_Status`, and only Ss or only Ps of `MFC_CNTL`.
 hw.spu.area_readers.interrupt_mailbox	4.93	lv2_kernel	0x8000000000036834-0x800000000003684c	disasm	current	none	The function at 0x8000000000036834 loads the doubleword of `SPU_Out_Intr_Mbox` once, with no test of `SPU_Mbox_Stat`, and gives its low 32 bits to the caller.
+hw.spu.area_readers.load_registers	4.93	lv2_kernel	0x80000000000441e8-0x80000000000441f8	disasm	current	none	The function at 0x8000000000044084 keeps only R of its `SPU_Status` load.
+hw.spu.area_readers.program_segments	4.93	lv2_kernel	0x8000000000043d74-0x8000000000043df0	disasm	current	none	The function at 0x8000000000043D48 keeps only Ss of each `MFC_CNTL` load.
+hw.spu.area_readers.restore_prepare	4.93	lv2_kernel	0x80000000000448ec-0x80000000000449a8	disasm	current	none	The function at 0x80000000000448C0 keeps only Ss or only Ps of each `MFC_CNTL` load.
+hw.spu.area_readers.restore_program	4.93	lv2_kernel	0x800000000004441c-0x800000000004442c	disasm	current	none	The function at 0x80000000000442CC keeps only R of its `SPU_Status` load.
+hw.spu.area_readers.restore_registers	4.93	lv2_kernel	0x8000000000044c6c-0x8000000000044c78	disasm	current	none	The function at 0x8000000000044B88 keeps only Ss of its `MFC_CNTL` load.
+hw.spu.area_readers.restore_run_state	4.93	lv2_kernel	0x8000000000043834-0x8000000000043920	disasm	current	none	The function at 0x8000000000043834 keeps only Ss of each `MFC_CNTL` load.
+hw.spu.area_readers.resume	4.93	lv2_kernel	0x8000000000037144-0x80000000000371f0	disasm	current	none	The function at 0x8000000000037144 keeps only Ss of each `MFC_CNTL` load.
+hw.spu.area_readers.resume_print	4.93	lv2_kernel	0x800000000003a610-0x800000000003a66c	disasm	current	none	The code at 0x800000000003A610 keeps only Ss of its `MFC_CNTL` loads, except the load at 0x800000000003A654, which gives the whole register to a call.
+hw.spu.area_readers.resume_print_2	4.93	lv2_kernel	0x800000000003b240-0x800000000003b29c	disasm	current	none	The code at 0x800000000003B240 keeps only Ss of its `MFC_CNTL` loads, except the load at 0x800000000003B284, which gives the whole register to a call.
+hw.spu.area_readers.resume_suspended	4.93	lv2_kernel	0x8000000000037498-0x80000000000374e0	disasm	current	none	The function at 0x8000000000037498 keeps only Ss of each `MFC_CNTL` load.
+hw.spu.area_readers.save_program	4.93	lv2_kernel	0x80000000000447b4-0x80000000000447c4	disasm	current	none	The function at 0x8000000000044640 keeps only R of its `SPU_Status` load.
+hw.spu.area_readers.save_put	4.93	lv2_kernel	0x8000000000045088-0x80000000000450c0	disasm	current	none	The function at 0x8000000000044FC0 keeps only Ps of its first `MFC_CNTL` load and only Ss of its second one.
+hw.spu.area_readers.save_put_2	4.93	lv2_kernel	0x8000000000045304-0x800000000004533c	disasm	current	none	The function at 0x8000000000045244 keeps only Ps of its first `MFC_CNTL` load and only Ss of its second one.
+hw.spu.area_readers.save_stop	4.93	lv2_kernel	0x800000000004394c-0x8000000000043a74	disasm	current	none	The function at 0x800000000004394C stores two whole loads of `SPU_Status` and one of `MFC_CNTL`, and keeps only R, P or Ss of the others.
 hw.spu.area_readers.start	4.93	lv2_kernel	0x8000000000043cd0-0x8000000000043d2c	disasm	current	none	The function at 0x8000000000043CD0 resumes the MFC command queues when Ss of `MFC_CNTL` is not 00, and then stores 1 to `SPU_RunCntl`.
 hw.spu.area_readers.stop	4.93	lv2_kernel	0x8000000000036718-0x8000000000036790	disasm	current	none	The function at 0x8000000000036718 stores 0 to `SPU_RunCntl` and keeps only R of each `SPU_Status` load.
+hw.spu.area_readers.stop_and_purge	4.93	lv2_kernel	0x80000000000444b0-0x80000000000445a4	disasm	current	none	The function at 0x80000000000444B0 keeps only R of each `SPU_Status` load, and only Ss or only Ps of each `MFC_CNTL` load.
+hw.spu.area_readers.stop_bounded	4.93	lv2_kernel	0x8000000000037418-0x8000000000037494	disasm	current	none	The function at 0x8000000000037418 keeps only R of each `SPU_Status` load.
+hw.spu.area_readers.stop_code	4.93	lv2_kernel	0x80000000000361e8-0x8000000000036234	disasm	current	none	The function at 0x80000000000361C4 keeps only P and bit 3 of each `SPU_Status` load.
 hw.spu.area_readers.suspend	4.93	lv2_kernel	0x80000000000378bc-0x800000000003793c	disasm	current	none	The function at 0x80000000000378BC suspends the MFC command queues, and keeps only Ss of each `MFC_CNTL` load.
 hw.spu.area_readers.suspend_and_purge	4.93	lv2_kernel	0x80000000000365fc-0x80000000000366ac	disasm	current	none	The function at 0x80000000000365FC suspends and purges the MFC command queues, and keeps only Ss or only Ps of each `MFC_CNTL` load.
+hw.spu.area_readers.suspend_restart	4.93	lv2_kernel	0x8000000000037e5c-0x8000000000037e7c	disasm	current	none	After its store of R and Sc to `MFC_CNTL` at 0x8000000000037E68, the kernel keeps only Ss of the register.
+hw.spu.area_readers.suspend_restart_2	4.93	lv2_kernel	0x8000000000045948-0x8000000000045968	disasm	current	none	After its store of R and Sc to `MFC_CNTL` at 0x8000000000045954, the kernel keeps only Ss of the register.
+hw.spu.area_readers.whole_configuration	4.93	lv2_kernel	0x800000000003a6c0-0x800000000003a6ec	disasm	current	none	The function at 0x800000000003A694 returns the whole doubleword of `SPU_Cfg`.
+hw.spu.area_readers.whole_control	4.93	lv2_kernel	0x80000000000355a8-0x80000000000355c4	disasm	current	none	The function at 0x800000000003555C returns the whole doubleword of `MFC_CNTL`.
 hw.spu.area_registers.configuration	4.93	none	none	capture	current	none	After stores of 3 and of 4 through the Raw SPU configuration call, the configuration word reads 3 and 0.
 hw.spu.area_registers.new_mbox_stat	4.93	none	none	capture	current	none	`SPU_Mbox_Stat` of a new Raw SPU reads 0x400.
 hw.spu.area_registers.new_query_mask	4.93	none	none	capture	current	none	`Prxy_QueryMask` and `Prxy_TagStatus` of a new Raw SPU each read 1.
@@ -1186,17 +1209,32 @@ hw.spu.area_reset.interrupt_status	4.93	lv1	0x2f8ac8-0x2f8ae4	disasm	current	non
 hw.spu.area_reset.mfc_purge	4.93	lv1	0x3af900-0x3af938	disasm	current	none	The boot reset suspends the MFC command queues, and then purges them and waits until Ps of `MFC_CNTL` is 11.
 hw.spu.area_reset.mfc_resume	4.93	lv1	0x3af954-0x3af974	disasm	current	none	After the purge, the boot reset stores only the R bit to `MFC_CNTL` and waits until Ss is 00.
 hw.spu.area_reset.next_pc	4.93	lv1	0x3af8a0-0x3af8b4	disasm	current	none	The boot reset stores 0 to `SPU_NPC`.
+hw.spu.area_reset.privileged_control	4.93	lv1	0x3af9d0-0x3af9e4	disasm	current	none	The boot reset stores 0 to `SPU_PrivCntl`.
+hw.spu.area_reset.query_registers	4.93	lv1	0x3af9fc-0x3afa08	disasm	current	none	The boot reset stores 0 to `Prxy_QueryType` and to `Prxy_QueryMask`.
 hw.spu.area_reset.run_state	4.93	lv1	0x3af868-0x3af89c	disasm	current	none	The boot reset stores 0 to `SPU_RunCntl` when `SPU_Status` has R set, and then waits until R is 0.
 hw.spu.area_reset.slb	4.93	lv1	0x2f8a6c-0x2f8ac4	disasm	current	none	The function at 0x2F8A6C invalidates every SLB entry of the SPU and stores 0 to `SLB_VSID` and `SLB_ESID` for each index from 0 to 7.
 hw.spu.area_reset.slb_caller	4.93	lv1	0x3afa18-0x3afa1c	disasm	current	none	The boot reset calls the function at 0x2F8A6C, which resets the SLB.
 hw.spu.area_reset.storage_interrupt_status	4.93	lv1	0x3afa44	disasm	current	none	The boot reset stores 0 to `MFC_DSISR`.
+hw.spu.area_reset.storage_limit	4.93	lv1	0x3af9d8-0x3af9f8	disasm	current	none	The boot reset stores 0x3FFFF to `SPU_LSLR`.
 hw.spu.area_reset.take_back	4.93	lv1	0x2f90b0-0x2f9210	disasm	current	none	The function at 0x2F90B0 repeats the run state, next PC, configuration, MFC and interrupt mailbox steps of the boot reset.
 hw.spu.area_reset.take_back_caller	4.93	lv1	0x2fb4a0-0x2fb4ac	disasm	current	none	The teardown at 0x2FB414 calls the function at 0x2F90B0 for the physical SPU that the logical SPE holds.
+hw.spu.area_reset.take_back_privileged_control	4.93	lv1	0x2f9214-0x2f9228	disasm	current	none	The function at 0x2F90B0 stores 0 to `SPU_PrivCntl`.
+hw.spu.area_reset.take_back_storage_limit	4.93	lv1	0x2f921c-0x2f923c	disasm	current	none	The function at 0x2F90B0 stores 0x3FFFF to `SPU_LSLR`.
+hw.spu.area_save.command_registers	4.93	lv2_kernel	0x8000000000043c68-0x8000000000043c90	disasm	current	none	The function at 0x8000000000043A78 loads the doublewords at offsets 0x5008, 0x5010, 0x5018 and 0x5020 of the privilege 2 area.
+hw.spu.area_save.command_registers_restore	4.93	lv2_kernel	0x8000000000044d10-0x8000000000044d2c	disasm	current	none	The function at 0x8000000000044B88 stores kept doublewords to offsets 0x5008 and 0x5020 of the privilege 2 area.
 hw.spu.area_save.get	4.93	lv2_kernel	0x8000000000045158-0x8000000000045190	disasm	current	none	After the put, the function at 0x8000000000044FC0 queues an MFC proxy command with the opcode 0x42, the size 256, the tag 0 and the local store address 1664, with no wait between them.
+hw.spu.area_save.multisource_sync	4.93	lv2_kernel	0x8000000000043ab0-0x8000000000043ad8	disasm	current	none	When a configuration word is above 0xFF, the function at 0x8000000000043A78 stores 1 to `MFC_MSSync` and loads it until the word is 0.
+hw.spu.area_save.no_storage_limit	4.93	lv2_kernel	none	image_search	current	none	No load or store of the kernel at a constant offset from the base of an SPE area reaches `SPU_LSLR`.
+hw.spu.area_save.privileged_control	4.93	lv2_kernel	0x8000000000043a9c-0x8000000000043aa4	disasm	current	none	The function at 0x8000000000043A78 stores 0 to `SPU_PrivCntl`.
 hw.spu.area_save.program	4.93	lv2_kernel	0x800000000004519c-0x80000000000451d8	disasm	current	none	After the get, the function at 0x8000000000044FC0 queues an MFC proxy command with the opcode 0x4A, the size 1664, the tag 0 and the local store address 0.
 hw.spu.area_save.proxy_registers	4.93	lv2_kernel	0x8000000000043adc-0x8000000000043b08	disasm	current	none	The function at 0x8000000000043A78 keeps the whole words of `MFC_QStatus`, `Prxy_QueryMask`, `Prxy_QueryType` and `Prxy_TagStatus`, and then stores 0 to `Prxy_QueryType`.
 hw.spu.area_save.proxy_registers_restore	4.93	lv2_kernel	0x8000000000043e90-0x8000000000043e9c	disasm	current	none	The function at 0x8000000000043D48 stores the kept words to `Prxy_QueryMask` and `Prxy_QueryType` again.
 hw.spu.area_save.put	4.93	lv2_kernel	0x8000000000045104-0x8000000000045154	disasm	current	none	The function at 0x8000000000044FC0 queues an MFC proxy command with the opcode 0x20, the size 8192, the tag 0 and the local store address 0.
+hw.spu.area_save.queue_registers	4.93	lv2_kernel	0x8000000000043c30-0x8000000000043c64	disasm	current	none	When Q of the kept `MFC_CNTL` is 0, the function at 0x8000000000043A78 loads the 96 doublewords from offset 0x2000 of the privilege 2 area.
+hw.spu.area_save.queue_registers_program	4.93	lv2_kernel	0x800000000004487c-0x80000000000448a0	disasm	current	none	The function at 0x8000000000044640 loads the 96 doublewords from offset 0x2000 of the privilege 2 area.
+hw.spu.area_save.queue_registers_program_restore	4.93	lv2_kernel	0x80000000000442cc-0x8000000000044314	disasm	current	none	The function at 0x80000000000442CC stores 96 kept doublewords from offset 0x2000 of the privilege 2 area.
+hw.spu.area_save.queue_registers_restore	4.93	lv2_kernel	0x8000000000044e34-0x8000000000044e58	disasm	current	none	The function at 0x8000000000044B88 stores 96 kept doublewords from offset 0x2000 of the privilege 2 area.
+hw.spu.area_save.queue_registers_restore_condition	4.93	lv2_kernel	0x8000000000044c84-0x8000000000044c9c	disasm	current	none	The function at 0x8000000000044B88 stores those 96 doublewords when Q of the kept `MFC_CNTL` is 0 or when the first byte of the kept context is not 0.
 hw.spu.area_save.segment_get	4.93	lv2_kernel	0x8000000000043f3c-0x8000000000043fac	disasm	current	none	The function at 0x8000000000043D48 queues an MFC proxy command with the opcode 0x40 for each 16384 bytes, or less, of a segment of an SPU program.
 hw.spu.area_slb.entry_call	4.93	lv2_kernel	0x8000000000077110-0x8000000000077144	disasm	current	none	The function at 0x8000000000076FE4 gives each entry and its index, from 0, to the method at +16 of the SPE's method table.
 hw.spu.area_slb.entry_words	4.93	lv2_kernel	0x80000000000770f0-0x8000000000077164	disasm	current	none	The function at 0x8000000000076FE4 makes an entry from the ESID with V, and from the VSID with Kp and, by the page size, no page size bit, L, or L and LP.
@@ -4825,6 +4863,9 @@ lv1.spe.kernel_run_timeout_etimedout	4.93	lv2_kernel	0x800000000004f000-0x800000
 lv1.spe.kernel_set_run_timeout_limit	4.93	lv2_kernel	0x800000000004f260-0x800000000004f26c	disasm	current	none	The 4.93 kernel scales its hypercall 138 limit to 120 times the word that its microsecond clock divides by.
 lv1.spe.kernel_type_0_construct_before_enable	4.93	lv2_kernel	0x80000000000356a8-0x80000000000356dc	disasm	current	none	The kernel issues a type 0 logical SPE construct before enabling the SPE.
 lv1.spe.kernel_type_2_construct_after_destroy	4.93	lv2_kernel	0x8000000000036320-0x8000000000036358	disasm	current	none	The kernel issues a type 2 logical SPE construct after destroying a logical SPE.
+lv1.spe.loader.query_mask	4.93	lv1	0x2b371c-0x2b3740	disasm	current	none	The function at 0x2B371C, of lv1's SPU loader, stores the bit of one tag group to `Prxy_QueryMask`.
+lv1.spe.loader.type_1_start	4.93	lv1	0x316834-0x31683c	disasm	current	none	The start step of a type 1 SPE can call the entry at 0x2B30B4 of lv1's SPU loader.
+lv1.spe.loader.type_2_start	4.93	lv1	0x318ec4-0x318ee4	disasm	current	none	The start step of a type 2 SPE calls the entry at 0x2B2FF4 of lv1's SPU loader.
 lv1.spe.logical_spu_run_timeout_completion_code	4.93	lv1	0x316e5c-0x316e6c	disasm	current	none	The timer callback posts completion code 2.
 lv1.spe.logical_spu_run_timeout_deadline_saturates	4.93	lv1	0x3165cc-0x3165f0	disasm	current	none	The timer deadline adds the timeout to the timebase with signed 64-bit saturation.
 lv1.spe.logical_spu_run_timeout_handler_enables_external_interrupts	4.93	lv1	0x31bdbc-0x31bdc4	disasm	current	none	The hypercall handler enables external interrupts before calling the timeout worker.
@@ -4884,6 +4925,7 @@ lv1.spe.run_timeout_of_a_type_1_spe.8	4.93	lv1	0x31a11c-0x31a18c	disasm	current	
 lv1.spe.run_timeout_of_a_type_1_spe.9	4.93	lv1	0x31a1f0-0x31a200	disasm	current	none	When `DESTRUCT_LOGICAL_SPE_BUSY_BIT` is set, the call function returns `LV1_NO_ENTRY`, marked with bit 0 for r3.
 lv1.spe.run_timeout_other_completion_codes	4.93	lv1	0x316360	disasm	current	none	The SPE module's two other run-timeout completion paths post codes 0 and 1.
 lv1.spe.scheduler_busy_test	4.93	lv1	0x317ee0-0x317ee8	disasm	current	none	The SPE scheduler starts no SPE while the word at +120 of its object is 1.
+lv1.spe.scheduler_spu	4.93	lv1	0x3b03d8-0x3b03f8	disasm	current	none	lv1 gives the SPE scheduler the physical SPU whose state word in the SPU manager it sets to 2.
 lv1.spe.scheduler_starts_in_the_call	4.93	lv1	0x31580c-0x315818	disasm	current	none	The start method calls the SPE scheduler before it returns 0.
 lv1.spe.self_request_block_0	4.93	lv2_kernel	0x800000000005a340-0x800000000005a354	disasm	current	none	The doubleword at +0 of the parameter block comes from the lookup by the process id of the caller, or from +0 of the argument record when bit 0 of its +80 is set.
 lv1.spe.self_request_block_112	4.93	lv2_kernel	0x800000000005a31c-0x800000000005a32c	disasm	current	none	The doubleword at +112 of the parameter block is the address of a doubleword that starts at 0, and that the kernel keeps after a request that succeeds.

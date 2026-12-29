@@ -33,7 +33,7 @@ use cellgov_dma::{
 };
 use cellgov_exec::{MfcAccess, MfcRefusal};
 use cellgov_mem::{ByteRange, GuestAddr};
-use cellgov_ps3_abi::hw::spu::{MfcCmd, MfcTagId, SPU_LS_SIZE};
+use cellgov_ps3_abi::hw::spu::{MfcCmd, MfcTagId};
 use cellgov_ps3_abi::hw::spu_mfc::{MfcOpcodeClass, MfcQueues};
 use cellgov_ps3_abi::hw::spu_proxy::{MFC_PROXY_QUEUE_DEPTH, MFC_QSTATUS_E};
 use cellgov_trace::HostWriter;
@@ -85,9 +85,14 @@ pub(super) enum ProxySequence {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct ProxyCommands {
     pub(super) sequence: ProxySequence,
-    /// `Prxy_QueryMask`, or `None` before the first store. No source gives
-    /// the word that lv1's reset leaves.
-    pub(super) query_mask: Option<u32>,
+    /// `Prxy_QueryMask`. lv1's reset leaves 0. lv1's SPU loader can store
+    /// another mask in the SPU of a type 1 or type 2 SPE. The SPU of the type
+    /// 1 SPEs has no area here, and CellGov refuses a type 2 SPE.
+    ///
+    /// Facts: `hw.spu.area_reset.query_registers`,
+    /// `lv1.spe.loader.query_mask`, `lv1.spe.loader.type_1_start`,
+    /// `lv1.spe.loader.type_2_start`, `lv1.spe.scheduler_spu`.
+    pub(super) query_mask: u32,
 }
 
 impl ProxyCommands {
@@ -97,7 +102,7 @@ impl ProxyCommands {
         self.sequence = match (register, self.sequence) {
             // [CBEA p:76 s:8.1] The parameter registers of a proxy command do not include Prxy_QueryMask.
             (ProxyRegister::QueryMask, _) => {
-                self.query_mask = Some(value as u32);
+                self.query_mask = value as u32;
                 return;
             }
             // The store of 0 cancels a query, and the model holds none.
@@ -193,7 +198,7 @@ impl Runtime {
         if len == 0 {
             return Err(unmodelled("its size is 0"));
         }
-        if u64::from(lsa) + len > SPU_LS_SIZE as u64 {
+        if u64::from(lsa) + len > self.spu_storage_end(area.unit) {
             return Err(unmodelled("it runs past the end of the local store"));
         }
         if !area.mfc.queues_run() {
@@ -365,9 +370,9 @@ impl Runtime {
             // [CBEA p:89 s:8.4.1] A nonzero value is a query whose condition has not occurred.
             // Facts: `hw.spu.area_registers.new_query_type`.
             ProxyRegister::QueryType => (0, u32::MAX),
-            ProxyRegister::QueryMask => (mask.unwrap_or(0), mask.map_or(0, |_| u32::MAX)),
+            ProxyRegister::QueryMask => (mask, u32::MAX),
             // [CBEA p:91 s:8.4.3] A selected group with no outstanding command gives 1, and a group outside the mask gives 0.
-            ProxyRegister::TagStatus => (mask.unwrap_or(0) & !tags, mask.map_or(0, |_| u32::MAX)),
+            ProxyRegister::TagStatus => (mask & !tags, u32::MAX),
         };
         (u64::from(word), u64::from(known))
     }

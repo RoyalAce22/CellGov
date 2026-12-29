@@ -855,6 +855,30 @@ pub trait ExecutionUnit {
         let _ = (halted, now);
     }
 
+    /// The word of `SPU_LSLR`, or `None` for a unit without a local store.
+    fn local_storage_limit(&self) -> Option<u32> {
+        None
+    }
+
+    /// Writes `SPU_LSLR` of a stopped unit. The unit's own loads, stores and
+    /// fetches then wrap at `limit`.
+    ///
+    /// The caller passes a limit that
+    /// [`is_local_store_limit`](cellgov_ps3_abi::hw::spu::is_local_store_limit)
+    /// accepts, while the unit's MFC holds no command.
+    ///
+    /// # Errors
+    ///
+    /// - [`crate::ProblemStateError::NoProblemState`] for a unit without a
+    ///   local store.
+    /// - [`crate::ProblemStateError::Running`] while the unit runs.
+    /// - [`crate::ProblemStateError::Refused`] for a unit that CellGov
+    ///   refused.
+    fn set_local_storage_limit(&mut self, limit: u32) -> Result<(), crate::ProblemStateError> {
+        let _ = limit;
+        Err(crate::ProblemStateError::NoProblemState)
+    }
+
     /// Set whether one signal-notification register ORs the data
     /// written into it (`true`) or overwrites its contents (`false`).
     ///

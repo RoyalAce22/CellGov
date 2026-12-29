@@ -187,6 +187,16 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: Some(crate::lanes::source::MFC_INVALID_COMMAND),
         stamp: Stamp::Version(53),
     },
+    HashedSurface {
+        name: "the privileged control word, the last multisource synchronization request and the tag-group query mask with no mark of its first store of each physical SPU",
+        source: Some(crate::lanes::source::SPU_AREA),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
+        name: "the words of SPU_PrivCntl, SPU_LSLR and MFC_MSSync in the area of each physical SPU",
+        source: None,
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

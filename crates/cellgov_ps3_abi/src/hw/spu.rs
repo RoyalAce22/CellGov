@@ -542,6 +542,15 @@ impl MfcCmd {
 ///
 /// [CBEA p:98 s:8.6.1] SPU_Out_Mbox is at offset x'04004' of the SPE's problem-state area.
 pub const SPU_OUT_MBOX_OFFSET: u32 = 0x04004;
+/// `MFC_MSSync`'s offset in an SPE's problem-state area.
+///
+/// [CBEA p:105 s:8.8.1] MFC_MSSync is at offset x'00000' of the SPE's problem-state area.
+pub const MFC_MSSYNC_OFFSET: u32 = 0;
+/// `MFC_MSSync` S: a transfer that the last request tracks is not
+/// complete (bit 31).
+///
+/// [CBEA p:105 s:8.8.1] S 0: all transfers received before the store are complete.
+pub const MFC_MSSYNC_S: u32 = 1;
 /// `SPU_Mbox_Stat`'s offset in an SPE's problem-state area.
 ///
 /// [CBEA p:100 s:8.6.3] SPU_Mbox_Stat is at offset x'04014' of the SPE's problem-state area.
@@ -590,6 +599,13 @@ pub const SPU_LS_SIZE: usize = 256 * 1024;
 ///
 /// [SPU-ISA p:31 s:3 Table 3-1] the LSLR is 2^n - 1 for an effective size of 2^n bytes, and 0x0003FFFF selects 256 KB.
 pub const SPU_LSLR_FULL: u32 = SPU_LS_SIZE as u32 - 1;
+
+/// Whether `limit` can be the word of the local storage limit register.
+///
+/// [SPU-ISA p:31 s:3] the 4 low mask bits are ones, the value is 2^n - 1, and the effective size is at most the actual size.
+pub const fn is_local_store_limit(limit: u32) -> bool {
+    limit >= 0xF && limit <= SPU_LSLR_FULL && (limit + 1).is_power_of_two()
+}
 
 /// Entries in the MFC SPU command queue: the MFC_Cmd channel's count on
 /// an empty queue.

@@ -107,7 +107,7 @@ fn a_get_from_the_area_of_an_spu_is_refused() {
         (0, 0, 16),
         // A command that ends where the local store ends is inside it.
         (0, 0x3_FFF0, 16),
-        // Prxy_QueryMask, which no source gives.
+        // Prxy_QueryMask.
         (0x4_321C, 0xC, 4),
         // A command that ends where its page ends does not cross it.
         (0x7_FFF0, 0, 16),

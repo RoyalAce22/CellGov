@@ -99,7 +99,7 @@ impl Program {
 
     /// The words that the program sent to the console, and the runtime where
     /// it stops.
-    fn words(mut self) -> (Vec<u64>, Runtime) {
+    pub(super) fn words(mut self) -> (Vec<u64>, Runtime) {
         self.push(hypercall(STOP_CALL));
         let rt = self.stopped_runtime();
         let text = rt.hypervisor().console_text();

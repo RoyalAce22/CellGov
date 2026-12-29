@@ -27,15 +27,14 @@ fn the_kernel_runs_real_address_space_holds_the_shadow_page_storage() {
 #[test]
 fn the_kernel_runs_real_address_space_holds_a_physical_spus_area() {
     // The area of SPE 6 of the chip [CBE-Handbook p:122 s:5.1]. Its local
-    // store is a region. The problem state area starts with the Multisource
-    // Synchronization register, which the run does not model
-    // [CBEA p:105 s:8.8.1].
+    // store is a region. The first word of the problem state area is
+    // MFC_MSSync [CBEA p:105 s:8.8.1], and the words after it are reserved.
     let mem = memory();
     assert!(mem
         .regions()
         .any(|r| (r.base(), r.size()) == (0x200_0030_0000, 0x4_0000)));
     let starts: Vec<_> = mem.unmodelled_spans().iter().map(|span| span.0).collect();
-    assert!(starts.contains(&0x200_0034_0000), "{starts:x?}");
+    assert!(starts.contains(&0x200_0034_0004), "{starts:x?}");
 }
 
 #[test]

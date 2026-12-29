@@ -27,6 +27,7 @@ fn area() -> SpuArea {
         proxy: ProxyCommands::default(),
         written: WrittenBytes::default(),
         mfc: MfcControl::default(),
+        control: ControlState::default(),
         config: 0,
         channels: ChannelAccess::default(),
         held: false,
@@ -213,11 +214,13 @@ fn a_store_that_suspends_or_purges_a_queue_with_a_command_is_refused() {
 fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     assert_eq!(SpuAreas::default().sync_term(), 0);
     let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)]), None).sync_term();
-    let changes: [fn(&mut SpuArea); 40] = [
+    let changes: [fn(&mut SpuArea); 42] = [
         |a| a.mfc_dar = Some(0),
         |a| a.mfc_dar = Some(1),
-        |a| a.proxy.query_mask = Some(0),
-        |a| a.proxy.query_mask = Some(1),
+        |a| a.proxy.query_mask = 1,
+        |a| a.control.privileged = 4,
+        |a| a.control.sync = Some(0),
+        |a| a.control.sync = Some(1),
         |a| a.started = true,
         |a| a.packets[0] = true,
         |a| a.packets[1] = true,

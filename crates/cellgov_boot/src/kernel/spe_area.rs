@@ -21,18 +21,22 @@ use cellgov_effects::FaultKind;
 use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::{GuestMemory, MemError, PageSize, Region, RegionAccess};
 use cellgov_ppu::{translate_mfc_address, FAULT_UNMODELLED_STORAGE};
+use cellgov_ps3_abi::hw::spu_area::SPU_IMPLEMENTATION_REGISTERS;
 use cellgov_ps3_abi::hw::spu_privilege_1::spu_privilege_1_area;
 use cellgov_ps3_abi::lv1::spe::area::boot_spes;
-use cellgov_ps3_abi::lv1::spe::{enable_logical_spe_handler, LOGICAL_SPE_AREA_SIZE};
+use cellgov_ps3_abi::lv1::spe::{
+    enable_logical_spe_handler, LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET,
+};
 use cellgov_spu::SpuExecutionUnit;
 
 /// Why CellGov stops at an access to the area of a physical SPU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpeAreaCause {
-    /// The access reaches a byte outside each window, and CellGov models
-    /// nothing there.
+    /// The access reaches a byte outside each window. CellGov models
+    /// nothing there and has no name for the byte.
     Unmodelled,
-    /// The model of the area does not answer the access.
+    /// The model of the area does not answer the access, or the access
+    /// reaches an implementation-dependent register.
     Refused(SpuAreaRefusal),
 }
 
@@ -52,9 +56,8 @@ pub struct SpeAreaAccess {
     pub offset: u64,
     /// The real address of that byte.
     pub real: u64,
-    /// The effective address of that byte, or `None` when the model
-    /// refused the access: the effect of the step holds only the real
-    /// address.
+    /// The effective address of that byte, or `None` when a window holds
+    /// the byte: the effect of the step then holds only the real address.
     pub ea: Option<u64>,
 }
 
@@ -142,6 +145,19 @@ pub(super) fn open_spe_areas(rt: &mut Runtime, firmware: &str) -> Result<(), Spu
     })
 }
 
+/// The cause of a stop at `offset` of an area, which no window holds. An
+/// implementation-dependent register gives a refusal with its name.
+fn unmodelled_cause(offset: u64) -> SpeAreaCause {
+    let register = offset.checked_sub(LOGICAL_SPE_PRIV2_OFFSET).and_then(|at| {
+        SPU_IMPLEMENTATION_REGISTERS
+            .into_iter()
+            .find(|&(_, start, end)| (start..end).contains(&at))
+    });
+    register.map_or(SpeAreaCause::Unmodelled, |(name, ..)| {
+        SpeAreaCause::Refused(SpuAreaRefusal::ImplementationRegister(name))
+    })
+}
+
 /// The access to a physical SPU's area that the fault `fault` of hardware
 /// thread `thread` in `result` gives, or `None` for any other fault.
 ///
@@ -166,7 +182,7 @@ pub(super) fn spe_area_access(
         (offset < LOGICAL_SPE_AREA_SIZE).then_some((spu, offset))
     })?;
     Some(SpeAreaAccess {
-        cause: SpeAreaCause::Unmodelled,
+        cause: unmodelled_cause(offset),
         thread,
         pc: diag.pc,
         spu,

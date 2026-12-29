@@ -45,7 +45,7 @@ fn a_command_of_the_spus_own_queue_changes_q_and_no_status_of_the_proxy_queue() 
     let both_queued = |own, proxy| {
         let mut rt = runtime();
         let area = rt.spu_areas.0.get_mut(&SPU).unwrap();
-        area.proxy.query_mask = Some(0b110);
+        area.proxy.query_mask = 0b110;
         let put = DmaRequest::new(DmaDirection::Put, nothing, nothing, area.unit).unwrap();
         let own_put = put.with_tag_id(MfcTagId::new(1).unwrap());
         let proxy_put = put

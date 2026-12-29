@@ -248,11 +248,26 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
             8,
             SpuAreaRefusal::Reservation,
         ),
-        // MFC_MSSync starts at the byte after the local store, and the model
-        // holds no register for it [CBEA p:105 s:8.8.1].
+        // [CBEA p:235 s:16.2] SPU_LSLR limits the size of the local store.
+        (
+            vec![doubleword(AREA + 0x6_4058, 0xFFF)],
+            Effect::SharedReadIntent {
+                range: range(AREA + 0xFFC, 8),
+                source,
+            },
+            0x1000,
+            SpuAreaRefusal::PastStorageLimit,
+        ),
+        // MFC_MSSync is the word after the local store [CBEA p:105 s:8.8.1].
         (
             seed(),
-            word(PROBLEM, 0),
+            doubleword(AREA + 0x3_FFFC, 0),
+            0x4_0000,
+            SpuAreaRefusal::PartialRegister,
+        ),
+        (
+            seed(),
+            doubleword(PROBLEM, 0),
             0x4_0000,
             SpuAreaRefusal::PartialRegister,
         ),
