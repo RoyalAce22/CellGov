@@ -11,12 +11,14 @@
 mod capped;
 mod ending;
 mod folder;
+mod head;
 #[macro_use]
 mod lines;
 mod mask;
 mod record;
 
 pub(crate) use ending::{close, CloseOnPanic, Stop};
+pub(crate) use head::Subject;
 pub(crate) use lines::{
     copy, err_block, err_line, hold, open, out_block, out_line, stopped, warn_line, TtyLog,
 };

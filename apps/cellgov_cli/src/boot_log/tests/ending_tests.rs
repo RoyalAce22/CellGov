@@ -5,6 +5,7 @@ use std::time::Instant;
 use cellgov_testkit::scratch::scratch_labeled;
 
 use super::super::folder::REPORT_FILE;
+use super::super::head::Subject;
 use super::super::lines::{copy, hold, inside_a_write, open};
 use super::super::record::Level;
 use super::*;
@@ -51,7 +52,7 @@ const COMMAND_END: Duration = Duration::from_millis(200);
 /// Opens a log in `dir` and ends in the named way.
 fn end_by(way: &str, dir: &Path) {
     hold();
-    open(dir, dir, &[]).expect("open the log");
+    open(dir, dir, &Subject::default()).expect("open the log");
     copy(Level::Info, "test: before");
     let boot = |work: fn()| {
         let named = std::thread::Builder::new().name("boot".to_string());
@@ -132,10 +133,10 @@ fn run_copy(way: &str, dir: &Path) -> ExitStatus {
     }
 }
 
-/// The records of `report` without their times.
+/// The records of `report` after its head, without their times.
 fn records(report: &str) -> Vec<String> {
     let mut records = Vec::new();
-    for line in report.lines().skip(3) {
+    for line in report.lines().skip(8) {
         let text = &line["    0.000000 ".len()..];
         let untimed = match text.strip_prefix("INFO  run: ended, ") {
             Some(end) => {

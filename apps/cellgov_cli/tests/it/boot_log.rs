@@ -13,7 +13,7 @@ use super::boot_firmware_floor_warning::{Store, FIRMWARE, TITLE_ID};
 
 #[path = "../common/boot_log_messages.rs"]
 mod boot_log_messages;
-use boot_log_messages::{messages, take_end, take_guest_prints};
+use boot_log_messages::{head, messages, take_end, take_guest_prints};
 
 /// The executable of the title, below the store.
 const EBOOT: &str = "dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN";
@@ -151,9 +151,7 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
     let files = [first.join("CellGov.log"), first.join("TTY.log")];
     assert_eq!(entries(&first), files);
     let report = std::fs::read_to_string(&files[0]).expect("read the report");
-    let command = report.lines().nth(2).expect("a command line");
-    assert!(command.contains(" boot run --title-manifest "), "{report}");
-    let messages = messages(&report, 3);
+    let messages = messages(&report);
     for line in stderr.lines().chain(stdout.lines()) {
         let line = masked(line, &store.root, "<vfs>");
         assert!(
@@ -161,10 +159,6 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
             "no line {line:?}:\n{report}"
         );
     }
-    assert!(
-        report.contains(TITLE_ID) && report.contains(FIRMWARE),
-        "{report}"
-    );
 
     // A muted boot logs too.
     let (quiet_code, _, _) = store.boot_with(&["--quiet"]);
@@ -174,6 +168,149 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
     assert_eq!(runs[0], first);
     let kept = std::fs::read_to_string(&files[0]).expect("read the first report again");
     assert_eq!(kept, report);
+}
+
+/// The variables of a boot's environment.
+type Variables<'a> = &'a [(&'a str, &'a Path)];
+
+/// The name of a case, a change of the store before its boot, and its flags
+/// and variables. Then the flags as the log has them, the title's ID and
+/// version, and the firmware.
+type HeadRow<'a> = (
+    &'a str,
+    fn(&Path),
+    &'a [&'a str],
+    Variables<'a>,
+    &'a str,
+    &'a str,
+    &'a str,
+);
+
+fn remove_title_record(root: &Path) {
+    let records = root.join(".cellgov/installs/titles").join(TITLE_ID);
+    std::fs::remove_dir_all(records).expect("remove the record");
+}
+
+/// Replaces the manifest in `root` with one that has no title ID. The loader
+/// then takes the name of the directory `root` as the ID.
+fn build_title_beside_manifest(root: &Path) {
+    let manifest = "[title]\n\
+                    short_name = \"beside-fixture\"\n\
+                    display_name = \"Firmware floor fixture\"\n\
+                    eboot_candidates = [\"EBOOT.BIN\"]\n\
+                    year = 2007\n\
+                    developer = \"test-developer\"\n\
+                    engine = \"test-engine\"\n\
+                    distribution = \"microtest\"\n\n\
+                    [source]\n\
+                    kind = \"manifest-relative\"\n\
+                    path = \"dev_hdd0/game/TEST00000/USRDIR\"\n\n\
+                    [checkpoint]\n\
+                    kind = \"process-exit\"\n";
+    std::fs::write(root.join("title.toml"), manifest).expect("write the manifest");
+}
+
+#[test]
+fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is() {
+    let store = Store::below("boot_log_head", "example-user", None);
+    std::fs::write(store.root.join(EBOOT), b"\x7fELF").expect("write the executable");
+    let raw = store.root.join("raw firmware");
+    std::fs::create_dir(&raw).expect("create the raw firmware");
+    let raw = raw.display().to_string();
+    let none = [("CELLGOV_NO_FIRMWARE_DIR", Path::new("1"))];
+    let recorded = format!("{TITLE_ID} 01.00");
+    let unrecorded = format!("{TITLE_ID} version unknown");
+    let rows: [HeadRow<'_>; 4] = [
+        (
+            "firmware of the store",
+            |_| {},
+            &[],
+            &[],
+            "",
+            &recorded,
+            FIRMWARE,
+        ),
+        (
+            "firmware with no record",
+            |_| {},
+            &["--firmware-dir", &raw],
+            &[],
+            "--firmware-dir <vfs>/raw firmware ",
+            &recorded,
+            "unknown",
+        ),
+        (
+            "no firmware, and a title with no record",
+            remove_title_record,
+            &[],
+            &none,
+            "",
+            &unrecorded,
+            "none",
+        ),
+        (
+            "a title beside its manifest, in a directory with the name of a user",
+            build_title_beside_manifest,
+            &[],
+            &[],
+            "",
+            "beside-fixture version unknown",
+            FIRMWARE,
+        ),
+    ];
+    let threads = std::thread::available_parallelism().expect("a thread count");
+    for (index, (row, change, flags, variables, shown, id, firmware)) in
+        rows.into_iter().enumerate()
+    {
+        change(&store.root);
+        let (_, _, stderr) = store.boot_in(flags, variables);
+        let mut runs = entries(&store.root.join("log"));
+        assert_eq!(runs.len(), index + 1, "{row}: {stderr}");
+        let run = runs.pop().expect("the run of the boot");
+        let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+        let [build, started, host, command, title, logged_firmware] = head(&report);
+
+        let build_start = concat!(env!("CARGO_PKG_VERSION"), ", commit ");
+        let profile = if cfg!(debug_assertions) {
+            ", debug"
+        } else {
+            ", release"
+        };
+        let feature = if cfg!(feature = "decrypt") {
+            ", decrypt"
+        } else {
+            ""
+        };
+        let source = build
+            .strip_prefix(build_start)
+            .and_then(|rest| rest.strip_suffix(feature))
+            .and_then(|rest| rest.strip_suffix(profile))
+            .unwrap_or_else(|| panic!("{row}: {build}"));
+        let (commit, changed) = source.split_once(", ").unwrap_or((source, ""));
+        let is_hash = commit.len() >= 9 && commit.chars().all(|c| c.is_ascii_hexdigit());
+        assert!(commit == "unknown" || is_hash, "{row}: {build}");
+        let changes = ["", "changed files", "changed files unknown"];
+        assert!(changes.contains(&changed), "{row}: {build}");
+
+        let digits = |text: &str| text.replace(|c: char| !c.is_ascii_digit(), "");
+        let name = run.file_name().expect("a name").to_string_lossy();
+        let (time, _) = name.rsplit_once("-p").expect("a process id");
+        assert_eq!(digits(started), digits(time), "{row}");
+        assert_eq!((&started[10..11], &started[23..]), ("T", "Z"), "{row}");
+
+        let (system, processor) = (std::env::consts::OS, std::env::consts::ARCH);
+        assert_eq!(host, format!("{system} {processor}, {threads} threads"));
+        assert_eq!(
+            command,
+            format!(
+                "cellgov boot run {shown}--title-manifest <vfs>/title.toml --max-steps 1 \
+                 --no-progress --vfs-root <vfs>/dev_hdd0"
+            ),
+            "{row}"
+        );
+        let expected = format!("{id}, Firmware floor fixture");
+        assert_eq!((title, logged_firmware), (&*expected, firmware), "{row}");
+    }
 }
 
 /// The level and the start of each message that a log must have one time.
@@ -271,7 +408,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
 
         let run = entries(&store.root.join("log")).pop().expect("a run");
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
-        let mut messages = messages(&report, 3);
+        let mut messages = messages(&report);
         let end = take_end(&mut messages);
         assert_eq!(end, format!("exit {code}, {outcome}"), "{row}:\n{report}");
         for (level, start) in expected {
@@ -308,7 +445,7 @@ fn a_panic_of_the_command_is_in_the_log_before_the_last_record() {
 
     let run = entries(&store.root.join("log")).pop().expect("a run");
     let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
-    let mut messages = messages(&report, 3);
+    let mut messages = messages(&report);
     assert_eq!(take_end(&mut messages), "exit 101, panic", "{report}");
     let (level, text) = messages.pop().expect("the panic");
     let (first, place) = text.split_once("\n  at ").expect("a place");
@@ -412,7 +549,7 @@ fn ctrl_c_ends_a_boot_and_its_log_unless_the_boot_started_with_it_ignored() {
         cellgov_terminal::interrupt::was_interrupted(status),
         "{status}:\n{report}"
     );
-    assert_eq!(take_end(&mut messages(&report, 3)), "Ctrl-C", "{report}");
+    assert_eq!(take_end(&mut messages(&report)), "Ctrl-C", "{report}");
 
     let (status, report) = interrupt_a_boot(true, GOES_ON);
     assert_eq!(status, None, "{report}");
@@ -438,7 +575,7 @@ fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are()
     assert_eq!(std::fs::read(&raw).expect("read the raw file"), tty);
 
     let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
-    let mut messages = messages(&report, 3);
+    let mut messages = messages(&report);
     let refused = "  tty_oob: sys_tty_write buf=0x7fff0000";
     let levels: Vec<&str> = messages
         .iter()

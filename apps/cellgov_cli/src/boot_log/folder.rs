@@ -107,10 +107,10 @@ fn utc(now: SystemTime) -> [u64; 7] {
     ]
 }
 
-/// `now` as a person reads it.
+/// The UTC time of `now` in the form of RFC 3339, to the millisecond.
 pub(super) fn utc_text(now: SystemTime) -> String {
-    let [year, month, day, hour, minute, second, _] = utc(now);
-    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02} UTC")
+    let [year, month, day, hour, minute, second, milli] = utc(now);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{milli:03}Z")
 }
 
 /// The folder name of a run. The names sort by the start of the runs, and two

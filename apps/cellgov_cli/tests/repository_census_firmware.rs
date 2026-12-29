@@ -110,8 +110,6 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             .expect("the run of this boot");
         assert_eq!(read(&run.join("TTY.log")), text);
         let report = read(&run.join("CellGov.log"));
-        let firmware = format!("firmware: {fw} PUP {pup_sha256}");
-        assert_eq!(report.lines().nth(3), Some(firmware.as_str()));
         // The log hides the store and the temporary directory.
         let below_store = kernel
             .strip_prefix(root.join(DEFAULT_VFS_ROOT))
@@ -119,16 +117,21 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             .display()
             .to_string();
         let title = format!(
-            "title: none, the LV2 kernel <vfs>/{}",
+            "none, the LV2 kernel <vfs>/{}",
             below_store.replace('\\', "/")
         );
-        assert_eq!(report.lines().nth(4), Some(title.as_str()));
+        let [.., command, logged_title, logged_fw] = boot_log_messages::head(&report);
+        assert!(
+            command.starts_with("cellgov dev repository-census --log-dir <tmp>/"),
+            "{command}"
+        );
+        assert_eq!((logged_title, logged_fw), (title.as_str(), *fw));
         let scratch_name = output.file_name().expect("a name").to_string_lossy();
         let printed = stdout.replace(
             &output.display().to_string(),
             &format!("<tmp>/{scratch_name}"),
         );
-        let mut logged = boot_log_messages::messages(&report, 5);
+        let mut logged = boot_log_messages::messages(&report);
         let parts = boot_log_messages::take_guest_prints(&mut logged, text.as_bytes());
         // No message comes while the kernel runs, so one record has all its text.
         assert_eq!(parts, [text.as_bytes()]);

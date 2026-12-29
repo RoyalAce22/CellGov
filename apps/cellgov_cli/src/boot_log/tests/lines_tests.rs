@@ -50,7 +50,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
         texts.collect()
     };
     let times = |report: &str| -> Vec<f64> {
-        let times = report.lines().skip(4).filter_map(|line| line.get(..12));
+        let times = report.lines().skip(8).filter_map(|line| line.get(..12));
         times.filter_map(|time| time.trim().parse().ok()).collect()
     };
     let scratch = scratch_labeled("boot_log_lines");
@@ -58,22 +58,25 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
 
     // A command with no log.
     warn_line("log test: before");
-    assert!(open(&dir, &scratch, &[]).is_none());
+    let subject = Subject {
+        title: None,
+        firmware: Some(format!("4.93 {}", dir.display())),
+    };
+    assert!(open(&dir, &scratch, &subject).is_none());
     assert!(!dir.exists());
 
     // A folder that the host refuses: the boot goes on without a log.
     let file = scratch.join("file");
     std::fs::write(&file, "").expect("write a file");
     hold();
-    assert!(open(&file, &scratch, &[]).is_none());
+    assert!(open(&file, &scratch, &subject).is_none());
     out_line(Level::Info, "log test: no log takes this");
     close(0, false);
 
     hold();
     warn_line(&format!("log test: held {}", dir.display()));
     std::thread::sleep(HOLD);
-    let header = [format!("firmware: 4.93 {}", dir.display())];
-    let mut tty = open(&dir, &scratch, &header).expect("open the log");
+    let mut tty = open(&dir, &scratch, &subject).expect("open the log");
     tty.file.cap = 18;
     let guest = GuestOutput::to(vec![Box::new(Refuses)]).with_log(Some(tty));
     println!("log test: outcome {}", dir.display());
@@ -92,10 +95,11 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     );
     let report = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
     let lines: Vec<&str> = report.lines().collect();
-    assert!(lines[0].starts_with("CellGov "), "{report}");
-    assert!(lines[1].starts_with("started "), "{report}");
-    assert!(lines[2].starts_with("command: cellgov"), "{report}");
-    assert_eq!(lines[3], "firmware: 4.93 <vfs>/log");
+    assert_eq!(lines[0], "CellGov log, format 1");
+    assert_eq!(
+        lines[5..8],
+        ["title     unknown", "firmware  4.93 <vfs>/log", "---"]
+    );
     let mut printed = vec![
         "WARN  log test: held <vfs>/log\n",
         "INFO  log test: outcome <vfs>/log\n",
@@ -150,7 +154,8 @@ fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
     let folder = RunFolder::create(&scratch, now.date, 1).expect("create the run");
     std::fs::write(folder.path.join(REPORT_FILE), "").expect("write a file");
     let mask = Mask::of_process(&scratch);
-    let refused = fill(folder, mask, &[], &[], now).expect_err("the report file is there");
+    let refused = fill(folder, mask, &Subject::default(), &[], now);
+    let refused = refused.expect_err("the report file is there");
     assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
     assert!(runs(&scratch).is_empty());
 }

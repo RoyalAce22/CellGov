@@ -6,9 +6,14 @@ the file is and how to turn it off. This page describes its lines, for a
 person who reads a log and for a script that takes one apart.
 
 ```text
-CellGov 0.0.0 commit 3f2a91c7e
-started 2026-12-25 20:37:18 UTC
-command: cellgov boot run --title example --max-steps 1000000
+CellGov log, format 1
+version   0.0.0, commit 3f2a91c7e, changed files, release, decrypt
+started   2026-12-25T20:37:18.454Z
+host      windows x86_64, 16 threads
+command   cellgov boot run --title example --max-steps 1000000
+title     TEST00000 01.02, Example Title
+firmware  1.00
+---
     0.000312 INFO  elf: <vfs>/dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN
     0.012907 WARN  warning: base declares system version 03.4000, and the selected firmware 1.00 is older
    12.004410 ERROR outcome: FAULT at step 6: DATA_STORAGE store
@@ -18,9 +23,39 @@ command: cellgov boot run --title example --max-steps 1000000
 
 ## The head
 
-The first lines are the head: the version, the start time in UTC and the
-command line. The log of a census also names the firmware and the kernel
-there. A line of the head has no columns. The first record ends the head.
+The first lines are the head, and the line `---` ends it. The first line has the
+number of the log format, which is 1. The number changes when a script that
+reads the old format can no longer read the new one.
+
+Each other line of the head is a field: a name, spaces up to column 10, and a
+value. Both commands write the same fields in this order:
+
+| Field | Value |
+| --- | --- |
+| `version` | The version of CellGov and the build, in the parts below. |
+| `started` | The start of the run in UTC, to the millisecond, in the form of RFC 3339. The run folder has the same time in its name. |
+| `host` | The system family, the processor type and the number of threads that the host gives to CellGov. |
+| `command` | The command line. |
+| `title` | The title ID, the version from the `PARAM.SFO` of the installed title or its update, and the name. A title that is not installed or has no such version has `version unknown`. A title that is built beside its manifest has its short name in the place of the ID. A census has `none` and the kernel. |
+| `firmware` | The version of the firmware, or `none` for a boot without firmware. |
+
+A value that CellGov does not know at the start is `unknown`. For example, the
+firmware is `unknown` in each boot with `--firmware-dir`.
+
+The build has these parts:
+
+- `commit` and the commit of the source. A debug build and a build outside a git
+  checkout have `commit unknown`.
+- `changed files` if the source differed from that commit, or
+  `changed files unknown` if the build could not tell. Only tracked files in
+  the directories of the source count, tests included, so a changed guide does
+  not.
+- `release` or `debug`.
+- `decrypt` if the build has that feature.
+
+The head does not name the computer, the user, the processor model or a network
+address. A command line can still have such a name if you typed it there and it
+is no part of a path.
 
 ## A record
 

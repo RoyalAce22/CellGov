@@ -8,7 +8,8 @@ use cellgov_boot::GuestStream;
 
 use super::capped::{CappedFile, Report, Wrote, FILE_BYTES};
 use super::ending::{watch, End, Stop};
-use super::folder::{remove_old_runs, utc_text, RunFolder, REPORT_FILE, RUNS_KEPT, TTY_FILE};
+use super::folder::{remove_old_runs, RunFolder, REPORT_FILE, RUNS_KEPT, TTY_FILE};
+use super::head::{self, Subject};
 use super::mask::Mask;
 use super::record::Level;
 use crate::guest_output::{GuestOutputError, GuestReceiver};
@@ -249,20 +250,20 @@ fn copy_to(mut state: MutexGuard<'static, Lines>, level: Level, text: &str) {
     }
 }
 
-/// Starts the log of a boot in `log_dir`, if [`hold`] ran. The report starts
-/// with a head: the version, the start time, the command line and `header`.
-/// The held messages follow as records. Each line goes through the mask of
+/// Starts the log of a boot of `subject` in `log_dir`, if [`hold`] ran. The
+/// report starts with its head, and the held messages follow as records. The
+/// held messages and the values from the command go through the mask of
 /// [`copy`]. `store` encloses the PS3 VFS root. The result takes the guest's
 /// text.
 ///
 /// A refusal of the host gives a warning, and the boot gets no log.
-pub(crate) fn open(log_dir: &Path, store: &Path, header: &[String]) -> Option<TtyLog> {
+pub(crate) fn open(log_dir: &Path, store: &Path, subject: &Subject) -> Option<TtyLog> {
     let mut state = lines();
     let Lines::Held { start, messages } = std::mem::replace(&mut *state, Lines::Off) else {
         return None;
     };
     let mask = Mask::of_process(store);
-    let started = start_run(log_dir, mask, header, &messages, start);
+    let started = start_run(log_dir, mask, subject, &messages, start);
     let (open, tty, old_runs) = match started {
         Ok(started) => started,
         Err(error) => {
@@ -293,12 +294,12 @@ type Started = (Lines, TtyLog, std::io::Result<()>);
 fn start_run(
     log_dir: &Path,
     mask: Mask,
-    header: &[String],
+    subject: &Subject,
     held: &[Held],
     start: Start,
 ) -> std::io::Result<Started> {
     let folder = RunFolder::create(log_dir, start.date, std::process::id())?;
-    let (open, tty) = fill(folder, mask, header, held, start)?;
+    let (open, tty) = fill(folder, mask, subject, held, start)?;
     Ok((open, tty, remove_old_runs(log_dir, RUNS_KEPT, start.date)))
 }
 
@@ -306,11 +307,11 @@ fn start_run(
 fn fill(
     folder: RunFolder,
     mask: Mask,
-    header: &[String],
+    subject: &Subject,
     held: &[Held],
     start: Start,
 ) -> std::io::Result<(Lines, TtyLog)> {
-    match create_files(&folder.path, &mask, header, held, start.date) {
+    match create_files(&folder.path, &mask, subject, held, start.date) {
         Ok((report, tty)) => {
             let open = OpenReport {
                 start,
@@ -331,27 +332,15 @@ fn fill(
 fn create_files(
     run: &Path,
     mask: &Mask,
-    header: &[String],
+    subject: &Subject,
     held: &[Held],
     date: SystemTime,
 ) -> std::io::Result<(Report, TtyLog)> {
     let file = CappedFile::create(&run.join(TTY_FILE), FILE_BYTES)?;
     let mut report = Report::create(&run.join(REPORT_FILE), FILE_BYTES)?;
     let args = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned());
-    let first = [
-        format!(
-            "CellGov {} commit {}",
-            env!("CARGO_PKG_VERSION"),
-            option_env!("BUILD_COMMIT").unwrap_or("unknown")
-        ),
-        format!("started {}", utc_text(date)),
-        format!("command: {}", mask.command(args)),
-    ];
-    for line in &first {
-        report.head(line)?;
-    }
-    for line in header {
-        report.head(&mask.line(line))?;
+    for line in head::lines(mask, date, args, subject) {
+        report.head(&line)?;
     }
     for Held { at, level, text } in held {
         report.message(*at, *level, &mask.line(text))?;

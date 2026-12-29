@@ -81,6 +81,6 @@ check each row and keep the rendered SQL true.
 ## boot_log.md
 
 [boot_log.md](boot_log.md) is the format of `CellGov.log`, the log that
-CellGov keeps of each boot: the columns, the five levels and what may not be
-in a line. It is written by hand. Anyone who reads a log, or writes a script
+CellGov keeps of each boot: the head, the columns, the five levels and what may
+not be in a line. It is written by hand. Anyone who reads a log, or writes a script
 for one, reads it.

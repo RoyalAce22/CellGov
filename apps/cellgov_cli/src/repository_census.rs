@@ -158,12 +158,12 @@ pub(crate) fn run(
         |error: RepositoryCensusError| CommandError::failed(format!("repository-census: {error}"));
     let mut out = std::io::stdout().lock();
     let guest = open_guest_output(args, quiet).map_err(|e| failed(e.into()))?;
-    let header = [
-        format!("firmware: {} PUP {}", args.fw, args.pup_sha256),
-        format!("title: none, the LV2 kernel {}", args.path.display()),
-    ];
+    let subject = crate::boot_log::Subject {
+        title: Some(format!("none, the LV2 kernel {}", args.path.display())),
+        firmware: Some(args.fw.clone()),
+    };
     let log = args.log.clone();
-    let guest = guest.with_later_log(move || log.open(&vfs_root, &header));
+    let guest = guest.with_later_log(move || log.open(&vfs_root, &subject));
     let boot = emit(&StderrSink { guest }, args, &elf, &mut out).map_err(failed)?;
     crate::boot_log::stopped(crate::boot_log::Stop {
         outcome: "boot stopped",

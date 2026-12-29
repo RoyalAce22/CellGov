@@ -3,15 +3,17 @@
 use std::path::Path;
 use std::rc::Rc;
 
-use cellgov_compare::BootOutcome;
+use cellgov_compare::{AppVersion, BootOutcome};
 use cellgov_terminal::caps::RenderFlags;
 use cellgov_terminal::progress::ProgressBar;
 use cellgov_time::Budget;
 
+use crate::boot_log::Subject;
 use crate::game;
 use crate::guest_output::GuestOutput;
 use crate::progress::RUN_TASK;
-use cellgov_boot::compose::{ExecutionOverrides, ResolvedPlan};
+use cellgov_boot::compose::{BootComposition, ExecutionOverrides, FirmwareChoice, ResolvedPlan};
+use cellgov_boot::manifest::{GameSource, TitleManifest};
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
@@ -78,8 +80,8 @@ pub(crate) fn run_game(
         &args.named_files(&inputs.elf_path, std::env::var_os),
     )
     .map_err(|e| boot_run_error(&e))?;
-    // No header: the held lines name the title, the game version and the firmware.
-    let guest_output = guest_output.with_log(args.log.open(&vfs_root, &[]));
+    let subject = log_subject(&inputs.title, &inputs.composition);
+    let guest_output = guest_output.with_log(args.log.open(&vfs_root, &subject));
     let result = ProgressBar::run(render.caps(), &RUN_TASK, inputs.title.name(), |sink| {
         game::run_game(
             game::RunExecution {
@@ -154,6 +156,30 @@ pub(crate) fn run_game(
         steps: summary.steps,
     });
     Ok(CommandExitCode::new(code))
+}
+
+/// The title and the firmware of a boot, for the head of its log.
+///
+/// The content ID of a title built beside its manifest can be the name of a
+/// host directory, so the head has the short name of such a title.
+fn log_subject(title: &TitleManifest, composition: &BootComposition) -> Subject {
+    let id = match &title.source {
+        GameSource::ManifestRelative { .. } => title.name(),
+        GameSource::Hdd | GameSource::Disc | GameSource::FirmwareExec { .. } => {
+            title.content_id.as_str()
+        }
+    };
+    let game = composition.identity.game.as_ref();
+    let version = game.and_then(|game| game.app_version.as_ref());
+    let version = version.map_or("version unknown", AppVersion::value);
+    Subject {
+        title: Some(format!("{id} {version}, {}", title.display_name())),
+        firmware: match &composition.firmware {
+            FirmwareChoice::Managed(managed) => Some(managed.entry.version.clone()),
+            FirmwareChoice::Unmanaged { .. } => None,
+            FirmwareChoice::None => Some("none".to_string()),
+        },
+    }
 }
 
 /// The outcome of a boot that ended with `code`, for its log.

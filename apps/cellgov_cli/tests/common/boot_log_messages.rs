@@ -55,7 +55,28 @@ pub fn take_end(messages: &mut Vec<(String, String)>) -> String {
     how.to_string()
 }
 
-/// The level and the text of each record of `report` after its `head` lines.
+/// The value of each field in the head of `report`, in the order of
+/// `docs/reference/boot_log.md`: the version, the start, the host, the
+/// command, the title and the firmware.
+///
+/// # Panics
+///
+/// Panics if the head has another first line, another field or another order.
+pub fn head(report: &str) -> [&str; 6] {
+    const NAMES: [&str; 6] = ["version", "started", "host", "command", "title", "firmware"];
+    let head = report.split_once("\n---\n");
+    let (head, _) = head.unwrap_or_else(|| panic!("no end of the head:\n{report}"));
+    let mut lines = head.split('\n');
+    assert_eq!(lines.next(), Some("CellGov log, format 1"));
+    let fields: Vec<(&str, &str)> = lines
+        .map(|line| line.split_at_checked(10).expect("a name and a value"))
+        .collect();
+    let names: Vec<&str> = fields.iter().map(|(name, _)| name.trim_end()).collect();
+    assert_eq!(names, NAMES, "{report}");
+    std::array::from_fn(|index| fields[index].1)
+}
+
+/// The level and the text of each record of `report` after its head.
 ///
 /// The text has no time and no level. It also has no source that the log
 /// adds to a message that names none.
@@ -65,11 +86,12 @@ pub fn take_end(messages: &mut Vec<(String, String)>) -> String {
 /// Panics on a line that does not have the form of
 /// `docs/reference/boot_log.md`, and on a time before the one of the last
 /// record.
-pub fn messages(report: &str, head: usize) -> Vec<(String, String)> {
+pub fn messages(report: &str) -> Vec<(String, String)> {
     let mut messages: Vec<(String, String)> = Vec::new();
     let mut last = (0, 0);
     assert!(report.ends_with('\n'), "no last line end:\n{report}");
-    for line in report.split_terminator('\n').skip(head) {
+    let head_lines = 2 + head(report).len();
+    for line in report.split_terminator('\n').skip(head_lines) {
         assert!(!line.contains(char::is_control), "{line:?}");
         if let Some(further) = line.strip_prefix("             |") {
             assert!(further.is_empty() || further.starts_with(' '), "{line:?}");
