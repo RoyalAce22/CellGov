@@ -17,6 +17,7 @@
 //!
 //! Facts: `topic:lv1.spe.type_0_interrupts`.
 
+use cellgov_effects::Effect;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_MBOX_STAT_OFFSET};
 use cellgov_ps3_abi::hw::spu_privilege_1::{
@@ -28,7 +29,8 @@ use cellgov_ps3_abi::lv1::spe::{
 use cellgov_ps3_abi::lv2::spu::raw_spu;
 
 use super::shadow::{
-    physical_area, physical_interrupt_status, physical_privilege_1, read_register, status_copy,
+    fault_register, physical_area, physical_interrupt_status, physical_privilege_1, read_register,
+    status_copy,
 };
 use super::{EnabledSpe, LogicalSpe, SpeChange, SpeInterruptClass, SpeState};
 use crate::answer::{HypercallAnswer, UnmodelledError};
@@ -57,14 +59,18 @@ fn outlet(firmware: &str, spe: &LogicalSpe, class: usize) -> Option<u64> {
 /// - the mailbox threshold bit, while the inbound mailbox is empty;
 /// - the data storage bit, while `MFC_DSISR` is not 0.
 ///
+/// `effects` holds the stores that lv1 made earlier in the same call. A
+/// store to `MFC_DSISR` there gives the word of that register.
+///
 /// The status is `None` in these cases, for the register of a condition:
 /// - no source gives its address at `firmware`;
-/// - `storage` does not hold it.
+/// - `storage` does not hold it, and `effects` does not give its word.
 ///
 /// Facts: `hw.spu.privilege_1.data_storage_status`,
 /// `hw.spu.privilege_1.idle_class_2`.
 pub(super) fn status_after_clear(
     storage: &GuestMemory,
+    effects: &[Effect],
     firmware: &str,
     enabled: &EnabledSpe,
     class: usize,
@@ -75,7 +81,7 @@ pub(super) fn status_after_clear(
     let levels = match class {
         INT_CLASS_TRANSLATION => {
             let at = physical_privilege_1(firmware, enabled)? + MFC_DSISR_OFFSET;
-            let cause = read_register(storage, at, 8)?;
+            let cause = fault_register(storage, effects, at)?;
             level(INT_STAT_MFC_DATA_STORAGE, cause != 0)
         }
         APPLICATION => {
@@ -97,10 +103,10 @@ pub(super) fn status_after_clear(
     Some(held & !cleared | levels)
 }
 
-/// Adds to `answer` the interrupt that the physical SPU of `spe` sends after
-/// lv1's store to the mask or status register of `class`. After the store,
-/// the registers hold `mask` and `status`. A mask that shares no bit with the
-/// status sends none.
+/// Adds to `answer` the interrupt that `enabled`, the physical SPU of `spe`,
+/// sends after lv1's store to the mask or status register of `class`. After
+/// the store, the registers hold `mask` and `status`. A mask that shares no
+/// bit with the status sends none.
 ///
 /// The caller makes sure that the SPU sent no interrupt packet for the class
 /// since the last store to the status register; see
@@ -120,8 +126,8 @@ pub(super) fn after_store(
     request: &HypercallRequest,
     firmware: &str,
     state: &RaiseState<'_>,
-    (spe, class): (&LogicalSpe, usize),
-    (status, mask): (u64, u64),
+    (spe, enabled): (&LogicalSpe, &EnabledSpe),
+    (class, status, mask): (usize, u64, u64),
     answer: &mut HypercallAnswer,
 ) -> Result<(), UnmodelledError> {
     if status & mask == 0 {
@@ -130,12 +136,18 @@ pub(super) fn after_store(
     let outlet = outlet(firmware, spe, class).ok_or(UnmodelledError::new(
         "an SPE interrupt on an irq outlet whose id no source gives",
     ))?;
-    let copy = status_copy(request, state.storage, spe, class, status)?;
+    status_copy(
+        request,
+        state.storage,
+        firmware,
+        (spe, enabled),
+        (class, status),
+        answer,
+    )?;
     answer.push_change(SpeChange::InterruptSent(SpeInterruptClass {
         spe: spe.id,
         class: class as u64,
     }));
-    answer.effects.push(copy);
     raise::event(request.into(), state, outlet, answer)
 }
 

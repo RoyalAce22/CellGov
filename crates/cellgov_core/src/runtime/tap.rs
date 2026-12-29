@@ -18,6 +18,8 @@ pub trait RuntimeTap {
     /// - the boot's writes before the runtime exists;
     /// - the image that a [`super::ProcessSpawnLoader`] loads into a
     ///   child's address space;
+    /// - a hypervisor write whose bytes no source gives
+    ///   ([`GuestMemory::mark_unsourced`]);
     /// - the memory that [`super::Runtime::restore_into`] puts back.
     fn write(&mut self, _space: u32, _addr: u64, _bytes: &[u8]) {}
 

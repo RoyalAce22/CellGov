@@ -6,7 +6,7 @@ use crate::group::interrupt::InterruptChange;
 use crate::group::spe::id_checks;
 use crate::group::spe::physical_spu::{
     enable_spe, registers, registers_with_messages, shadow_page, spe, storage, with_shadow, write,
-    PRIVILEGE_1,
+    FaultCopies, PRIVILEGE_1,
 };
 use crate::group::spe::{shadow_storage, InterruptMask};
 use crate::Hypervisor;
@@ -48,14 +48,15 @@ fn console_clear() -> ConsoleClear {
 }
 
 #[test]
-fn a_clear_of_class_0_or_2_stores_the_masked_r5_and_copies_the_status_to_the_shadow_page() {
+fn a_clear_stores_the_masked_r5_and_copies_the_status_to_the_shadow_page() {
     // The class, r5, the held status, the free inbound entries, the messages
     // in the outbound interrupt mailbox and the class 2 mask. Then the word
     // that the register gets [OFW-4.93 lv1 a:0x2FFC94-0x2FFCB4] and the word
     // that the shadow page gets [OFW-4.93 lv1 a:0x2FFCB8-0x2FFCCC]. Last,
     // whether the SPU sends another interrupt [CBEA p:273 s:21.7], for which
     // lv1 copies the status again and gives the outlet an event
-    // [OFW-4.93 lv1 a:0x2FFA28-0x2FFA80].
+    // [OFW-4.93 lv1 a:0x2FFA28-0x2FFA80]. The fault registers of each copy
+    // follow from the status that is left [OFW-4.93 lv1 a:0x2FC180-0x2FC24C].
     // The last row is the console's clear of each class 2 bit: the mailbox
     // threshold bit reads set straight after it, while the mailbox is empty.
     let console = console_clear();
@@ -63,6 +64,10 @@ fn a_clear_of_class_0_or_2_stores_the_masked_r5_and_copies_the_status_to_the_sha
         ((0, 0, 0, 4, 1, 0), (0, 0), false),
         ((0, 0, 0x4, 3, 0, 0x4), (0, 0x4), false),
         ((0, 3, 0x7, 4, 0, 0), (3, 0x4), false),
+        ((0, 1, 0x3, 4, 0, 0), (1, 0x2), false),
+        ((1, 0, 0, 4, 0, 0), (0, 0), false),
+        ((1, 0x1, 0x1, 4, 0, 0), (0x1, 0), false),
+        ((1, 0x1, 0x3, 4, 0, 0), (0x1, 0x2), false),
         (
             (0, u64::MAX, 0x7, 4, 0, 0),
             (0xFFFF_FFFE_FFFF_FFF7, 0),
@@ -93,13 +98,26 @@ fn a_clear_of_class_0_or_2_stores_the_masked_r5_and_copies_the_status_to_the_sha
         let regions = with_shadow(registers_with_messages(class, status, free, messages));
         let r = request(spe(), class, r5);
         let mut expected = HypercallAnswer::lv1_status(0, []);
-        let copy = write(&r, shadow_page(&hv) + 0x140 + 8 * class, left);
         let clear = write(&r, PRIVILEGE_1 + 0x140 + 8 * class, stored);
-        expected.effects.extend([clear, copy.clone()]);
+        expected.effects.push(clear);
+        let copies = match (class, left) {
+            (0, 0x2) => FaultCopies {
+                cause: None,
+                unsourced: &[0xC00],
+            },
+            (1, 0x2) => FaultCopies {
+                cause: Some(0),
+                ..FaultCopies::CLASS_1
+            },
+            (1, _) => FaultCopies::CLASS_1,
+            _ => FaultCopies::default(),
+        };
+        let shadow = shadow_page(&hv);
+        copies.push(&mut expected, &r, shadow, (class, left));
         let packet = SpeInterruptClass { spe: spe(), class };
         expected.push_change(SpeChange::InterruptRearmed(packet));
         if sends {
-            expected.effects.push(copy);
+            copies.push(&mut expected, &r, shadow, (class, left));
             expected.push_change(SpeChange::InterruptSent(packet));
             // The outlet is on no plug, so the event only becomes pending.
             let outlet = id_checks::type_0_calls()[1].outlets[class as usize];
@@ -120,16 +138,9 @@ fn a_clear_of_class_0_or_2_stores_the_masked_r5_and_copies_the_status_to_the_sha
 
 #[test]
 fn a_clear_whose_steps_need_a_word_that_cellgov_lacks_is_refused() {
-    let mfc_error = "an SPE interrupt status copy of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives";
     let no_registers = "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold";
     // The class and r5, with the storage.
     let rows = [
-        ((0, 1), with_shadow(registers(0, 0x3, 4)), mfc_error),
-        (
-            (1, u64::MAX),
-            with_shadow(registers(1, 0, 4)),
-            "an SPE interrupt status copy of class 1, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
-        ),
         (
             (2, 0),
             registers(2, 0, 3),

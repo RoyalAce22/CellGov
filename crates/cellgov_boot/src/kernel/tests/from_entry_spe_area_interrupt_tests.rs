@@ -49,8 +49,8 @@ fn a_mask_of_the_idle_mailbox_bit_copies_the_status_and_a_second_one_copies_noth
     program.start_spu(&[SPU_STOP]);
     program.wait_for_stop();
     program.send_load(None, ld(8, SHADOW, 0x150));
-    // S is set again. A mask with S copies nothing, because the packet of the
-    // clear is the one that the SPU sends before the next store to the status.
+    // S is set again. A mask with S copies nothing. The clear already sent the
+    // one packet that the SPU sends before the next store to the status.
     set(&mut program, idle as u32 | 0x2);
     program.push([mr(8, 3)]);
     program.push(send_r8());

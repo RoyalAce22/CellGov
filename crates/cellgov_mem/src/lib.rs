@@ -29,7 +29,8 @@ pub use guest::{
     BatchDryRun, DmaView, DmaWindow, DmaWindowChange, FaultContext, FetchCode, FetchRefusal,
     GuestMemory, Line, MemError, OwnedBytes, PageSize, ProvisionalRead, Region, RegionAccess,
     RegionView, RegisterChange, RegisterClock, RegisterExpiry, RegisterLine, RegisterOwned,
-    RegisterPassBack, RegisterRule, RegisterStore, RegisterTick, RegisterWord, READ_ONLY,
+    RegisterPassBack, RegisterRule, RegisterStore, RegisterTick, RegisterWord, UnsourcedOrigin,
+    READ_ONLY,
 };
 pub use hash::{
     fnv1a, indexed_key, multilinear_accumulate, multilinear_finish, multilinear_hash,

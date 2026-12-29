@@ -335,9 +335,9 @@ impl Runtime {
     /// the clear sweep dropped.
     ///
     /// The caller landed the bytes over `range` in `space` itself, and
-    /// reports them to the tap where they land. The steps are the clear
-    /// sweep, the drop of predecoded code, the observation and the trace
-    /// record.
+    /// reports them to the tap where they land. A caller whose bytes have no
+    /// known value makes no report. The steps are the clear sweep, the drop
+    /// of predecoded code, the observation and the trace record.
     pub(super) fn record_host_write(
         &mut self,
         writer: HostWriter,

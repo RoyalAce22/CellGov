@@ -11,7 +11,8 @@ use crate::fault_codes::{
     FAULT_DATA_STORAGE, FAULT_DEBUG_BREAK, FAULT_DEVICE_OWNED_STORAGE, FAULT_DEVICE_OWNED_TABLE,
     FAULT_FP_UNAVAILABLE, FAULT_INSTRUCTION_SEGMENT, FAULT_INSTRUCTION_STORAGE, FAULT_INTERNAL,
     FAULT_MACHINE_CHECK, FAULT_PROGRAM, FAULT_REFUSED_REGISTER, FAULT_SYSTEM_CALL,
-    FAULT_UNIMPLEMENTED_INSN, FAULT_UNMODELLED, FAULT_UNMODELLED_STORAGE, FAULT_VXU_UNAVAILABLE,
+    FAULT_UNIMPLEMENTED_INSN, FAULT_UNMODELLED, FAULT_UNMODELLED_STORAGE, FAULT_UNSOURCED_STORAGE,
+    FAULT_VXU_UNAVAILABLE,
 };
 use crate::instruction::PpuInstructionKind;
 
@@ -97,6 +98,16 @@ pub enum PpuFault {
     RefusedRegister {
         /// The effective address of the first byte of the access in the
         /// word.
+        ea: u64,
+        /// The real address of that byte.
+        ra: u64,
+    },
+    /// An access or a fetch reaches a byte of guest memory whose value no
+    /// source gives ([`cellgov_mem::GuestMemory::mark_unsourced`]). The PPE
+    /// performs the access, so it takes no interrupt.
+    #[error("PPU access to a byte whose value no source gives: EA 0x{ea:016x}, real 0x{ra:x}")]
+    UnsourcedStorage {
+        /// The effective address of the first unsourced byte of the access.
         ea: u64,
         /// The real address of that byte.
         ra: u64,
@@ -485,14 +496,16 @@ impl PpuFault {
     /// These stops fill only the EA and the real address:
     /// - an access to unmodelled storage;
     /// - an access to a byte that a device owns;
-    /// - an access that a register word's model refuses.
+    /// - an access that a register word's model refuses;
+    /// - an access to an unsourced byte.
     ///
     /// A table search's read of a byte that a device owns fills only the
     /// real address. Every other CellGov stop fills none.
     pub fn annotate(&self, pc: u64, diag: &mut LocalDiagnostics) {
         if let Self::UnmodelledStorage { ea, ra }
         | Self::DeviceOwnedStorage { ea, ra }
-        | Self::RefusedRegister { ea, ra } = *self
+        | Self::RefusedRegister { ea, ra }
+        | Self::UnsourcedStorage { ea, ra } = *self
         {
             diag.faulting_ea = Some(ea);
             diag.faulting_ra = Some(ra);
@@ -533,7 +546,8 @@ impl PpuFault {
             | Self::UnmodelledStorage { .. }
             | Self::DeviceOwnedStorage { .. }
             | Self::DeviceOwnedTable { .. }
-            | Self::RefusedRegister { .. } => PpuFaultClass::Unmodelled,
+            | Self::RefusedRegister { .. }
+            | Self::UnsourcedStorage { .. } => PpuFaultClass::Unmodelled,
         }
     }
 
@@ -552,6 +566,7 @@ impl PpuFault {
             Self::DeviceOwnedStorage { .. } => FAULT_DEVICE_OWNED_STORAGE,
             Self::DeviceOwnedTable { .. } => FAULT_DEVICE_OWNED_TABLE,
             Self::RefusedRegister { .. } => FAULT_REFUSED_REGISTER,
+            Self::UnsourcedStorage { .. } => FAULT_UNSOURCED_STORAGE,
         }
     }
 }

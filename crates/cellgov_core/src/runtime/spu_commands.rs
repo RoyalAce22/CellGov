@@ -6,7 +6,7 @@
 //!
 //! CellGov does not run some commands. The runtime keeps the first command
 //! that it does not run, and refuses every later step. The same holds for a
-//! queued command when lv1 takes the SPU back.
+//! queued command in the cases of [`SpuMfcStop`].
 //!
 //! The translation of a command sets the R bit of its page table entry, and
 //! the C bit for a put. CellGov chose to charge no guest time for that
@@ -15,7 +15,7 @@
 use cellgov_dma::{range_fault, DmaDirection, DmaQueue, DmaRequest};
 use cellgov_event::UnitId;
 use cellgov_exec::{AreaMainStorage, AreaMfc, MfcAccess, MfcRefusal, RefusedMfcCommand};
-use cellgov_mem::{ByteRange, GuestAddr};
+use cellgov_mem::{ByteRange, GuestAddr, UnsourcedOrigin};
 use cellgov_ps3_abi::hw::spu::MFC_BUS_REQUEST_BYTES;
 
 use super::spu_slb::SpuStorageView;
@@ -52,6 +52,17 @@ pub enum SpuMfcStop {
     /// Facts: `hw.spu.area_reset.take_back`, `hw.spu.area_reset.mfc_purge`.
     #[error("lv1 took the SPU back while the MFC held a command")]
     TakenBack,
+    /// A hypercall wrote bytes that no source gives over the source of a
+    /// queued command. The run stops at that write, whatever the completion
+    /// time of the command. A command that was due before the call stops the
+    /// run too, although the console moves the old bytes for it.
+    #[error("{origin} at real 0x{real:016x}, which a queued command reads")]
+    UnsourcedMainStorage {
+        /// The real address of the first byte that the hypercall wrote there.
+        real: u64,
+        /// The write that left the bytes.
+        origin: UnsourcedOrigin,
+    },
 }
 
 impl SpuStorageView<'_> {

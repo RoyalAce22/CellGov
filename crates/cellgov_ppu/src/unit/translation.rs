@@ -64,8 +64,8 @@ const SOURCED_WORD: &str = "sourced word";
 /// The view serves one load and refuses every store.
 const REGISTER_WORD: &str = "register word";
 
-/// The region label of the view of a device-owned or unmodelled byte
-/// that answers a cache-block instruction. The view serves one
+/// The region label of the view of a device-owned, unsourced or unmodelled
+/// byte that answers a cache-block instruction. The view serves one
 /// instruction and refuses every store.
 const CACHE_BLOCK: &str = "cache-block instruction";
 
@@ -79,8 +79,8 @@ pub(super) enum Unbacked<'m> {
     Answered(RegionView<'m>),
 }
 
-/// The view of the device-owned or unmodelled byte at `ea` that answers
-/// `insn`, or `None` when `insn` takes a value from the byte.
+/// The view of the device-owned, unsourced or unmodelled byte at `ea` that
+/// answers `insn`, or `None` when `insn` takes a value from the byte.
 ///
 /// The PPE translates and protects dcbst, dcbf and icbi as loads. They
 /// read and write no byte value, so no instruction reads the zero byte
@@ -107,6 +107,16 @@ pub(in crate::unit) fn cache_block_view(
         caching_inhibited,
         store_alignment_first: false,
     })
+}
+
+/// The stop of an access at `ea` to the real byte `ra`, whose value `mem`
+/// does not know, or `None` for any other byte.
+pub(in crate::unit) fn unknown_byte(mem: &GuestMemory, (ea, ra): (u64, u64)) -> Option<PpuFault> {
+    if mem.owned_in(ra, 1).is_some() {
+        return Some(PpuFault::DeviceOwnedStorage { ea, ra });
+    }
+    mem.unsourced_byte(ra, 1)
+        .map(|_| PpuFault::UnsourcedStorage { ea, ra })
 }
 
 /// Whether the region of `mem` that holds the real byte `ra` is
@@ -163,7 +173,7 @@ fn is_store(e: &Effect) -> bool {
 static STAND_IN: [u8; 2 << SMALL_PAGE_LOG2] = [0; 2 << SMALL_PAGE_LOG2];
 
 /// The entries of `half` of the page table entry group at real address
-/// `addr`, or `None` where no storage holds all of them.
+/// `addr`, or `None` where [`GuestMemory::read`] refuses one of them.
 ///
 /// The entries hold the bytes of `writes` that fall in them. A later
 /// byte of `writes` replaces an earlier byte at the same address.
@@ -231,7 +241,8 @@ fn unread_half_fault(mem: &GuestMemory, addr: u64, half: PtegHalf) -> PpuFault {
 /// Returns one of these for the first half that the search cannot read:
 /// - [`PpuFault::DeviceOwnedTable`] when a device owns a byte of the
 ///   half's entries;
-/// - the checkstop when no storage holds the half's entries.
+/// - the checkstop for any other half that it cannot read, such as one
+///   that no storage holds.
 pub(super) fn search_table(
     sup: &SupervisorState,
     mem: &GuestMemory,
@@ -416,12 +427,12 @@ impl PpuExecutionUnit {
     ///   - the page-protection data storage interrupt;
     ///   - for an operand in caching-inhibited storage that runs into
     ///     the next page, the interrupt of that page's translation.
-    /// - An access whose real address is a byte that a device owns. The
-    ///   views leave owned bytes out ([`GuestMemory::region_views`]).
+    /// - An access whose real address is a byte that a device owns, or an
+    ///   unsourced byte. The views leave both out
+    ///   ([`GuestMemory::region_views`]).
     ///   - dcbst, dcbf or icbi: the view of that byte
     ///     ([`cache_block_view`]).
-    ///   - any other access: the stop at that byte
-    ///     ([`PpuFault::DeviceOwnedStorage`]).
+    ///   - any other access: the stop at that byte ([`unknown_byte`]).
     /// - An access whose real address an unmodelled span of `mem` holds:
     ///   - dcbst, dcbf or icbi: the view of that byte
     ///     ([`cache_block_view`]);
@@ -467,18 +478,16 @@ impl PpuExecutionUnit {
             }
         }
         let unmodelled = held.and_then(|t| Some((t, t.real(ea)?)));
-        let blocked =
-            unmodelled.filter(|&(_, ra)| mem.owned_in(ra, 1).is_some() || mem.is_unmodelled(ra));
+        let unknown = unmodelled.and_then(|(_, ra)| unknown_byte(mem, (ea, ra)));
+        let blocked = unmodelled.filter(|&(_, ra)| unknown.is_some() || mem.is_unmodelled(ra));
         if let Some((t, ra)) = blocked {
             let inhibited = t.inhibited || region_inhibited(mem, ra);
             if let Some(view) = cache_block_view(insn, (ea, ra), inhibited) {
                 return Unbacked::Answered(view);
             }
         }
-        if let Some((_, ra)) = unmodelled.filter(|&(_, ra)| mem.owned_in(ra, 1).is_some()) {
-            return Unbacked::Step(MissStep::Stop(FaultExit::Verdict(
-                PpuFault::DeviceOwnedStorage { ea, ra },
-            )));
+        if let Some(fault) = unknown {
+            return Unbacked::Step(MissStep::Stop(FaultExit::Verdict(fault)));
         }
         if let Some((t, ra)) = unmodelled.filter(|&(_, ra)| mem.is_unmodelled(ra)) {
             if let Some(view) = Self::sourced_view(insn, mem, &t, (ra, access), pc) {
@@ -1454,6 +1463,7 @@ impl PpuExecutionUnit {
     ///   translation's end, or of a region that holds no code;
     /// - the unmodelled stop of a real address that an unmodelled span
     ///   holds;
+    /// - the stop at an unsourced byte of the word;
     /// - the checkstop of a real address no storage holds.
     pub(super) fn translated_fetch<'m>(
         &mut self,
@@ -1494,6 +1504,12 @@ impl PpuExecutionUnit {
             PpuFault::Interrupt(PpuInterrupt::InstructionStorage {
                 no_execute: false, ..
             }) => PpuFault::Checkstop,
+            // The window gives only the byte's real address. The byte is in
+            // the fetched word, so `t` holds it.
+            PpuFault::UnsourcedStorage { ra, .. } => PpuFault::UnsourcedStorage {
+                ea: t.ea + (ra - t.ra),
+                ra,
+            },
             other => other,
         })?;
         // The region can start below the translation, and its base then

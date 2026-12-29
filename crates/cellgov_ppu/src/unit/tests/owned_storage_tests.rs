@@ -2,7 +2,7 @@
 //! byte with its addresses, on a translating thread and on one that does
 //! not translate. The bytes beside it load as usual.
 
-use crate::fault_codes::FAULT_DEVICE_OWNED_STORAGE;
+use crate::fault_codes::{FAULT_DEVICE_OWNED_STORAGE, FAULT_UNSOURCED_STORAGE};
 use crate::mmu::Partition;
 use crate::supervisor::{SlbEntry, SupervisorState};
 use crate::*;
@@ -224,15 +224,32 @@ fn a_load_or_store_of_an_owned_byte_on_a_thread_that_does_not_translate_stops_th
 }
 
 #[test]
-fn the_owned_storage_stop_is_the_unmodelled_class_with_detail_2() {
-    let fault = crate::exec::PpuFault::DeviceOwnedStorage { ea: 1, ra: 2 };
-    assert_eq!(FAULT_DEVICE_OWNED_STORAGE, 0x0117_0002);
-    assert_eq!(fault.guest_code(), 0x0117_0002);
-    assert_eq!(fault.class(), PpuFaultClass::Unmodelled);
-    assert_eq!(
-        PpuFaultClass::of_code(FAULT_DEVICE_OWNED_STORAGE),
-        Some(PpuFaultClass::Unmodelled)
-    );
+fn the_owned_and_the_unsourced_stop_are_the_unmodelled_class_with_their_details() {
+    use crate::exec::PpuFault;
+    let rows = [
+        (
+            "device owned",
+            PpuFault::DeviceOwnedStorage { ea: 1, ra: 2 },
+            FAULT_DEVICE_OWNED_STORAGE,
+            0x0117_0002,
+        ),
+        (
+            "unsourced",
+            PpuFault::UnsourcedStorage { ea: 1, ra: 2 },
+            FAULT_UNSOURCED_STORAGE,
+            0x0117_0005,
+        ),
+    ];
+    for (name, fault, constant, code) in rows {
+        assert_eq!(constant, code, "{name}");
+        assert_eq!(fault.guest_code(), code, "{name}");
+        assert_eq!(fault.class(), PpuFaultClass::Unmodelled, "{name}");
+        assert_eq!(
+            PpuFaultClass::of_code(constant),
+            Some(PpuFaultClass::Unmodelled),
+            "{name}"
+        );
+    }
 }
 
 #[path = "owned_table_tests.rs"]
@@ -243,6 +260,9 @@ mod owned_access_tests;
 
 #[path = "owned_table_half_tests.rs"]
 mod owned_table_half_tests;
+
+#[path = "unsourced_storage_tests.rs"]
+mod unsourced_storage_tests;
 
 #[path = "unmodelled_block_tests.rs"]
 mod unmodelled_block_tests;

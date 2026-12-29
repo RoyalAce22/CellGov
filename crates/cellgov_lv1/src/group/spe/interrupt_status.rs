@@ -49,7 +49,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - For an enabled type 0 SPE, r4 gets the class's interrupt status
 ///   register of the physical SPU, ANDed with the class's entry of
 ///   [`SPE_INTERRUPT_CLASS_MASKS`]. lv1 copies the register, before the
-///   AND, to the SPE's shadow page.
+///   AND, to the SPE's shadow page; see [`status_copy`] for the fault
+///   registers that it copies too.
 ///
 /// When the call fails, lv1 returns one of these statuses in r3:
 /// - 0x0000_0002_FFFF_FFEF for a class above 2
@@ -68,7 +69,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - the SPE runs a request whose steps the state does not hold;
 /// - CellGov does not hold the registers of the physical SPU, for example
 ///   after lv1 took the SPU back from an earlier SPE;
-/// - [`status_copy`] refuses the copy to the shadow page of an enabled SPE.
+/// - CellGov holds no storage for the shadow page of an enabled SPE.
 ///
 /// Facts: `hcall:get_spe_interrupt_status`.
 fn interrupt_status(
@@ -152,9 +153,15 @@ fn physical_status(
     let register = physical_interrupt_status(firmware, enabled, class).ok_or(NO_REGISTERS)?;
     let held = read_register(storage, register, 8).ok_or(NO_REGISTERS)?;
     let mask = SPE_INTERRUPT_CLASS_MASKS.get(class).ok_or(NO_REGISTERS)?;
-    let copy = status_copy(request, storage, spe, class, held)?;
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [held & mask]);
-    answer.effects.push(copy);
+    status_copy(
+        request,
+        storage,
+        firmware,
+        (spe, enabled),
+        (class, held),
+        &mut answer,
+    )?;
     Ok(answer)
 }
 

@@ -48,6 +48,11 @@ pub struct HashedSurface {
 /// hypercall group declares each hypervisor surface itself.
 pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
+        name: "the places of the guest memory bytes whose value no source gives",
+        source: None,
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
         name: "the register state and the written local store bytes of each physical SPU's area",
         source: Some(crate::lanes::source::SPU_AREA),
         stamp: Stamp::Version(51),

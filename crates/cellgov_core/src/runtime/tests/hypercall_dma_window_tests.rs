@@ -10,8 +10,8 @@ use cellgov_time::{Budget, GuestTicks};
 use crate::runtime::Runtime;
 
 #[derive(Clone)]
-struct Idle {
-    id: UnitId,
+pub(super) struct Idle {
+    pub(super) id: UnitId,
 }
 
 impl ExecutionUnit for Idle {
@@ -49,7 +49,7 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-fn request(unit: UnitId) -> HypercallRequest {
+pub(super) fn request(unit: UnitId) -> HypercallRequest {
     HypercallRequest {
         unit,
         number: 0,

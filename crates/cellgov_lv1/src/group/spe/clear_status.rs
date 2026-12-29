@@ -9,18 +9,26 @@
 //!
 //! [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_HANDLERS
 
+use cellgov_mem::GuestMemory;
+use cellgov_ps3_abi::hw::spu_privilege_1::{
+    INT_CLASS_TRANSLATION, INT_STAT_MFC_DATA_STORAGE, MFC_DSISR_OFFSET,
+};
 use cellgov_ps3_abi::lv1::call::CLEAR_SPE_INTERRUPT_STATUS;
 use cellgov_ps3_abi::lv1::spe::{
     clear_spe_interrupt_status_handler, CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT,
-    CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3, CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3,
-    SPE_CALL_BUSY_BITS, SPE_INTERRUPT_CLASS_MASKS, SPE_IRQ_CLASSES,
+    CLEAR_SPE_INTERRUPT_STATUS_CAUSE_MASK, CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3,
+    CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3, SPE_CALL_BUSY_BITS, SPE_INTERRUPT_CLASS_MASKS,
+    SPE_IRQ_CLASSES,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::physical_interrupt::{after_store, status_after_clear};
 use super::segment_interrupt;
-use super::shadow::{doubleword_write, physical_interrupt_status, read_register, status_copy};
-use super::{LogicalSpe, SpeChange, SpeInterruptClass, SpeState};
+use super::shadow::{
+    doubleword_write, physical_interrupt_status, physical_privilege_1, read_register, status_copy,
+    NO_SHADOW_PAGE,
+};
+use super::{EnabledSpe, LogicalSpe, SpeChange, SpeInterruptClass, SpeState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
@@ -66,11 +74,13 @@ fn status(r3: u64) -> HypercallDisposition {
 /// - r3 names an event receive port, an irq outlet, an address space, the
 ///   logical PPE or a released id: [`CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3`].
 /// - r3 names an SPE that holds no physical SPU: 0, and no state changes.
-/// - r3 names an enabled type 0 SPE, and r4 is 0 or 2: 0. lv1 clears the
-///   bits of r5 that the class defines in its interrupt status register of the
-///   physical SPU, and then copies the register to the SPE's shadow page.
-///   When a status bit that the class's mask holds stays set, the SPU sends
-///   another interrupt; see [`after_store`].
+/// - r3 names an enabled type 0 SPE: 0. lv1 clears the bits of r5 that the
+///   class defines in its interrupt status register of the physical SPU, and
+///   then copies the register to the SPE's shadow page; see [`status_copy`]
+///   for the fault registers that it copies too. When r4 is 1 and r5 holds
+///   [`INT_STAT_MFC_DATA_STORAGE`], lv1 first stores r6 in `MFC_DSISR`; see
+///   [`store_cause`]. When a status bit that the class's mask holds stays
+///   set, the SPU sends another interrupt; see [`after_store`].
 /// - r3 names a type 1 SPE that runs a segment request, and r4 is 2: 0. The
 ///   bits of r5 leave the kept status; see [`segment_interrupt::clear`],
 ///   which also gives the refusals of such an SPE.
@@ -88,10 +98,6 @@ fn status(r3: u64) -> HypercallDisposition {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
 /// - no read gives the doubleword at +184 of an SPE of that type;
-/// - r3 names an enabled SPE and r4 is 1. lv1 then copies `MFC_DAR` and
-///   `MFC_DSIPR` to the shadow page, and no source gives their words;
-/// - the clear leaves an MFC error bit of class 0, for which lv1 copies
-///   `MFC_CER`;
 /// - the clear leaves a status bit whose mask bit is set, and
 ///   [`after_store`] is a refusal;
 /// - the SPE runs a request whose steps the state does not hold;
@@ -161,10 +167,44 @@ pub(crate) fn clear_status(
     }
 }
 
+const NO_REGISTERS: UnmodelledError = UnmodelledError::new(
+    "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold",
+);
+
+/// Adds to `answer` lv1's stores of the bits of r6 that
+/// [`CLEAR_SPE_INTERRUPT_STATUS_CAUSE_MASK`] holds: to the copy of
+/// `MFC_DSISR` in the shadow page of `spe`, and then to the `MFC_DSISR` of
+/// the physical SPU that `enabled` holds.
+///
+/// # Errors
+///
+/// Returns the refusal text when `storage` does not hold the shadow page or
+/// the register.
+///
+/// Facts: `lv1.spe.clear_spe_interrupt_status_dsisr_order`.
+fn store_cause(
+    request: &HypercallRequest,
+    storage: &GuestMemory,
+    firmware: &str,
+    (spe, enabled): (&LogicalSpe, &EnabledSpe),
+    answer: &mut HypercallAnswer,
+) -> Result<(), UnmodelledError> {
+    let cause = request.r(6) & CLEAR_SPE_INTERRUPT_STATUS_CAUSE_MASK;
+    let store = |area: u64| doubleword_write(request, storage, area + MFC_DSISR_OFFSET, cause);
+    let register = physical_privilege_1(firmware, enabled)
+        .and_then(store)
+        .ok_or(NO_REGISTERS)?;
+    let copy = store(spe.shadow_real).ok_or(NO_SHADOW_PAGE)?;
+    answer.effects.extend([copy, register]);
+    Ok(())
+}
+
 /// The answer for the class `class` of the enabled type 0 SPE `spe`: lv1's
 /// stores to the class's interrupt status register of the physical SPU
-/// and to the SPE's shadow page. The SPU can then send another interrupt
-/// packet of the class, and the answer carries it; see [`after_store`].
+/// and to the SPE's shadow page. A clear of the data storage bit of class 1
+/// first stores the cause; see [`store_cause`]. The SPU can then send another
+/// interrupt packet of the class, and the answer carries it; see
+/// [`after_store`].
 ///
 /// # Errors
 ///
@@ -182,9 +222,6 @@ fn clear_physical_spu(
     group: &SpeState,
 ) -> Result<HypercallAnswer, UnmodelledError> {
     let storage = state.storage;
-    const NO_REGISTERS: UnmodelledError = UnmodelledError::new(
-        "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold",
-    );
     let enabled = group
         .enabled()
         .enabled()
@@ -195,12 +232,24 @@ fn clear_physical_spu(
     let register = physical_interrupt_status(firmware, enabled, class).ok_or(NO_REGISTERS)?;
     let held = read_register(storage, register, 8).ok_or(NO_REGISTERS)?;
     let cleared = request.r(5) & SPE_INTERRUPT_CLASS_MASKS.get(class).ok_or(NO_REGISTERS)?;
-    let left =
-        status_after_clear(storage, firmware, enabled, class, held, cleared).ok_or(NO_REGISTERS)?;
-    let shadow = status_copy(request, storage, spe, class, left)?;
     let clear = doubleword_write(request, storage, register, cleared).ok_or(NO_REGISTERS)?;
+    let on_spu = (spe, enabled);
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    answer.effects.extend([clear, shadow]);
+    if class == INT_CLASS_TRANSLATION && request.r(5) & INT_STAT_MFC_DATA_STORAGE != 0 {
+        store_cause(request, storage, firmware, on_spu, &mut answer)?;
+    }
+    let effects = &answer.effects;
+    let left = status_after_clear(storage, effects, firmware, enabled, class, held, cleared)
+        .ok_or(NO_REGISTERS)?;
+    answer.effects.push(clear);
+    status_copy(
+        request,
+        storage,
+        firmware,
+        on_spu,
+        (class, left),
+        &mut answer,
+    )?;
     answer.push_change(SpeChange::InterruptRearmed(SpeInterruptClass {
         spe: spe.id,
         class: class as u64,
@@ -211,8 +260,8 @@ fn clear_physical_spu(
         request,
         firmware,
         state,
-        (spe, class),
-        (left, mask),
+        on_spu,
+        (class, left, mask),
         &mut answer,
     )?;
     Ok(answer)
@@ -229,3 +278,7 @@ mod class_tests;
 #[cfg(test)]
 #[path = "tests/clear_status_type_0_tests.rs"]
 mod type_0_tests;
+
+#[cfg(test)]
+#[path = "tests/clear_status_cause_tests.rs"]
+mod cause_tests;

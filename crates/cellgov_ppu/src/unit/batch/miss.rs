@@ -9,7 +9,8 @@ use crate::instruction;
 use crate::mmu::{Access, Translation};
 use crate::unit::ppu_unit::PpuExecutionUnit;
 use crate::unit::translation::{
-    cache_block_view, region_inhibited, RefillStop, Unbacked, CHANGE_UNSET, PAGE_PROTECTION,
+    cache_block_view, region_inhibited, unknown_byte, RefillStop, Unbacked, CHANGE_UNSET,
+    PAGE_PROTECTION,
 };
 use cellgov_effects::Effect;
 
@@ -194,23 +195,22 @@ impl PpuExecutionUnit {
         // writable page whose entry has C = 0 writes C and runs again.
         //
         // The views hold each piece of storage that the cached
-        // translations reach. So an address that the cache translates and
-        // no view holds has no storage, and a hit and a miss of the cache
-        // give one stop.
+        // translations reach, except owned and unsourced bytes. A hit and
+        // a miss of the cache give one stop.
         //
         // A store to a page that refuses it can take the alignment
         // interrupt first. The refusal then waits until the unit knows
         // whether the store reaches a caching-inhibited page that the
         // cache does not hold. A refused load waits in the same way.
         //
-        // A thread that does not translate meets an owned or unmodelled
-        // byte as a byte that no view holds, at its own address. A
-        // cache-block instruction runs again with the view of that byte,
-        // as on a translating thread.
+        // A thread that does not translate meets an owned, unsourced or
+        // unmodelled byte as a byte that no view holds, at its own
+        // address. A cache-block instruction runs again with the view of
+        // that byte, as on a translating thread.
         if let (false, FaultExit::Mem(cellgov_mem::MemError::Unmapped(miss), _)) =
             (translating, &exit)
         {
-            if let Some(step) = self.owned_byte_step(mem, regions, attempt, miss.addr) {
+            if let Some(step) = self.unknown_byte_step(mem, regions, attempt, miss.addr) {
                 return step;
             }
         }
@@ -259,27 +259,26 @@ impl PpuExecutionUnit {
     }
 
     /// What a thread that does not translate does when its access at
-    /// `addr` reaches a byte that a device owns or an unmodelled span
-    /// holds: run a cache-block instruction again with the view of that
-    /// byte, or stop at an owned byte. `None` for any other access.
+    /// `addr` reaches a byte whose value `mem` does not know
+    /// ([`unknown_byte`]) or that an unmodelled span holds: run a
+    /// cache-block instruction again with the view of that byte, or stop at
+    /// a byte of the first kind. `None` for any other access.
     #[inline]
-    fn owned_byte_step<'m>(
+    fn unknown_byte_step<'m>(
         &mut self,
         mem: &'m cellgov_mem::GuestMemory,
         regions: &mut RegionTable<'m>,
         attempt: &Attempt,
         addr: u64,
     ) -> Option<MissStep> {
-        let owned = mem.owned_in(addr, 1).is_some();
-        if !owned && !mem.is_unmodelled(addr) {
+        let (ea, ra) = (addr, addr);
+        let unknown = unknown_byte(mem, (ea, ra));
+        if unknown.is_none() && !mem.is_unmodelled(addr) {
             return None;
         }
-        let (ea, ra) = (addr, addr);
         let inhibited = region_inhibited(mem, ra);
         let Some(view) = cache_block_view(&attempt.insn, (ea, ra), inhibited) else {
-            return owned.then_some(MissStep::Stop(FaultExit::Verdict(
-                PpuFault::DeviceOwnedStorage { ea, ra },
-            )));
+            return unknown.map(|fault| MissStep::Stop(FaultExit::Verdict(fault)));
         };
         *regions = regions.with_answer(mem.region_views(), view);
         self.device_access = true;

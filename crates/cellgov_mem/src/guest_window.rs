@@ -117,8 +117,12 @@ impl GuestMemory {
     }
 
     /// Replace the regions in `range` with `pieces`, which cover the same
-    /// addresses, and their page hashes with fresh ones.
+    /// addresses, and their page hashes with fresh ones. The bytes of the
+    /// pieces have known values, so the call ends each mark there.
     fn replace_regions(&mut self, range: std::ops::Range<usize>, pieces: Vec<Region>) {
+        for piece in &pieces {
+            self.end_unsourced(piece.base, piece.size());
+        }
         let hashes: Vec<PageHashes> = pieces
             .iter()
             .map(|r| PageHashes::new(r.bytes.len().div_ceil(RESET_PAGE_SIZE)))

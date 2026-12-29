@@ -317,7 +317,8 @@ fn give_spu(
         let clear = doubleword_write(request, storage, at, held).ok_or(NO_REGISTERS)?;
         answer.effects.push(clear);
         if mask != 0 {
-            let left = status_after_clear(storage, firmware, &enabled, class, held, held)
+            let effects = &answer.effects;
+            let left = status_after_clear(storage, effects, firmware, &enabled, class, held, held)
                 .ok_or(NO_REGISTERS)?;
             unmasked.push((class, left, mask));
         }
@@ -335,8 +336,8 @@ fn give_spu(
             request,
             firmware,
             state,
-            (spe, class),
-            (left, mask),
+            (spe, &enabled),
+            (class, left, mask),
             &mut answer,
         )?;
     }

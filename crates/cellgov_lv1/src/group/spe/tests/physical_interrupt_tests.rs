@@ -11,7 +11,8 @@ use crate::group::interrupt::pause::PausedThread;
 use crate::group::interrupt::InterruptChange;
 use crate::group::spe::id_checks::{hold_type_0_spes, shadow_write, status_write, type_0_calls};
 use crate::group::spe::physical_spu::{
-    enable_spe, registers, shadow_page, spe, storage, with_shadow, write, PRIVILEGE_1,
+    enable_spe, registers, set_cause, shadow_page, spe, storage, with_shadow, write, FaultCopies,
+    PRIVILEGE_1,
 };
 use crate::group::spe::InterruptMask;
 use crate::{CallerTranslation, Hypervisor, RunningThreads, SavedMsrs};
@@ -153,7 +154,9 @@ fn a_mask_call_copies_the_status_and_gives_an_event_only_for_a_set_status_bit() 
     let rows = [
         (0, 0x4, 0x4, 0x4, true),
         (0, 0x8, 0, 0x8, false),
+        (0, 0x1, 0x1, 0x1, true),
         (1, 0x3, 0x3, 0, false),
+        (1, 0x1, 0x1, 0x1, true),
         (2, 0, 0, idle, false),
         (2, 0x7, 0x7, idle, false),
         (2, 0x10, 0x10, 0, false),
@@ -172,9 +175,16 @@ fn a_mask_call_copies_the_status_and_gives_an_event_only_for_a_set_status_bit() 
             mask,
         }));
         if sends {
-            let copy = write(&r, shadow_page(&hv) + 0x140 + 8 * class, status);
+            let copies = match (class, status) {
+                (0, 0x1) => FaultCopies {
+                    cause: None,
+                    unsourced: &[0xC00],
+                },
+                (1, _) => FaultCopies::CLASS_1,
+                _ => FaultCopies::default(),
+            };
             push_sent(&mut expected, class);
-            expected.effects.push(copy);
+            copies.push(&mut expected, &r, shadow_page(&hv), (class, status));
             push_event(&mut expected, &r, class);
         }
         assert_eq!(
@@ -191,28 +201,10 @@ fn a_mask_call_copies_the_status_and_gives_an_event_only_for_a_set_status_bit() 
 
 #[test]
 fn a_mask_call_is_refused_when_its_interrupt_needs_what_cellgov_lacks() {
-    let rows = [
-        (
-            (0, 0x1),
-            registers(0, 0x1, 4),
-            "an SPE interrupt status copy of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives",
-        ),
-        (
-            (1, 0x2),
-            registers(1, 0x2, 4),
-            "an SPE interrupt status copy of class 1, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
-        ),
-        (
-            (2, 0x7),
-            vec![],
-            "an SPE interrupt mask call on an enabled SPE whose physical SPU's status register CellGov does not hold",
-        ),
-    ];
-    for ((class, mask), regions, what) in rows {
-        let r = request(SET_SPE_INTERRUPT_MASK, spe(), class, mask);
-        let d = enabled().dispatch_with(&r, &memory(regions));
-        assert_eq!(d, refused(&r, what), "class {class}");
-    }
+    let r = request(SET_SPE_INTERRUPT_MASK, spe(), 2, 0x7);
+    let what = "an SPE interrupt mask call on an enabled SPE whose physical SPU's status register CellGov does not hold";
+    let d = enabled().dispatch_with(&r, &memory(vec![]));
+    assert_eq!(d, refused(&r, what));
     // A mask of 0 reads no status register.
     let none = request(SET_SPE_INTERRUPT_MASK, spe(), 2, 0);
     let mut kept = HypercallAnswer::lv1_status(0, []);
@@ -283,31 +275,26 @@ fn the_interrupt_of_a_mask_or_a_clear_wakes_the_paused_thread_of_its_outlet() {
     }
 }
 
-/// The storage of an SPU whose `MFC_DSISR` holds `cause`.
-fn with_cause(cause: u64) -> GuestMemory {
-    let mut memory = memory(registers(1, 0x2, 4));
-    let range = ByteRange::new(GuestAddr::new(PRIVILEGE_1 + 0x610), 8).unwrap();
-    memory.apply_commit(range, &cause.to_be_bytes()).unwrap();
-    memory
-}
-
 #[test]
 fn an_enable_clears_each_status_and_sends_only_for_a_kept_mask_with_a_bit_that_comes_back() {
     // lv1 stores each status register's own word in it, and then the kept
     // mask in the mask register [OFW-4.93 lv1 a:0x2FFEE8-0x2FFF10].
     let copies = [0x610, 0x620, 0x800, 0x810, 0xC00, 0x140, 0x148, 0x150];
     // The class of the mask, the mask, the class's status and the free
-    // inbound entries, then whether the SPU sends the interrupt. Four free
-    // entries are an empty mailbox [CBEA p:100 s:8.6.3].
+    // inbound entries, then the word of `MFC_DSISR` and the bit that comes
+    // back and makes the SPU send the interrupt. Four free entries are an
+    // empty mailbox [CBEA p:100 s:8.6.3]. The cause of a data storage
+    // interrupt sets its status bit again [CBEA p:267 s:21.5.2].
     let rows = [
-        (0, 0x7, 0x7, 4, false),
-        (1, u64::MAX, 0x2, 4, false),
-        (2, 0x7, 0x17, 4, false),
-        (2, 0x10, 0x10, 3, false),
-        (2, 0x10, 0x10, 4, true),
-        (2, 0x12, 0x12, 4, true),
+        (0, 0x7, 0x7, 4, 0, None),
+        (1, u64::MAX, 0x2, 4, 0, None),
+        (1, 0x2, 0x2, 4, 0x4000_0000, Some(0x2)),
+        (2, 0x7, 0x17, 4, 0, None),
+        (2, 0x10, 0x10, 3, 0, None),
+        (2, 0x10, 0x10, 4, 0, Some(0x10)),
+        (2, 0x12, 0x12, 4, 0, Some(0x10)),
     ];
-    for (class, mask, status, free, sends) in rows {
+    for (class, mask, status, free, cause, sends) in rows {
         let mut hv = held();
         // Class 0 keeps a mask too, which sends nothing. So in a row for
         // class 1 or 2, an earlier class also has a mask.
@@ -338,30 +325,31 @@ fn an_enable_clears_each_status_and_sends_only_for_a_kept_mask_with_a_bit_that_c
             spu: SPU,
         };
         expected.push_change(SpeChange::Enabled(on_spu));
-        if sends {
-            let copy = shadow_write(&r, spe(), 0x140 + 8 * class, 0x10);
+        if let Some(left) = sends {
+            let copies = match class {
+                1 => FaultCopies {
+                    cause: Some(cause),
+                    ..FaultCopies::CLASS_1
+                },
+                _ => FaultCopies::default(),
+            };
             push_sent(&mut expected, class);
-            expected.effects.push(copy);
+            copies.push(&mut expected, &r, shadow_page(&hv), (class, left));
             push_event(&mut expected, &r, class);
         }
+        let mut storage = memory(registers(class, status, free));
+        set_cause(&mut storage, cause);
         assert_eq!(
-            hv.dispatch_with(&r, &memory(registers(class, status, free))),
+            hv.dispatch_with(&r, &storage),
             HypercallDisposition::Answered(expected),
             "class {class} mask {mask:#x} free {free}"
         );
     }
-    // The cause of a data storage interrupt sets its status bit again
-    // [CBEA p:267 s:21.5.2].
     let no_registers = "an SPE enable call with an interrupt mask for a physical SPU whose registers CellGov does not hold";
     // The status registers without `MFC_DSISR`, which gives the bit of
     // class 1 that comes back.
     let status_only = Region::new(PRIVILEGE_1 + 0x140, 24, "registers", PageSize::Page4K);
-    let refusals = [
-        (with_cause(0x4000_0000), "an SPE interrupt status copy of class 1, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives"),
-        (memory(vec![]), no_registers),
-        (memory(vec![status_only]), no_registers),
-    ];
-    for (storage, what) in refusals {
+    for regions in [vec![], vec![status_only]] {
         let mut hv = held();
         let kept = InterruptMask {
             spe: spe(),
@@ -370,6 +358,9 @@ fn an_enable_clears_each_status_and_sends_only_for_a_kept_mask_with_a_bit_that_c
         };
         hv.apply_change_unchecked(SpeChange::InterruptMaskSet(kept).into());
         let r = request(ENABLE_LOGICAL_SPE, spe(), SPU, 0);
-        assert_eq!(hv.dispatch_with(&r, &storage), refused(&r, what));
+        assert_eq!(
+            hv.dispatch_with(&r, &memory(regions)),
+            refused(&r, no_registers)
+        );
     }
 }

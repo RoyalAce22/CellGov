@@ -29,6 +29,31 @@ fn a_pause_of_every_thread_names_each_thread_and_its_decrementer_wake() {
 }
 
 #[test]
+fn an_unsourced_byte_stop_names_its_addresses_and_the_call_that_left_it() {
+    let origin = cellgov_mem::UnsourcedOrigin {
+        hypercall: 67,
+        what: "a copy of MFC_DAR",
+    };
+    for (pc, at) in [(Some(0x40), " at pc 0x0000000000000040"), (None, "")] {
+        let stop = KernelRunStop::Unsourced {
+            thread: 1,
+            pc,
+            ea: 0x8000_0000_E000_7620,
+            real: 0x123_4620,
+            origin,
+        };
+        assert_eq!(
+            stop_text(&stop),
+            format!(
+                "an access to real address 0x1234620 and EA 0x80000000e0007620 by hardware \
+                 thread 1{at}, a byte whose value no source gives: hypercall 67 left a copy of \
+                 MFC_DAR"
+            )
+        );
+    }
+}
+
+#[test]
 fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     let fault = FaultKind::Guest(0x0000_0007);
     let at = KernelRunStop::Fault {

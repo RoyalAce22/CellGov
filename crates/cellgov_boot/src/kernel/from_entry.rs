@@ -18,11 +18,11 @@ use cellgov_lv1::{
     HypercallRefusal, MissingSectors, PausedThread, RefusedSegment, RepositoryRead, SectorSource,
     SegmentService, ALLOCATED_STORAGE_BASE, PAGE_TABLE_STORAGE_BASE, SHADOW_STORAGE_BASE,
 };
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region, UnsourcedOrigin};
 use cellgov_ppu::loader::checked_pt_loads;
 use cellgov_ppu::mmu::{Partition, PartitionRefusal};
 use cellgov_ppu::supervisor::SupervisorState;
-use cellgov_ppu::PpuExecutionUnit;
+use cellgov_ppu::{PpuExecutionUnit, FAULT_UNSOURCED_STORAGE};
 use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_SYSTEM_RESET_THREAD1;
 use cellgov_ps3_abi::hw::ppu_mmu::{rmls_of_limit, REAL_MODE_IGNORED_EA};
 use cellgov_ps3_abi::hw::ppu_spr::{
@@ -134,6 +134,20 @@ pub enum KernelRunStop {
     /// A hardware thread accessed the area of a physical SPU. The console
     /// performs the access, and CellGov does not model it.
     SpeArea(SpeAreaAccess),
+    /// A hardware thread accessed or fetched a byte of guest memory whose
+    /// value no source gives. The console performs the access.
+    Unsourced {
+        /// The PPE hardware thread.
+        thread: u8,
+        /// The address of the instruction, when the unit named it.
+        pc: Option<u64>,
+        /// The effective address of the first such byte of the access.
+        ea: u64,
+        /// The real address of that byte.
+        real: u64,
+        /// The write that left the byte.
+        origin: UnsourcedOrigin,
+    },
     /// lv1 paused every hardware thread, and no wake can come.
     ///
     /// On the console, one of these wakes a paused thread:
@@ -888,6 +902,8 @@ fn drive(
 ///   CellGov does not hold, or that a register word of the GPU refuses;
 /// - [`KernelRunStop::SpeArea`] for an access to the area of a physical
 ///   SPU;
+/// - [`KernelRunStop::Unsourced`] for an access or a fetch that reaches a
+///   byte whose value no source gives;
 /// - [`KernelRunStop::Fault`] for any other fault.
 pub(super) fn fault_stop(
     rt: &Runtime,
@@ -909,7 +925,33 @@ pub(super) fn fault_stop(
         return KernelRunStop::SpeArea(access);
     }
     let pc = result.local_diagnostics.pc;
+    if let Some((ea, real, origin)) = unsourced_access(rt, fault, result) {
+        return KernelRunStop::Unsourced {
+            thread,
+            pc,
+            ea,
+            real,
+            origin,
+        };
+    }
     KernelRunStop::Fault { thread, fault, pc }
+}
+
+/// The effective and the real address of the unsourced byte that the fault
+/// `fault` of `result` names, and the write that left it. `None` for any
+/// other fault, or when the memory of `rt` has a value for the byte.
+fn unsourced_access(
+    rt: &Runtime,
+    fault: FaultKind,
+    result: &ExecutionStepResult,
+) -> Option<(u64, u64, UnsourcedOrigin)> {
+    if fault != FaultKind::Guest(FAULT_UNSOURCED_STORAGE) {
+        return None;
+    }
+    let diag = &result.local_diagnostics;
+    let (ea, real) = (diag.faulting_ea?, diag.faulting_ra?);
+    let (_, origin) = rt.memory().unsourced_byte(real, 1)?;
+    Some((ea, real, origin))
 }
 
 /// The stop for the step refusal `error` of `rt`.

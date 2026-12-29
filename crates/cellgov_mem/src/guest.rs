@@ -385,27 +385,31 @@ impl<'a> RegionView<'a> {
     }
 }
 
-/// The pieces of one view that hold no owned byte, in address order.
+/// The pieces of one view that hold no owned byte and no unsourced byte, in
+/// address order.
 ///
 /// `owned` holds `(start, end, owner)` ranges sorted by start, as
 /// [`GuestMemory`] keeps them.
-struct OwnedHoles<'a, 'o> {
+struct KnownPieces<'a, 'o> {
     /// The part of the view that the iterator gives next.
     rest: Option<RegionView<'a>>,
     owned: &'o [(u64, u64, u64)],
+    unsourced: &'o [UnsourcedSpan],
 }
 
-impl<'a> Iterator for OwnedHoles<'a, '_> {
+impl<'a> Iterator for KnownPieces<'a, '_> {
     type Item = RegionView<'a>;
 
     fn next(&mut self) -> Option<RegionView<'a>> {
-        // Each pass gives a piece or moves `rest` past an owned range, so
-        // the loop runs at most once for each owned range and once more.
+        // Each pass gives a piece or moves `rest` past a range of either
+        // list, so the loop runs at most once for each range and once more.
         loop {
             let view = self.rest.take()?;
             let (lo, hi) = (view.base, view.base + view.bytes.len() as u64);
-            let Some(&(start, end, _)) = self.owned.iter().find(|&&(s, e, _)| s < hi && lo < e)
-            else {
+            let owned = self.owned.iter().find(|&&(s, e, _)| s < hi && lo < e);
+            let owned = owned.map(|&(s, e, _)| (s, e));
+            let unsourced = unsourced::first_hole(self.unsourced, lo, hi);
+            let Some((start, end)) = owned.into_iter().chain(unsourced).min() else {
                 return Some(view);
             };
             self.rest = (end < hi).then(|| piece_of(&view, end, hi));
@@ -510,6 +514,9 @@ pub struct GuestMemory {
     /// The last generation that the memory gave a DMA window. Each new
     /// generation is 1 more, so no two windows share one.
     dma_clock: u64,
+    /// The bytes that a write left with no known value, sorted, none
+    /// overlapping another; see [`Self::mark_unsourced`].
+    unsourced_spans: Vec<UnsourcedSpan>,
 }
 
 /// Diagnostic context for an out-of-region access.
@@ -750,6 +757,14 @@ pub enum MemError {
         /// more than 1 when the owned ranges of two files overlap.
         owners: u32,
     },
+    /// A read of an unsourced byte; see [`GuestMemory::mark_unsourced`].
+    #[error("no source gives the byte at real 0x{addr:016x}, where {origin}")]
+    Unsourced {
+        /// The real address of the first unsourced byte of the read.
+        addr: u64,
+        /// The write that left the byte.
+        origin: UnsourcedOrigin,
+    },
     /// A change of the DMA windows of a device that a register file cannot
     /// settle ([`crate::RegisterExpiry`]).
     #[error(
@@ -830,6 +845,7 @@ impl GuestMemory {
             register_tick: RegisterTick(0),
             dma_windows: BTreeMap::new(),
             dma_clock: 0,
+            unsourced_spans: Vec::new(),
         })
     }
 
@@ -852,6 +868,7 @@ impl GuestMemory {
             });
         };
         self.regions.remove(idx);
+        self.end_unsourced(base, size as u64);
         self.page_hashes.get_mut().remove(idx);
         self.cached_hash.set(None);
         Ok(())
@@ -949,7 +966,8 @@ impl GuestMemory {
     /// - the bytes below the floor that [`Self::unmap_below`] sets. A
     ///   region wholly below the floor has no view;
     /// - the bytes that a device owns ([`crate::RegisterOwned`]). A
-    ///   region with owned bytes inside it has a view on each side of them.
+    ///   region with owned bytes inside it has a view on each side of them;
+    /// - the unsourced bytes ([`Self::mark_unsourced`]), in the same way.
     ///
     /// A read-only span of a protected memory is a view of its own that
     /// refuses writes as [`READ_ONLY`], or as its region when the region
@@ -972,9 +990,10 @@ impl GuestMemory {
             })
         });
         views
-            .flat_map(move |view| OwnedHoles {
+            .flat_map(move |view| KnownPieces {
                 rest: Some(view),
                 owned,
+                unsourced: &self.unsourced_spans,
             })
             .flat_map(move |view| self.read_only_pieces(view))
     }
@@ -1097,6 +1116,9 @@ impl GuestMemory {
         if let Some(owned) = self.owned_error(start, length) {
             return Err(owned);
         }
+        if let Some((addr, origin)) = self.unsourced_byte(start, length) {
+            return Err(MemError::Unsourced { addr, origin });
+        }
         let end = start + length;
         let mut pieces = regions.iter().map(|r| {
             let (at, piece_end) = (start.max(r.base()), end.min(r.end()));
@@ -1132,6 +1154,8 @@ impl GuestMemory {
     ///   range in that region.
     /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
     ///   range.
+    /// - [`MemError::Unsourced`] when a byte of the range is unsourced
+    ///   ([`Self::mark_unsourced`]).
     pub fn read_checked(&self, range: ByteRange) -> Result<Cow<'_, [u8]>, MemError> {
         self.resolve_read(range)
     }
@@ -1189,8 +1213,9 @@ impl GuestMemory {
     }
 
     /// Write `bytes` to the regions of `span`, which
-    /// [`Self::write_span`] found for `range`. Then renew the DMA windows
-    /// that the write overlaps.
+    /// [`Self::write_span`] found for `range`. Then end the marks of the
+    /// unsourced bytes in `range`, and renew the DMA windows that the write
+    /// overlaps.
     fn write_regions(&mut self, range: ByteRange, bytes: &[u8], span: std::ops::Range<usize>) {
         let mut at = range.start().raw();
         let mut taken = 0usize;
@@ -1211,6 +1236,7 @@ impl GuestMemory {
             at += n as u64;
             taken += n;
         }
+        self.end_unsourced(range.start().raw(), range.length());
         self.renew_written_windows(range);
         self.cached_hash.set(None);
     }
@@ -1318,6 +1344,7 @@ impl GuestMemory {
         self.reset_registers();
         self.dma_windows.clear();
         self.dma_clock = 0;
+        self.unsourced_spans.clear();
         self.cached_hash.set(None);
         self.provisional_read_count.set(0);
         self.provisional_reads.borrow_mut().clear();
@@ -1337,18 +1364,20 @@ impl GuestMemory {
     }
 
     /// 64-bit digest of the byte content, the region map, the register
-    /// words and the DMA windows.
+    /// words, the DMA windows and the places of the unsourced bytes.
     ///
     /// Each region contributes its base, its size and the sum of its
     /// page terms; an all-zero page adds nothing. Each register word
     /// contributes its address, value and known bits. Each record word of
     /// a file contributes its value and known bits. Each DMA window
     /// contributes its fields and its generation after the count of
-    /// windows; a memory with no window adds nothing for them. The call
-    /// brings up to
-    /// date only the pages written since the previous call, so a commit
-    /// pays for the pages it wrote, not for every page the run wrote.
-    /// The result is cached until the next write.
+    /// windows; a memory with no window adds nothing for them. Each run of
+    /// unsourced bytes ([`Self::mark_unsourced`]) contributes its start and
+    /// its end; a memory with none adds nothing for them.
+    ///
+    /// The call brings up to date only the pages written since the previous
+    /// call, so the cost follows the number of those pages. The result is
+    /// cached until the next write.
     pub fn content_hash(&self) -> u64 {
         if let Some(h) = self.cached_hash.get() {
             return h;
@@ -1363,6 +1392,7 @@ impl GuestMemory {
         }
         self.hash_registers(&mut hasher);
         self.hash_dma_windows(&mut hasher);
+        self.hash_unsourced(&mut hasher);
         let h = hasher.finish();
         drop(page_hashes);
         debug_assert_eq!(
@@ -1392,6 +1422,7 @@ impl GuestMemory {
         }
         self.hash_registers(&mut hasher);
         self.hash_dma_windows(&mut hasher);
+        self.hash_unsourced(&mut hasher);
         hasher.finish()
     }
 
@@ -1482,6 +1513,15 @@ use sourced::SourcedWord;
 #[cfg(test)]
 #[path = "tests/sourced_word_tests.rs"]
 mod sourced_word_tests;
+
+#[path = "guest_unsourced.rs"]
+mod unsourced;
+pub use unsourced::UnsourcedOrigin;
+use unsourced::UnsourcedSpan;
+
+#[cfg(test)]
+#[path = "tests/unsourced_tests.rs"]
+mod unsourced_tests;
 
 #[path = "guest_dma.rs"]
 mod dma;

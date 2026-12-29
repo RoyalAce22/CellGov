@@ -15,9 +15,10 @@ use cellgov_lv1::{
     cost, CallerTranslation, Compare, ExternalRaise, HypercallAnswer, HypercallDisposition,
     HypercallRefusal, HypercallRequest, MediatedEntry, MediatedTake, PageTableLoad,
     PausedThreadState, ReturnCtr, ReturnPair, RunningThread, RunningThreads, SavedMsrs,
-    ThreadInterrupt, ThreadResume,
+    ThreadInterrupt, ThreadResume, UnsourcedWrite, PAGE_TABLE_STORAGE_BASE,
+    PAGE_TABLE_STORAGE_BYTES,
 };
-use cellgov_mem::DmaWindowChange;
+use cellgov_mem::{ByteRange, DmaWindowChange, UnsourcedOrigin};
 use cellgov_ps3_abi::hw::ppu::PPU_TIME_BASE_ORIGIN;
 use cellgov_ps3_abi::hw::ppu_interrupt::{SRR1_MEDIATED_EXTERNAL, VECTOR_EXTERNAL};
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS, SET_DABR};
@@ -27,6 +28,7 @@ use cellgov_trace::{HostWriter, TraceRecord, TracedHypercallDisposition, CONSOLE
 
 use crate::registry::UnitRegistry;
 use crate::runtime::spaces::AddressSpaceId;
+use crate::runtime::spu_commands::SpuMfcStop;
 use crate::runtime::types::RuntimeMode;
 use crate::runtime::Runtime;
 
@@ -121,6 +123,7 @@ impl Runtime {
             });
         }
         self.apply_hypervisor_writes(unit, &answer.effects);
+        self.mark_unsourced_writes(request, &answer.unsourced);
         if let Some(load) = answer.page_table {
             self.load_page_table(unit, load);
         }
@@ -583,6 +586,95 @@ impl Runtime {
         self.land_hypervisor_writes(space, unit, effects);
     }
 
+    /// Lands the writes of the answer to `request` whose bytes no source
+    /// gives, at their real addresses in the caller's space.
+    ///
+    /// Each write is a host write of the hypervisor, but the tap gets no
+    /// report, because no byte has a known value. On a write that the space
+    /// refuses, this logs an invariant break and lands none of the rest.
+    ///
+    /// A write over the source of a transfer that the MFC of a physical SPU
+    /// holds stops the run ([`SpuMfcStop::UnsourcedMainStorage`]).
+    ///
+    /// # Panics
+    ///
+    /// Panics in a debug build in one of these cases:
+    /// - the space refuses a write;
+    /// - a write reaches a shared view, whose other views would keep a known value;
+    /// - a queued transfer that reads the bytes is behind no SPU area;
+    /// - a write reaches the storage of lv1's page tables, where a table search
+    ///   would stop as if no storage held the entry.
+    fn mark_unsourced_writes(&mut self, request: &HypercallRequest, writes: &[UnsourcedWrite]) {
+        let unit = request.unit;
+        let space = self.spaces.space_of(unit);
+        for &UnsourcedWrite { range, what } in writes {
+            debug_assert!(
+                range.start().raw() + range.length() <= PAGE_TABLE_STORAGE_BASE
+                    || range.start().raw() >= PAGE_TABLE_STORAGE_BASE + PAGE_TABLE_STORAGE_BYTES,
+                "hypercall {} left {what} in lv1's page table storage: the table search must \
+                 first name an unsourced entry",
+                request.number
+            );
+            self.guard_unreplicated_write(
+                "dispatch.hypervisor_unsourced_write_targets_shared_view",
+                "unsourced hypervisor write",
+                "unsourced bytes",
+                space,
+                range,
+            );
+            let mem = crate::runtime::spaces::resolve_space_memory_for_write(
+                &mut self.memory,
+                &mut self.spaces,
+                space,
+            );
+            let origin = UnsourcedOrigin {
+                hypercall: request.number,
+                what,
+            };
+            if let Err(err) = mem.mark_unsourced(range, origin) {
+                debug_assert!(
+                    false,
+                    "{origin} for {unit:?}, which the space refuses: {err}"
+                );
+                self.lv2_host.log_invariant_break(
+                    "dispatch.hypervisor_unsourced_write_refused",
+                    format_args!(
+                        "{origin} for {unit:?}, which the space refuses: {err}; it and the later \
+                         ones do not land"
+                    ),
+                );
+                return;
+            }
+            self.record_host_write(HostWriter::Hypervisor, space, range, Some(unit));
+            if space == AddressSpaceId::BOOT {
+                self.stop_at_queued_reader(range, origin);
+            }
+        }
+    }
+
+    /// Stops the run when the MFC of a physical SPU holds a transfer that
+    /// reads a byte of `range`, which `origin` left with no known value.
+    fn stop_at_queued_reader(&mut self, range: ByteRange, origin: UnsourcedOrigin) {
+        let reader = self.dma_queue.pending().find_map(|(transfer, payloaded)| {
+            let source = transfer.request().main_storage_read(payloaded)?;
+            source.overlaps(range).then(|| {
+                let first = source.start().max(range.start());
+                (transfer.issuer(), first.raw())
+            })
+        });
+        let Some((unit, real)) = reader else {
+            return;
+        };
+        let spu = self.spu_areas.spu_of(unit);
+        debug_assert!(
+            spu.is_some(),
+            "{origin}, which a transfer of {unit:?} reads: only a unit behind an SPU area \
+             queues one in a run whose hypervisor enables an SPE"
+        );
+        let stop = SpuMfcStop::UnsourcedMainStorage { real, origin };
+        self.refuse_spu_mfc(spu.unwrap_or_default(), stop);
+    }
+
     /// Lands the memory writes of a hypervisor answer that `unit` carries,
     /// all or none, at their real addresses in `space`, as
     /// [`Self::apply_hypervisor_writes`] does.
@@ -787,6 +879,14 @@ mod hypercall_select_caller_tests;
 #[cfg(test)]
 #[path = "tests/hypercall_data_breakpoint_tests.rs"]
 mod hypercall_data_breakpoint_tests;
+
+#[cfg(test)]
+#[path = "tests/hypercall_unsourced_tests.rs"]
+mod hypercall_unsourced_tests;
+
+#[cfg(test)]
+#[path = "tests/hypercall_unsourced_dma_tests.rs"]
+mod hypercall_unsourced_dma_tests;
 
 #[cfg(test)]
 #[path = "tests/hypercall_dma_window_tests.rs"]

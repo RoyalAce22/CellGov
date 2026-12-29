@@ -31,8 +31,14 @@ pub struct LocalDiagnostics {
     /// the fault code's detail half cannot hold one.
     pub faulting_ea: Option<u64>,
     /// Real address of the faulting access. A PPU unit sets it only on
-    /// an access to storage that the machine has and CellGov does not
-    /// model, such as a device's MMIO registers.
+    /// an access that the machine performs and CellGov does not. Such an
+    /// access reaches one of these places:
+    ///
+    /// - storage that CellGov does not model, such as a device's MMIO
+    ///   registers;
+    /// - a register word whose model refuses the access;
+    /// - guest memory that a device owns, or that a write left with no
+    ///   known value.
     pub faulting_ra: Option<u64>,
     /// Register snapshot at fault time. PPU units populate it on every
     /// fault. SPU units and synthetic units leave it `None`.

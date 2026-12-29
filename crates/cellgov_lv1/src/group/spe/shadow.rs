@@ -11,15 +11,14 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
-use cellgov_ps3_abi::hw::spu_privilege_1::{
-    spu_privilege_1_area, INT_STAT_MFC_ERROR, INT_STAT_OFFSETS,
-};
+use cellgov_ps3_abi::hw::spu_privilege_1::{spu_privilege_1_area, INT_STAT_OFFSETS};
 use cellgov_ps3_abi::lv1::page_table::{read_only, STORED_MEMORY_LIMIT};
 use cellgov_ps3_abi::lv1::spe::area::{
     boot_spes, LOGICAL_SPE_AREA_PAGE_SHIFT_MAX, WRITE_HTAB_IDLE_SPE_AREA_R3,
     WRITE_HTAB_SPE_AREA_PAGE_SIZE_R3,
 };
 use cellgov_ps3_abi::lv1::spe::authenticate::SPE_START_ZEROED_COPY_OFFSETS;
+use cellgov_ps3_abi::lv1::spe::fault_copy::FAULT_COPIES;
 use cellgov_ps3_abi::lv1::spe::{
     LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_STATUS_OFFSET, WRITE_HTAB_SHADOW_PAGE_SIZE_R3,
     WRITE_HTAB_SHADOW_WRITABLE_R3,
@@ -27,7 +26,7 @@ use cellgov_ps3_abi::lv1::spe::{
 
 use super::construct::{LogicalSpe, SHADOW_PAGE_SHIFT};
 use super::{EnabledSpe, SpeState};
-use crate::answer::{HypercallAnswer, UnmodelledError};
+use crate::answer::{HypercallAnswer, UnmodelledError, UnsourcedWrite};
 use crate::group::memory::page_table::{PAGE_TABLE_STORAGE_BASE, PAGE_TABLE_STORAGE_BYTES};
 use crate::request::HypercallRequest;
 
@@ -208,46 +207,84 @@ pub(super) fn read_register(storage: &GuestMemory, at: u64, len: u64) -> Option<
     )
 }
 
-/// lv1's write of `status`, the interrupt status of `class` of a physical
-/// SPU, to the shadow page of the type 0 SPE `spe` that holds the SPU.
+/// The word of the fault register at the real address `at` after the stores
+/// of `effects`, which lv1 made earlier in the same call. `None` when
+/// neither the stores nor `storage` give it.
+///
+/// A store to a fault register replaces its word. An interrupt status
+/// register is different, because a store clears bits of it.
+///
+/// # Panics
+///
+/// Panics in a debug build when a store of `effects` reaches a part of the
+/// register, because lv1 stores each fault register whole.
+pub(super) fn fault_register(storage: &GuestMemory, effects: &[Effect], at: u64) -> Option<u64> {
+    let register = ByteRange::new(GuestAddr::new(at), 8)?;
+    let stored = effects.iter().rev().find_map(|effect| match effect {
+        Effect::SharedWriteIntent { range, bytes, .. } if range.overlaps(register) => {
+            debug_assert_eq!(*range, register, "a store to a part of a fault register");
+            <[u8; 8]>::try_from(bytes.bytes()).ok()
+        }
+        _ => None,
+    });
+    stored
+        .map(u64::from_be_bytes)
+        .or_else(|| read_register(storage, at, 8))
+}
+
+/// The refusal of an interrupt status copy when CellGov holds no storage for
+/// the shadow page.
+pub(super) const NO_SHADOW_PAGE: UnmodelledError = UnmodelledError::new(
+    "an SPE interrupt status copy to a shadow page that CellGov holds no storage for",
+);
+
+/// Adds to `answer` lv1's writes of `status`, the interrupt status of `class`
+/// of a physical SPU, to the shadow page of the type 0 SPE `spe`. Before that
+/// write come the writes of the fault registers that [`FAULT_COPIES`] gives
+/// for `class` and `status`. `enabled` gives the SPU of the SPE.
+///
+/// The copy of a fault register holds the word that the earlier stores of
+/// `answer` leave in the register. `storage` holds no word of a fault
+/// register whose value no source gives. The copy of such a register goes to
+/// [`HypercallAnswer::unsourced`].
 ///
 /// # Errors
 ///
-/// Returns the refusal text in these cases:
-/// - `class` is 1. lv1 copies `MFC_DAR` and `MFC_DSIPR` for each status.
-/// - A class 0 `status` has a bit of [`INT_STAT_MFC_ERROR`]. lv1 then
-///   copies `MFC_CER`.
-/// - `storage` does not hold the shadow page.
+/// Returns the refusal text when `storage` does not hold the shadow page.
 ///
-/// Facts: `lv1.spe.get_spe_interrupt_status_type_0_shadow_copy`,
-/// `lv1.spe.get_spe_interrupt_status_type_0_class_0_copy`,
-/// `lv1.spe.get_spe_interrupt_status_type_0_class_1_address_copy`.
+/// Facts: `lv1.spe.get_spe_interrupt_status_type_0_shadow_copy`.
 pub(super) fn status_copy(
     request: &HypercallRequest,
     storage: &GuestMemory,
-    spe: &LogicalSpe,
-    class: usize,
-    status: u64,
-) -> Result<Effect, UnmodelledError> {
-    match class {
-        0 if status & INT_STAT_MFC_ERROR != 0 => {
-            return Err(UnmodelledError::new(
-                "an SPE interrupt status copy of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives",
-            ))
+    firmware: &str,
+    (spe, enabled): (&LogicalSpe, &EnabledSpe),
+    (class, status): (usize, u64),
+    answer: &mut HypercallAnswer,
+) -> Result<(), UnmodelledError> {
+    let registers = physical_privilege_1(firmware, enabled);
+    for copy in FAULT_COPIES.iter().filter(|c| c.made_for(class, status)) {
+        let at = spe.shadow_real + copy.offset;
+        let word =
+            registers.and_then(|r| fault_register(storage, &answer.effects, r + copy.offset));
+        if let Some(word) = word {
+            let write = doubleword_write(request, storage, at, word).ok_or(NO_SHADOW_PAGE)?;
+            answer.effects.push(write);
+            continue;
         }
-        1 => {
-            return Err(UnmodelledError::new(
-                "an SPE interrupt status copy of class 1, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
-            ))
-        }
-        _ => {}
+        let range = ByteRange::new(GuestAddr::new(at), 8)
+            .filter(|range| storage.holds(range.start().raw(), range.length()))
+            .ok_or(NO_SHADOW_PAGE)?;
+        answer.unsourced.push(UnsourcedWrite {
+            range,
+            what: copy.what,
+        });
     }
-    INT_STAT_OFFSETS
+    let write = INT_STAT_OFFSETS
         .get(class)
         .and_then(|offset| doubleword_write(request, storage, spe.shadow_real + offset, status))
-        .ok_or(UnmodelledError::new(
-            "an SPE interrupt status copy to a shadow page that CellGov holds no storage for",
-        ))
+        .ok_or(NO_SHADOW_PAGE)?;
+    answer.effects.push(write);
+    Ok(())
 }
 
 /// Adds to `answer` lv1's write of `status` to the execution status

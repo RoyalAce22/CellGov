@@ -149,18 +149,24 @@ pub(in crate::unit) type CodeBytes<'a> = (u64, &'a [u8]);
 ///
 /// # Errors
 ///
-/// Returns `PpuInterrupt::InstructionStorage` if a byte of the word is
-/// not fetchable. The interrupt sets `no_execute` if that byte is mapped.
+/// - `PpuFault::UnsourcedStorage` if a byte of the word is unsourced. Its
+///   `ea` and `ra` are both the address of that byte in `mem`.
+/// - `PpuInterrupt::InstructionStorage` if a byte of the word is not
+///   fetchable for another reason. The interrupt sets `no_execute` if that
+///   byte is mapped.
 pub(in crate::unit) fn fetch_window(
     mem: &cellgov_mem::GuestMemory,
     pc: u64,
 ) -> Result<((u64, u64), CodeBytes<'_>), PpuFault> {
     use cellgov_mem::FetchRefusal;
-    let refused = |r: FetchRefusal| {
-        PpuFault::Interrupt(PpuInterrupt::InstructionStorage {
-            no_execute: r == FetchRefusal::NoExecute,
-            protection: false,
-        })
+    let refused = |r: FetchRefusal| match r {
+        FetchRefusal::Unsourced { addr } => PpuFault::UnsourcedStorage { ea: addr, ra: addr },
+        FetchRefusal::Unmapped | FetchRefusal::NoExecute => {
+            PpuFault::Interrupt(PpuInterrupt::InstructionStorage {
+                no_execute: r == FetchRefusal::NoExecute,
+                protection: false,
+            })
+        }
     };
     let code = mem.fetch_code(pc).map_err(refused)?;
     let (start, end) = code.span;

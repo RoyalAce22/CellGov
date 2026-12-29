@@ -69,7 +69,7 @@ mod vector;
 
 pub use answer::{
     ConsoleWrite, HypercallAnswer, HypercallDisposition, HypercallRefusal, OutputRegisters,
-    PageTableLoad, ReturnPath, ThreadInterrupt, ThreadResume,
+    PageTableLoad, ReturnPath, ThreadInterrupt, ThreadResume, UnsourcedWrite,
 };
 pub use cost::cost;
 pub use decrementer_wake::DecrementerWake;

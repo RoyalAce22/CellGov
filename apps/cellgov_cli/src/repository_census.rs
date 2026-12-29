@@ -417,6 +417,22 @@ fn stop_text(stop: &KernelRunStop) -> String {
         KernelRunStop::DeviceOwned(access) => device_owned_text(access),
         KernelRunStop::Gpu(access) => gpu_text(access),
         KernelRunStop::SpeArea(access) => spe_area_text(access),
+        KernelRunStop::Unsourced {
+            thread,
+            pc,
+            ea,
+            real,
+            origin,
+        } => {
+            let at = match pc {
+                Some(pc) => format!(" at pc 0x{pc:016x}"),
+                None => String::new(),
+            };
+            format!(
+                "an access to real address 0x{real:x} and EA 0x{ea:016x} by hardware thread \
+                 {thread}{at}, a byte whose value no source gives: {origin}"
+            )
+        }
         KernelRunStop::NoWake { paused } => {
             let threads = paused
                 .iter()

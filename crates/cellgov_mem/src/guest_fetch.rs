@@ -14,6 +14,12 @@ pub enum FetchRefusal {
     Unmapped,
     /// A region maps the address, but a fetch cannot read it.
     NoExecute,
+    /// A region maps the address, and its byte is unsourced; see
+    /// [`GuestMemory::mark_unsourced`].
+    Unsourced {
+        /// The address of the byte.
+        addr: u64,
+    },
 }
 
 impl GuestMemory {
@@ -57,10 +63,13 @@ impl GuestMemory {
     ///
     /// An unrestricted memory fetches from all of the region above the
     /// floor. A restricted memory fetches from the code span that holds
-    /// `pc`, clipped to the same bytes.
+    /// `pc`, clipped to the same bytes. The returned span holds no unsourced
+    /// byte.
     ///
     /// # Errors
     ///
+    /// - [`FetchRefusal::Unsourced`] when a fetch can read `pc` and its byte
+    ///   is unsourced.
     /// - [`FetchRefusal::Unmapped`] when `pc` is below the floor, in no
     ///   region, or in a region that refuses reads.
     /// - [`FetchRefusal::NoExecute`] when a region maps `pc` but a fetch
@@ -91,6 +100,9 @@ impl GuestMemory {
         } else {
             fetchable
         };
+        let span = self
+            .sourced_around(span, pc)
+            .ok_or(FetchRefusal::Unsourced { addr: pc })?;
         Ok(FetchCode {
             span,
             base: region.base(),

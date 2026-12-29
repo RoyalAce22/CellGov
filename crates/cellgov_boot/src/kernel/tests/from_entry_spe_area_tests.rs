@@ -393,6 +393,18 @@ fn the_kernels_channel_stores_read_back_through_the_selected_channel() {
     assert_eq!(words, expected, "{words:x?}");
 }
 
+/// The stop of the load at `pc` of the doubleword at `offset` in the shadow
+/// page, where the answer of `hypercall` left `what`.
+fn unsourced_stop(pc: u64, offset: u64, hypercall: u64, what: &'static str) -> KernelRunStop {
+    KernelRunStop::Unsourced {
+        thread: 0,
+        pc: Some(pc),
+        ea: u64::from(ESID_EA << 16 | SHADOW_PAGE << 12) + offset,
+        real: cellgov_lv1::SHADOW_STORAGE_BASE + offset,
+        origin: cellgov_mem::UnsourcedOrigin { hypercall, what },
+    }
+}
+
 #[test]
 fn a_clear_of_an_enabled_spes_status_reaches_the_spu_and_the_shadow_page() {
     const SHADOW: u32 = 30;
@@ -417,7 +429,7 @@ fn a_clear_of_an_enabled_spes_status_reaches_the_spu_and_the_shadow_page() {
     // The class and r5 of each clear, then the status after it.
     let empty = [(0, 0, class_0), (2, 0, class_2), (2, 0x10, after_clear)];
     // [CBEA p:273 s:21.7] A 0 leaves its bit.
-    let queued = [(2, 0x1, after_clear), (2, 0x10, 0), (2, 0, 0)];
+    let queued = [(2, 0x1, after_clear), (2, 0x10, 0), (2, 0, 0), (1, 0, 0)];
     let rows = [&empty[..], &queued].concat();
     for (row, &(class, bits, _)) in rows.iter().enumerate() {
         if row == empty.len() {
@@ -428,15 +440,11 @@ fn a_clear_of_an_enabled_spes_status_reaches_the_spu_and_the_shadow_page() {
         program.push(send_r8());
         program.send_load(None, ld(8, SHADOW, 0x140 + 8 * class));
     }
-    let at = program.next();
-    clear(&mut program, 1, 0);
+    let at = program.last(ld(8, SHADOW, 0x620));
 
     let run = program.run();
-    let KernelRunStop::Refused(HypercallRefusal::UnmodelledInput { number, pc, .. }) = run.stop
-    else {
-        panic!("{:x?}", run.stop);
-    };
-    assert_eq!((number, pc), (CLEAR_SPE_INTERRUPT_STATUS, at + 4 * 5));
+    let left = unsourced_stop(at, 0x620, CLEAR_SPE_INTERRUPT_STATUS, "a copy of MFC_DAR");
+    assert_eq!(run.stop, left);
     let words: Vec<u64> = run
         .console
         .as_chunks::<8>()
@@ -466,9 +474,9 @@ fn the_status_call_of_an_enabled_spe_gives_the_consoles_words_and_fills_the_shad
     // The class of each call, then the shadow page's status before it, and
     // the status that it gives. Before the last call, the mailbox gets a
     // message and hypercall 66 clears the threshold bit.
-    let rows = [(0, 0, class_0), (2, 0, class_2), (2, 0, 0)];
+    let rows = [(1, 0, 0), (0, 0, class_0), (2, 0, class_2), (2, 0, 0)];
     for (row, &(class, ..)) in rows.iter().enumerate() {
-        if row == 2 {
+        if row == 3 {
             program.push([stw(27, PROBLEM, 0xC)]);
             program.push([mr(3, 26), li(4, 2), li(5, 0x10), li(6, 0)]);
             program.push(hypercall(CLEAR_SPE_INTERRUPT_STATUS));
@@ -482,16 +490,11 @@ fn the_status_call_of_an_enabled_spe_gives_the_consoles_words_and_fills_the_shad
         program.push(send_r8());
         program.send_load(None, ld(8, SHADOW, 0x140 + 8 * class));
     }
-    program.push([mr(3, 26), li(4, 1)]);
-    let at = program.next();
-    program.push(hypercall(GET_SPE_INTERRUPT_STATUS));
+    let at = program.last(ld(8, SHADOW, 0x800));
 
     let run = program.run();
-    let KernelRunStop::Refused(HypercallRefusal::UnmodelledInput { number, pc, .. }) = run.stop
-    else {
-        panic!("{:x?}", run.stop);
-    };
-    assert_eq!((number, pc), (GET_SPE_INTERRUPT_STATUS, at + 4));
+    let left = unsourced_stop(at, 0x800, GET_SPE_INTERRUPT_STATUS, "a copy of MFC_DSIPR");
+    assert_eq!(run.stop, left);
     let words: Vec<u64> = run
         .console
         .as_chunks::<8>()

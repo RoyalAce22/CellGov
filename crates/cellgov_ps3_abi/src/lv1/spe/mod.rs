@@ -24,6 +24,7 @@
 pub mod area;
 pub mod authenticate;
 pub mod disable_execution;
+pub mod fault_copy;
 pub mod interrupt_status;
 pub mod mfc_control;
 pub mod segment_request;
@@ -734,9 +735,9 @@ pub struct ClearSpeInterruptStatusHandler {
 /// are 0.
 ///
 /// For an enabled type 0 SPE, the method takes these steps:
-/// 1. For class 1 with bit 0x2 of r5 set, it stores r6 AND 0x4E40_0000 to
-///    `MFC_DSISR` in the shadow page and in the physical SPU's privilege 1
-///    area.
+/// 1. For class 1 with bit 0x2 of r5 set, it stores r6 AND
+///    [`CLEAR_SPE_INTERRUPT_STATUS_CAUSE_MASK`] to `MFC_DSISR` in the shadow
+///    page and in the physical SPU's privilege 1 area.
 /// 2. It stores r5 AND the class's entry of [`SPE_INTERRUPT_CLASS_MASKS`]
 ///    to the class's interrupt status register of the physical SPU.
 /// 3. It reads the register back, and copies the status and the fault
@@ -775,6 +776,15 @@ pub const CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3: u64 = 0x0000_0002_FFFF_FFEF;
 /// `LV1_NO_ENTRY` (-6), marked with bit 0 for r3
 /// [OFW-4.93 lv1 a:0x2FE128-0x2FE134].
 pub const CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
+
+/// The bits of r6 that `clear_spe_interrupt_status` stores in `MFC_DSISR`
+/// when it clears the data storage bit of class 1
+/// [OFW-4.93 lv1 a:0x2FA32C-0x2FA334].
+///
+/// [CBEA p:220 s:15.5] The register defines only these bits: M, P, A, S and C.
+///
+/// Facts: `lv1.spe.clear_spe_interrupt_status_dsisr_order`.
+pub const CLEAR_SPE_INTERRUPT_STATUS_CAUSE_MASK: u64 = 0x4E40_0000;
 
 /// The bit of the doubleword at +184 of an SPE that the methods of two
 /// calls test.

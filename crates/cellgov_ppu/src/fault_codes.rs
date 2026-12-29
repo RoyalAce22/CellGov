@@ -43,7 +43,8 @@ pub const FAULT_CHECKSTOP: u32 = 0x0116_0000;
 /// - 1 for [`FAULT_UNMODELLED_STORAGE`];
 /// - 2 for [`FAULT_DEVICE_OWNED_STORAGE`];
 /// - 3 for [`FAULT_REFUSED_REGISTER`];
-/// - 4 for [`FAULT_DEVICE_OWNED_TABLE`].
+/// - 4 for [`FAULT_DEVICE_OWNED_TABLE`];
+/// - 5 for [`FAULT_UNSOURCED_STORAGE`].
 pub const FAULT_UNMODELLED: u32 = 0x0117_0000;
 /// CellGov stop: an access reaches storage that the machine has and
 /// CellGov does not model. The step's diagnostics hold the access's
@@ -62,6 +63,10 @@ pub const FAULT_REFUSED_REGISTER: u32 = FAULT_UNMODELLED | 3;
 /// half's value. The step's diagnostics hold the real address of that
 /// byte.
 pub const FAULT_DEVICE_OWNED_TABLE: u32 = FAULT_UNMODELLED | 4;
+/// CellGov stop: an access or a fetch reaches a byte of guest memory whose
+/// value no source gives. The step's diagnostics hold the effective and real
+/// addresses of that byte.
+pub const FAULT_UNSOURCED_STORAGE: u32 = FAULT_UNMODELLED | 5;
 
 /// The class half of a fault code.
 const CLASS_MASK: u32 = 0xFFFF_0000;

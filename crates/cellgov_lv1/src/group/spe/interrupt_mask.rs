@@ -89,18 +89,15 @@ fn on_physical_spu(
     };
     let enabled = group.enabled().enabled().get(&request.r(3));
     let held = firmware.zip(enabled.zip(group.spes().spe(request.r(3))));
-    if let Some((firmware, (enabled, spe))) =
-        held.filter(|_| answer.r3 == zero_extended(LV1_SUCCESS))
-    {
-        let sent = SpeInterruptClass {
-            spe: spe.id,
-            class: request.r(4),
-        };
-        if !group.sent().holds(sent) {
-            let stored = store_mask(request, firmware, state, enabled, spe, &mut answer);
-            if let Err(error) = stored {
-                return error.refusal(request);
-            }
+    let unsent = held
+        .filter(|_| answer.r3 == zero_extended(LV1_SUCCESS))
+        .filter(|&(_, (_, spe))| {
+            let class = request.r(4);
+            !group.sent().holds(SpeInterruptClass { spe: spe.id, class })
+        });
+    if let Some((firmware, (enabled, spe))) = unsent {
+        if let Err(error) = store_mask(request, firmware, state, enabled, spe, &mut answer) {
+            return error.refusal(request);
         }
     }
     HypercallDisposition::Answered(answer)
@@ -138,8 +135,8 @@ fn store_mask(
         request,
         firmware,
         state,
-        (spe, class),
-        (status, mask),
+        (spe, enabled),
+        (class, status, mask),
         answer,
     )
 }

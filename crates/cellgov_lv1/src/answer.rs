@@ -3,7 +3,7 @@
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_mem::DmaWindowChange;
+use cellgov_mem::{ByteRange, DmaWindowChange};
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
 use cellgov_ps3_abi::lv1::repository::RepositoryKey;
 use cellgov_ps3_abi::lv1::service_reply::{output_source, OutputSource};
@@ -51,6 +51,9 @@ pub struct HypercallAnswer {
     pub path: ReturnPath,
     /// Memory writes, at real addresses.
     pub effects: Vec<Effect>,
+    /// The writes whose bytes no source gives, which the runtime marks after
+    /// it lands [`Self::effects`].
+    pub unsourced: Vec<UnsourcedWrite>,
     /// The bytes of a logical console send, or `None`.
     pub console: Option<ConsoleWrite>,
     /// The page table and large page sizes that the calling thread
@@ -81,6 +84,15 @@ pub struct HypercallAnswer {
     /// Each running thread that the call sent an interprocessor
     /// interrupt. The hypervisor sets it as it dispatches the call.
     pub interrupted: Vec<ThreadInterrupt>,
+}
+
+/// A memory write of lv1 whose bytes no source gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnsourcedWrite {
+    /// The real addresses that lv1 writes.
+    pub range: ByteRange,
+    /// What lv1 writes there, for the text of a stop.
+    pub what: &'static str,
 }
 
 /// A running thread that a call sent an interprocessor interrupt, and
@@ -232,6 +244,7 @@ impl HypercallAnswer {
             r3,
             path,
             effects: Vec::new(),
+            unsourced: Vec::new(),
             console: None,
             page_table: None,
             dma_windows: Vec::new(),
