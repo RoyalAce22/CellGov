@@ -104,6 +104,9 @@ fn refused(what: &'static str) -> HypercallDisposition {
     })
 }
 
+#[path = "param_peer_bytes_tests.rs"]
+mod peer_bytes;
+
 #[test]
 fn a_service_port_with_no_traffic_has_the_connected_and_transmit_bits_at_any_pc() {
     for port in [AV_PORT, SYSTEM_MANAGER_PORT, DISPATCHER_PORT] {

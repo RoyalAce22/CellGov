@@ -5694,6 +5694,9 @@ lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param.2	4.93	lv2_kernel	0x80000
 lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param.3	4.93	lv2_kernel	0x8000000000017744-0x8000000000017750	disasm	current	none	The open function then sends 165 with r4 = 5.
 lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param.4	4.93	lv2_kernel	0x8000000000017740	disasm	current	none	The open function stores the sizes in its port record only after r3 = 0.
 lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param.5	none	none	none	capture	current	none	On the console, the kernel's records of its three ports hold the sizes of `GAME_OS_VIRTUAL_UART_PORTS`.
+lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param.send	4.93	lv2_kernel	0x8000000000016220-0x8000000000016254	disasm	current	none	Before a send of mode 2, the kernel sends 165 with r4 = 6, and subtracts the value from the transmit buffer size at +384 of its port record.
+lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param.send_refused	4.93	lv2_kernel	0x8000000000016300-0x8000000000016310	disasm	current	none	When the free bytes of the transmit buffer are fewer than the bytes of a send of mode 2, the kernel returns 0x80010001 and does not write.
+lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param.wake	4.93	lv2_kernel	0x80000000000173b8-0x8000000000017408	disasm	current	none	The function at 0x8000000000017398 sends 165 with r4 = 6, and calls the function at 0x800000000001EF60 for the object at +272 of the port record when the value is not the transmit buffer size at +384.
 lv1.uart.a_read_of_0_bytes.1	4.93	lv1	0x2f447c-0x2f4528	disasm	current	none	For r5 = 0, the handler gives one page with 0 bytes to the read function.
 lv1.uart.a_read_of_0_bytes.2	4.93	lv1	0x2f0798	disasm	current	none	For 0 bytes, the read function copies no byte.
 lv1.uart.a_read_of_0_bytes.3	4.93	lv1	0x2f07f4-0x2f07f8	disasm	current	none	After it copies no byte, the read function takes the path of an empty buffer.
@@ -5818,6 +5821,7 @@ lv1.uart.endpoint_and_its_peer.6	4.93	lv1	0x29a218	disasm	current	none	lv1's ser
 lv1.uart.endpoint_and_its_peer.7	4.93	lv1	0x2bed58-0x2bed6c	disasm	current	none	The word at +8 of an endpoint is its reference count, in steps of 4.
 lv1.uart.endpoint_and_its_peer.8	4.93	lv1	0x2f1a0c-0x2f1a1c	disasm	current	none	The port function puts a new endpoint in the port's slot, and releases the old one.
 lv1.uart.endpoint_and_its_peer.9	4.93	lv1	0x29a390	disasm	current	none	lv1's service code calls the port function.
+lv1.uart.endpoint_and_its_peer.initial_count	4.93	lv1	0x2ef690	disasm	current	none	The endpoint's init function stores 0 at +120, the count of bytes that the receive buffer holds.
 lv1.uart.get_virtual_uart_param.1	4.93	lv1	0x2f3a68	disasm	current	none	The 4.93 row of `VIRTUAL_UART_PARAM_HANDLERS` holds the handler's address.
 lv1.uart.get_virtual_uart_param.10	4.93	lv1	0x2f35c4-0x2f35d8	disasm	current	none	The worker then refuses an r4 above `VIRTUAL_UART_PARAM_MAX`.
 lv1.uart.get_virtual_uart_param.11	4.93	lv1	0x2f35f0-0x2f3628	disasm	current	none	The worker then reads the parameter through a table of eight entries, stores it in the slot, and returns 0.
@@ -5832,6 +5836,8 @@ lv1.uart.get_virtual_uart_param.6	4.93	lv1	0xc08	disasm	current	none	The vector'
 lv1.uart.get_virtual_uart_param.7	4.93	lv1	0x2f34e0	disasm	current	none	The worker starts at 0x2F34E0. It first refuses an r3 above `VIRTUAL_UART_PORT_MAX`.
 lv1.uart.get_virtual_uart_param.8	4.93	lv1	0x2f34fc-0x2f3580	disasm	current	none	The worker then reads the port's endpoint from the slot of r3 in the table at +152 of the virtual UART object, at +0x120 of the partition.
 lv1.uart.get_virtual_uart_param.9	4.93	lv1	0x2f3584-0x2f35c0	disasm	current	none	The worker refuses a slot with no endpoint.
+lv1.uart.get_virtual_uart_param.no_peer_count	4.93	lv1	0x2f3854-0x2f3888	disasm	current	none	The worker's entry for 6 stores 0 when the port's endpoint has no peer, or when bits 2 to 31 of the word at +8 of the peer are 0.
+lv1.uart.get_virtual_uart_param.peer_count	4.93	lv1	0x2f388c-0x2f38c4	disasm	current	none	The worker's entry for 6 takes the peer from +72 of the port's endpoint, locks the peer at +80, and stores the doubleword at +120 of the peer as the value.
 lv1.uart.interrupt_status.1	4.93	lv1	0x2f20e4	disasm	current	none	The status function starts at 0x2F20E4.
 lv1.uart.interrupt_status.10	4.93	lv1	0x2f21e0-0x2f2204	disasm	current	none	The function sets `VIRTUAL_UART_STATUS_TX` when the endpoint has a peer with a reference, and the doubleword at +120 of the peer is not above the transmit trigger.
 lv1.uart.interrupt_status.11	4.93	lv1	0x2f2208-0x2f2210	disasm	current	none	The function sets `VIRTUAL_UART_STATUS_RX` when the buffer size less the doubleword at +120 of the endpoint is not above the receive trigger.

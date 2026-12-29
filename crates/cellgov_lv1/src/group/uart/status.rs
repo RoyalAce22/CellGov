@@ -13,6 +13,8 @@
 //! - the transmit bit follows the bytes in the peer's buffer, which the
 //!   service reads at a time that no image read gives.
 //!
+//! [`peer_bytes`] gives the count of the peer's bytes for parameter 6.
+//!
 //! Facts: `topic:lv1.uart.interrupt_status`.
 
 use cellgov_ps3_abi::lv1::uart::{
@@ -164,6 +166,45 @@ pub(super) fn port_status(
         ));
     }
     Ok(status)
+}
+
+/// The count of bytes that wait in the receive buffer of the peer of port
+/// `port` in `uart`.
+///
+/// The count of a new endpoint is 0
+/// [OFW-4.93 lv1 a:0x2EF668] [OFW-4.93 lv1 a:0x2EF690].
+///
+/// CellGov chose the time at which the service reads a request: the
+/// partition's write that completes it. The same write puts the reply, if
+/// any, in the port's receive buffer. So the peer holds no byte of a complete
+/// request, and the count is 0.
+///
+/// # Errors
+///
+/// Returns the [`UnmodelledError`] in these cases:
+/// - `port` is not a service port;
+/// - the partition sent a part of a request. The service reads those bytes
+///   at a time that no image read gives.
+///
+/// Facts: `topic:lv1.uart.endpoint_and_its_peer`.
+pub(super) fn peer_bytes(
+    firmware: &str,
+    uart: &UartState,
+    port: u64,
+) -> Result<u64, UnmodelledError> {
+    if game_os_service_port(firmware, port).is_none() {
+        return Err(UnmodelledError::new(
+            "the bytes that wait in the transmit buffer of a virtual UART port whose service no \
+             source gives",
+        ));
+    }
+    if uart.pending_request(port).sent != 0 {
+        return Err(UnmodelledError::new(
+            "the bytes that wait in the transmit buffer of a virtual UART port after a part of a \
+             request",
+        ));
+    }
+    Ok(0)
 }
 
 /// The lowest set bit of `bits`, or 0 when `bits` is 0.

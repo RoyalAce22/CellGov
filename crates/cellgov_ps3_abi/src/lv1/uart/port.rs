@@ -215,6 +215,22 @@ pub const VIRTUAL_UART_PARAM_RX_BUFFER_SIZE: u64 = 3;
 /// [OFW-4.93 lv1 a:0x2F37BC-0x2F3828] [OFW-4.93 lv1 a:0x2F399C-0x2F39A0].
 pub const VIRTUAL_UART_PARAM_TX_BUFFER_SIZE: u64 = 5;
 
+/// The parameter id of the count of bytes that wait in the port's transmit
+/// buffer, `PARAM_TX_BYTES` in Linux `drivers/ps3/ps3-vuart.c`.
+///
+/// The worker's entry for 6 reads +120 of the endpoint at +72 of the
+/// port's endpoint: the bytes that the partition wrote and the peer did not
+/// read [OFW-4.93 lv1 a:0x2F382C-0x2F38C4] [OFW-4.93 lv1 a:0x2F37A8-0x2F37B8].
+/// It gives the value 0 for a port with no peer, as for
+/// [`VIRTUAL_UART_PARAM_TX_BUFFER_SIZE`]
+/// [OFW-4.93 lv1 a:0x2F3994-0x2F3998].
+///
+/// The kernel reads the value before a send that must write each byte or
+/// none [OFW-4.93 lv2_kernel a:0x8000000000016220-0x8000000000016254].
+///
+/// Facts: `hcall:get_virtual_uart_param`.
+pub const VIRTUAL_UART_PARAM_TX_BYTES: u64 = 6;
+
 /// The parameter id of the port's interrupt status,
 /// `PARAM_INTERRUPT_STATUS` in Linux `drivers/ps3/ps3-vuart.c`.
 ///

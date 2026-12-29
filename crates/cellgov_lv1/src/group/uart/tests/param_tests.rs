@@ -172,9 +172,10 @@ fn a_port_that_no_source_gives_is_a_refusal() {
 }
 
 #[test]
-fn a_parameter_other_than_a_buffer_size_or_the_interrupt_status_is_a_refusal() {
-    let what = "a virtual UART parameter other than a buffer size or the interrupt status";
-    for param in [0, 1, 2, 4, 6] {
+fn a_trigger_the_mask_and_the_count_of_received_bytes_are_refusals() {
+    let what = "a virtual UART parameter other than a buffer size, the count of bytes in the \
+                transmit buffer or the interrupt status";
+    for param in [0, 1, 2, 4] {
         let r = request(0, param);
         assert_eq!(at_4_93(&r), refused(&r, what), "param {param}");
     }

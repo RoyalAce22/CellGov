@@ -1,12 +1,15 @@
 //! A run from the kernel's entry that sends commands to the AV manager.
 
-use cellgov_ps3_abi::lv1::call::{READ_VIRTUAL_UART, WRITE_VIRTUAL_UART};
+use cellgov_ps3_abi::lv1::call::{GET_VIRTUAL_UART_PARAM, READ_VIRTUAL_UART, WRITE_VIRTUAL_UART};
 
 use super::page_table::{hypercall, li, lis, mr, ori, send_r8, STOP_CALL};
 use super::*;
 
 /// The AV manager's port.
 const PORT: u32 = 0;
+/// The parameter that counts the bytes that the AV manager did not read
+/// [OFW-4.93 lv1 a:0x2F382C-0x2F38C4].
+const WAITING_BYTES: u32 = 6;
 /// The high half of the real address of the commands, 0x2_0000.
 const COMMANDS_HIGH: u32 = 0x2;
 /// The high half of the real address of the replies, 0x3_0000.
@@ -40,9 +43,13 @@ const REPLIES: [u32; 10] = [
 ];
 
 /// A supervisor program in real mode that:
-/// 1. stores the commands and sends them with one write;
-/// 2. sends the count of written bytes to the console;
-/// 3. reads the port once, and sends the count and the bytes to the console.
+/// 1. stores the commands;
+/// 2. asks for the count of waiting bytes, and sends it to the console;
+/// 3. sends the commands with one write, and the count of written bytes to
+///    the console;
+/// 4. asks for the count of waiting bytes again, and sends it to the
+///    console;
+/// 5. reads the port once, and sends the count and the bytes to the console.
 fn program() -> Vec<u32> {
     let mut code = vec![lis(20, COMMANDS_HIGH), lis(21, REPLIES_HIGH)];
     for (offset, word) in (0u32..).step_by(4).zip(COMMANDS) {
@@ -54,11 +61,14 @@ fn program() -> Vec<u32> {
         ]);
     }
     let bytes = COMMANDS.len() as u32 * 4;
-    for (number, high, size) in [
-        (WRITE_VIRTUAL_UART, COMMANDS_HIGH, bytes),
-        (READ_VIRTUAL_UART, REPLIES_HIGH, 0x100),
+    let waiting = (GET_VIRTUAL_UART_PARAM, li(4, WAITING_BYTES), 0);
+    for (number, set_r4, size) in [
+        waiting,
+        (WRITE_VIRTUAL_UART, lis(4, COMMANDS_HIGH), bytes),
+        waiting,
+        (READ_VIRTUAL_UART, lis(4, REPLIES_HIGH), 0x100),
     ] {
-        code.extend([li(3, PORT), lis(4, high), li(5, size)]);
+        code.extend([li(3, PORT), set_r4, li(5, size)]);
         code.extend(hypercall(number));
         code.push(mr(8, 4));
         code.extend(send_r8());
@@ -86,8 +96,8 @@ fn a_kernel_program_reads_the_replies_to_three_commands_that_it_sent_in_one_writ
         "the run stopped at {:?}",
         run.stop
     );
-    let mut expected = 28u64.to_be_bytes().to_vec();
-    expected.extend_from_slice(&40u64.to_be_bytes());
+    let counts = [0u64, 28, 0, 40];
+    let mut expected: Vec<u8> = counts.into_iter().flat_map(u64::to_be_bytes).collect();
     expected.extend(REPLIES.into_iter().flat_map(u32::to_be_bytes));
     assert_eq!(run.console, expected);
 }

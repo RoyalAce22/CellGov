@@ -15,15 +15,18 @@ fn the_port_refusal_marks_r3_and_the_parameter_refusal_marks_r4() {
 }
 
 #[test]
-fn the_port_bound_is_255_the_parameter_bound_is_7_and_the_buffer_size_ids_are_3_and_5() {
+fn the_port_bound_is_255_the_parameter_bound_is_7_and_the_buffer_ids_are_3_5_and_6() {
     // [OFW-4.93 lv1 a:0x2F34E0]
     // [OFW-4.93 lv1 a:0x2F34F8]
-    // [OFW-4.93 lv1 a:0x2F35C4-0x2F35C8].
-    // Linux `drivers/ps3/ps3-vuart.c` names `PARAM_RX_BUF_SIZE` and `PARAM_TX_BUF_SIZE`.
+    // [OFW-4.93 lv1 a:0x2F35C4-0x2F35C8]
+    // [OFW-4.93 lv1 a:0x2F382C-0x2F38C4].
+    // Linux `drivers/ps3/ps3-vuart.c` names `PARAM_RX_BUF_SIZE`, `PARAM_TX_BUF_SIZE`
+    // and `PARAM_TX_BYTES`.
     assert_eq!(VIRTUAL_UART_PORT_MAX, 255);
     assert_eq!(VIRTUAL_UART_PARAM_MAX, 7);
     assert_eq!(VIRTUAL_UART_PARAM_RX_BUFFER_SIZE, 3);
     assert_eq!(VIRTUAL_UART_PARAM_TX_BUFFER_SIZE, 5);
+    assert_eq!(VIRTUAL_UART_PARAM_TX_BYTES, 6);
 }
 
 #[test]
