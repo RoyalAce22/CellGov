@@ -51,11 +51,12 @@ pub const PS3AV_REPLY_HEADER_LEN: usize = 12;
 /// Set on a reply's cid. Firmware reading: vsh matches a reply to its
 /// command by the cid with this bit cleared.
 pub const PS3AV_REPLY_BIT: u32 = 0x8000_0000;
-/// `length` value the AV manager treats as a corrupt packet.
-/// Unestablished: vsh neither sends nor tests it.
+/// `length` value the AV manager treats as a corrupt packet
+/// [OFW-4.93 lv1 a:0x43A5BC-0x43A5F0]. vsh neither sends nor tests it.
+///
+/// Facts: `lv1.uart.av_manager.length_wrap`.
 pub const PS3AV_LENGTH_POISON: u16 = 0xFFFC;
-/// cid the corrupt-packet reply carries. Unestablished, as
-/// [`PS3AV_LENGTH_POISON`].
+/// cid the corrupt-packet reply carries [OFW-4.93 lv1 a:0x43A5E0-0x43A5E8].
 pub const PS3AV_CID_POISON_REPLY: u32 = 0xDEAD;
 
 // Command ids. Firmware reading: vsh builds a command with each id

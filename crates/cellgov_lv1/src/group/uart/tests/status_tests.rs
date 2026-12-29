@@ -18,7 +18,7 @@ const KERNEL_ADD_MASK_SC: u64 = 0x8000_0000_0001_6ac8;
 
 /// The service ports and their receive buffer sizes in the capture
 /// `lv2_vuart_port_params`.
-const SERVICE_PORTS: [(u64, u64); 2] = [(2, 0x800), (10, 0x1000)];
+const SERVICE_PORTS: [(u64, u64); 3] = [(0, 0x800), (2, 0x800), (10, 0x1000)];
 
 const TX_RAISE: &str = "the transmit bit 1 of a virtual UART interrupt mask on a port whose peer \
                         holds no more bytes than the transmit trigger, with which lv1 raises the \

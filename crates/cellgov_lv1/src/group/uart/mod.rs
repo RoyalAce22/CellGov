@@ -9,6 +9,7 @@
 //! - `read_virtual_uart`, which reads the bytes that a port received;
 //! - `write_virtual_uart`, which sends bytes to the peer of a port.
 
+mod av_manager;
 mod buffer;
 pub(crate) mod irq;
 mod param;

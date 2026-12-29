@@ -9,9 +9,8 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x8000000000016fd8].
 const KERNEL_SC: u64 = 0x8000_0000_0001_6fd8;
 
-/// The port that the 4.93 kernel opened on the console, from the capture
-/// `lv2_vuart_port_params`, whose peer no image read shows.
-const NON_SERVICE_PORT: u64 = 0;
+/// The AV manager's port [OFW-4.93 lv1 a:0x4393B8-0x4393D4].
+const AV_PORT: u64 = 0;
 
 /// The system manager's port [OFW-4.93 lv1 a:0x44CF04-0x44CF0C].
 const SYSTEM_MANAGER_PORT: u64 = 2;
@@ -181,7 +180,7 @@ fn a_buffer_past_the_end_of_its_region_gets_lv1_s_region_r3s_before_the_peer_che
         (RM_SIZE, 0, WRITE_VIRTUAL_UART_NO_REGION_R3),
         (RM_SIZE - 8, 16, WRITE_VIRTUAL_UART_REGION_R3),
     ];
-    for port in [NON_SERVICE_PORT, SYSTEM_MANAGER_PORT] {
+    for port in [AV_PORT, SYSTEM_MANAGER_PORT] {
         for (address, size, r3) in cases {
             let r = request(port, address, size);
             assert_eq!(at_4_93(&r), lv1_r3(r3), "{port} {address:#x} {size}");
@@ -216,27 +215,12 @@ fn a_buffer_in_a_region_that_cellgov_does_not_hold_is_a_refusal() {
 }
 
 #[test]
-fn a_write_to_a_port_whose_peer_no_source_gives_is_a_refusal_even_for_0_bytes() {
-    for size in [0, 16] {
-        let r = request(NON_SERVICE_PORT, BUFFER, size);
-        assert_eq!(
-            at_4_93(&r),
-            refused(
-                &r,
-                "a virtual UART write to a port whose peer no source gives"
-            ),
-            "{size}"
-        );
-    }
-}
-
-#[test]
 fn a_write_of_0_bytes_to_a_service_port_writes_no_byte_and_carries_no_change() {
     // The handler's page loop takes the lesser of the bytes left in the page
     // and r5, and stops at 0 before it calls the write function
     // [OFW-4.93 lv1 a:0x2F2DC0-0x2F2DF0]. It then stores the sum, 0, and
     // returns 0 [OFW-4.93 lv1 a:0x2F2DF4-0x2F2E00].
-    for port in [SYSTEM_MANAGER_PORT, DISPATCHER_PORT] {
+    for port in [AV_PORT, SYSTEM_MANAGER_PORT, DISPATCHER_PORT] {
         let r = request(port, BUFFER, 0);
         assert_eq!(at_4_93(&r), lv1_r3(0), "{port}");
     }

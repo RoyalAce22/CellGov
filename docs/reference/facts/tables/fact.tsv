@@ -5699,6 +5699,35 @@ lv1.uart.allocated_region.1	4.93	lv1	0x2df244	disasm	current	none	The worker of 
 lv1.uart.allocated_region.2	4.93	lv1	0x2dea48	disasm	current	none	The region constructor stores the word of the TOC slot at r2 - 8096 at +72 of the region.
 lv1.uart.allocated_region.3	4.93	lv1	0x358098	disasm	current	none	The TOC slot at r2 - 8096 holds the class that the slot at r2 - 5872 holds, which `read_virtual_uart` and `write_virtual_uart` check.
 lv1.uart.allocated_region.4	4.93	lv1	0x2deae0-0x2deae8	disasm	current	none	The region constructor stores the region's page object at +176.
+lv1.uart.av_manager.audio_init	4.93	lv1	0x43da24-0x43daac	disasm	current	none	The command 0x02000001 runs the register set-up and the stop of the audio device again, and replies with status 0 and no body.
+lv1.uart.av_manager.av_init	4.93	lv1	0x445d70-0x445e40	disasm	current	none	The command 1 adds its event word to the enabled events, and replies with one word only when bit 31 of the event word is set.
+lv1.uart.av_manager.av_init_data	4.93	lv1	0x450710-0x450734	disasm	current	none	The word in the reply to command 1 is 0 when bit 61 of the console's configuration is clear and bit 8 is set, and 0xFF otherwise.
+lv1.uart.av_manager.cec_config	4.93	lv1	0x449b04-0x449b88	disasm	current	none	The reply to command 0x000A0002 holds 1 for an HDMI controller of a version above 7, and 0 otherwise.
+lv1.uart.av_manager.cec_send	4.93	lv1	0x449d50-0x449e28	disasm	current	none	The command 0x000A0003 gives its message to the HDMI controller, and the reply waits for the controller.
+lv1.uart.av_manager.command_classes	4.93	lv1	0x43f1a0-0x43f594	disasm	current	none	The AV manager selects the class of a command by the command id.
+lv1.uart.av_manager.command_length	4.93	lv1	0x43a5bc-0x43a5dc	disasm	current	none	The AV manager takes the halfword at +2 of a command, plus 4, as the bytes of the command, and does not compare it with the bytes that it read.
+lv1.uart.av_manager.controller_version	4.93	lv1	0x438914-0x4389e8	disasm	current	none	The AV manager takes the version of the HDMI controller from the controller when it starts.
+lv1.uart.av_manager.enable_event	4.93	lv1	0x445c08-0x445ca0	disasm	current	none	The command 6 adds its event word to the enabled events, and replies with status 0 and no body.
+lv1.uart.av_manager.event_source	4.93	lv1	0x439e98-0x43a28c	disasm	current	none	The AV manager writes an event to the port only for a record with 0 in the halfword at +2 that it read from the HDMI controller.
+lv1.uart.av_manager.events	4.93	lv1	0x439ec4-0x439f9c	disasm	current	none	The AV manager writes the event 1 to the port only if the partition enabled it.
+lv1.uart.av_manager.hw_conf	4.93	lv1	0x445a7c-0x445b38	disasm	current	none	The reply to command 3 holds four halfwords: HDMI outputs, AV multi outputs, S/PDIF outputs and CEC.
+lv1.uart.av_manager.hw_config	4.93	lv1	0x450fa0-0x450ff8	disasm	current	none	The system manager reads the console's configuration from the repository node `sys.hw.config`.
+lv1.uart.av_manager.length_check	4.93	lv1	0x439954-0x43996c	disasm	current	none	The length check gives 10 when the bytes of the command are not the bytes that the command's class gives.
+lv1.uart.av_manager.length_error	4.93	lv1	0x43a780-0x43a79c	disasm	current	none	For a command with a wrong length, the AV manager replies with status 10 and the low halfword of the command id, and goes on with the next command.
+lv1.uart.av_manager.length_wrap	4.93	lv1	0x43a5bc-0x43a5f0	disasm	current	none	For a command whose length halfword is 0xFFFC, the AV manager replies with status 11 and the command id 0xDEAD before it checks the version, and drops the bytes after the header.
+lv1.uart.av_manager.one_reply_write	4.93	lv1	0x43a7f4-0x43a80c	disasm	current	none	The AV manager writes the replies to all commands of one read with one write.
+lv1.uart.av_manager.output_counts	4.93	lv1	0x438860-0x438910	disasm	current	none	The AV manager takes the counts of HDMI and AV multi outputs from the HDMI controller, and sets the count of S/PDIF outputs to 1.
+lv1.uart.av_manager.partition_flag	4.93	lv1	0x439108-0x4392e0	disasm	current	none	The AV manager sets its partition flag to 1 for the partition names `PS3_LPAR`, `PS2_LPAR`, `PS2_GX_LPAR` and `PS2_SW_LPAR`, and to 0 for another name.
+lv1.uart.av_manager.partition_mode	4.93	lv1	0x4390f8-0x4392e0	disasm	current	none	The mode of the partition is 3 only when its name is `PS2_GX_LPAR`.
+lv1.uart.av_manager.read_size	4.93	lv1	0x439c2c-0x439c64	disasm	current	none	The AV manager reads its port again after a read of more than 2047 bytes.
+lv1.uart.av_manager.reply_form	4.93	lv1	0x43a98c-0x43a9bc	disasm	current	none	A reply holds the version 0x205, the count of the bytes after the count, the command id with bit 31 set, and the status word.
+lv1.uart.av_manager.ungated_events	4.93	lv1	0x439ec4-0x439f14	disasm	current	none	The AV manager writes the events 7, 8 and 9 to the port with no test of the enabled events.
+lv1.uart.av_manager.unknown_command	4.93	lv1	0x43a84c-0x43a85c	disasm	current	none	The AV manager gives no reply to a command id with no class, and goes on with the next command.
+lv1.uart.av_manager.version_error	4.93	lv1	0x43a604-0x43a62c	disasm	current	none	For a version other than 0x205, the AV manager replies with status 3 and the low halfword of the command id, and drops the bytes after the command.
+lv1.uart.av_manager.video_hw_conf	4.93	lv1	0x43f598-0x43f628	disasm	current	none	The reply to command 0x01000006 holds a flag that is 0 unless the partition's mode is 3.
+lv1.uart.av_manager.video_hw_conf_flag	4.93	lv1	0x43ebcc-0x43ebd4	disasm	current	none	The AV manager runs the command 0x01000006 only when its partition flag is not 0, and otherwise replies with status 12.
+lv1.uart.av_manager.video_init	4.93	lv1	0x43d248-0x43d2d0	disasm	current	none	The command 0x01000001 replies with status 0 and no body.
+lv1.uart.av_manager.video_init_state	4.93	lv1	0x45816c-0x458228	disasm	current	none	The function that the command 0x01000001 runs keeps differences between values in its own object.
 lv1.uart.configure_step.1	4.93	lv1	0x2f2954-0x2f2984	disasm	current	none	The handler translates r3 to a real address through the region's page array.
 lv1.uart.configure_step.10	4.93	lv1	0x2f17c8-0x2f17d8	disasm	current	none	A region that fails the live check gives `CONFIGURE_VIRTUAL_UART_IRQ_NO_REGION_R3`.
 lv1.uart.configure_step.11	4.93	lv1	0x2f15c4-0x2f15cc	disasm	current	none	The function then keeps the real address at +48, the region at +24 and the outlet at +16 of the object.

@@ -25,9 +25,10 @@ use cellgov_ps3_abi::lv1::uart::{
     SYSTEM_MANAGER_SELECTOR_OFFSET,
 };
 
-use super::receive::ReceivedBytes;
 use super::request::{PendingRequest, REQUEST_PREFIX_BYTES};
-use super::write::{after_status_step, refuse, written_answer, SentRequest, WriteInput};
+use super::write::{
+    after_status_step, refuse, reply_answer, written_answer, SentRequest, WriteInput,
+};
 use super::UartChange;
 use crate::answer::{HypercallDisposition, HypercallRefusal};
 use crate::request::HypercallRequest;
@@ -156,17 +157,11 @@ pub(super) fn write(
 /// the port's receive buffer at this write, as it does for the dispatcher
 /// manager's port.
 ///
-/// The answer is r3 = 0 with the bytes written in r4. It carries these
-/// changes:
-/// - the port holds no request that is not complete;
-/// - the port's receive buffer holds the reply after its earlier bytes;
-/// - the status step for the filled buffer.
-///
-/// The call is a refusal in these cases, in this order:
+/// The answer is the answer of [`reply_answer`]. The call is a refusal in
+/// these cases, in this order:
 /// - [`reply_bytes`] gives no reply. The refusal names the header's
 ///   service id;
-/// - the reply is more than the free bytes of the port's receive buffer;
-/// - the status step refuses.
+/// - [`reply_answer`] refuses.
 fn completing_write(
     request: &HypercallRequest,
     input: &WriteInput<'_>,
@@ -185,20 +180,15 @@ fn completing_write(
             service: system_manager_header_service(&header),
         });
     };
-    let queued = [input.uart.received(row.port), &reply].concat();
-    if queued.len() as u64 > row.rx_buffer_size {
-        return refuse(request, RECEIVE_BUFFER_REFUSAL);
-    }
-    let count = queued.len() as u64;
-    let mut answer = written_answer(written);
-    answer.push_change(UartChange::RequestBytesSent(PendingRequest::empty(
-        row.port,
-    )));
-    answer.push_change(UartChange::ReceiveBufferSet(ReceivedBytes {
-        port: row.port,
-        bytes: queued,
-    }));
-    after_status_step(request, input, firmware, row, answer, count)
+    reply_answer(
+        request,
+        input,
+        firmware,
+        row,
+        written,
+        &reply,
+        RECEIVE_BUFFER_REFUSAL,
+    )
 }
 
 /// The header, the payload and the trailing bytes that the system manager

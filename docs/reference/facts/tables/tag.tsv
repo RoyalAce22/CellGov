@@ -625,6 +625,7 @@ topic:lv1.uart.4_93_kernel_s_call_of_configure_virtual_uart_irq	The 4.93 kernel'
 topic:lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param	The 4.93 kernel's calls of `get_virtual_uart_param`
 topic:lv1.uart.a_read_of_0_bytes	A read of 0 bytes
 topic:lv1.uart.allocated_region	The allocated region
+topic:lv1.uart.av_manager	The AV manager's commands on port 0 of the virtual UART
 topic:lv1.uart.configure_step	The configure step
 topic:lv1.uart.dispatcher_manager	The dispatcher manager
 topic:lv1.uart.dispatcher_manager_s_requests	The dispatcher manager's requests

@@ -5,6 +5,7 @@ use crate::group::memory::region::MemoryState;
 use crate::group::uart::write::write as write_virtual_uart;
 use crate::group::uart::{UartState, VirtualUartPortParams, VirtualUartShadowWrite};
 use crate::Hypervisor;
+use crate::ReceivedBytes;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};

@@ -11,7 +11,9 @@
 //! - a write to the dispatcher manager's port whose bytes complete a
 //!   request whose reply a source gives;
 //! - a write to the system manager's port that the module
-//!   [`super::system_manager`] answers.
+//!   [`super::system_manager`] answers;
+//! - a write to the AV manager's port that the module
+//!   [`super::av_manager`] answers.
 //!
 //! The answer to a write of one or more bytes carries the bytes of the
 //! request that is not complete, and the hypervisor keeps them. The answer
@@ -31,6 +33,7 @@ use cellgov_ps3_abi::lv1::uart::{
     WRITE_VIRTUAL_UART_REGION_R3,
 };
 
+use super::av_manager;
 use super::buffer::{self, BufferCheck, BufferRegion};
 use super::receive::ReceivedBytes;
 use super::reply;
@@ -137,8 +140,8 @@ pub(super) fn written_answer(written: u64) -> HypercallAnswer {
 /// transmit buffer size other than 0. So it passes lv1's peer check. A call
 /// with r5 = 0 that passes the checks on a service port gets r3 = 0 and
 /// r4 = 0. A write of one or more bytes to a service port gets the answer
-/// that [`dispatcher_write`] or [`system_manager::write`] gives, after the
-/// checks of [`sent_request`].
+/// that [`av_manager::write`], [`dispatcher_write`] or
+/// [`system_manager::write`] gives, after the checks of [`sent_request`].
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
@@ -147,7 +150,8 @@ pub(super) fn written_answer(written: u64) -> HypercallAnswer {
 /// - r4 is in the real mode region, and no source gives the real mode
 ///   size for `firmware`;
 /// - the call passes the checks for a port that is not a service port,
-///   because no source gives the port's peer.
+///   because no source gives the service that holds its peer. At 4.93,
+///   each port in the capture is a service port.
 ///
 /// Facts: `hcall:write_virtual_uart`, `topic:lv1.uart.kernel_s_reads_of_a_service_port`.
 pub(crate) fn write(request: &HypercallRequest, input: &WriteInput<'_>) -> HypercallDisposition {
@@ -208,7 +212,7 @@ fn write_with(
     let Some(service) = game_os_service_port(firmware, port) else {
         return refuse(
             request,
-            "a virtual UART write to a port whose peer no source gives",
+            "a virtual UART write to a port whose service no source gives",
         );
     };
     if size == 0 {
@@ -224,6 +228,7 @@ fn write_with(
         Err(error) => return error.refusal(request),
     };
     match service.service {
+        VirtualUartService::AvManager => av_manager::write(request, input, firmware, row, &sent),
         VirtualUartService::SystemManager => {
             system_manager::write(request, input, firmware, row, &sent)
         }
@@ -368,16 +373,45 @@ fn completing_write(
         Ok(reply) => reply,
         Err(no_reply) => return no_reply.refusal(request),
     };
-    let queued = [input.uart.received(row.port), &reply].concat();
+    reply_answer(
+        request,
+        input,
+        firmware,
+        row,
+        bytes.len() as u64,
+        &reply,
+        "a dispatcher manager reply that is more than the free bytes of the port's receive buffer",
+    )
+}
+
+/// The answer to a write of `written` bytes to which the service of port
+/// `row` writes the bytes `reply`.
+///
+/// The answer is r3 = 0 with the bytes written in r4. It carries these
+/// changes:
+/// - the port holds no request that is not complete;
+/// - the port's receive buffer holds the reply after its earlier bytes;
+/// - the status step for the filled buffer.
+///
+/// The call is a refusal in these cases, in this order:
+/// - the reply is more than the free bytes of the port's receive buffer.
+///   The refusal text is `overflow`;
+/// - the status step refuses.
+pub(super) fn reply_answer(
+    request: &HypercallRequest,
+    input: &WriteInput<'_>,
+    firmware: &str,
+    row: &GameOsVirtualUartPort,
+    written: u64,
+    reply: &[u8],
+    overflow: &'static str,
+) -> HypercallDisposition {
+    let queued = [input.uart.received(row.port), reply].concat();
     if queued.len() as u64 > row.rx_buffer_size {
-        return refuse(
-            request,
-            "a dispatcher manager reply that is more than the free bytes of the port's receive \
-             buffer",
-        );
+        return refuse(request, overflow);
     }
     let count = queued.len() as u64;
-    let mut answer = written_answer(bytes.len() as u64);
+    let mut answer = written_answer(written);
     answer.push_change(UartChange::RequestBytesSent(PendingRequest::empty(
         row.port,
     )));

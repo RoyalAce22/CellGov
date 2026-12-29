@@ -23,6 +23,9 @@ mod no_page_table;
 #[path = "from_entry_allocated_tests.rs"]
 mod allocated;
 
+#[path = "from_entry_av_manager_tests.rs"]
+mod av_manager;
+
 #[path = "from_entry_console_tests.rs"]
 mod console;
 

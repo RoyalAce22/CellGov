@@ -524,9 +524,9 @@ pub struct VirtualUartReadHandler {
 /// it gives `LV1_WRONG_STATE` (-11), with r3 marked
 /// [OFW-4.93 lv1 a:0x2F45E0-0x2F45F0].
 ///
-/// lv1's own code also writes to a receive buffer. For most ports, no
-/// image read shows when or which bytes. The two service ports are the
-/// exception; see [`GAME_OS_SERVICE_PORTS`](super::GAME_OS_SERVICE_PORTS).
+/// lv1's own code also writes to a receive buffer. Only for the service
+/// ports do the image reads show which bytes; see
+/// [`GAME_OS_SERVICE_PORTS`](super::GAME_OS_SERVICE_PORTS).
 ///
 /// Facts: `hcall:read_virtual_uart`, `topic:lv1.uart.read_function`.
 pub const VIRTUAL_UART_READ_HANDLERS: &[VirtualUartReadHandler] = &[VirtualUartReadHandler {

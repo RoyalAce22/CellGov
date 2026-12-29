@@ -8,9 +8,10 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x8000000000016b7c].
 const KERNEL_SC: u64 = 0x8000_0000_0001_6b7c;
 
-/// The ports whose peer the 4.93 system manager and dispatcher manager
-/// hold [OFW-4.93 lv1 a:0x44CF04-0x44CF0C] [OFW-4.93 lv1 a:0x5B7E7C].
-const SERVICE_PORTS: [u64; 2] = [2, 10];
+/// The ports whose peer the 4.93 AV manager, system manager and dispatcher
+/// manager hold [OFW-4.93 lv1 a:0x4393B8-0x4393D4]
+/// [OFW-4.93 lv1 a:0x44CF04-0x44CF0C] [OFW-4.93 lv1 a:0x5B7E7C].
+const SERVICE_PORTS: [u64; 3] = [0, 2, 10];
 
 /// The bytes of a message header, which the kernel's system manager loop
 /// reads first [OFW-4.93 lv2_kernel a:0x8000000000264bb0-0x8000000000264bc0].

@@ -110,6 +110,23 @@ pub(super) fn declare_audio_registers(
     Ok(())
 }
 
+/// Whether the audio registers in `storage` hold each value that the AV
+/// manager stores for `AUDIO_INIT`.
+///
+/// The AV manager runs its register set-up and its stop again for the
+/// command. Of the registers that they store to, a store of the partition
+/// can change only the mute control. They store to no register of a DMA
+/// channel. A `storage` with no audio registers holds no other value.
+///
+/// Facts: `topic:hw.audio_output.registers_at_start`,
+/// `lv1.uart.av_manager.audio_init`.
+pub(crate) fn audio_init_changes_nothing(storage: &GuestMemory) -> bool {
+    let start = AUDIO_REGISTERS_AT_START[MUTE];
+    storage
+        .register_word(AUDIO_REGISTER_BASE + start.register)
+        .is_none_or(|word| word.value == start.value)
+}
+
 /// The rule of the register file.
 ///
 /// The rule accepts these stores:

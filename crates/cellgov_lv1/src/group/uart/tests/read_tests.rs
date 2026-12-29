@@ -3,24 +3,11 @@ use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::ALLOCATE_MEMORY;
-use cellgov_ps3_abi::lv1::uart::GAME_OS_VIRTUAL_UART_PORTS;
 use cellgov_time::GuestTicks;
 
 /// The `sc` of the 4.93 kernel's read
 /// [OFW-4.93 lv2_kernel a:0x8000000000016b7c].
 const KERNEL_SC: u64 = 0x8000_0000_0001_6b7c;
-
-/// The port that the 4.93 kernel opened on the console, from the capture
-/// `lv2_vuart_port_params`, whose peer no image read shows.
-fn non_service_port() -> u64 {
-    let ports: Vec<u64> = GAME_OS_VIRTUAL_UART_PORTS
-        .iter()
-        .filter(|row| row.firmware == "4.93" && game_os_service_port("4.93", row.port).is_none())
-        .map(|row| row.port)
-        .collect();
-    assert_eq!(ports.len(), 1, "{ports:?}");
-    ports[0]
-}
 
 /// The system manager port, which the kernel's system manager loop opens
 /// [OFW-4.93 lv2_kernel a:0x8000000000264388].
@@ -45,8 +32,6 @@ const ALLOCATED: MemoryRegion = MemoryRegion {
     unit_id: 0,
     counter: 0,
 };
-
-const READ_WHAT: &str = "a virtual UART read of a port whose receive buffer an lv1 service fills";
 
 const NO_REGION_WHAT: &str =
     "a virtual UART read buffer in a memory region that CellGov does not hold";
@@ -87,16 +72,6 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
         pc: r.pc,
         what,
     })
-}
-
-#[test]
-fn a_read_of_the_non_service_port_that_passes_the_checks_is_a_refusal_for_each_size() {
-    // A size of 0 passes lv1's checks, and lv1 still calls the read function
-    // [OFW-4.93 lv1 a:0x2F447C-0x2F44F4].
-    for (address, size) in [(BUFFER, HEADER_BYTES), (BUFFER, 0), (RM_SIZE - 16, 16)] {
-        let r = request(non_service_port(), address, size);
-        assert_eq!(at_4_93(&r), refused(&r, READ_WHAT), "{address:#x} {size}");
-    }
 }
 
 /// lv1 refuses r3 above 255 [OFW-4.93 lv1 a:0x2F433C-0x2F4340].
@@ -202,23 +177,6 @@ fn a_buffer_in_a_region_that_cellgov_does_not_hold_is_a_refusal() {
 }
 
 #[test]
-fn a_read_of_the_non_service_port_into_an_allocated_region_that_passes_the_checks_is_a_refusal() {
-    let base = ALLOCATED.lpar_address;
-    for (address, size) in [
-        (base, HEADER_BYTES),
-        (base + 0x1_0070, HEADER_BYTES),
-        (base + ALLOCATED.size - 16, 16),
-    ] {
-        let r = request(non_service_port(), address, size);
-        assert_eq!(
-            with_allocated(&r),
-            refused(&r, READ_WHAT),
-            "{address:#x} {size}"
-        );
-    }
-}
-
-#[test]
 fn a_buffer_at_or_past_an_allocated_region_s_end_gets_lv1_s_region_r3s() {
     // lv1's lookup finds no region at or past the region's end
     // [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8], and refuses a region with fewer
@@ -258,11 +216,6 @@ fn the_hypervisor_dispatches_162_to_the_read_with_its_allocated_regions_and_keep
         hv.dispatch_with(&checked, &storage),
         lv1_r3(READ_VIRTUAL_UART_NO_PORT_R3)
     );
-    let other = request(non_service_port(), BUFFER, HEADER_BYTES);
-    assert_eq!(
-        hv.dispatch_with(&other, &storage),
-        refused(&other, READ_WHAT)
-    );
     let mut allocation = request(0, 0, 0);
     allocation.number = ALLOCATE_MEMORY;
     allocation.inputs[..2].copy_from_slice(&[ALLOCATED.size, 20]);
@@ -272,7 +225,7 @@ fn the_hypervisor_dispatches_162_to_the_read_with_its_allocated_regions_and_keep
     ));
     assert_eq!(hv.memory().regions().len(), 1);
     let base = hv.memory().regions()[0].lpar_address;
-    let held = request(non_service_port(), base, HEADER_BYTES);
-    assert_eq!(hv.dispatch_with(&held, &storage), refused(&held, READ_WHAT));
+    let held = request(SYSTEM_MANAGER_PORT, base, HEADER_BYTES);
+    assert_eq!(hv.dispatch_with(&held, &storage), lv1_r3(0));
     assert_eq!(hv.groups().uart(), &before);
 }

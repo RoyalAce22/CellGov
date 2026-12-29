@@ -1,6 +1,6 @@
 //! The virtual UART of a partition: the hypercalls 162 to 166, the
-//! ports of the GameOS kernel, and the two lv1 services that answer the
-//! kernel's requests on its service ports.
+//! ports of the GameOS kernel, and the lv1 services that answer the
+//! partition's requests on its service ports.
 //!
 //! A port is a number up to [`VIRTUAL_UART_PORT_MAX`]. lv1 holds an
 //! endpoint for each port, with a receive buffer, two triggers and an
@@ -18,14 +18,20 @@
 //! Facts: `topic:lv1.uart`.
 
 mod access;
+mod av_manager;
 mod eeprom;
 mod port;
 mod service;
 
 pub use access::*;
+pub use av_manager::*;
 pub use eeprom::*;
 pub use port::*;
 pub use service::*;
+
+#[cfg(test)]
+#[path = "../tests/uart_av_manager_tests.rs"]
+mod av_manager_tests;
 
 #[cfg(test)]
 #[path = "../tests/uart_tests.rs"]

@@ -1,6 +1,8 @@
-//! The two lv1 services that answer the GameOS kernel's requests on its
-//! service ports: the dispatcher manager (port 10) and the system
-//! manager (port 2), with their request headers and their replies.
+//! The lv1 services that hold the peers of the GameOS partition's service
+//! ports. This module also has the request headers and the replies of the
+//! dispatcher manager (port 10) and the system manager (port 2). See
+//! [`GAME_OS_AV_COMMANDS`](super::GAME_OS_AV_COMMANDS) for the AV manager
+//! (port 0).
 
 use super::{DispatcherAccess, DEVICE_ID_ACCESS_RULES, RANDOM_ACCESS_RULES};
 
@@ -8,6 +10,8 @@ use super::{DispatcherAccess, DEVICE_ID_ACCESS_RULES, RANDOM_ACCESS_RULES};
 /// virtual UART.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VirtualUartService {
+    /// The AV manager, a part of the system manager's program.
+    AvManager,
     /// The system manager, `sysmgr_ss.fself` of lv1's process archive.
     SystemManager,
     /// The dispatcher manager of `ss_server3.fself` of lv1's process
@@ -29,11 +33,13 @@ pub struct GameOsServicePort {
     pub buffer_bytes: u64,
 }
 
-/// The ports of the system manager and the dispatcher manager for each
-/// firmware whose lv1 image shows them, by ascending port number.
+/// The port of each service for each firmware whose lv1 image shows it, by
+/// ascending port number.
 ///
 /// Each service gives process system call 0x10084 the port and the buffer
 /// size:
+/// - the 4.93 AV manager, port 0 [OFW-4.93 lv1 a:0x4393B8-0x4393D4] and
+///   2048 bytes [OFW-4.93 lv1 a:0x438F8C-0x438F98];
 /// - the 4.93 system manager, port 2 and 2048 bytes
 ///   [OFW-4.93 lv1 a:0x44CF04-0x44CF0C] [OFW-4.93 lv1 a:0x44CF24];
 /// - the 4.93 dispatcher manager, the port that the secure loader code
@@ -42,12 +48,28 @@ pub struct GameOsServicePort {
 ///
 /// Each service writes its port only to reply to the partition's request,
 /// or on an event that CellGov does not model; see
-/// [`SYSTEM_MANAGER_HEADER_BYTES`] and [`DISPATCHER_HEADER_BYTES`]. So
+/// [`SYSTEM_MANAGER_HEADER_BYTES`] and [`DISPATCHER_HEADER_BYTES`]. The AV
+/// manager writes its events 7 to 9 even when the partition enables no event
+/// [OFW-4.93 lv1 a:0x439EC4-0x439F14] [OFW-4.93 lv1 a:0x43A288]
+/// [OFW-4.93 lv1 a:0x449494-0x449504]. It writes them, as each other event,
+/// only for a record that it read from the HDMI controller
+/// [OFW-4.93 lv1 a:0x439CC0-0x439CF4] [OFW-4.93 lv1 a:0x43A34C-0x43A36C].
+/// CellGov declares a controller that reports no event, because its display
+/// is connected before the partition starts and does not change. So
 /// each port's receive buffer is empty at the kernel's first read. The
 /// port has a peer with a reference, and that read gets r3 = 0 and r4 = 0.
 ///
-/// Facts: `topic:lv1.uart.service_ports`, `topic:lv1.uart.kernel_s_reads_of_a_service_port`.
+/// Facts: `topic:lv1.uart.service_ports`, `topic:lv1.uart.kernel_s_reads_of_a_service_port`,
+/// `lv1.uart.av_manager.event_source`, `lv1.uart.av_manager.ungated_events`,
+/// `hw.audio_output.output_start.av_port_number`,
+/// `hw.audio_output.output_start.av_port_buffer`.
 pub const GAME_OS_SERVICE_PORTS: &[GameOsServicePort] = &[
+    GameOsServicePort {
+        firmware: "4.93",
+        port: 0,
+        service: VirtualUartService::AvManager,
+        buffer_bytes: 0x800,
+    },
     GameOsServicePort {
         firmware: "4.93",
         port: 2,
@@ -64,14 +86,6 @@ pub const GAME_OS_SERVICE_PORTS: &[GameOsServicePort] = &[
 
 /// The service port `port` at the firmware version `firmware`, or `None`
 /// when [`GAME_OS_SERVICE_PORTS`] has no such row.
-///
-/// Port 0 has no row. The 4.93 AV manager holds its peer: it stores 0 as
-/// its port [OFW-4.93 lv1 a:0x4393B8-0x4393D4], and gives that port to
-/// process system call 0x10084 [OFW-4.93 lv1 a:0x438F8C-0x438F98]. CellGov
-/// answers no AV command.
-///
-/// Facts: `hw.audio_output.output_start.av_port_number`,
-/// `hw.audio_output.output_start.av_port_buffer`.
 pub fn game_os_service_port(firmware: &str, port: u64) -> Option<&'static GameOsServicePort> {
     GAME_OS_SERVICE_PORTS
         .iter()

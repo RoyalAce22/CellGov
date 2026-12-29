@@ -14,6 +14,9 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x80000000000174CC-0x80000000000174E4].
 const KERNEL_STATUS_SC: u64 = 0x8000_0000_0001_74E4;
 
+/// The AV manager's port [OFW-4.93 lv1 a:0x4393B8-0x4393D4].
+const AV_PORT: u64 = 0;
+
 /// The system manager's port [OFW-4.93 lv1 a:0x44CF04-0x44CF24].
 const SYSTEM_MANAGER_PORT: u64 = 2;
 
@@ -103,7 +106,7 @@ fn refused(what: &'static str) -> HypercallDisposition {
 
 #[test]
 fn a_service_port_with_no_traffic_has_the_connected_and_transmit_bits_at_any_pc() {
-    for port in [SYSTEM_MANAGER_PORT, DISPATCHER_PORT] {
+    for port in [AV_PORT, SYSTEM_MANAGER_PORT, DISPATCHER_PORT] {
         for pc in [KERNEL_STATUS_SC, 0, KERNEL_STATUS_SC + 4] {
             assert_eq!(
                 get_param(&status_call(port, pc), Some("4.93"), &UartState::default()),
@@ -162,12 +165,6 @@ fn unread_request_bytes_above_the_transmit_trigger_are_a_refusal() {
             "tx trigger {tx}"
         );
     }
-}
-
-#[test]
-fn the_status_of_a_kernel_port_that_is_not_a_service_port_is_a_refusal() {
-    let what = "the interrupt status of a virtual UART port whose peer and traffic no source gives";
-    assert_eq!(at_4_93(0, &UartState::default()), refused(what));
 }
 
 #[test]
