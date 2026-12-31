@@ -35,9 +35,7 @@ pub(super) fn issue_transfer(
     let c = &state.channels;
     let ea = (u64::from(c.mfc_eah) << 32) | u64::from(c.mfc_eal);
     let (lsa, size) = (c.mfc_lsa, c.mfc_size);
-    // A range past 2^64 names no segment: the queue raises it like any
-    // address past the effective-address space.
-    let Some(main) = ByteRange::new(GuestAddr::new(ea), u64::from(size)) else {
+    let Some(main) = request_main_storage(ea, u64::from(size), state) else {
         return queue_invalid(cmd, MfcCommandError::DataSegment { ea }, state, unit_id);
     };
     let local =
@@ -48,6 +46,29 @@ pub(super) fn issue_transfer(
         .with_ordering(ordering)
         .with_command_word(cmd);
     enqueue(state, request, None)
+}
+
+/// The main storage that the request of a transfer of `len` bytes at the
+/// effective address `ea` names. `None` means that the address has no
+/// segment.
+///
+/// An SPU behind no area has no address translation, and storage that ends
+/// at 2^64 or after it has no segment.
+///
+/// Behind an area, the range gives only the length, and `state` records `ea`.
+/// The translation then gives the real range. A [`ByteRange`] cannot end at
+/// 2^64, and a page can. No translation follows for a transfer of no byte, so
+/// its range keeps `ea`, which selects the time of the transfer.
+///
+/// [CBEA p:120 s:9.1.7] with translation on, the MMU translates the 64-bit effective address of a command, and an address with no segment raises the MFC data-segment interrupt.
+///
+/// The caller queues the request before it calls the function again.
+pub(super) fn request_main_storage(ea: u64, len: u64, state: &mut SpuState) -> Option<ByteRange> {
+    if len == 0 || !state.behind_area() {
+        return ByteRange::new(GuestAddr::new(ea), len);
+    }
+    state.note_transfer_address(ea);
+    ByteRange::new(GuestAddr::new(0), len)
 }
 
 /// The caller checks for a free command-queue slot first.

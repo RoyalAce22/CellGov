@@ -10,7 +10,9 @@ use cellgov_ps3_abi::hw::spu::MfcTagId;
 use cellgov_sync::RESERVATION_LINE_BYTES;
 
 use super::command::queue_invalid;
-use super::transfer::{atomic_line, checked_transfer, enqueue, local_store_transfer, queued_tag};
+use super::transfer::{
+    atomic_line, checked_transfer, enqueue, local_store_transfer, queued_tag, request_main_storage,
+};
 use crate::exec::outcome::SpuStepOutcome;
 use crate::exec::storage::MainStorage;
 
@@ -106,10 +108,7 @@ pub(super) fn issue_storage_control(
         0
     };
     let start = ea & !(block - 1);
-    let end = start.checked_add(size);
-    // A block past 2^64 names no segment.
-    let Some(blocks) = end.and_then(|end| ByteRange::new(GuestAddr::new(start), end - start))
-    else {
+    let Some(blocks) = request_main_storage(start, size, state) else {
         return queue_invalid(cmd, MfcCommandError::DataSegment { ea }, state, unit_id);
     };
     // The payload supplies zeros without a local-store read. The transfer

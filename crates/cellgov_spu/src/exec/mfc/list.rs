@@ -15,7 +15,7 @@ use cellgov_ps3_abi::hw::spu::MfcCmd;
 use super::area::acknowledge_area_stall;
 use super::command::invalid_command;
 use super::ordering::ordered_empty_command;
-use super::transfer::{checked_transfer, local_store_transfer};
+use super::transfer::{checked_transfer, local_store_transfer, request_main_storage};
 use crate::exec::outcome::SpuStepOutcome;
 use crate::exec::storage::MainStorage;
 
@@ -231,7 +231,7 @@ fn queue_list_segment(
             size,
             tag: u32::from(list.tag.raw()),
         };
-        let main = match check_list_element(params) {
+        let main = match check_list_element(params, state) {
             Ok(main) => main,
             // The documents name no exception for a bad element. The
             // spu_list_bad_size and spu_list_bad_ea console captures show
@@ -279,7 +279,11 @@ fn element_lsa(data: u32, eal: u32, size: u32) -> u32 {
     }
 }
 
-fn check_list_element(params: MfcParameters) -> Result<ByteRange, MfcCommandError> {
+/// Returns the main storage of the element as [`request_main_storage`] does.
+fn check_list_element(
+    params: MfcParameters,
+    state: &mut SpuState,
+) -> Result<ByteRange, MfcCommandError> {
     cellgov_dma::validate(MfcCommandClass::Transfer, params)?;
     // [CBE-Handbook p:531 s:19.4.4.2] a list element transfer cannot cross the 4 GB area the list's EAH names; the DMA halts at the boundary and an MFC exception is signalled.
     // The model moves none of the element's bytes, as for an address
@@ -290,7 +294,7 @@ fn check_list_element(params: MfcParameters) -> Result<ByteRange, MfcCommandErro
             size: params.size,
         });
     }
-    ByteRange::new(GuestAddr::new(params.ea()), u64::from(params.size))
+    request_main_storage(params.ea(), u64::from(params.size), state)
         .ok_or(MfcCommandError::DataSegment { ea: params.ea() })
 }
 

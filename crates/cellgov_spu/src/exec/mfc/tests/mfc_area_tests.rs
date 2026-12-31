@@ -172,21 +172,27 @@ fn write_list(state: &mut SpuState, elements: &[(u32, u32)]) {
 
 #[test]
 fn a_command_that_moves_no_byte_translates_no_address() {
+    let page = u64::from(PAGE_EA as u32);
     let rows = [
-        (MFC_GET, 0),
-        (MFC_BARRIER, 128),
+        (MFC_GET, 0, page + 0x10),
+        (MFC_BARRIER, 128, 0),
         // The CBE runs a touch as a nop [CBE-Handbook p:151 s:6.2.2.4].
-        (MFC_SDCRT, 128),
+        (MFC_SDCRT, 128, 0),
         // Less than one block of 128 bytes.
-        (MFC_SDCRZ, 64),
+        (MFC_SDCRZ, 64, page),
     ];
-    for (command, size) in rows {
-        let mut state = state(0, 0);
+    for (command, size, named) in rows {
+        let mut state = state(0x10, 0);
         // No page translates this address.
         state.channels.mfc_eah = 0;
+        state.channels.mfc_lsa |= 0x10;
         state.channels.mfc_size = size;
         let outcome = execute_mfc_cmd(command, &mut state, UNIT, &Pages);
-        assert_eq!(outcome.effects().len(), 1, "{command:#x} {outcome:?}");
+        let [Effect::DmaEnqueue { request, .. }] = outcome.effects() else {
+            panic!("{command:#x} {outcome:?}");
+        };
+        let main = request.main_storage_write().unwrap_or(request.source());
+        assert_eq!(main.start().raw(), named, "{command:#x}");
         assert_eq!(state.take_mfc_address(), None, "{command:#x}");
     }
 }
@@ -240,7 +246,7 @@ fn a_refused_command_leaves_the_channels_and_the_reservation() {
     type Setup = fn(&mut SpuState);
     let inhibited =
         "an atomic access to a caching-inhibited page raises the MFC data storage interrupt";
-    let rows: [(u32, Setup, u64, MfcRefusal); 10] = [
+    let rows: [(u32, Setup, u64, MfcRefusal); 14] = [
         (
             MFC_GETLLAR,
             |state| state.channels.mfc_eal = INHIBITED_EA as u32 | 0x84,
@@ -259,6 +265,41 @@ fn a_refused_command_leaves_the_channels_and_the_reservation() {
             MFC_GETLLAR,
             |state| (state.channels.mfc_eah, state.channels.mfc_eal) = (u32::MAX, u32::MAX),
             0xFFFF_FFFF_FFFF_FF80,
+            MfcRefusal::Unmodelled("no page"),
+        ),
+        (
+            MFC_GET,
+            |state| {
+                let last = (u32::MAX, 0xFFFF_FFF0);
+                (state.channels.mfc_eah, state.channels.mfc_eal) = last;
+                state.channels.mfc_size = 16;
+            },
+            0xFFFF_FFFF_FFFF_FFF0,
+            MfcRefusal::Unmodelled("no page"),
+        ),
+        (
+            // The transfer runs past 2^64, and its first address has no page.
+            MFC_PUT,
+            |state| {
+                let last = (u32::MAX, 0xFFFF_FFF0);
+                (state.channels.mfc_eah, state.channels.mfc_eal) = last;
+            },
+            0xFFFF_FFFF_FFFF_FFF0,
+            MfcRefusal::Unmodelled("no page"),
+        ),
+        (
+            MFC_SDCRZ,
+            |state| (state.channels.mfc_eah, state.channels.mfc_eal) = (u32::MAX, 0xFFFF_FF80),
+            0xFFFF_FFFF_FFFF_FF80,
+            MfcRefusal::Unmodelled("no page"),
+        ),
+        (
+            MFC_GETL,
+            |state| {
+                write_list(state, &[(16, 0xFFFF_FFF0)]);
+                state.channels.mfc_eah = u32::MAX;
+            },
+            0xFFFF_FFFF_FFFF_FFF0,
             MfcRefusal::Unmodelled("no page"),
         ),
         (

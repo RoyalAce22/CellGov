@@ -33,6 +33,9 @@ struct MfcRecord {
     entry_writes: Vec<(ByteRange, u8)>,
     /// The first byte of a list that nothing wrote.
     unsourced_read: Option<u32>,
+    /// The effective address of each queued transfer that has no real
+    /// address yet, in the order of the queue.
+    untranslated: Vec<u64>,
 }
 
 /// The record of an SPU behind an area.
@@ -151,6 +154,20 @@ impl SpuState {
     /// Takes the byte that [`Self::note_list_read`] recorded.
     pub(crate) fn take_unsourced_read(&mut self) -> Option<u32> {
         self.area.as_mut()?.mfc.unsourced_read.take()
+    }
+
+    /// Records the effective address of the transfer that the MFC queues
+    /// next.
+    pub(crate) fn note_transfer_address(&mut self, ea: u64) {
+        if let Some(area) = &mut self.area {
+            area.mfc.untranslated.push(ea);
+        }
+    }
+
+    /// Takes the addresses that [`Self::note_transfer_address`] recorded.
+    pub(crate) fn take_transfer_addresses(&mut self) -> Vec<u64> {
+        let area = self.area.as_mut();
+        area.map_or_else(Vec::new, |area| core::mem::take(&mut area.mfc.untranslated))
     }
 
     /// Drops what the MFC commands of the step recorded.

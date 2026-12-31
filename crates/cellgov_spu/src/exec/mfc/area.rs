@@ -215,51 +215,55 @@ fn place_transfers(
                     after the issue";
         return Err(refused(list.word, ea, MfcRefusal::Unmodelled(what)));
     }
+    let mut addresses = state.take_transfer_addresses().into_iter();
     for effect in &mut effects {
         match effect {
             Effect::MfcInvalidCommand { command, .. } => {
                 let refusal = MfcRefusal::Invalid(command.error);
                 return Err(refused(command.word, command.params.ea(), refusal));
             }
-            Effect::DmaEnqueue { request, payload } => {
+            // A transfer of no byte has no address.
+            Effect::DmaEnqueue { request, .. } if request.length() > 0 => {
                 let word = request.command_word().unwrap_or_default();
-                let payloaded = payload.is_some();
-                *request = place(*request, payloaded, state, mfc)
-                    .map_err(|(ea, refusal)| refused(word, ea, refusal))?;
+                let what = "its transfer has no effective address";
+                let ea = addresses.next();
+                debug_assert!(ea.is_some(), "{what}: {request:?}");
+                let ea = ea.ok_or(refused(word, 0, MfcRefusal::Unmodelled(what)))?;
+                *request = place(*request, ea, state, mfc)
+                    .map_err(|refusal| refused(word, ea, refusal))?;
             }
             _ => {}
         }
     }
+    debug_assert!(
+        addresses.as_slice().is_empty(),
+        "addresses with no transfer: {addresses:?}"
+    );
     Ok(SpuStepOutcome::Yield { effects, reason })
 }
 
-/// `request` with the real address of its main storage.
+/// `request` with the real address of its main storage, which is at the
+/// effective address `ea`.
 ///
 /// # Errors
 ///
-/// Returns the effective address and why CellGov does not run the transfer.
+/// Returns why CellGov does not run the transfer.
 fn place(
     request: DmaRequest,
-    payloaded: bool,
+    ea: u64,
     state: &mut SpuState,
     mfc: &dyn AreaMfc,
-) -> Result<DmaRequest, (u64, MfcRefusal)> {
-    let (main, access) = match request.main_storage_write() {
-        Some(main) => (Some(main), MfcAccess::Put),
-        None => (request.main_storage_read(payloaded), MfcAccess::Get),
+) -> Result<DmaRequest, MfcRefusal> {
+    let access = match request.main_storage_write() {
+        Some(_) => MfcAccess::Put,
+        None => MfcAccess::Get,
     };
-    let ea = main.map_or(0, |main| main.start().raw());
-    if request.length() == 0 {
-        return Ok(request);
-    }
-    check_local_store(&request, state, mfc).map_err(|refusal| (ea, refusal))?;
-    let main = mfc
-        .main_storage(ea, request.length(), access)
-        .map_err(|refusal| (ea, refusal))?;
+    check_local_store(&request, state, mfc)?;
+    let main = mfc.main_storage(ea, request.length(), access)?;
     let what = "its real address gives no transfer";
     let placed = request
         .with_main_storage(main.range)
-        .ok_or((ea, MfcRefusal::Unmodelled(what)))?;
+        .ok_or(MfcRefusal::Unmodelled(what))?;
     let last = last_translated_address(ea, request.length());
     state.note_mfc_translation(last, main.entry_writes);
     Ok(placed)
@@ -294,6 +298,10 @@ fn check_local_store(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/mfc_area_last_page_tests.rs"]
+mod mfc_area_last_page_tests;
 
 #[cfg(test)]
 #[path = "tests/mfc_area_tests.rs"]
