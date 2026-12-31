@@ -327,6 +327,10 @@ hw.ohci.controller_setup.17	4.93	lv2_kernel	0x800000000024eccc	disasm	current	no
 hw.ohci.controller_setup.18	4.93	lv2_kernel	0x800000000024ecd4	disasm	current	none	The `stw r0,4(r9)` at this address stores the word back to HcControl.
 hw.ohci.controller_setup.19	4.93	lv2_kernel	0x800000000024ecd8	disasm	current	none	The setup function branches to its shared exit after the store back to HcControl.
 hw.ohci.controller_setup.2	4.93	lv2_kernel	0x800000000024a7f4	disasm	current	none	The setup function calls the halt of `OHCI_HALT_READERS` at +0x884, before its pointer stores.
+hw.ohci.controller_setup.20	4.93	lv2_kernel	0x80000000002506a8-0x80000000002506bc	disasm	current	none	Before the kernel creates its USB host controller records, it allocates one block of 0x20000 bytes with the 64 KB page flag 0x200.
+hw.ohci.controller_setup.21	4.93	lv2_kernel	0x800000000025079c-0x80000000002507b4	disasm	current	none	The kernel passes the address 0x1B000 above the start of the USB block to the function that creates the companion controller's record.
+hw.ohci.controller_setup.22	4.93	lv2_kernel	0x800000000024b760	disasm	current	none	The constructor of the companion controller's record stores the address that it gets in r7 at offset 64 of the record.
+hw.ohci.controller_setup.23	4.93	lv2_kernel	0x800000000024e8e4	disasm	current	none	The setup converts the address at offset 64 of the controller's record to the bus address that it stores to HcHCCA.
 hw.ohci.controller_setup.3	4.93	lv2_kernel	0x800000000024eae0	disasm	current	none	Each pointer store takes the register base from the doubleword at offset 136 of the controller's record in r31.
 hw.ohci.controller_setup.4	4.93	lv2_kernel	0x800000000024eae0	disasm	current	none	The `stw r3,24(r29)` to HcHCCA takes r29 from the `ld` at +0xA90 and r3 from the `bl` at +0xACC.
 hw.ohci.controller_setup.5	4.93	lv2_kernel	0x800000000024ebb8	disasm	current	none	The `stw r0,32(r27)` to HcControlHeadED takes r27 from the `ld` at +0xB88, and r0 from the `mr r0,r3` at +0xBA8 after the `bl` at +0xB9C.
@@ -370,6 +374,7 @@ hw.ohci.interrupt_handler.23	4.93	lv2_kernel	0x800000000024f838	disasm	current	n
 hw.ohci.interrupt_handler.24	4.93	lv2_kernel	0x800000000024f864	disasm	current	none	The `stw r0,12(r9)` at this address stores `HC_INTERRUPT_RHSC`, with r9 from the `ld` at +0x858 and r0 from the `li` at +0x85C.
 hw.ohci.interrupt_handler.25	4.93	lv2_kernel	0x800000000024f890	disasm	current	none	The `stw r0,12(r9)` at this address stores `HC_INTERRUPT_UE`, with r9 from the `ld` at +0x884 and r0 from the `li` at +0x888.
 hw.ohci.interrupt_handler.26	4.93	lv2_kernel	0x800000000024f8d4	disasm	current	none	The `stw r0,12(r11)` at this address stores `HC_INTERRUPT_WDH`, with r11 from the `ld` at +0x8C0 and r0 from the `li` at +0x8C8.
+hw.ohci.interrupt_handler.27	4.93	lv2_kernel	0x800000000024f878-0x800000000024f880	disasm	current	none	The UE branch prints the line `[OHCI] Unrecoverble Error` (the kernel's spelling) on the kernel's console before it stores `HC_INTERRUPT_UE`.
 hw.ohci.interrupt_handler.3	4.93	lv2_kernel	0x800000000024f690	disasm	current	none	The handler takes the register base from the doubleword at offset 136 of the controller's record.
 hw.ohci.interrupt_handler.4	4.93	lv2_kernel	0x800000000024f69c	disasm	current	none	The handler ANDs the loaded HcInterruptStatus and HcInterruptEnable words.
 hw.ohci.interrupt_handler.5	4.93	lv2_kernel	0x800000000024f6a0-0x800000000024f6a8	disasm	current	none	A branch tests SO in the result of the AND.

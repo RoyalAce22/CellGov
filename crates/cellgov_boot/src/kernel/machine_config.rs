@@ -40,6 +40,12 @@ pub(super) struct MachineConfiguration {
 /// - no unrecoverable error is pending in a companion controller, or
 ///   occurs in it, before the kernel's software reset. A controller that
 ///   faulted in an earlier session is outside this configuration.
+///
+/// No source gives the second state. CellGov chose it as the most likely one:
+///
+/// [OHCI p:114 s:7.1.4] UE has the reset value 0b. HC sets it when it detects a system error not related to USB.
+///
+/// Facts: `topic:hw.ohci.interrupt_handler`.
 pub(super) const MACHINE: MachineConfiguration = MachineConfiguration {
     ports: IDLE_PORT,
     companion_error_before_reset: false,

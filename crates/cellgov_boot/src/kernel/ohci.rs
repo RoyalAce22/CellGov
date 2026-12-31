@@ -240,9 +240,8 @@ const INITIAL: [RegisterWord; WORDS] = initial_words(MACHINE);
 /// [`declare_ohci`] also makes NumberDownstreamPorts known when a source
 /// gives the controller's count.
 ///
-/// No source gives UnrecoverableError when the kernel starts, and the
-/// kernel's software reset does not clear it. The run touches no
-/// controller before the kernel does.
+/// The kernel's software reset does not clear UnrecoverableError, so the
+/// state that `machine` declares is also the state after that reset.
 ///
 /// The record words start with no known bit and a value of 0, so each slot
 /// of the walk record is empty.
@@ -1054,11 +1053,12 @@ fn store_command(
 ///   bit above that the store writes as 0 to a known 0. Each bit above
 ///   that the store writes as 1 becomes unknown.
 ///
-/// No source gives the alignment of this controller's HCCA. The kernel
-/// stores the address of its own table and does not probe the alignment.
-/// So the rule assumes the minimum alignment for a stored value whose low
-/// 8 bits are 0. A store with a low bit set is a probe of the alignment,
-/// and the rule assumes nothing about its result.
+/// No source gives the alignment of this controller's HCCA. For a stored
+/// value whose low 8 bits are 0, CellGov chose the minimum alignment that
+/// the specification permits. The value that the kernel stores has its low
+/// 12 bits at 0, so each alignment up to 4096 bytes gives the same word. A
+/// store with a low bit set is a probe of the alignment, and the rule
+/// assumes nothing about its result.
 ///
 /// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
 /// [OHCI p:89 s:6.2.3] In USBSUSPEND, which a software reset enters, list processing is off.
