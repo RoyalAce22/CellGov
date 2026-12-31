@@ -26,6 +26,7 @@ fn destroyed_spe() -> (GroupStates, u64, u64) {
         })
         .into(),
     );
+    assert_eq!(HeldRegions::of(&groups).len(), 2);
     groups.apply(SpeChange::Destructed(0x10).into());
     (groups, area, shadow)
 }
@@ -43,21 +44,28 @@ fn a_destroyed_spe_s_area_and_shadow_are_kept_apart_from_the_held_regions() {
 }
 
 #[test]
-fn a_region_at_a_destroyed_spe_s_area_address_is_refused() {
-    let (groups, area, _) = destroyed_spe();
+fn a_counter_that_wraps_to_a_destroyed_spe_s_address_is_refused() {
+    // The address holds only the low 42 - e bits of the counter, so each
+    // `counter` below wraps to the address `dead`
+    // [OFW-4.93 lv1 a:0x2CED98-0x2CEDA8].
+    let (groups, area, shadow) = destroyed_spe();
     let held = HeldRegions::of(&groups);
-    assert_eq!(
-        place(AREA, 4, 2, &held),
-        Err(NoPlacement::DestroyedSpeRegion)
-    );
-    assert_eq!(
-        place(AREA, 6, 2, &held),
-        Ok(Placement {
-            address: address(AREA, 6),
-            counter: 6
-        })
-    );
-    assert_ne!(address(AREA, 6), area);
+    for (size, counter, dead) in [(AREA, 4 + (1 << 23), area), (0x1000, 5 + (1 << 30), shadow)] {
+        assert_eq!(region_address(size, counter), Some(dead), "{size:#x}");
+        assert_eq!(
+            place(size, counter, 2, &held),
+            Err(NoPlacement::DestroyedSpeRegion),
+            "{size:#x}"
+        );
+        assert_eq!(
+            place(size, counter + 1, 2, &held),
+            Ok(Placement {
+                address: address(size, counter + 1),
+                counter: counter + 1
+            }),
+            "{size:#x}"
+        );
+    }
 }
 
 #[test]
@@ -78,7 +86,7 @@ fn a_skip_past_a_held_region_onto_a_destroyed_shadow_address_is_refused() {
     assert!(held.holds(held_page));
     assert!(held.is_destroyed(shadow));
     assert_eq!(
-        place(0x1000, 4, 2, &held),
+        place(0x1000, 4 + (1 << 30), 2, &held),
         Err(NoPlacement::DestroyedSpeRegion)
     );
 }

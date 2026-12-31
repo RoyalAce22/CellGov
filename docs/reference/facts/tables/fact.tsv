@@ -1541,7 +1541,8 @@ lv1.destruct_logical_spe.in_4_93_lv1_the_code_3_path_of_the_spe	4.93	lv1	none	di
 lv1.destruct_logical_spe.kernel_construct_after_destruct	4.93	lv2_kernel	0x8000000000036138	disasm	stated	none	The kernel path through 0x8000000000036138 issues a logical SPE construct immediately after a logical SPE destruct.
 lv1.destruct_logical_spe.region_teardown_unmaps	4.93	lv1	0x2ff23c	disasm	current	none	The region teardown helper unmaps the region's pages under its lock.
 lv1.destruct_logical_spe.region_teardown_writes	4.93	lv1	0x2ff2e8-0x2ff30c	disasm	current	none	After unmapping the region, its teardown helper writes 16 at +168 and zero at +176.
-lv1.destruct_logical_spe.shadow_teardown_lookup	4.93	lv1	0x2ff45c-0x2ff46c	disasm	current	none	The helper at 0x2FF390 calls the region lookup at 0x2C1268.
+lv1.destruct_logical_spe.shadow_teardown_lookup	4.93	lv1	0x2ff45c-0x2ff46c	disasm	withdrawn	lv1.destruct_logical_spe.shadow_teardown_page_free	The helper at 0x2FF390 calls the region lookup at 0x2C1268.
+lv1.destruct_logical_spe.shadow_teardown_page_free	4.93	lv1	0x2ff45c-0x2ff46c	disasm	current	none	The helper at 0x2FF390 gives the shadow page at +168 of the region to the page free at 0x2C1268.
 lv1.destruct_logical_spe.the_kernel_spe_destruction_sites_use_the_spe	4.93	lv2_kernel	0x8000000000035d90-0x8000000000035d98	disasm	current	none	The kernel SPE destruction sites use the SPE ID at offset 8 of the object as r3.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.1	4.93	lv2_kernel	0x800000000007d860-0x800000000007d868	disasm	current	none	The kernel's wrapper keeps the bus id, the device id and the size from r3, r4 and r6.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.2	4.93	lv2_kernel	0x800000000007d894-0x800000000007d8cc	disasm	current	none	For a flags word in r7 that sets none of the bits that it tests, the wrapper sends the call with its own r3 to r6 and r7 = 12.
@@ -3922,7 +3923,15 @@ lv1.memory.region_lookup_of_write_htab_entry.4	4.93	lv1	0x2d262c-0x2d2638	disasm
 lv1.memory.region_lookup_of_write_htab_entry.5	4.93	lv1	0x2d25b0-0x2d25c4	disasm	current	none	The region lookup gives the code 0x997997D2B58E3C01 when the offset of the address in the region is not below the size of the region.
 lv1.memory.region_lookup_of_write_htab_entry.6	4.93	lv1	0x2d2f20-0x2d30c4	disasm	current	none	The writer searches for a duplicate entry before it calls the page method of the region.
 lv1.memory.region_teardown.1	4.93	lv1	0x2d06fc-0x2d0710	disasm	current	none	The teardown of a logical SPE clears the region that a region map holds at the SPE's area and shadow addresses.
+lv1.memory.region_teardown.10	4.93	lv1	0x2cf4fc	image_search	current	none	Each caller of the region function gives the address to the constructor at 0x2CF428, which writes a region object of its own up to the byte at +164.
 lv1.memory.region_teardown.2	4.93	lv1	0x2d06fc-0x2d0710	disasm	current	none	The map entry of each of those addresses stays after the teardown.
+lv1.memory.region_teardown.3	4.93	lv1	0x2cea0c-0x2cea20	disasm	current	none	The insert in the set of region addresses takes an address as held when the address of an entry equals it, and it does not check that the entry holds a region.
+lv1.memory.region_teardown.4	4.93	lv1	0x2cf870-0x2cf8c0	disasm	current	none	The destructor of a region's base class gives the region's address to the function at 0x2CEBA4, with the region map of the region's partition.
+lv1.memory.region_teardown.5	4.93	lv1	0x2cebcc-0x2cec04	disasm	current	none	The function at 0x2CEBA4 drops the region that the map entry of an address holds, and then removes the entry from the map.
+lv1.memory.region_teardown.6	4.93	lv1	0x2fedf0-0x2fee0c	disasm	current	none	The destructor of the area of a logical SPE calls the destructor of the region's base class.
+lv1.memory.region_teardown.7	4.93	lv1	0x2ff878-0x2ff87c	disasm	current	none	The destructor of the shadow page of a logical SPE calls the destructor of the region's base class.
+lv1.memory.region_teardown.8	4.93	lv1	0x2bf0a8-0x2bf0bc	disasm	current	none	The reclaim function at 0x2BEFCC calls the destructor of a region through slot +8 of the method table of the region's class.
+lv1.memory.region_teardown.9	4.93	lv1	0x2d06ec-0x2d070c	disasm	current	none	The region map that the teardown clears is the one that the constructors of the area and the shadow page give the region function.
 lv1.memory.select_virtual_address_space.caller_ppe_object	4.93	lv1	0x2eb26c	disasm	current	none	Selection updates the PPE object named by the caller thread context.
 lv1.memory.select_virtual_address_space.default	4.93	lv1	0x2eb078	disasm	current	none	An address space ID of 0 selects the partition default and returns 0.
 lv1.memory.select_virtual_address_space.missing_id	4.93	lv1	0x2eb198	disasm	current	none	An unknown address space ID returns 0x00000001FFFFFFFA.

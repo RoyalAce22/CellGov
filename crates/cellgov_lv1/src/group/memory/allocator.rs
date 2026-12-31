@@ -21,16 +21,19 @@
 //!   sizes, so CellGov refuses a counter value whose address field holds
 //!   one of those values.
 //!
-//! No read shows whether lv1's teardown of a logical SPE takes its area
-//! and shadow address out of the set, so CellGov refuses a counter value
-//! whose address is one of them.
+//! A `destruct_logical_spe` call leaves the SPE's area and shadow address
+//! in lv1's set. lv1 takes each one out when a later reclaim destroys the
+//! region. CellGov does not model the reclaim, so it does not know whether
+//! the set still holds the address, and it refuses a counter value whose
+//! address is one of them.
 //!
 //! Each call that creates a region draws from one [`CounterDraw`], so
 //! every such call shares the counter and its value at the partition's
 //! start.
 //!
 //! Facts: `topic:lv1.memory.region_function`, `topic:lv1.memory.region_teardown`,
-//! `topic:lv1.gpu.open_regions`, `topic:lv1.gpu.device_table`.
+//! `topic:lv1.spe.id_reuse_after_a_destruct`, `topic:lv1.gpu.open_regions`,
+//! `topic:lv1.gpu.device_table`.
 
 use std::collections::BTreeSet;
 
@@ -48,8 +51,8 @@ use crate::group::state::GroupStates;
 pub(crate) struct HeldRegions {
     /// The address of each region that lv1's set holds.
     held: BTreeSet<u64>,
-    /// The area and shadow addresses of destroyed logical SPEs.
-    /// The allocator refuses to reuse them because no image read shows that teardown frees them.
+    /// The area and shadow addresses of destroyed logical SPEs. lv1's set
+    /// holds each one until a reclaim destroys the region.
     ///
     /// Facts: `topic:lv1.memory.region_teardown`.
     destroyed: BTreeSet<u64>,
@@ -123,7 +126,8 @@ pub(crate) enum NoPlacement {
     /// image read gives the status of the hypercall.
     EveryAddressTaken,
     /// An attempt's address is the area or shadow address of a destroyed
-    /// logical SPE, and no read shows whether lv1's set still holds it.
+    /// logical SPE. lv1's set holds it until a reclaim that CellGov does
+    /// not model.
     DestroyedSpeRegion,
 }
 
@@ -143,8 +147,8 @@ impl NoPlacement {
                  gives lv1's hypercall status"
             }
             Self::DestroyedSpeRegion => {
-                "a region at the address of a destroyed logical SPE's region, which lv1 may still \
-                 hold"
+                "a region at the address of a destroyed logical SPE's region, which lv1 holds \
+                 until a reclaim that CellGov does not model"
             }
         }
     }
