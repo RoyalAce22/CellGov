@@ -1,0 +1,171 @@
+#0001 > GET /cpursx.ps3
+#0002 < 200 (5728 bytes)
+#0003 = console: model CECH-2001A, kernel cex, firmware 4.93, cfw EvilNAT 4.93 PEX, cobra 8.5, webman 1.47.48t, debugger not attached
+#0004 = console satisfies profile cech20-cex-493
+#0005 = load: Cell 67 C, RSX 63 C, fan 45%, /dev_hdd0 97792 MiB free; cool
+#0006 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0007 > USER anonymous
+#0008 < 331 OK
+#0009 > PASS anonymous@
+#0010 < 230 OK
+#0011 > TYPE I
+#0012 < 200 TYPE OK
+#0013 > MKD /dev_hdd0/tmp/cellgov_lease
+#0014 < 257 "/dev_hdd0/tmp/cellgov_lease" OK
+#0015 > PASV
+#0016 < 227 Entering Passive Mode (<host>,134,129)
+#0017 > STOR /dev_hdd0/tmp/cellgov_lease/holder (83 bytes)
+#0018 < 150 OK
+#0019 < 226 OK
+#0020 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0021 < 404 (520 bytes)
+#0022 > PASV
+#0023 < 227 Entering Passive Mode (<host>,136,66)
+#0024 > NLST /dev_hdd0/game
+#0025 < 150 OK
+#0026 < 226 [/dev_hdd0/game/] [ 95.5 GB free CPU: 67C | RSX: 62C]
+#0027 > MKD /dev_hdd0/game/CGOV00001
+#0028 < 257 "/dev_hdd0/game/CGOV00001" OK
+#0029 > MKD /dev_hdd0/game/CGOV00001/USRDIR
+#0030 < 257 "/dev_hdd0/game/CGOV00001/USRDIR" OK
+#0031 > PASV
+#0032 < 227 Entering Passive Mode (<host>,136,128)
+#0033 > STOR /dev_hdd0/game/CGOV00001/PARAM.SFO (1040 bytes)
+#0034 < 150 OK
+#0035 < 226 OK
+#0036 > PASV
+#0037 < 227 Entering Passive Mode (<host>,138,47)
+#0038 > STOR /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN (9376 bytes)
+#0039 < 150 OK
+#0040 < 226 OK
+#0041 > PASV
+#0042 < 227 Entering Passive Mode (<host>,138,237)
+#0043 > STOR /dev_hdd0/game/CGOV00001/USRDIR/spu_main.elf (6390 bytes)
+#0044 < 150 OK
+#0045 < 226 OK
+#0046 > PASV
+#0047 < 227 Entering Passive Mode (<host>,138,172)
+#0048 > STOR /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT (26 bytes)
+#0049 < 150 OK
+#0050 < 226 OK
+#0051 = deployed 4 file(s) under /dev_hdd0/game/CGOV00001
+#0052 > QUIT
+#0053 < 221 BYE
+#0054 > GET /play.ps3?CGOV00001
+#0055 < 200 (5728 bytes)
+#0056 = started
+#0057 > GET /cpursx.ps3
+#0058 < 200 (5728 bytes)
+#0059 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0060 < 404 (520 bytes)
+#0061 > GET /cpursx.ps3
+#0062 < 200 (5728 bytes)
+#0063 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0064 < 404 (520 bytes)
+#0065 > GET /cpursx.ps3
+#0066 < 200 (5728 bytes)
+#0067 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0068 < 404 (520 bytes)
+#0069 > GET /cpursx.ps3
+#0070 < 200 (5728 bytes)
+#0071 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0072 < 404 (520 bytes)
+#0073 > GET /cpursx.ps3
+#0074 < 200 (5728 bytes)
+#0075 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0076 < 404 (520 bytes)
+#0077 > GET /cpursx.ps3
+#0078 < 200 (5936 bytes)
+#0079 = left the XMB after 6 poll(s)
+#0080 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0081 < 404 (520 bytes)
+#0082 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0083 < 404 (520 bytes)
+#0084 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0085 < 404 (520 bytes)
+#0086 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0087 < 404 (520 bytes)
+#0088 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0089 < 404 (520 bytes)
+#0090 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0091 < 404 (520 bytes)
+#0092 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0093 < 404 (520 bytes)
+#0094 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0095 < 200 (2808 bytes)
+#0096 = result present after 8 poll(s)
+#0097 > GET /cpursx.ps3
+#0098 < 200 (6455 bytes)
+#0099 > GET /cpursx.ps3
+#0100 < 200 (6455 bytes)
+#0101 > GET /cpursx.ps3
+#0102 < 200 (6455 bytes)
+#0103 > GET /cpursx.ps3
+#0104 < 200 (6455 bytes)
+#0105 > GET /cpursx.ps3
+#0106 < 200 (6455 bytes)
+#0107 > GET /cpursx.ps3
+#0108 < 200 (6455 bytes)
+#0109 > GET /cpursx.ps3
+#0110 < 200 (6455 bytes)
+#0111 > GET /cpursx.ps3
+#0112 < 200 (6455 bytes)
+#0113 > GET /cpursx.ps3
+#0114 < 200 (6455 bytes)
+#0115 > GET /cpursx.ps3
+#0116 < 200 (6455 bytes)
+#0117 > GET /cpursx.ps3
+#0118 < 200 (6455 bytes)
+#0119 > GET /cpursx.ps3
+#0120 < 200 (6455 bytes)
+#0121 > GET /cpursx.ps3
+#0122 < 200 (5936 bytes)
+#0123 > GET /cpursx.ps3
+#0124 < 200 (5936 bytes)
+#0125 > GET /cpursx.ps3
+#0126 < 200 (5728 bytes)
+#0127 = back at the XMB after 15 poll(s)
+#0128 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0129 < 200 (2808 bytes)
+#0130 = captured micro:spu_mfc_error_behind_fault#3c4c13d7469f
+#0131 > GET /mount.ps3/unmount
+#0132 < 200 (4441 bytes)
+#0133 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0134 > USER anonymous
+#0135 < 331 OK
+#0136 > PASS anonymous@
+#0137 < 230 OK
+#0138 > TYPE I
+#0139 < 200 TYPE OK
+#0140 > PASV
+#0141 < 227 Entering Passive Mode (<host>,254,87)
+#0142 > NLST /dev_hdd0/game
+#0143 < 150 OK
+#0144 < 226 [/dev_hdd0/game/] [ 95.5 GB free CPU: 66C | RSX: 59C]
+#0145 > PASV
+#0146 < 227 Entering Passive Mode (<host>,128,93)
+#0147 > NLST /dev_hdd0/game/CGOV00001
+#0148 < 150 OK
+#0149 < 226 [/dev_hdd0/game/CGOV00001/] [ 95.5 GB free CPU: 66C | RSX: 59C]
+#0150 > DELE /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT
+#0151 < 250 OK
+#0152 > PASV
+#0153 < 227 Entering Passive Mode (<host>,128,206)
+#0154 > NLST /dev_hdd0/game/CGOV00001/USRDIR
+#0155 < 150 OK
+#0156 < 226 [/dev_hdd0/game/CGOV00001/USRDIR/] [ 0.0 MB free CPU: 66C | RSX: 59C]
+#0157 > DELE /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN
+#0158 < 250 OK
+#0159 > DELE /dev_hdd0/game/CGOV00001/USRDIR/spu_main.elf
+#0160 < 250 OK
+#0161 > RMD /dev_hdd0/game/CGOV00001/USRDIR
+#0162 < 250 OK
+#0163 > DELE /dev_hdd0/game/CGOV00001/PARAM.SFO
+#0164 < 250 OK
+#0165 > RMD /dev_hdd0/game/CGOV00001
+#0166 < 250 OK
+#0167 > GET /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0168 < 200 (2808 bytes)
+#0169 > DELE /dev_hdd0/tmp/cgov_spu_mfc_error_behind_fault.bin
+#0170 < 250 OK
+#0171 = console restored
