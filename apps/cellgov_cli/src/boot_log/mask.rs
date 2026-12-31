@@ -9,7 +9,7 @@
 //! The name of the user is masked last, in each place where it is a whole
 //! word. That rule does not look at the path around the name.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use cellgov_compare::ConsoleIdentityOverride;
 use runner_ps3::transcript::{redact_identifiers, MASKED_ID, MASKED_MAC};
@@ -91,8 +91,9 @@ impl Names {
 #[derive(Debug)]
 pub(super) struct Mask {
     roots: Vec<Root>,
-    /// Each path that the operator gave, and its directory. Their names are
-    /// known, so a line does not have to mark where they end.
+    /// Each path that the command line, a variable or the title gives, and its
+    /// directory. Their names are known, so a line does not have to mark where
+    /// they end.
     given: Vec<Root>,
     identities: Vec<String>,
     /// The names of the user, the longest one first.
@@ -102,8 +103,9 @@ pub(super) struct Mask {
 }
 
 impl Mask {
-    /// The mask for this process. `store` encloses the PS3 VFS root.
-    pub(super) fn of_process(store: &Path) -> Self {
+    /// The mask for this process. `store` encloses the PS3 VFS root. `paths`
+    /// are host paths that the command line does not have.
+    pub(super) fn of_process(store: &Path, paths: &[PathBuf]) -> Self {
         // The second form has no link and no 8.3 short name.
         let forms = |path: &Path| {
             let forms = [std::path::absolute(path), std::fs::canonicalize(path)];
@@ -138,6 +140,7 @@ impl Mask {
             .filter(|(name, _)| name.to_string_lossy().starts_with("CELLGOV_"))
             .map(|(_, value)| text(value.as_ref()));
         let mut given = host_paths(args.iter().skip(1).cloned().chain(variables));
+        given.extend(paths.iter().map(|path| text(path)));
         let other_forms: Vec<String> = given
             .iter()
             .flat_map(|path| Path::new(path).ancestors().take(2))
@@ -179,6 +182,9 @@ impl Mask {
                 .collect(),
             given: given
                 .iter()
+                // Below the root of a Unix host, the absolute form of
+                // `dev_hdd0/a` is also a guest path.
+                .filter(|path| !is_guest_path(path))
                 .flat_map(|path| {
                     // `{:?}` puts a backslash before a quote in the path.
                     let quoted = path.contains('"').then(|| path.replace('"', "\\\""));
@@ -487,7 +493,7 @@ impl Root {
         (names.len() > root_names).then_some(Self { label, kind, names })
     }
 
-    /// The path `path` that the operator gave, or `None` for a relative path
+    /// The path `path` for [`Mask::given`], or `None` for a relative path
     /// that does not leave the working directory. Such a path is no secret.
     fn given(path: &str) -> Option<Self> {
         let root = Self::parse(OTHER, path)?;
@@ -522,21 +528,26 @@ fn leaves_directory<'a>(names: impl Iterator<Item = &'a str>) -> bool {
     false
 }
 
-/// The paths of the host in `values`, which are arguments or the values of
-/// variables: each value, and the part after its first `=`.
+/// The texts with a separator in `values`, which are arguments or the values of
+/// variables: each value, and the part after its first `=`. [`Mask::new`]
+/// leaves out the guest paths.
 fn host_paths(values: impl Iterator<Item = String>) -> Vec<String> {
-    let is_guest_path = |path: &str| {
-        let below = path.trim_start_matches(['/', '\\']);
-        below.len() < path.len() && below.split(['/', '\\']).next().is_some_and(is_guest_root)
-    };
     values
         .flat_map(|value| {
             let part = value.split_once('=').map(|(_, part)| part.to_string());
             [Some(value), part]
         })
         .flatten()
-        .filter(|path| path.contains(['/', '\\']) && !is_guest_path(path))
+        .filter(|path| path.contains(['/', '\\']))
         .collect()
+}
+
+/// Whether `path` is an absolute path in the guest's file system. Two
+/// backslashes start a network share, whatever the name of its server is.
+fn is_guest_path(path: &str) -> bool {
+    let below = path.trim_start_matches(['/', '\\']);
+    let is_absolute = below.len() < path.len() && !path.starts_with(r"\\");
+    is_absolute && below.split(['/', '\\']).next().is_some_and(is_guest_root)
 }
 
 /// The last name of the directory `path`, or `None` for the root of a drive or
@@ -796,9 +807,17 @@ fn another_path_follows(chars: &[char], at: usize) -> bool {
     climbs || (chars[at].is_whitespace() || ":;".contains(chars[at])) && is_separator(next.first())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times [`name_goes_on`] ran on this thread.
+    static SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Whether the name that starts at `start` goes on at `from`: a later word of
 /// the same phrase holds a separator.
 fn name_goes_on(chars: &[char], start: usize, from: usize) -> bool {
+    #[cfg(test)]
+    SCANS.set(SCANS.get() + 1);
     let mut word = from;
     for at in from..chars.len() {
         if is_separator(chars.get(at)) {
@@ -853,6 +872,10 @@ fn is_short_form(word: &str, name: &str) -> bool {
     stem.strip_prefix(&head)
         .is_some_and(|hash| hash.len() == 4 && hash.chars().all(|c| c.is_ascii_hexdigit()))
 }
+
+#[cfg(test)]
+#[path = "tests/mask_scan_tests.rs"]
+mod scan_tests;
 
 #[cfg(test)]
 #[path = "tests/mask_tests.rs"]

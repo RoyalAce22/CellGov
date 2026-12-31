@@ -268,7 +268,7 @@ pub(crate) fn open(log_dir: &Path, store: &Path, subject: &Subject) -> Option<Tt
     let Lines::Held { start, messages } = std::mem::replace(&mut *state, Lines::Off) else {
         return None;
     };
-    let mask = Mask::of_process(store);
+    let mask = Mask::of_process(store, &subject.paths);
     let started = start_run(log_dir, mask, subject, &messages, start);
     let (open, tty, old_runs) = match started {
         Ok(started) => started,

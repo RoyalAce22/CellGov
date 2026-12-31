@@ -165,6 +165,7 @@ pub(crate) fn run(
     let subject = crate::boot_log::Subject {
         title: Some(format!("none, the LV2 kernel {}", args.path.display())),
         firmware: Some(args.fw.clone()),
+        paths: Vec::new(),
     };
     let log = args.log.clone();
     let guest = guest.with_later_log(move || log.open(&vfs_root, &subject));

@@ -681,8 +681,92 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
     let relative_manifest = format!("{USER}/title.toml");
     let banner = format!("title    beside-fixture  {USER}  Firmware floor fixture\n");
     let logged_banner = "title    beside-fixture  beside-fixture  Firmware floor fixture\n";
+    // A title below `home/directory`, whose manifest has `changed` in the place
+    // of `text`.
+    let write_title = |directory: &str, source: &str, text: &str, changed: &str| {
+        let beside = home.join(directory);
+        std::fs::create_dir_all(beside.join(source)).expect("create the source");
+        std::fs::copy(
+            home.join("EBOOT.BIN"),
+            beside.join(source).join("EBOOT.BIN"),
+        )
+        .expect("copy the title");
+        write_manifest_with_no_id(&beside, source);
+        let manifest = beside.join("title.toml");
+        let whole = std::fs::read_to_string(&manifest).expect("read the manifest");
+        std::fs::write(&manifest, whole.replace(text, changed)).expect("change the manifest");
+        manifest.display().to_string()
+    };
+    let content = "host_path = \"EBOOT.BIN\" }]\n";
+    let source_manifest = write_title("t1", "games a=b/x", "", "");
+    let changed = "host_path = \"mods a=b/no.bin\" }]\n";
+    let content_manifest = write_title("t2", "x", content, changed);
+    let changed = format!("{content}override_base_env = \"MODS\"\n");
+    let variable_manifest = write_title("t3", "x", content, &changed);
+    let mount = "[[fs.mounts]]\nprefix = \"/mods\"\nhost = \"/no/mods a=b/x\"\n";
+    let mount_manifest = write_title("t4", "x", content, &format!("{content}\n{mount}"));
+    let mount = "[[fs.mounts]]\nprefix = \"/mods\"\noverride_env = \"MODS\"\n";
+    let variable_mount = write_title("t5", "x", content, &format!("{content}\n{mount}"));
+    let executable = below("EBOOT.BIN");
     let workspace = workspace_root();
     let rows = [
+        PrivateRow {
+            name: "a source directory with a name that looks like a field of a line",
+            home: &store.root,
+            from: workspace,
+            flags: vec!["--title-manifest", &source_manifest],
+            code: 10,
+            printed: vec!["games a=b/x/EBOOT.BIN "],
+            logged: vec![
+                "eboot=<path>/EBOOT.BIN ",
+                "from EBOOT directories (<path>/x)",
+            ],
+        },
+        PrivateRow {
+            name: "a content file of the manifest in such a directory",
+            home: &store.root,
+            from: workspace,
+            flags: vec!["--title-manifest", &content_manifest],
+            code: 1,
+            printed: vec!["mods a=b/no.bin for guest path"],
+            logged: vec!["failed to read host file <path>/no.bin for guest path"],
+        },
+        PrivateRow {
+            name: "such a directory in a variable that the manifest names",
+            home: &store.root,
+            from: workspace,
+            flags: vec!["--title-manifest", &variable_manifest],
+            code: 1,
+            printed: vec!["mods a=b"],
+            logged: vec!["failed to read host file <path>/EBOOT.BIN for guest path"],
+        },
+        PrivateRow {
+            name: "a mount of the manifest below such a directory",
+            home: &store.root,
+            from: workspace,
+            flags: vec!["--title-manifest", &mount_manifest],
+            code: 1,
+            printed: vec!["/no/mods a=b/x which does not exist"],
+            logged: vec!["resolved to <path>/x which does not exist"],
+        },
+        PrivateRow {
+            name: "a mount in a variable that the manifest names",
+            home: &store.root,
+            from: workspace,
+            flags: vec!["--title-manifest", &variable_mount],
+            code: 1,
+            printed: vec!["/no/mods a=b/x which does not exist"],
+            logged: vec!["resolved to <path>/x which does not exist"],
+        },
+        PrivateRow {
+            name: "a content file beside an executable of the command line",
+            home: &store.root,
+            from: workspace,
+            flags: vec!["--title-manifest", &content_manifest, &executable],
+            code: 1,
+            printed: vec!["mods a=b/no.bin for guest path"],
+            logged: vec!["failed to read host file <path>/no.bin for guest path"],
+        },
         PrivateRow {
             name: "both files saved, and an identity",
             home,
@@ -800,6 +884,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             ("TMPDIR", store.root.as_path()),
             // The synthetic firmware has no module, and a run needs none.
             ("CELLGOV_NO_FIRMWARE_DIR", Path::new("1")),
+            ("MODS", Path::new("/no/mods a=b/x")),
         ];
         let flags = [&flags[..], &["--budget", "1"]].concat();
         let boot = |flags: &[&str]| store.boot_from(from, flags, &variables);
@@ -816,7 +901,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
         let run = entries(&log).pop().expect("the run of the boot");
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
         let lower = report.to_lowercase();
-        for hidden in [USER, ACCOUNT, MAC, "132,8", "0x84,0x8", "games a=b"] {
+        for hidden in [USER, ACCOUNT, MAC, "132,8", "0x84,0x8", " a=b"] {
             assert!(!lower.contains(&hidden.to_lowercase()), "{row}: {report}");
         }
         for text in shown {

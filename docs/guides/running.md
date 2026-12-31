@@ -106,11 +106,15 @@ beside the name makes another word, so the log keeps `ada2` and `ada_saves` of
 the user `ada`.
 
 Any other relative path and a guest path such as `/dev_hdd0/game` stay as they
-are. A line does not say where a path with a space ends, so the log can also
-hide words that follow a path. For the same reason, the log can keep the
-name of a directory that looks like the end of a path, such as `games a=b`, or
-`Zelda: Link` on a Unix host. It hides such a name in a path that you gave to
-CellGov, and in a path to a file of the same directory.
+are. A path of your computer that starts like a guest path, with `/dev_`,
+`/app_home` or `/host_root`, stays too.
+
+A line does not say where a path with a space ends, so the log can also hide
+words that follow a path. For the same reason, the log can keep the name of a
+directory that looks like the end of a path, such as `games a=b`, or
+`Zelda: Link` on a Unix host. It hides such a name in a path that you or the
+title's manifest gave to CellGov, and in a path to a file of the same
+directory.
 
 `TTY.log` is not masked, and neither is a file that you ask for, such as an
 observation or a state trace. The guest's text can name the console. Do not

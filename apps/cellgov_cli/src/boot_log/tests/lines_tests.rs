@@ -61,6 +61,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     let subject = Subject {
         title: None,
         firmware: Some(format!("4.93 {}", dir.display())),
+        paths: Vec::new(),
     };
     assert!(open(&dir, &scratch, &subject).is_none());
     assert!(!dir.exists());
@@ -156,7 +157,7 @@ fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
     // The second file exists, so the host refuses to create it.
     let folder = RunFolder::create(&scratch, now.date, 1).expect("create the run");
     std::fs::write(folder.path.join(REPORT_FILE), "").expect("write a file");
-    let mask = Mask::of_process(&scratch);
+    let mask = Mask::of_process(&scratch, &[]);
     let refused = fill(folder, mask, &Subject::default(), &[], now);
     let refused = refused.expect_err("the report file is there");
     assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);

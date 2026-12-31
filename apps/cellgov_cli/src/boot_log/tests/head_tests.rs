@@ -37,11 +37,12 @@ fn the_version_line_names_the_commit_the_changed_files_the_profile_and_the_featu
 #[test]
 fn a_head_has_each_field_in_its_order_and_says_unknown_for_a_missing_value() {
     let store = scratch_labeled("boot_log_head_lines");
-    let mask = Mask::of_process(&store);
+    let mask = Mask::of_process(&store, &[]);
     let kernel = store.join("lv2_kernel.self");
     let census = Subject {
         title: Some(format!("none, the LV2 kernel {}", kernel.display())),
         firmware: Some("4.93".to_string()),
+        paths: Vec::new(),
     };
     let rows = [
         (census, "none, the LV2 kernel <vfs>/lv2_kernel.self", "4.93"),

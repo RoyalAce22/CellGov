@@ -1,5 +1,6 @@
 //! The head of a log: what wrote it, on which host, and what it boots.
 
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use super::folder::utc_text;
@@ -17,6 +18,9 @@ const UNKNOWN: &str = "unknown";
 pub(crate) struct Subject {
     pub(crate) title: Option<String>,
     pub(crate) firmware: Option<String>,
+    /// The host paths of the boot that are not on the command line. The log
+    /// hides them as it hides a path of the command line.
+    pub(crate) paths: Vec<PathBuf>,
 }
 
 /// The build of this program.

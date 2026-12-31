@@ -4,7 +4,7 @@ const IDENTITY_VALUE: &str = "132,0x8,02:00:00:00:00:AB";
 
 /// A Windows host. The store is below the working directory, which is below
 /// the home directory.
-fn windows() -> Mask {
+pub(super) fn windows() -> Mask {
     let args = ["cellgov", "--console-identity", IDENTITY_VALUE].map(str::to_string);
     let roots = [
         ("<vfs>", r"C:\Users\Ada Example\work\store"),
@@ -17,7 +17,11 @@ fn windows() -> Mask {
         ("<share>", r"\\?\UNC\nas\media"),
     ];
     let roots = roots.map(|(label, path)| (label, path.to_string()));
-    let given = host_paths([r"E:\dev_hdd0\game\X\EBOOT.BIN".to_string()].into_iter());
+    let given = [
+        r"E:\dev_hdd0\game\X\EBOOT.BIN",
+        r"\\dev_nas\media\my a=b\x.iso",
+    ];
+    let given = host_paths(given.iter().map(|path| path.to_string()));
     let users = ["Ada Example", "adaex"].map(str::to_string);
     Mask::new(&roots, &args, &given, &users, true)
 }
@@ -115,6 +119,7 @@ fn a_line_of_a_windows_host_keeps_only_the_part_below_a_known_directory() {
         (r"\\\\files\\homes\\other\\a", "<path>/a"),
         ("//files/homes/other/a", "<path>/a"),
         (r"\\.\pipe\a", "<path>/a"),
+        (r"in \\dev_nas\media\my a=b\y.iso", "in <path>/y.iso"),
         // Another path, and a name that only starts like a known one.
         (
             r"E:\Ada Example\My Games\x y.iso: gone",
@@ -391,7 +396,8 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
     let store = std::env::current_dir()
         .expect("a directory")
         .join("a store");
-    let mask = Mask::of_process(&store);
+    let paths = ["/no/games a=b/x/a.iso", "/dev_hdd0/my a=b/x.iso"].map(PathBuf::from);
+    let mask = Mask::of_process(&store, &paths);
     let below = |path: &Path| path.join("a").display().to_string();
     let scratch = cellgov_testkit::scratch::scratch_labeled("boot_log_mask");
     let rows = [
@@ -408,6 +414,12 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
                 .display()
                 .to_string(),
             PROGRAM,
+        ),
+        ("in /no/games a=b/x/b.iso".to_string(), "in <path>/b.iso"),
+        // A guest path stays as it is, whoever names it.
+        (
+            "in /dev_hdd0/my a=b/x.iso".to_string(),
+            "in /dev_hdd0/my a=b/x.iso",
         ),
     ];
     for (line, masked) in rows {
