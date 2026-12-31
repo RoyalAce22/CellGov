@@ -1,14 +1,18 @@
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::Instant;
 
+use cellgov_boot::GuestStream;
 use cellgov_testkit::scratch::scratch_labeled;
 
-use super::super::folder::REPORT_FILE;
+use super::super::capped::Limits;
+use super::super::folder::{REPORT_FILE, TTY_FILE};
 use super::super::head::Subject;
-use super::super::lines::{copy, hold, inside_a_write, open};
+use super::super::lines::{copy, hold, inside_a_write, limit, open};
 use super::super::record::Level;
 use super::*;
+use crate::guest_output::GuestReceiver;
 
 #[test]
 fn the_last_record_says_the_exit_the_outcome_the_steps_and_the_time() {
@@ -108,10 +112,11 @@ fn end_by(way: &str, dir: &Path) {
     }
 }
 
-/// Runs this binary's copy that ends in the `way`, and returns its status.
-fn run_copy(way: &str, dir: &Path) -> ExitStatus {
+/// Runs a copy of this binary that ends in the `way` inside `test`, and
+/// returns its status.
+fn run_copy(test: &str, way: &str, dir: &Path) -> ExitStatus {
     let mut child = Command::new(std::env::current_exe().expect("this binary"))
-        .arg("each_abnormal_end_leaves_its_records_in_a_bounded_time")
+        .arg(test)
         .env(WAY, way)
         .env(DIR, dir)
         .stdin(Stdio::null())
@@ -149,6 +154,100 @@ fn records(report: &str) -> Vec<String> {
         records.push(untimed);
     }
     records
+}
+
+/// The one run folder in `dir`.
+fn run_of(dir: &Path) -> PathBuf {
+    let mut runs = std::fs::read_dir(dir).expect("read the log folder");
+    let run = runs.next().expect("the run of the copy");
+    run.expect("an entry").path()
+}
+
+/// The text of each file in `run`, by its name.
+fn files(run: &Path) -> BTreeMap<String, String> {
+    let entries = std::fs::read_dir(run).expect("read the run folder");
+    let files = entries.map(|entry| {
+        let entry = entry.expect("an entry");
+        let name = entry.file_name().into_string().expect("a name");
+        let text = std::fs::read_to_string(entry.path()).expect("read a file");
+        (name, text)
+    });
+    files.collect()
+}
+
+/// The limits of the boot that [`print_and_die`] runs.
+const SMALL: Limits = Limits {
+    start: 1500,
+    end: 600,
+};
+
+/// The exit code of that boot. No panic gives it.
+const DIED: i32 = 3;
+
+/// The 34 bytes that the guest of that boot prints with the message `index`.
+fn guest_text(index: u32) -> String {
+    format!("the text of the guest, number {index:03}\n")
+}
+
+/// Logs 100 messages and 100 texts of the guest, and dies with no end.
+fn print_and_die(dir: &Path) {
+    hold();
+    let mut tty = open(dir, dir, &Subject::default()).expect("open the log");
+    limit(&mut tty, SMALL);
+    for index in 0..100 {
+        tty.write(GuestStream::LogicalConsole, guest_text(index).as_bytes());
+        copy(Level::Info, &format!("test: message {index}"));
+    }
+    // This ends the process without the end of the log, as a kill does. An
+    // abort can wait for the crash report of the host.
+    std::process::exit(DIED);
+}
+
+#[test]
+fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() {
+    if let Some(dir) = std::env::var_os(DIR) {
+        print_and_die(Path::new(&dir));
+    }
+    let scratch = scratch_labeled("boot_log_dies");
+    let dir = scratch.join("log");
+    let test = "a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs";
+    let status = run_copy(test, "with no end", &dir);
+    assert_eq!(status.code(), Some(DIED));
+    let files = files(&run_of(&dir));
+    let ends = |log: &str| -> Vec<(u64, &str)> {
+        let prefix = format!("{log}.end-");
+        let ends = files.iter().filter_map(|(name, text)| {
+            let offset = name.strip_prefix(&prefix)?.strip_suffix(".log")?;
+            Some((offset.parse().expect("an offset"), text.as_str()))
+        });
+        ends.collect()
+    };
+
+    // The end file at 2100 is gone.
+    let printed: String = (0..100).map(guest_text).collect();
+    assert_eq!(files[TTY_FILE], printed[..1500]);
+    assert_eq!(
+        ends("TTY"),
+        [(2700, &printed[2700..3300]), (3300, &printed[3300..])]
+    );
+
+    let report = &files[REPORT_FILE];
+    let cut = "WARN  boot log: cut: this file has a limit of 1500 bytes, and the end files have \
+               the next records\n";
+    assert!(report.starts_with("CellGov log, format 1\n"), "{report}");
+    assert!(report.ends_with(cut), "{report}");
+    let [(oldest, first), (newest, last)] = ends("CellGov")[..] else {
+        panic!("two end files: {:?}", files.keys());
+    };
+    assert_eq!(newest, oldest + first.len() as u64);
+    assert!(last.ends_with(" INFO  test: message 99\n"), "{last}");
+    let missing = oldest - report.len() as u64;
+    let gap = format!(
+        "WARN  boot log: cut: {missing} bytes are missing between CellGov.log and \
+         CellGov.end-{oldest:012}.log"
+    );
+    let notice = last.lines().next().expect("a record");
+    assert_eq!(notice.get("    0.000000 ".len()..), Some(gap.as_str()));
 }
 
 #[test]
@@ -208,18 +307,15 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
     let scratch = scratch_labeled("boot_log_ends");
     for (at, (way, by_interrupt, expected)) in rows.into_iter().enumerate() {
         let dir = scratch.join(at.to_string());
-        let status = run_copy(way, &dir);
+        let test = "each_abnormal_end_leaves_its_records_in_a_bounded_time";
+        let status = run_copy(test, way, &dir);
         assert_eq!(
             cellgov_terminal::interrupt::was_interrupted(status),
             by_interrupt,
             "{way}: {status}"
         );
-        let run = std::fs::read_dir(&dir)
-            .expect("read the log folder")
-            .map(|entry| entry.expect("an entry").path())
-            .next()
-            .expect("the run of the copy");
-        let report = std::fs::read_to_string(run.join(REPORT_FILE)).expect("read the report");
+        let report = files(&run_of(&dir)).remove(REPORT_FILE);
+        let report = report.expect("the report");
         let mut found = records(&report);
         for record in &mut found {
             if let Some(place) = record.strip_prefix("|   at ") {

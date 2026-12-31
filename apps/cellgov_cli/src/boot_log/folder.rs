@@ -13,6 +13,27 @@ pub(crate) const REPORT_FILE: &str = "CellGov.log";
 /// The host drops the lock of a killed boot.
 const LOCK_FILE: &str = "running.lock";
 
+/// The fewest digits of the offset in the name of an end file. With them, the
+/// names sort by the offset up to 1 TB.
+const OFFSET_DIGITS: usize = 12;
+
+/// The name of the end file of the log `name` whose first byte is at `offset`
+/// of that log.
+pub(super) fn end_file(name: &str, offset: u64) -> String {
+    let stem = name.strip_suffix(".log").unwrap_or(name);
+    format!("{stem}.end-{offset:0width$}.log", width = OFFSET_DIGITS)
+}
+
+/// Whether [`end_file`] gives `name` to an end file of a run.
+fn is_end_file(name: &str) -> bool {
+    let offset = name
+        .strip_suffix(".log")
+        .and_then(|name| name.split_once(".end-"))
+        .and_then(|(_, offset)| offset.parse().ok());
+    let mut logs = [TTY_FILE, REPORT_FILE].into_iter();
+    offset.is_some_and(|offset| logs.any(|log| end_file(log, offset) == name))
+}
+
 /// The most characters of the label in the name of a run folder.
 const LABEL_LENGTH: usize = 40;
 
@@ -248,15 +269,44 @@ pub(super) fn remove_old_runs(log_dir: &Path, kept: usize, now: SystemTime) -> i
     first
 }
 
+/// The end files in the folder `run`, or none if it is not there.
+fn end_files(run: &Path) -> io::Result<Vec<PathBuf>> {
+    let entries = match std::fs::read_dir(run) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut ends = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if entry.file_name().to_str().is_some_and(is_end_file) {
+            ends.push(entry.path());
+        }
+    }
+    Ok(ends)
+}
+
+/// Removes the file at `path`, if it is there.
+///
+/// # Errors
+///
+/// Returns the host's error if it does not remove the file.
+pub(super) fn remove_if_there(path: &Path) -> io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        removed => removed,
+    }
+}
+
 fn remove_run(run: &Path) -> io::Result<()> {
     // The logs go last. A young folder with no log counts as a boot that
     // starts. If the logs went first and the removal then stopped, the folder
     // would stay for a day.
-    for name in [LOCK_FILE, TTY_FILE, REPORT_FILE] {
-        match std::fs::remove_file(run.join(name)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        }
+    remove_if_there(&run.join(LOCK_FILE))?;
+    for end in end_files(run)? {
+        remove_if_there(&end)?;
+    }
+    for name in [TTY_FILE, REPORT_FILE] {
+        remove_if_there(&run.join(name))?;
     }
     match std::fs::remove_dir(run) {
         // The folder holds a file that no boot wrote.

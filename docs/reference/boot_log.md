@@ -93,23 +93,23 @@ A record says where the guest's text is in `TTY.log`, and never has the text:
 ```
 
 The first number is the length of the text. The second one is its offset: the
-number of bytes before it in the file.
+number of bytes that the guest printed before it. An offset past the end of a
+`TTY.log` that [was cut](#a-log-that-was-cut) is in one of its end files, or its
+text is missing.
 
 - One record takes all the text that the guest prints between two other
   messages. So a log has at most one such record more than it has other
   messages, also when the guest prints in a loop.
 - Its time is the time of the first write of that text.
-- The records name each byte of `TTY.log` one time, in order. The guest printed
-  the text of a record after the message before the record, and before the
-  message after it.
+- The records name each byte of the guest's text one time, in order. The guest
+  printed the text of a record after the message before the record, and before
+  the message after it.
 - CellGov writes the record at the next message or at the end of the boot. A
-  killed boot loses the record of its last text. The bytes of `TTY.log` after
-  the last record are that text.
-- A `CellGov.log` that [was cut](#a-log-that-was-cut), or that the host refused
-  to write, can lack some of these records. The bytes that no record names are
-  their text.
-- A text that is not in `TTY.log`, because that file is cut or the host refused
-  it, has no record.
+  killed boot loses the record of its last text. The bytes after the last record
+  are that text.
+- A `CellGov.log` that was cut, or that the host refused to write, can lack some
+  of these records. The bytes that no record names are their text.
+- A text that the host refused to write to `TTY.log` has no record.
 
 ## The end
 
@@ -140,6 +140,9 @@ A panic is an `ERROR` record with its message, its thread and its source line:
 
 If the boot goes on after a panic of another thread, the log has the panic and
 later the usual end.
+
+If the log [was cut](#a-log-that-was-cut), its last record is at the end of the
+end file with the highest number.
 
 A log with no last record belongs to a run that still goes on, that was killed or
 that crashed, or to a file that the host refused. Ctrl-C also leaves no last
@@ -206,14 +209,34 @@ process that this one starts.
 
 ## A log that was cut
 
-`CellGov.log` takes 64 MiB. A record that does not fit is not in it in part.
-These records say what is missing:
+`CellGov.log` and `TTY.log` each take 64 MiB. Then the log goes on in end files
+of 8 MiB, such as `CellGov.end-000067108957.log`. Only the two newest end files of
+a log stay, so what a log loses is between its first file and the older of them.
+
+The number in the name of an end file is its offset: the number of bytes of the
+log before the file, with at least 12 digits. The missing bytes also count. So
+these rules hold for both logs, also after a killed boot:
+
+- The end file with the higher number follows the other one with no gap.
+- The number of missing bytes is the lower number minus the size of the first
+  file. Nothing is missing if the two are equal.
+
+These records say the same in `CellGov.log` and its end files:
 
 ```text
-  812.550031 WARN  boot log: cut: this file has a limit of 67108864 bytes
-  979.120442 WARN  boot log: cut: 5120 records are missing here
+  812.550031 WARN  boot log: cut: this file has a limit of 67108864 bytes, and the end files have the next records
+  979.120442 WARN  boot log: cut: 8388571 bytes are missing between CellGov.log and CellGov.end-000075497528.log
+  980.004518 WARN  boot log: TTY.log is cut: it holds the first 67108864 bytes of the guest's text, and the end files hold the last ones
+  991.730026 WARN  boot log: cut: 8388608 bytes are missing between TTY.log and TTY.end-000075497472.log
 ```
 
-The first one stands where the file is full. When the run ends, the
-second one and up to 64 KiB of the last records follow. If no record is
-missing, the second one is not there.
+- The first one is the last record of a full `CellGov.log`. The file is longer
+  than its limit by at most this record.
+- The second one is the first record of an end file of `CellGov.log`, if bytes
+  are missing.
+- The other two are messages like any other. A new record gives the count each
+  time that CellGov removes an end file of `TTY.log`.
+
+A record is always whole in one file. A record longer than 8 MiB makes its end
+file longer. The text of the guest in `TTY.log` has no records, so an end file of
+it can start in the middle of a line.

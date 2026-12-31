@@ -6,7 +6,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use cellgov_boot::GuestStream;
 
-use super::capped::{CappedFile, Report, Wrote, FILE_BYTES};
+use super::capped::{LogFile, Report, LIMITS};
 use super::ending::{watch, End, Stop};
 use super::folder::{remove_old_runs, RunFolder, REPORT_FILE, RUNS_KEPT, TTY_FILE};
 use super::head::{self, Subject};
@@ -196,6 +196,15 @@ pub(super) fn inside_a_write(work: impl FnOnce()) {
     work();
 }
 
+/// Gives both logs of the open run these `limits`.
+#[cfg(test)]
+pub(super) fn limit(tty: &mut TtyLog, limits: super::capped::Limits) {
+    tty.file.limits = limits;
+    if let Lines::Open(open) = &mut *lines() {
+        open.report.file.limits = limits;
+    }
+}
+
 /// Starts the time of the run, and keeps the messages from here on for a log
 /// that [`open`] starts.
 pub(crate) fn hold() {
@@ -343,8 +352,8 @@ fn create_files(
     held: &[Held],
     date: SystemTime,
 ) -> std::io::Result<(Report, TtyLog)> {
-    let file = CappedFile::create(&run.join(TTY_FILE), FILE_BYTES)?;
-    let mut report = Report::create(&run.join(REPORT_FILE), FILE_BYTES)?;
+    let file = LogFile::create(run, TTY_FILE, LIMITS)?;
+    let mut report = Report::create(run, LIMITS)?;
     let args = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned());
     for line in head::lines(mask, date, args, subject) {
         report.head(&line)?;
@@ -399,7 +408,7 @@ pub(super) fn finish(end: End) {
         let left = open.take_left();
         let text = end.text(open.stop, open.start.clock.elapsed());
         let last = open.message(Level::Info, &text);
-        written = left.and(last).and(open.report.end());
+        written = left.and(last);
     }
     if end == End::Interrupt {
         // The other threads still run until Ctrl-C ends the process. Each one
@@ -417,7 +426,7 @@ pub(super) fn finish(end: End) {
 /// Takes the guest's bytes, unchanged, in the order of the writes.
 #[derive(Debug)]
 pub(crate) struct TtyLog {
-    file: CappedFile,
+    file: LogFile,
 }
 
 impl GuestReceiver for TtyLog {
@@ -425,24 +434,30 @@ impl GuestReceiver for TtyLog {
         // The thread of the progress bar copies messages too. The lock keeps
         // them from landing between the text and its note in the report.
         let mut state = lines();
-        let offset = self.file.taken;
+        let (offset, was_cut, old_gap) = (self.file.taken(), self.file.is_cut(), self.file.gap());
         let wrote = self.file.write(bytes);
         if let Lines::Open(open) = &mut *state {
             let at = open.start.clock.elapsed();
-            let taken = self.file.taken - offset;
+            let taken = self.file.taken() - offset;
             open.report.guest_printed(at, offset, taken);
         }
         // `warn` takes the lock again.
         drop(state);
-        match wrote {
-            Wrote::All | Wrote::Nothing => {}
-            Wrote::Cut => warn(&format!(
-                "boot log: {TTY_FILE} is cut: it holds the first {} bytes of the guest's text",
-                self.file.cap
-            )),
-            Wrote::Refused(error) => warn(&format!(
+        if self.file.is_cut() && !was_cut {
+            warn(&format!(
+                "boot log: {TTY_FILE} is cut: it holds the first {} bytes of the guest's text, \
+                 and the end files hold the last ones",
+                self.file.limits.start
+            ));
+        }
+        if let Some(gap) = self.file.gap().filter(|gap| Some(*gap) != old_gap) {
+            // The terminal shows only the first cut.
+            copy(Level::Warn, &gap.text(TTY_FILE));
+        }
+        if let Err(error) = wrote {
+            warn(&format!(
                 "boot log: {TTY_FILE}: {error}; the boot goes on without it"
-            )),
+            ));
         }
     }
 

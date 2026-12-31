@@ -140,7 +140,23 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
             _ => ended_run(&dir, second),
         })
         .collect();
-    std::fs::write(runs[1].join("notes.txt"), "mine").expect("write a file");
+    for name in [
+        end_file(TTY_FILE, 9),
+        end_file(TTY_FILE, 1 << 40),
+        end_file(REPORT_FILE, 9),
+    ] {
+        std::fs::write(runs[0].join(name), "end").expect("write an end file");
+    }
+    // Files of the user. No boot gives the first three names.
+    let own = [
+        "TTY.end-+00000000009.log",
+        "TTY.end-9.log",
+        "mine.end-000000000009.log",
+        "notes.txt",
+    ];
+    for name in own {
+        std::fs::write(runs[1].join(name), "mine").expect("write a file");
+    }
     // Folders that are no runs. The last one has no label.
     let others = ["0-notes", "notes", "19700101T000000.007Z-p1"];
     for other in others {
@@ -156,7 +172,7 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
     kept.extend(others.map(str::to_string));
     kept.sort();
     assert_eq!(names(&dir), kept);
-    assert_eq!(names(&runs[1]), ["notes.txt"]);
+    assert_eq!(names(&runs[1]), own);
     assert_eq!(names(&runs[3]), [REPORT_FILE, TTY_FILE]);
 }
 

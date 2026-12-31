@@ -131,7 +131,7 @@ observation or a state trace. The guest's text can name the console. Do not
 commit a log.
 
 CellGov writes both files while the boot runs, so a killed boot leaves its
-text so far. The last line of `CellGov.log`, such as
+text so far. The last line of the messages, such as
 `run: ended, exit 10, guest fault, 6 steps, 12.0 s`, is there after a normal
 end, an error, a panic and Ctrl-C. A log without it belongs to a killed run, or
 to one that still goes on.
@@ -147,10 +147,20 @@ after its start, because its boot may still be starting. A new boot removes
 only files that a boot wrote. A file of your own in a run folder stays, and so
 does that folder.
 
-Each file holds the first 64 MiB. `CellGov.log` says where it was cut, and a
-boot that is not killed then adds up to 64 KiB of its last messages. If
-`TTY.log` is cut, `CellGov.log` says so. A folder that cannot be written gives
-a warning, and the boot goes on.
+Each file holds the first 64 MiB of its text. The text then goes on in end files
+of 8 MiB, with names like `TTY.end-000067108864.log` and
+`CellGov.end-000067108957.log`. The boot keeps the two newest end files of each
+log and removes the older ones, so you find 8 to 16 MiB of the last text of a
+long boot. This also holds for a killed boot. All files of a run together take
+about 160 MiB at most, or more if one message is longer than 8 MiB.
+
+To find what came before a failure, open the end file with the highest number.
+The number is the offset of the file's first byte in the whole text. If the lower
+of the two numbers is more than the size of `TTY.log` or `CellGov.log`, the
+difference is the number of bytes that are missing between the two files. The
+newest messages also say so.
+
+A folder that cannot be written gives a warning, and the boot goes on.
 
 | Flag | Effect |
 | --- | --- |
