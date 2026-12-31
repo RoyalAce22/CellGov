@@ -2,10 +2,15 @@
 //! functions, named by NID or, for an entry whose NID is not unique
 //! across PRXes, by raw entry PC.
 //!
+//! The watch records no call in a process that the guest spawns, for a NID
+//! or for a raw entry PC.
+//!
 //! File format (little-endian, no padding inside records): a "CGHW"
 //! version-1 header carrying the watched-ID directory (raw-PC
 //! synthetic IDs are `pc | 0x80000000`), then the records `wire`
-//! builds, one builder per record kind.
+//! builds, one builder per record kind. Several watched IDs can have one
+//! entry PC. The watch then writes each record of a call once for each of
+//! these IDs: the NIDs first, then the raw PC.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -33,7 +38,7 @@ pub(crate) mod wire {
 
     /// r3..r10 as eight u64s.
     const ARGS_LEN: usize = 8 * 8;
-    pub(super) const ENTRY_LEN: usize = 1 + 8 + 4 + 4 + 4 + 4 + ARGS_LEN;
+    pub(crate) const ENTRY_LEN: usize = 1 + 8 + 4 + 4 + 4 + 4 + ARGS_LEN;
     pub(super) const EXIT_LEN: usize = 1 + 8 + 4 + 8 + 4 + 8;
     pub(super) const BODY_SYSCALL_LEN: usize = 1 + 8 + 4 + 8 + 4 + 4 + ARGS_LEN;
     pub(super) const BODY_SYSCALL_RETURN_LEN: usize = 1 + 8 + 4 + 8 + 4 + 4 + 8;
@@ -245,21 +250,26 @@ struct Resolved {
     entry_pc: u32,
 }
 
+/// The entry record that one watched ID has for a call.
 #[derive(Clone, Copy)]
-struct InFlightCall {
-    unit: UnitId,
+struct EntryRecord {
     on_wire_nid: u32,
-    return_pc: u32,
-    entry_record_no: u64,
+    record_no: u64,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
+struct InFlightCall {
+    unit: UnitId,
+    return_pc: u32,
+    /// One for each watched ID with the entry PC of the call.
+    entries: Vec<EntryRecord>,
+}
+
 struct PendingSyscallReturn {
     unit: UnitId,
     return_pc: u32,
     syscall_num: u32,
-    on_wire_nid: u32,
-    entry_record_no: u64,
+    entries: Vec<EntryRecord>,
 }
 
 /// The watch's state across every PPU unit: one call stack of watched
@@ -272,6 +282,10 @@ pub struct HleWatch<W: Write> {
     in_flight: Vec<InFlightCall>,
     pending_syscall_returns: Vec<PendingSyscallReturn>,
     last_dispatch: BTreeMap<UnitId, (u32, u32)>,
+    /// The units outside address space 0.
+    spawned_units: BTreeSet<UnitId>,
+    /// The address spaces that [`Self::unit_space`] named in a line.
+    named_spaces: BTreeSet<u32>,
 }
 
 impl<W: Write> HleWatch<W> {
@@ -289,6 +303,8 @@ impl<W: Write> HleWatch<W> {
             in_flight: Vec::new(),
             pending_syscall_returns: Vec::new(),
             last_dispatch: BTreeMap::new(),
+            spawned_units: BTreeSet::new(),
+            named_spaces: BTreeSet::new(),
         };
         for (pc, name) in &spec.raw_pcs {
             let on_wire_nid = pc | RAW_PC_ID_BIT;
@@ -328,9 +344,32 @@ impl<W: Write> HleWatch<W> {
         record_no
     }
 
+    /// Set the address space of `unit` to `space`, and return the line to report, if any.
+    ///
+    /// The watch records calls only in address space 0. The first unit that
+    /// enters each other space gives a line.
+    pub fn unit_space(&mut self, unit: UnitId, space: u32) -> Option<String> {
+        if space == 0 {
+            self.spawned_units.remove(&unit);
+            return None;
+        }
+        self.spawned_units.insert(unit);
+        self.named_spaces.insert(space).then(|| {
+            format!(
+                "the guest started a process in address space {space}; the watch records \
+                 no call in that process"
+            )
+        })
+    }
+
     /// Record what `insn`, about to execute in `state`, means for the
     /// watched functions.
+    ///
+    /// A unit outside address space 0 gets no record.
     pub fn dispatch(&mut self, unit: UnitId, insn: &PpuInstruction, state: &PpuState) {
+        if self.spawned_units.contains(&unit) {
+            return;
+        }
         let pc = state.pc as u32;
         let gpr = state.gpr.as_array();
         self.on_dispatch(unit, pc, gpr, state.lr());
@@ -366,21 +405,21 @@ impl<W: Write> HleWatch<W> {
             .iter()
             .rposition(|c| c.unit == unit && c.return_pc == pc)
         {
-            let call = self.in_flight[index];
-            self.append(|record_no| {
-                wire::exit(
-                    record_no,
-                    call.on_wire_nid,
-                    call.entry_record_no,
-                    pc,
-                    gpr[3],
-                )
-            });
-            self.in_flight.remove(index);
+            let call = self.in_flight.remove(index);
+            for e in call.entries {
+                self.append(|record_no| {
+                    wire::exit(record_no, e.on_wire_nid, e.record_no, pc, gpr[3])
+                });
+            }
         }
 
-        let entry = self.resolved.values().find(|r| r.entry_pc == pc).copied();
-        if let Some(r) = entry {
+        let entered: Vec<Resolved> = self
+            .resolved
+            .values()
+            .filter(|r| r.entry_pc == pc)
+            .copied()
+            .collect();
+        if !entered.is_empty() {
             // The on-wire format carries 32-bit PCs; a PS3 guest
             // address fits, a 64-bit LR with high bits does not.
             debug_assert!(
@@ -398,14 +437,19 @@ impl<W: Write> HleWatch<W> {
                 .get(&unit)
                 .is_some_and(|&(last_pc, last_lr)| last_pc == pc && last_lr == lr32);
             if !retried {
-                let record_no = self.append(|record_no| {
-                    wire::entry(record_no, r.on_wire_nid, r.entry_pc, pc, lr32, gpr)
-                });
+                let entries = entered
+                    .iter()
+                    .map(|r| EntryRecord {
+                        on_wire_nid: r.on_wire_nid,
+                        record_no: self.append(|record_no| {
+                            wire::entry(record_no, r.on_wire_nid, r.entry_pc, pc, lr32, gpr)
+                        }),
+                    })
+                    .collect();
                 self.in_flight.push(InFlightCall {
                     unit,
-                    on_wire_nid: r.on_wire_nid,
                     return_pc: lr32,
-                    entry_record_no: record_no,
+                    entries,
                 });
             }
         }
@@ -415,18 +459,19 @@ impl<W: Write> HleWatch<W> {
             .iter()
             .rposition(|p| p.unit == unit && p.return_pc == pc)
         {
-            let p = self.pending_syscall_returns[index];
-            self.append(|record_no| {
-                wire::body_syscall_return(
-                    record_no,
-                    p.on_wire_nid,
-                    p.entry_record_no,
-                    p.syscall_num,
-                    pc,
-                    gpr[3],
-                )
-            });
-            self.pending_syscall_returns.remove(index);
+            let p = self.pending_syscall_returns.remove(index);
+            for e in p.entries {
+                self.append(|record_no| {
+                    wire::body_syscall_return(
+                        record_no,
+                        e.on_wire_nid,
+                        e.record_no,
+                        p.syscall_num,
+                        pc,
+                        gpr[3],
+                    )
+                });
+            }
         }
         self.last_dispatch.insert(unit, (pc, lr as u32));
     }
@@ -440,27 +485,21 @@ impl<W: Write> HleWatch<W> {
             .iter()
             .rev()
             .find(|c| c.unit == unit)
-            .copied()
+            .cloned()
         else {
             return;
         };
         let syscall_num = gpr[11] as u32;
-        self.append(|record_no| {
-            wire::body_syscall(
-                record_no,
-                call.on_wire_nid,
-                call.entry_record_no,
-                syscall_num,
-                pc,
-                gpr,
-            )
-        });
+        for e in &call.entries {
+            self.append(|record_no| {
+                wire::body_syscall(record_no, e.on_wire_nid, e.record_no, syscall_num, pc, gpr)
+            });
+        }
         self.pending_syscall_returns.push(PendingSyscallReturn {
             unit,
             return_pc: pc.wrapping_add(4),
             syscall_num,
-            on_wire_nid: call.on_wire_nid,
-            entry_record_no: call.entry_record_no,
+            entries: call.entries,
         });
     }
 
@@ -473,20 +512,15 @@ impl<W: Write> HleWatch<W> {
             .iter()
             .rev()
             .find(|c| c.unit == unit)
-            .copied()
+            .cloned()
         else {
             return;
         };
-        self.append(|record_no| {
-            wire::body_call(
-                record_no,
-                call.on_wire_nid,
-                call.entry_record_no,
-                pc,
-                target,
-                gpr,
-            )
-        });
+        for e in call.entries {
+            self.append(|record_no| {
+                wire::body_call(record_no, e.on_wire_nid, e.record_no, pc, target, gpr)
+            });
+        }
     }
 
     /// The first write failure since the last call, once. The capture

@@ -96,6 +96,52 @@ fn a_store_write_carries_the_last_dispatched_pc() {
 }
 
 #[test]
+fn the_hle_watch_names_each_spawned_process_once_and_records_no_call_in_it() {
+    let dir = cellgov_testkit::scratch::scratch_labeled("taps_watch_spawned");
+    let path = dir.join("hle.bin");
+    let spec = HleWatchSpec {
+        nids: Vec::new(),
+        raw_pcs: vec![(0x1_0000, "f".to_string())],
+        path: path.clone(),
+    };
+    let hle = HleWatch::new(&spec, RecordFile::create(&path, &spec.header()).unwrap());
+    let before = std::fs::read(&path).unwrap();
+    let (report, seen) = collecting();
+    let taps = WatchTaps::new(Some(hle), None, None, report);
+    let ppu = taps.ppu().expect("the HLE watch needs the PPU half");
+    let mut runtime = taps.runtime().expect("the HLE watch needs the spaces");
+
+    let call = |unit: u64| {
+        let mut state = PpuState::new();
+        state.pc = 0x1_0000;
+        state.set_lr(0x2_0004);
+        ppu.dispatch(UnitId::new(unit), &PpuInstruction::Consumed, &state);
+    };
+    for (unit, space) in [(1, 1), (2, 1), (3, 2)] {
+        runtime.unit_space(UnitId::new(unit), space);
+        call(unit);
+    }
+    let line = |space: u32| {
+        format!(
+            "unwatched the guest started a process in address space {space}; the watch \
+             records no call in that process"
+        )
+    };
+    assert_eq!(*seen.borrow(), [line(1), line(2)]);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    call(0);
+    runtime.unit_space(UnitId::new(3), 0);
+    call(3);
+    let written = std::fs::read(&path).unwrap().len() - before.len();
+    assert_eq!(
+        written,
+        2 * crate::taps::hle_watch::wire::ENTRY_LEN,
+        "one entry for each call in address space 0"
+    );
+}
+
+#[test]
 fn a_value_sample_alone_installs_no_ppu_observer() {
     let spec = ValueSampleSpec {
         addr: 0x100,

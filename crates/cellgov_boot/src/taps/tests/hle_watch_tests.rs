@@ -218,6 +218,70 @@ fn a_watched_call_records_entry_body_events_and_exit_in_order() {
 }
 
 #[test]
+fn a_call_to_a_shared_entry_has_each_record_under_every_watched_id() {
+    let spec = spec(&[0xBB, 0xAA], &[(0x10000, "f")]);
+    let mut w = watch(&spec);
+    let bound = w.bind(
+        &exports(&[("libA", 0xAA, 0x9000), ("libB", 0xBB, 0x9100)]),
+        |_| Some(ENTRY_PC as u32),
+    );
+    assert!(
+        matches!(&bound[..], [Binding::Watched(_), Binding::Watched(_)]),
+        "{bound:?}"
+    );
+    let bl = PpuInstruction::B {
+        offset: 0x100,
+        aa: false,
+        link: true,
+    };
+    let sc = PpuInstruction::Sc { lev: 0 };
+    let other = PpuInstruction::Consumed;
+    for (insn, pc) in [
+        (&other, ENTRY_PC),
+        (&bl, ENTRY_PC + 4),
+        (&sc, ENTRY_PC + 8),
+        (&other, ENTRY_PC + 12),
+        (&other, RETURN_PC),
+        (&other, RETURN_PC),
+    ] {
+        w.dispatch(UnitId::new(0), insn, &at(pc, RETURN_PC));
+    }
+
+    let recs = records(&w.into_inner());
+    let calls: Vec<(u8, u64, u32)> = recs
+        .iter()
+        .filter(|(kind, _)| *kind != KIND_RESOLUTION)
+        .map(|(kind, rec)| (*kind, le64(rec, 1), le32(rec, 9)))
+        .collect();
+    let kinds = [
+        KIND_ENTRY,
+        KIND_BODY_CALL,
+        KIND_BODY_SYSCALL,
+        KIND_BODY_SYSCALL_RETURN,
+        KIND_EXIT,
+    ];
+    let ids = [0xAA, 0xBB, 0x10000 | RAW_PC_ID_BIT];
+    let expected: Vec<(u8, u64, u32)> = kinds
+        .into_iter()
+        .flat_map(|kind| ids.map(|id| (kind, id)))
+        .zip(0..)
+        .map(|((kind, id), record_no)| (kind, record_no, id))
+        .collect();
+    assert_eq!(calls, expected);
+
+    let after_entry: Vec<u64> = recs
+        .iter()
+        .filter(|(kind, _)| ![KIND_RESOLUTION, KIND_ENTRY].contains(kind))
+        .map(|(_, rec)| le64(rec, 13))
+        .collect();
+    assert_eq!(
+        after_entry,
+        [0, 1, 2].repeat(4),
+        "each record pairs to the entry record of its own ID"
+    );
+}
+
+#[test]
 fn interleaved_units_return_to_their_own_watched_calls() {
     let spec = spec(&[], &[(0x10000, "f")]);
     let mut w = watch(&spec);

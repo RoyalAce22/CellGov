@@ -215,8 +215,8 @@ CellGov's own: no test on a console shows which of the two an import gets.
 
 A watch that does not record the calls to a NID of `CELLGOV_HLE_RETURN_WATCH` is
 at `WARN`, and a NID that it watches is at `DEBUG`. The watch looks for its NIDs
-only in the process that the boot starts. The log says nothing about them for a
-process that this one starts.
+only in the process that the boot starts. If the guest starts a process, a `WARN`
+says that the watch records no call in it.
 
 ## What may not be in a line
 

@@ -33,8 +33,10 @@ pub enum WatchKind {
 pub enum WatchEvent<'a> {
     /// The line of a NID that the HLE watch resolved against a firmware set.
     Bound(&'a str),
-    /// The line of a NID that the HLE watch does not record in a firmware
-    /// set. See [`Binding::Unwatched`].
+    /// The line of one of these, where the HLE watch records no call:
+    ///
+    /// - a NID in a firmware set, see [`Binding::Unwatched`];
+    /// - a process that the guest spawned, see [`HleWatch::unit_space`].
     Unwatched(&'a str),
     /// A watch's capture refused a record. The capture ends there; the
     /// run goes on.
@@ -70,8 +72,10 @@ impl<W: Write> PpuTap for PpuTaps<W> {
     }
 }
 
-/// The runtime half: the store watch and the value sample.
+/// The runtime half: the store watch, the value sample, and the address
+/// spaces of the units for the HLE return watch.
 struct RuntimeTaps<W: Write> {
+    ppu: Option<Rc<PpuTaps<W>>>,
     store: Option<StoreWatch<W>>,
     sample: Option<ValueSample<W>>,
     last_pc: Rc<Cell<u32>>,
@@ -98,6 +102,16 @@ impl<W: Write> RuntimeTap for RuntimeTaps<W> {
             );
         }
     }
+
+    fn unit_space(&mut self, unit: UnitId, space: u32) {
+        let Some(hle) = self.ppu.as_ref().and_then(|p| p.hle.as_ref()) else {
+            return;
+        };
+        let line = hle.borrow_mut().unit_space(unit, space);
+        if let Some(line) = line {
+            (self.report)(WatchEvent::Unwatched(&line));
+        }
+    }
 }
 
 /// Report `error`, when present, as `watch`'s write failure.
@@ -112,9 +126,10 @@ fn report_failure(report: &WatchReporter, watch: WatchKind, error: Option<std::i
 
 /// The watches one run installs.
 ///
-/// The store watch stamps each record with the PC the PPU half saw
-/// last, so it installs both halves. A value sample alone installs no
-/// PPU observer, and an HLE watch alone no runtime observer.
+/// The store watch stamps each record with the PC that the PPU half saw
+/// last, and the HLE watch gets the address space of each unit from the
+/// runtime half. So each of these two watches installs both halves. A value
+/// sample alone installs no PPU observer.
 pub struct WatchTaps<W: Write> {
     ppu: Option<Rc<PpuTaps<W>>>,
     /// The runtime half, until the boot's one [`DebugTaps::runtime`]
@@ -140,7 +155,8 @@ impl<W: Write> WatchTaps<W> {
                 report: Rc::clone(&report),
             })
         });
-        let runtime = (store.is_some() || sample.is_some()).then(|| RuntimeTaps {
+        let runtime = (ppu.is_some() || sample.is_some()).then(|| RuntimeTaps {
+            ppu: ppu.clone(),
             store,
             sample,
             last_pc,

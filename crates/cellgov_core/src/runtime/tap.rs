@@ -1,5 +1,6 @@
 //! The debug observer a host installs on a runtime.
 
+use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
 
 /// What the runtime reports to the debug observer the host installs
@@ -30,6 +31,15 @@ pub trait RuntimeTap {
     /// provisional read. A restore rewinds the step number and makes no
     /// report.
     fn step(&mut self, _step: u64, _memory: &GuestMemory) {}
+
+    /// `unit` runs in address space `space` from now on.
+    ///
+    /// A unit without a report runs in space 0, the boot address space.
+    /// The runtime reports a PPU thread or a Raw SPU of a spawned process
+    /// before the unit's first step. The threads of an SPU thread group
+    /// have no report: they run in space 0, whichever process starts the
+    /// group. A restore makes no report.
+    fn unit_space(&mut self, _unit: UnitId, _space: u32) {}
 }
 
 #[cfg(test)]

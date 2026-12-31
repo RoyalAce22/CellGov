@@ -20,6 +20,7 @@ enum Seen {
     Write(u32, u64, Vec<u8>),
     /// The step number and the byte at address 0 the step saw.
     Step(u64, u8),
+    Space(UnitId, u32),
 }
 
 struct Recorder(Rc<RefCell<Vec<Seen>>>);
@@ -34,6 +35,10 @@ impl RuntimeTap for Recorder {
     fn step(&mut self, step: u64, memory: &GuestMemory) {
         let byte = memory.as_bytes()[0];
         self.0.borrow_mut().push(Seen::Step(step, byte));
+    }
+
+    fn unit_space(&mut self, unit: UnitId, space: u32) {
+        self.0.borrow_mut().push(Seen::Space(unit, space));
     }
 }
 
@@ -165,6 +170,22 @@ fn a_refused_host_write_is_not_reported() {
     );
     assert!(matches!(refused, Err(MemError::Unmapped(_))), "{refused:?}");
     assert!(seen.borrow().is_empty());
+}
+
+#[test]
+fn each_accepted_space_of_a_unit_is_reported() {
+    let mut rt = Runtime::new(GuestMemory::new(0x100), Budget::new(1), 100);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    rt.set_tap(Box::new(Recorder(Rc::clone(&seen))));
+    let (unit, child) = (UnitId::new(4), AddressSpaceId::new(1));
+    assert!(rt.assign_unit_space(unit, child).is_err());
+    rt.create_address_space(child).unwrap();
+    rt.assign_unit_space(unit, child).unwrap();
+    rt.assign_unit_space(unit, AddressSpaceId::BOOT).unwrap();
+    assert_eq!(
+        *seen.borrow(),
+        vec![Seen::Space(unit, 1), Seen::Space(unit, 0)]
+    );
 }
 
 const RESERVED: u64 = 0x1000;

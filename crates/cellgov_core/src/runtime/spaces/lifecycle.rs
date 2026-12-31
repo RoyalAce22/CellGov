@@ -132,12 +132,14 @@ impl Runtime {
     ) -> Result<(), SpaceError> {
         if space == AddressSpaceId::BOOT {
             self.spaces.unit_spaces.remove(unit);
-            return Ok(());
-        }
-        if !self.spaces.extra.contains_key(&space) {
+        } else if self.spaces.extra.contains_key(&space) {
+            self.spaces.unit_spaces.insert(unit, space);
+        } else {
             return Err(SpaceError::UnknownSpace(space.raw()));
         }
-        self.spaces.unit_spaces.insert(unit, space);
+        if let Some(tap) = self.tap.as_deref_mut() {
+            tap.unit_space(unit, space.raw());
+        }
         Ok(())
     }
 
