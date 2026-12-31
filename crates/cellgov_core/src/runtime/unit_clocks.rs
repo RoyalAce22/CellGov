@@ -42,7 +42,42 @@ use super::Runtime;
 /// The completions and deadlines one firing pass applied, for the trace.
 pub(super) type FiredEvents = (Vec<(DmaCompletion, Option<Vec<u8>>)>, Vec<TimerWake>);
 
+/// The most firing passes that one call makes at one tick. Each pass fires an
+/// event, and no run holds this many events at one tick.
+pub(super) const PASSES_AT_ONE_TICK: u32 = 1 << 16;
+
 impl Runtime {
+    /// Checks in a debug build that the firing passes at `tick` still end.
+    ///
+    /// # Panics
+    ///
+    /// Panics in a debug build when `passes` is past [`PASSES_AT_ONE_TICK`].
+    /// The message names each kind of event that stays due.
+    pub(super) fn assert_passes_end(&self, tick: GuestTicks, passes: u32) {
+        debug_assert!(
+            passes <= PASSES_AT_ONE_TICK,
+            "{PASSES_AT_ONE_TICK} firing passes at tick {} left these events due: {}",
+            tick.raw(),
+            self.events_due_by(tick).join(", ")
+        );
+    }
+
+    /// The name of each kind of event that is due by `tick`.
+    fn events_due_by(&self, tick: GuestTicks) -> Vec<&'static str> {
+        [
+            ("a DMA completion", self.dma_queue.next_event_time()),
+            ("an SPE segment step", self.next_segment_event()),
+            ("a timer wake", self.timer_wakes.peek_deadline()),
+            ("the end of a flip timer", self.next_flip_timer()),
+            ("a storage completion", self.next_storage_completion()),
+            ("a display event", self.next_display_event()),
+        ]
+        .into_iter()
+        .filter(|(_, at)| at.is_some_and(|at| at <= tick))
+        .map(|(name, _)| name)
+        .collect()
+    }
+
     /// The tick of the next event of [`Self::next_unit_event_time`] or the
     /// next display event, if any.
     pub(super) fn next_event_time(&self) -> Option<GuestTicks> {
@@ -74,10 +109,16 @@ impl Runtime {
     /// remaining segment request step, display event, storage completion,
     /// search for a segment command and timer wake.
     /// Restores the runtime's time on return.
+    ///
+    /// # Panics
+    ///
+    /// Panics in a debug build when an event stays due through
+    /// [`PASSES_AT_ONE_TICK`] passes.
     pub(super) fn fire_due_events(&mut self, cap: GuestTicks) -> FiredEvents {
         let now = self.time;
         let mut due = Vec::new();
         let mut timer_due = Vec::new();
+        let (mut last, mut passes) = (None, 0);
         // The loop reads the next event first: most passes find none due,
         // and the lowest runnable clock costs more to read.
         while let Some(tick) = self.next_event_time().filter(|&tick| tick <= cap) {
@@ -89,6 +130,9 @@ impl Runtime {
             if lowest.is_some_and(|lowest| tick > lowest) {
                 break;
             }
+            passes = if last == Some(tick) { passes + 1 } else { 1 };
+            last = Some(tick);
+            self.assert_passes_end(tick, passes);
             self.time = tick;
             due.extend(self.fire_dma_completions());
             self.fire_segment_event();

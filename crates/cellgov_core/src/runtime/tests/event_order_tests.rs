@@ -255,6 +255,24 @@ fn a_decrementer_wake_still_fires_once_after_the_masked_interrupts_of_its_tick()
     assert_eq!(seen.decrementer_writes, [(0, tick.raw())]);
 }
 
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(
+    expected = "65536 firing passes at tick 1000 left these events due: a DMA completion, a storage completion, a display event"
+)]
+fn the_firing_passes_at_one_tick_end_with_the_names_of_the_events_still_due() {
+    use crate::runtime::unit_clocks::PASSES_AT_ONE_TICK;
+
+    let mut rt = request_runtime(None);
+    connect(&mut rt);
+    let tick = GuestTicks::new(1_000);
+    make_due(&mut rt, tick, UnitId::new(7));
+    // A panic at the last permitted pass would name tick 1001, which the
+    // expected message does not.
+    rt.assert_passes_end(GuestTicks::new(1_001), PASSES_AT_ONE_TICK);
+    rt.assert_passes_end(tick, PASSES_AT_ONE_TICK + 1);
+}
+
 #[test]
 fn a_pass_that_a_refusal_ends_before_its_wakes_still_traces_its_invariant_breaks() {
     // The run holds no unit 7, so the get lands nowhere and logs a break. No
