@@ -30,6 +30,20 @@ have no mark, so a folder below these keeps its name. The report on a
 terminal shows full paths. In `format_version` 2, the documents had full
 paths too.
 
+Three `dev` commands print a document with paths. They use the same marks:
+
+- `dev lv2-discover`: `input` is the image that you gave.
+  `format_version` is 3.
+- `dev lv2-extract`, in a build with the `decrypt` feature: `source` is
+  the stored kernel. `output` is the name of the new file in the
+  directory that `--output-dir` gives. `format_version` is 3.
+- `dev spu-census`: each entry of `unread` has the `path` of a file or
+  directory and the `reason`. `path` keeps each name below the store. The
+  document has no `format_version`.
+
+In `format_version` 2, `input`, `source` and `output` showed the
+directories as you gave them.
+
 `diff compare`, `diff observations` and `explore` also accept
 `--format json`. Those documents are the runtime's own observation and
 comparison records rather than a published API: they carry no
