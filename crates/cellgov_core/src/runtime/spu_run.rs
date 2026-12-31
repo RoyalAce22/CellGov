@@ -15,10 +15,11 @@
 //! The commit of a hypercall sends nothing here. A hypercall makes an
 //! interrupt due when it stores to the mask or the status register of a
 //! class, and the two registers then share a bit. The answer of the
-//! hypercall owns that interrupt, and this module marks it as sent. The
-//! same commit holds no store of the kernel to an area. The PPU ends its
-//! step at a store that reaches a mapped window, in
-//! `PpuExecutionUnit::ends_after`, so a later `sc` runs in its own step.
+//! hypercall sends that interrupt, and the hypervisor records the packet in
+//! [`cellgov_lv1::SentInterruptState`]. The same commit holds no store of the
+//! kernel to an area. The PPU ends its step at a store that reaches a mapped
+//! window, in `PpuExecutionUnit::ends_after`, so a later `sc` runs in its own
+//! step.
 //!
 //! CellGov chose these times, and no source gives them:
 //! - The SPU starts at the commit of the store or of the MFC proxy command
@@ -239,12 +240,20 @@ impl Runtime {
         }
     }
 
-    /// Keeps that the SPU sent the interrupt of a class. The class sends no
-    /// other one before the next store to its status register.
+    /// Logs a broken invariant for `interrupt`, which a hypercall made due and
+    /// its answer did not send.
+    ///
+    /// The interrupt stays due, so the next commit that is no hypercall sends
+    /// it.
     fn mark_spu_interrupt_sent(&mut self, interrupt: &SpuInterrupt) {
-        if let Some(area) = self.spu_areas.0.get_mut(&interrupt.spu) {
-            area.packets[interrupt.class] = true;
-        }
+        let SpuInterrupt { spu, class, .. } = interrupt;
+        self.lv2_host.log_invariant_break(
+            "runtime.spu_interrupt_left_by_hypercall",
+            format_args!(
+                "a hypercall made the class {class} interrupt of physical SPU {spu} due, and its \
+                 answer did not send it"
+            ),
+        );
     }
 
     /// Shows the step that `unit` took behind the area of `spu`.
@@ -315,7 +324,6 @@ impl Runtime {
                 return;
             };
             self.apply_device_answer(source, &answer);
-            self.mark_spu_interrupt_sent(&interrupt);
         }
     }
 
@@ -329,9 +337,14 @@ impl Runtime {
         if masks.is_empty() {
             return Vec::new();
         }
+        let sent = |spe: u64, class: usize| {
+            let class = class as u64;
+            spes.sent()
+                .holds(cellgov_lv1::SpeInterruptClass { spe, class })
+        };
         let due = |area: &SpuArea, spe: u64, class: usize| {
             let mask = masks.get(&(spe, class as u64)).map_or(0, |mask| mask.mask);
-            !area.packets[class] && area.interrupts.0[class] & mask != 0
+            !sent(spe, class) && area.interrupts.0[class] & mask != 0
         };
         let kept = |spe: &EnabledSpe, class: usize| {
             let sent = SpeInterruptClass {
@@ -344,7 +357,7 @@ impl Runtime {
         enabled
             .filter_map(|spe| Some((spe, self.spu_areas.0.get(&spe.spu)?)))
             .flat_map(|(spe, area)| {
-                let classes = 0..area.packets.len();
+                let classes = 0..area.interrupts.0.len();
                 classes
                     .filter(move |&class| due(area, spe.spe, class) && !kept(spe, class))
                     .map(|class| SpuInterrupt {

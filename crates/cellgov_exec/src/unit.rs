@@ -854,8 +854,9 @@ pub trait ExecutionUnit {
         Vec::new()
     }
 
-    /// Takes the effective address of the last MFC command that the unit
-    /// issued since the last call and that the MFC translated.
+    /// Takes the word that the last translated MFC command of the unit since
+    /// the last call left in `MFC_DAR`; see
+    /// [`crate::last_translated_address`].
     ///
     /// Only a unit behind an area records it; see
     /// [`Self::enter_spu_area`].

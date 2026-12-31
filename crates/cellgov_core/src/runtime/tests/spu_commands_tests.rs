@@ -1,14 +1,15 @@
 //! What the runtime keeps of the MFC commands that an SPU issues: the
-//! effective address of the last one, and the first stop.
+//! word that the last one left in `MFC_DAR`, and the first stop.
 
 use cellgov_effects::Effect;
 use cellgov_exec::{
     ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, MfcPage, UnitStatus,
 };
 use cellgov_mem::{PageSize, RegionAccess};
+use cellgov_ps3_abi::hw::spu_privilege_1::MFC_DAR_OFFSET;
 use cellgov_time::Budget;
 
-use super::super::spu_privilege_1::tests::{runtime, runtime_with_spe, SPU};
+use super::super::spu_privilege_1::tests::{load, runtime, runtime_with_spe, SPU};
 use super::super::spu_proxy::ProxySequence;
 use super::*;
 
@@ -67,6 +68,8 @@ fn mfc_dar_keeps_the_address_of_the_last_command_of_either_queue() {
         area.mfc_dar = before;
         rt.follow_spu_areas(unit, false);
         assert_eq!(rt.spu_areas.0[&SPU].mfc_dar, after, "{address:?}");
+        // The memory holds no bytes at the register before the first command.
+        assert_eq!(load(&rt, MFC_DAR_OFFSET), after, "{address:?}");
     }
 
     // A queued proxy command replaces the address too.
@@ -85,14 +88,19 @@ fn mfc_dar_keeps_the_address_of_the_last_command_of_either_queue() {
             entry_writes: Vec::new(),
         })
     };
-    area.mfc_dar = Some(0x100);
+    area.mfc_dar = Some(0x200);
     area.proxy.sequence = ProxySequence::Command {
         lsa: 0,
         ea: 0x80,
-        command: 16 << 48 | 0x40,
+        command: 0x100 << 48 | 0x40,
     };
     rt.queue_spu_proxy_command(SPU);
-    assert_eq!(rt.spu_areas.0[&SPU].mfc_dar, Some(0x80), "proxy command");
+    // The command moves the lines at 0x80 and 0x100.
+    let last = Some(0x100);
+    assert_eq!(rt.spu_areas.0[&SPU].mfc_dar, last, "proxy command");
+    assert_eq!(load(&rt, MFC_DAR_OFFSET), last, "proxy command");
+    let site = "runtime.spu_mfc_dar_unmapped";
+    assert_eq!(rt.lv2_host.invariant_break_site_count(site), 0);
 }
 
 #[test]

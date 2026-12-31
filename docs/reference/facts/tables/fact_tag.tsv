@@ -668,6 +668,7 @@ hw.mfc.transfer_times.3	topic:hw.mfc.transfer_times
 hw.mfc.transfer_times.3	unit:mfc
 hw.mfc.transfer_times.4	topic:hw.mfc.transfer_times
 hw.mfc.transfer_times.4	unit:mfc
+hw.mfc.translation.put_into_read_only_page_dar	unit:mfc
 hw.mfc.translation.segment_without_spu_flag	unit:mfc
 hw.mfc.translation.unmapped_page	unit:mfc
 hw.ohci.controller_halt.1	image:lv2_kernel
@@ -2628,6 +2629,9 @@ hw.spu.area_reset.take_back_caller	unit:spu
 hw.spu.area_reset.take_back_channel_walks	image:lv1
 hw.spu.area_reset.take_back_channel_walks	topic:hw.spu.area_reset
 hw.spu.area_reset.take_back_channel_walks	unit:spu
+hw.spu.area_reset.take_back_data_address	image:lv1
+hw.spu.area_reset.take_back_data_address	topic:hw.spu.area_reset
+hw.spu.area_reset.take_back_data_address	unit:spu
 hw.spu.area_reset.take_back_interrupt_status	image:lv1
 hw.spu.area_reset.take_back_interrupt_status	topic:hw.spu.area_reset
 hw.spu.area_reset.take_back_interrupt_status	unit:spu

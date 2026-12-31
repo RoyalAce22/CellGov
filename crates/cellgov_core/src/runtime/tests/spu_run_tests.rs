@@ -3,15 +3,14 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, UnitStatus};
-use cellgov_lv1::{InterruptMask, SpeChange};
+use cellgov_lv1::{InterruptMask, SpeChange, SpeInterruptClass};
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{SPU_STATUS_R, SPU_STATUS_W};
 use cellgov_ps3_abi::hw::spu_area::{MFC_CNTL_DH, MFC_CNTL_OFFSET};
-use cellgov_ps3_abi::hw::spu_privilege_1::INT_STAT_OFFSETS;
 use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_PRIV2_OFFSET;
 use cellgov_time::{Budget, GuestTicks};
 
-use super::super::spu_privilege_1::tests::{runtime, runtime_with_spe, AT, SPU};
+use super::super::spu_privilege_1::tests::{enabled, runtime, runtime_with_spe, AT, SPU};
 use super::*;
 use crate::runtime::StepError;
 use crate::timer_queue::TimerWakeKind;
@@ -119,7 +118,7 @@ fn each_cause_of_a_stop_sets_the_status_bit_of_its_class() {
 }
 
 #[test]
-fn an_spu_sends_one_interrupt_of_a_masked_status_until_a_store_to_the_status_register() {
+fn a_masked_status_is_due_until_the_hypervisor_records_the_packet_of_its_class() {
     let mut rt = runtime_with_spe(SPE);
     // An empty mailbox holds the threshold bit of class 2 at 1.
     rt.spu_areas.0.get_mut(&SPU).unwrap().interrupts.0 = [0x4, 0, 0x12];
@@ -145,27 +144,31 @@ fn an_spu_sends_one_interrupt_of_a_masked_status_until_a_store_to_the_status_reg
     mask(&mut rt, SPE, 0, 0x7);
     assert_eq!(due(&rt), [(0, 0x4), (2, 0x12)]);
 
-    rt.spu_areas.0.get_mut(&SPU).unwrap().packets = [true; 3];
-    assert_eq!(due(&rt), []);
-    // A store that clears no bit also ends the wait, for its own class.
-    let register = AT.privilege_1 + INT_STAT_OFFSETS[2];
-    let store = Effect::shared_write(
-        ByteRange::new(GuestAddr::new(register), 8).unwrap(),
-        WritePayload::from_slice(&[0; 8]),
-        SOURCE,
-        GuestTicks::ZERO,
-    );
-    rt.route_spu_privilege_1_stores(AddressSpaceId::BOOT, &[store]);
+    // Each class has its own packet, and a store to the status register of a
+    // class rearms only that class.
+    let [error, application] = [0, 2].map(|class| SpeInterruptClass { spe: SPE, class });
+    let rows = [
+        (SpeChange::InterruptSent(application), &[(0, 0x4)][..]),
+        (SpeChange::InterruptSent(error), &[]),
+        (SpeChange::InterruptRearmed(application), &[(2, 0x12)]),
+        (SpeChange::InterruptSent(application), &[]),
+        // lv1 took the SPU back, and its reset stores to each status register.
+        // Facts: `hw.spu.area_reset.take_back_interrupt_status`.
+        (SpeChange::Destructed(SPE), &[]),
+    ];
+    for (change, expected) in rows {
+        rt.hypervisor.apply_change_unchecked(change.clone().into());
+        assert_eq!(due(&rt), expected, "{change:?}");
+    }
+    // The packets of the old SPE hold back none of the next one.
+    for change in enabled(SPE + 1) {
+        rt.hypervisor.apply_change_unchecked(change.into());
+    }
     assert_eq!(due(&rt), [(2, 0x12)]);
-
-    // lv1 took the SPU back.
-    rt.hypervisor
-        .apply_change_unchecked(SpeChange::Destructed(SPE).into());
-    assert_eq!(due(&rt), []);
 }
 
 #[test]
-fn an_interrupt_that_a_hypercall_makes_due_counts_as_sent_and_each_other_commit_sends() {
+fn an_interrupt_that_a_hypercall_did_not_send_is_logged_and_stays_due_for_the_next_commit() {
     let mut rt = runtime_with_spe(SPE);
     let spu = rt.spu_areas.0[&SPU].unit;
     let ppu = rt.register_unit_with(|id| FakeIsaUnit::new(id, vec![]));
@@ -177,25 +180,32 @@ fn an_interrupt_that_a_hypercall_makes_due_counts_as_sent_and_each_other_commit_
     };
     rt.hypervisor
         .apply_change_unchecked(SpeChange::InterruptMaskSet(mask).into());
-    // The runtime names no firmware, so no source gives the outlet, and a
-    // send is a refusal. The commit of the hypercall sends nothing, and the
-    // later step of the SPU sends no second interrupt.
-    for (source, hypercall) in [(ppu, true), (spu, false)] {
+    let class = SpeInterruptClass { spe: SPE, class: 2 };
+    let sent = Some(SpeChange::InterruptSent(class));
+    let rearmed = Some(SpeChange::InterruptRearmed(class));
+    let refused = Some(StepError::HypercallRefused);
+    // The change of the hypervisor's record before the commit, the unit of the
+    // commit, whether it is a hypercall, and then the refusal and the number of
+    // logged interrupts after it. The runtime names no firmware, so no source
+    // gives the outlet, and each send is a refusal.
+    let rows = [
+        (sent, ppu, true, None, 0),
+        (None, spu, false, None, 0),
+        (rearmed, ppu, true, None, 1),
+        (None, ppu, true, None, 2),
+        (None, ppu, false, refused, 2),
+        (None, ppu, true, refused, 2),
+    ];
+    for (row, (change, source, hypercall, refusal, logged)) in rows.into_iter().enumerate() {
+        if let Some(change) = change {
+            rt.hypervisor.apply_change_unchecked(change.into());
+        }
         rt.follow_spu_areas(source, hypercall);
-        assert_eq!(rt.landed_refusal(), None, "{source:?}");
-        assert_eq!(rt.spu_areas.0[&SPU].packets, [false, false, true]);
+        assert_eq!(rt.landed_refusal(), refusal, "row {row}");
+        let site = "runtime.spu_interrupt_left_by_hypercall";
+        let breaks = rt.lv2_host.invariant_break_site_count(site);
+        assert_eq!(breaks, logged, "row {row}");
     }
-
-    // The status is due again at a commit of the PPU that is no hypercall.
-    // The refusal stops the run, and the interrupt stays due.
-    rt.spu_areas.0.get_mut(&SPU).unwrap().packets = [false; 3];
-    rt.follow_spu_areas(ppu, false);
-    assert_eq!(rt.landed_refusal(), Some(StepError::HypercallRefused));
-    assert_eq!(rt.spu_areas.0[&SPU].packets, [false; 3]);
-
-    // A commit after the refusal marks nothing.
-    rt.follow_spu_areas(ppu, true);
-    assert_eq!(rt.spu_areas.0[&SPU].packets, [false; 3]);
 }
 
 #[test]

@@ -197,7 +197,7 @@ fn an_interrupt_that_the_model_does_not_cover_is_kept_as_a_refusal_and_changes_n
         (
             interrupt(1, 0x2),
             whole(),
-            "an SPU interrupt of class 1, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
+            "an SPU interrupt of class 1, for which lv1 copies MFC_DSIPR, whose word no source gives",
         ),
         (
             interrupt(0, 0x5),

@@ -58,7 +58,7 @@ pub struct SpuInterrupt {
 /// - no enabled type 0 SPE holds the SPU;
 /// - no source gives the outlet of the class at `firmware`;
 /// - the class is 1, or a class 0 status has an MFC error bit. lv1 then
-///   copies fault registers whose words no source gives;
+///   copies a fault register whose word no source gives;
 /// - `storage` does not hold the shadow page;
 /// - lv1's event, or the return of a woken or signalled thread, is a case
 ///   that the model does not cover;
@@ -127,7 +127,7 @@ fn status_event(
         ))?;
     if class == INT_CLASS_TRANSLATION {
         return Err(UnmodelledError::new(
-            "an SPU interrupt of class 1, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
+            "an SPU interrupt of class 1, for which lv1 copies MFC_DSIPR, whose word no source gives",
         ));
     }
     if class == 0 && status & INT_STAT_MFC_ERROR != 0 {

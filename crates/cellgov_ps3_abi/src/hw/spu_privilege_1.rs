@@ -58,3 +58,8 @@ pub const INT_STAT_MFC_DATA_STORAGE: u64 = 0x2;
 ///
 /// [CBEA p:220 s:15.5] The register holds the cause of an MFC data storage interrupt.
 pub const MFC_DSISR_OFFSET: u64 = 0x610;
+
+/// `MFC_DAR`'s offset in the privilege 1 area.
+///
+/// [CBEA p:293 s:A.2] The MFC Data Address Register is at x'0620'.
+pub const MFC_DAR_OFFSET: u64 = 0x620;

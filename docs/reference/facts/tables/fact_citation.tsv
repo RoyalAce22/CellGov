@@ -323,6 +323,7 @@ hw.mfc.transfer_times.1	`spu_dma_timing`
 hw.mfc.transfer_times.2	`spu_dma_timing`
 hw.mfc.transfer_times.3	`MFC_GET_LINE_TB_SUM`
 hw.mfc.transfer_times.4	`MFC_PUT_LINE_TB_SUM`
+hw.mfc.translation.put_into_read_only_page_dar	`spu_mfc_put_crosses_rodata`
 hw.mfc.translation.segment_without_spu_flag	`tests/micro/spu/spu_mfc_segment_access/ps3/cech20-cex-493/observation.json`
 hw.mfc.translation.unmapped_page	`tests/micro/spu/spu_mfc_segment_edges/ps3/cech20-cex-493/observation.json`
 hw.ohci.controller_halt.1	[OFW-4.93 lv2_kernel a:0x800000000024A7F4]
@@ -1361,6 +1362,7 @@ hw.spu.area_reset.storage_limit	[OFW-4.93 lv1 a:0x3AF9D8-0x3AF9F8]
 hw.spu.area_reset.take_back	[OFW-4.93 lv1 a:0x2F90B0-0x2F9210]
 hw.spu.area_reset.take_back_caller	[OFW-4.93 lv1 a:0x2FB4A0-0x2FB4AC]
 hw.spu.area_reset.take_back_channel_walks	[OFW-4.93 lv1 a:0x2F9124-0x2F9240]
+hw.spu.area_reset.take_back_data_address	[OFW-4.93 lv1 a:0x2F90B0-0x2F9278]
 hw.spu.area_reset.take_back_interrupt_status	[OFW-4.93 lv1 a:0x2F9244-0x2F926C]
 hw.spu.area_reset.take_back_local_store	[OFW-4.93 lv1 a:0x2F90B0-0x2F9278]
 hw.spu.area_reset.take_back_privileged_control	[OFW-4.93 lv1 a:0x2F9214-0x2F9228]

@@ -158,7 +158,7 @@ pub(in crate::runtime) fn runtime_with_spe(id: u64) -> Runtime {
 
 /// The doubleword at `offset` of the privilege 1 area, or `None` when the
 /// memory holds no bytes there.
-fn load(rt: &Runtime, offset: u64) -> Option<u64> {
+pub(in crate::runtime) fn load(rt: &Runtime, offset: u64) -> Option<u64> {
     let range = ByteRange::new(GuestAddr::new(AT.privilege_1 + offset), 8).unwrap();
     let bytes = rt.memory.read(range)?;
     Some(u64::from_be_bytes(bytes[..].try_into().unwrap()))
@@ -286,7 +286,7 @@ fn the_mailbox_bit_comes_back_after_a_clear_until_a_load_takes_the_message() {
 }
 
 #[test]
-fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_a_partial_store_is_logged() {
+fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_each_other_store_is_logged() {
     /// Each bit that lv1's clear of class 1 can store
     /// [OFW-4.93 lv1 a:0x2FA328-0x2FA358].
     const ALL: u64 = 0x4E40_0000;
@@ -297,8 +297,12 @@ fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_a_partial_sto
     let class_1 = INT_STAT_OFFSETS[1];
     let mut rt = runtime();
     let [class_0, _, class_2] = statuses(&rt);
+    let dar = Some(0x80);
+    rt.spu_areas.0.get_mut(&SPU).unwrap().mfc_dar = dar;
+    rt.project_spu_area(SPU);
     // The store, then MFC_DSISR, the class 1 status and the number of
-    // logged stores after it.
+    // logged stores after it. No store of lv1 that the model covers goes to
+    // MFC_DAR, so the runtime logs such a store and keeps the word.
     //
     // [CBEA p:266 s:21.5.2] A bit of MFC_DSISR that is 1 sets MF. A clear of MF holds only after MFC_DSISR is 0.
     let rows = [
@@ -311,12 +315,14 @@ fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_a_partial_sto
         (class_1, &MF.to_be_bytes(), PUT, MF, 4),
         (MFC_DSISR_OFFSET, &[0; 8], 0, MF, 4),
         (class_1, &MF.to_be_bytes(), 0, 0, 4),
+        (MFC_DAR_OFFSET, &ALL.to_be_bytes(), 0, 0, 5),
     ];
     for (row, (offset, bytes, dsisr, status, logged)) in rows.into_iter().enumerate() {
         hypervisor_store(&mut rt, offset, bytes);
         let words = [class_0, Some(status), class_2];
         assert_eq!(statuses(&rt), words, "row {row}");
         assert_eq!(load(&rt, MFC_DSISR_OFFSET), Some(dsisr), "row {row}");
+        assert_eq!(load(&rt, MFC_DAR_OFFSET), dar, "row {row}");
         let site = "runtime.spu_privilege_1_store_refused";
         assert_eq!(
             rt.lv2_host.invariant_break_site_count(site),
@@ -327,7 +333,7 @@ fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_a_partial_sto
 }
 
 #[test]
-fn a_take_back_clears_the_status_before_mfc_dsisr_and_the_next_enable_clears_the_slb() {
+fn a_take_back_keeps_mfc_dar_and_clears_the_status_before_mfc_dsisr_and_an_enable_clears_the_slb() {
     const EA: u64 = 0xC000_0000;
     /// [CBEA p:275 s:21.7.2] MF of the class 1 status.
     const MF: u64 = 0x2;
@@ -344,6 +350,7 @@ fn a_take_back_clears_the_status_before_mfc_dsisr_and_the_next_enable_clears_the
     // lv1 clears the status registers before MFC_DSISR, and a bit of
     // MFC_DSISR sets MF again [CBEA p:267 s:21.5.2].
     // Facts: `hw.spu.area_reset.take_back_interrupt_status`,
+    // `hw.spu.area_reset.take_back_data_address`,
     // `hw.spu.area_reset.take_back_slb`, `hw.spu.area_enable.slb_reset`.
     let rows = [
         ("an SPE holds the SPU", enabled(40), 0, searched),
@@ -364,11 +371,15 @@ fn a_take_back_clears_the_status_before_mfc_dsisr_and_the_next_enable_clears_the
         let words = [Some(0), Some(class_1), threshold];
         assert_eq!(statuses(&rt), words, "{state}");
         assert_eq!(load(&rt, MFC_DSISR_OFFSET), Some(0), "{state}");
+        // The test sets MFC_DAR only after the checks of the first row.
+        let dar = (class_1 != 0).then_some(EA);
+        assert_eq!(load(&rt, MFC_DAR_OFFSET), dar, "{state}");
         let given = rt.translate_spu_mfc_address(SPU, EA, MfcAccess::Get);
         assert_eq!(given, Err(translation), "{state}");
         if class_1 == 0 {
             hypervisor_store(&mut rt, MFC_DSISR_OFFSET, &[0xFF; 8]);
             let area = rt.spu_areas.0.get_mut(&SPU).unwrap();
+            area.mfc_dar = Some(EA);
             for entry in &mut area.slb.entries[..2] {
                 entry.esid = EA | cellgov_ps3_abi::hw::ppu_supervisor::SLB_VALID;
             }

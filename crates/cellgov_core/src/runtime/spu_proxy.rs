@@ -32,7 +32,7 @@
 use cellgov_dma::{
     validate, DmaCompletion, DmaDirection, DmaRequest, MfcCommandClass, MfcOrdering, MfcParameters,
 };
-use cellgov_exec::{MfcAccess, MfcRefusal};
+use cellgov_exec::{last_translated_address, MfcAccess, MfcRefusal};
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::spu::{MfcCmd, MfcTagId};
 use cellgov_ps3_abi::hw::spu_mfc::{MfcOpcodeClass, MfcQueues};
@@ -296,7 +296,8 @@ impl Runtime {
         if let Some(area) = self.spu_areas.0.get_mut(&spu) {
             let sequence = std::mem::take(&mut area.proxy.sequence);
             if let ProxySequence::Command { ea, .. } = sequence {
-                area.mfc_dar = Some(ea);
+                let last = last_translated_address(ea, transfer.whole.length());
+                area.mfc_dar = Some(last);
             }
         }
         self.project_spu_area(spu);

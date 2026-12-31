@@ -27,7 +27,7 @@ const QUADWORD: usize = 16;
 /// What the MFC commands of a step leave for the runtime.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct MfcRecord {
-    /// The effective address of the last command that the MFC translated.
+    /// The word that the last translated command left in `MFC_DAR`.
     address: Option<u64>,
     /// The bytes of the page table that the translations changed.
     entry_writes: Vec<(ByteRange, u8)>,
@@ -113,8 +113,9 @@ impl SpuState {
         }
     }
 
-    /// Records that the MFC translated the effective address `ea` for a
-    /// command, and changed the bytes `entry_writes` of the page table.
+    /// Records that the MFC translated a command. The command left the
+    /// effective address `ea` in `MFC_DAR`, and changed the bytes
+    /// `entry_writes` of the page table.
     pub(crate) fn note_mfc_translation(&mut self, ea: u64, entry_writes: Vec<(ByteRange, u8)>) {
         if let Some(area) = &mut self.area {
             area.mfc.address = Some(ea);

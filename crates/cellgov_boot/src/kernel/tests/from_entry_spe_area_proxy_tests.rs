@@ -141,7 +141,7 @@ pub(super) fn console_words(rt: &Runtime) -> Vec<u64> {
 }
 
 #[test]
-fn the_kernels_proxy_command_fills_the_local_store_and_completes_its_tag_group() {
+fn the_kernels_proxy_command_fills_the_local_store_and_mfc_dar_and_completes_its_tag_group() {
     const MFC_CNTL_WAIT: u64 = 0x8000_0000_0003_6C38;
     let mut program = Program::with_source();
     program.parameters(GETFS, KERNEL_SIZE, 0, 0);
@@ -153,12 +153,20 @@ fn the_kernels_proxy_command_fills_the_local_store_and_completes_its_tag_group()
         program.push(send_r8());
     }
     program.wait_for_tags(1);
+    // The class 1 status call copies MFC_DAR to the shadow page.
+    program.push([mr(3, 26), li(4, 1)]);
+    program.push(hypercall(GET_SPE_INTERRUPT_STATUS));
+    program.push([li(27, SHADOW_PAGE << 12), oris(27, 27, ESID_EA)]);
+    program.send_load(None, ld(8, 27, 0x620));
     program.push(hypercall(STOP_CALL));
 
     let rt = program.stopped_runtime();
+    let ea = u64::from((ESID_EA << 16) | (KEYED_PAGE << 12));
     // The first word is the SLB entry before the program's store.
     // [CBEA p:229 s:15.10] Q of MFC_CNTL is 0 while a queue holds a command.
-    let expected = [0, 0, 0, 1];
+    // The command moves seven lines, and MFC_DAR names the last one. That is
+    // CellGov's choice; see `cellgov_exec::last_translated_address`.
+    let expected = [0, 0, 0, 1, ea + 6 * 0x80];
     let words = console_words(&rt);
     assert_eq!(words, expected, "{words:x?}");
 
@@ -175,7 +183,6 @@ fn the_kernels_proxy_command_fills_the_local_store_and_completes_its_tag_group()
 
     // The command set R of the page table entry, so a second translation
     // changes no byte of it.
-    let ea = u64::from((ESID_EA << 16) | (KEYED_PAGE << 12));
     let page = rt
         .translate_spu_mfc_address(u64::from(SPU), ea, MfcAccess::Get)
         .unwrap();
@@ -548,8 +555,15 @@ fn a_command_or_an_access_that_the_model_does_not_take_stops_by_its_own_name() {
         ),
         (vec![], stw(27, PROXY, TAG_STATUS), 0x322C, ReadOnly),
         (vec![], stw(27, PROXY, QUEUE_STATUS), 0x3104, ReadOnly),
-        // A request for a query.
+        // Each request for a query. With none, no tag group sets T of the
+        // class 2 status [CBEA p:89 s:8.4.1].
         (vec![], stw(27, PROXY, QUERY_TYPE), 0x3204, StoreBits(1)),
+        (
+            vec![li(10, 2)],
+            stw(10, PROXY, QUERY_TYPE),
+            0x3204,
+            StoreBits(2),
+        ),
         // The local store ends at 0x40000.
         (
             vec![lis(10, 4)],

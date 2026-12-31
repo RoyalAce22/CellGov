@@ -34,7 +34,6 @@ fn area() -> SpuArea {
         taken_intr_message: None,
         held: false,
         started: false,
-        packets: [false; 3],
     }
 }
 
@@ -247,7 +246,7 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     let units = UnitRegistry::new();
     assert_eq!(SpuAreas::default().sync_term(&units), 0);
     let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)]), None).sync_term(&units);
-    let changes: [fn(&mut SpuArea); 41] = [
+    let changes: [fn(&mut SpuArea); 38] = [
         |a| a.mfc_dar = Some(0),
         |a| a.mfc_dar = Some(1),
         |a| a.taken_intr_message = Some(0),
@@ -257,9 +256,6 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
         |a| a.control.sync = Some(0),
         |a| a.control.sync = Some(1),
         |a| a.started = true,
-        |a| a.packets[0] = true,
-        |a| a.packets[1] = true,
-        |a| a.packets[2] = true,
         |a| a.proxy.sequence = ProxySequence::LocalStore { lsa: 0 },
         |a| a.proxy.sequence = ProxySequence::LocalStore { lsa: 1 },
         |a| a.proxy.sequence = ProxySequence::Address { lsa: 0, ea: 1 },

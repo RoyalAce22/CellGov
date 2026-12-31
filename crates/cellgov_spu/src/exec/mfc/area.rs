@@ -24,7 +24,7 @@
 use cellgov_dma::DmaRequest;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{AreaMfc, MfcAccess, MfcRefusal, RefusedMfcCommand};
+use cellgov_exec::{last_translated_address, AreaMfc, MfcAccess, MfcRefusal, RefusedMfcCommand};
 use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::MfcCmd;
 use cellgov_sync::{ReservedLine, RESERVATION_LINE_BYTES};
@@ -257,7 +257,8 @@ fn place(
     let placed = request
         .with_main_storage(main.range)
         .ok_or((ea, MfcRefusal::Unmodelled(what)))?;
-    state.note_mfc_translation(ea, main.entry_writes);
+    let last = last_translated_address(ea, request.length());
+    state.note_mfc_translation(last, main.entry_writes);
     Ok(placed)
 }
 

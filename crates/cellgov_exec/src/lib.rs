@@ -27,7 +27,9 @@ pub mod stop;
 pub mod unit;
 pub mod yield_reason;
 
-pub use area_mfc::{AreaMainStorage, AreaMfc, MfcRefusal, RefusedMfcCommand};
+pub use area_mfc::{
+    last_translated_address, AreaMainStorage, AreaMfc, MfcRefusal, RefusedMfcCommand,
+};
 pub use barrier::{BarrierKind, RetiredBarrier};
 pub use code_event::CodeEvent;
 pub use context::{ExecutionContext, MfcOrderingView, ResumeKind};

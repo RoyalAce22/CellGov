@@ -214,10 +214,11 @@ fn a_list_translates_the_elements_after_a_stall_when_the_program_acknowledges_it
     assert_eq!(outcome, expected);
     assert_eq!(state.channels, before);
 
-    write_list(&mut state, &[(stall, page), (16, page + 16), (16, page)]);
+    // The last element moves three lines.
+    write_list(&mut state, &[(stall, page), (16, page + 16), (0x110, page)]);
     let outcome = acknowledge_list_stall(0, &mut state, UNIT, &TwoPages);
     assert_eq!(real(&outcome), [PAGE_REAL + 16, PAGE_REAL]);
-    assert_eq!(state.take_mfc_address(), Some(PAGE_EA));
+    assert_eq!(state.take_mfc_address(), Some(PAGE_EA + 0x100));
 }
 
 #[test]

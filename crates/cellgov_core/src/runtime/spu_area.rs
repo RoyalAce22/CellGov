@@ -44,7 +44,6 @@ use cellgov_ps3_abi::hw::spu_area::{
     SPU_CHNL_DATA_OFFSET, SPU_CHNL_INDEX_OFFSET, SPU_LSLR_OFFSET, SPU_OUT_INTR_MBOX_OFFSET,
     SPU_PRIV_CNTL_OFFSET,
 };
-use cellgov_ps3_abi::hw::spu_privilege_1::INT_STAT_OFFSETS;
 use cellgov_ps3_abi::hw::spu_proxy::{
     MFC_CMD_STATUS_OFFSET, MFC_EA_OFFSET, MFC_LSA_OFFSET, MFC_PROXY_COMMAND_OFFSET,
     MFC_QSTATUS_OFFSET, PRXY_QUERY_MASK_OFFSET, PRXY_QUERY_TYPE_OFFSET, PRXY_TAG_STATUS_OFFSET,
@@ -486,8 +485,7 @@ pub(super) struct SpuArea {
     /// The word of `MFC_DSISR`. lv1's reset leaves 0
     /// [OFW-4.93 lv1 a:0x3AFA44].
     pub(super) mfc_dsisr: u64,
-    /// The word of `MFC_DAR`, or `None` before the first command. No
-    /// window shows it.
+    /// The word of `MFC_DAR`, or `None` before the first command.
     ///
     /// [CBE-Handbook p:114 s:4.3.5.3] The MFC stores the effective address of each DMA command in MFC_DAR during translation.
     pub(super) mfc_dar: Option<u64>,
@@ -507,10 +505,6 @@ pub(super) struct SpuArea {
     held: bool,
     /// The kernel started the SPU, with a store or with a proxy command.
     pub(super) started: bool,
-    /// The SPU sent an interrupt of each class after the last store to the
-    /// status register of the class. An interrupt that a hypercall makes due
-    /// counts also; the answer of the hypercall owns it.
-    pub(super) packets: [bool; INT_STAT_OFFSETS.len()],
 }
 
 impl LaneValue for SpuArea {
@@ -556,9 +550,6 @@ impl LaneValue for SpuArea {
         if let Some(ea) = self.mfc_dar {
             lanes.lane(15, 0, 1);
             lanes.lane(15, 1, ea);
-        }
-        for (class, sent) in (0..).zip(self.packets) {
-            lanes.lane(16, class, u64::from(sent));
         }
         lanes.lane(17, 0, self.control.privileged);
         if let Some(end) = self.control.sync {
@@ -649,7 +640,10 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
             return Err(SpuAreaRefusal::PartialRegister)
         }
         // [CBEA p:89 s:8.4.1] A store of 0 requests no query.
-        // Each other value asks for a query or is reserved.
+        // Each other value asks for a query or is reserved. A model that takes
+        // a query must set T of the class 2 interrupt status when the
+        // condition is met [CBEA p:268 s:21.5.3]. The condition is a level,
+        // so it sets T again after a clear [CBEA p:269 s:21.5.3].
         Register::Proxy(ProxyRegister::QueryType) => 0,
         Register::Proxy(ProxyRegister::LocalStoreAddress) => LS_SIZE - 1,
         Register::Proxy(
@@ -735,7 +729,6 @@ impl Runtime {
             taken_intr_message: None,
             held: false,
             started: false,
-            packets: [false; INT_STAT_OFFSETS.len()],
         };
         self.spu_areas.0.insert(spu, area);
         self.project_spu_area(spu);
@@ -1186,6 +1179,7 @@ impl Runtime {
     /// Rewrite the registers that the windows of `spu` show. A bit that no
     /// source gives shows 0.
     pub(super) fn project_spu_area(&mut self, spu: u64) {
+        self.map_shown_mfc_dar(spu);
         let privilege_1 = self.sample_spu_privilege_1(spu);
         let Some(area) = self.spu_areas.0.get(&spu) else {
             return;

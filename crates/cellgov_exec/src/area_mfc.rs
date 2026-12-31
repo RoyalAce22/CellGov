@@ -3,6 +3,7 @@
 
 use cellgov_dma::{DmaRequest, MfcCommandError};
 use cellgov_mem::ByteRange;
+use cellgov_sync::RESERVATION_LINE_BYTES;
 
 use crate::mfc_translation::{MfcAccess, MfcTranslationError};
 
@@ -83,3 +84,29 @@ pub enum MfcRefusal {
     #[error("CellGov does not run it, because {0}")]
     Unmodelled(&'static str),
 }
+
+/// The word that `MFC_DAR` holds after a transfer of `len` bytes at the
+/// effective address `ea` that raised no fault: the address of the first byte
+/// that the transfer moves in its last line.
+///
+/// For a transfer of more than one line, the word is CellGov's choice. A put
+/// that runs into a read-only page leaves the address of the first byte of
+/// that page, so the register follows the parts of a transfer. No source says
+/// that the MFC translates each line of a page. CellGov chose one translation
+/// per line, because the DMA controller keeps only the lines that it still has
+/// to move. One description of the DMA flow can mean one translation for all
+/// the lines of a page.
+///
+/// [CBE-Handbook p:114 s:4.3.5.3] The MFC stores the effective address of each DMA command in MFC_DAR during translation.
+/// [CBE-Handbook p:285 s:9.8.3.1] The DMA controller unrolls a transfer into transfers of a cache line, and does not keep the original request.
+/// [Kistler2006 p:16 s:DMA flow] The DMA controller has a command translated first, and unrolls it into bus requests after that.
+///
+/// Facts: `hw.mfc.translation.put_into_read_only_page_dar`.
+pub fn last_translated_address(ea: u64, len: u64) -> u64 {
+    let last = ea.saturating_add(len.saturating_sub(1));
+    ea.max(last & !(RESERVATION_LINE_BYTES - 1))
+}
+
+#[cfg(test)]
+#[path = "tests/area_mfc_tests.rs"]
+mod tests;

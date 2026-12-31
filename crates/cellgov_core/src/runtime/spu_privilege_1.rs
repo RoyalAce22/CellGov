@@ -7,21 +7,29 @@
 //!   the register's real address.
 //! - A handler clears status bits, or replaces `MFC_DSISR`, with a store
 //!   to that address. The runtime applies the store after it lands.
-//! - The memory holds no bytes at any other register. A handler that finds
-//!   no bytes refuses the call.
+//! - The memory holds no bytes at any other register. A handler that needs
+//!   the word of such a register for its answer refuses the call. A handler
+//!   that copies the register to the shadow page answers the call, and marks
+//!   the copy as bytes that no source gives.
 //!
-//! `MFC_CER`, `MFC_DSIPR`, `MFC_DAR` and `MFC_LSCRR` have no window. They
-//! describe the MFC command of an error, of a translation fault or of a
-//! local storage address compare. lv1's reset writes none of them, and no
-//! source gives their words before the first such event. `MFC_DAR` is an
-//! exception: `SpuArea::mfc_dar` holds the address of the last command.
+//! `MFC_DAR` has a window from the first MFC command of the SPU. No source
+//! gives the word before that command. After it, the window shows the word
+//! that [`cellgov_exec::last_translated_address`] gives for the last transfer
+//! or list element. After an atomic command, it shows the first address of
+//! the line.
+//!
+//! `MFC_CER`, `MFC_DSIPR` and `MFC_LSCRR` have no window. They describe the
+//! MFC command of an error, of a translation fault or of a local storage
+//! address compare. lv1's reset writes none of them, and no source gives
+//! their words before the first such event.
 //!
 //! Facts: `topic:hw.spu.privilege_1`, `topic:hw.spu.area_reset`.
 
 use cellgov_effects::Effect;
-use cellgov_mem::{ByteRange, MemError};
+use cellgov_mem::{ByteRange, GuestAddr, MemError};
 use cellgov_ps3_abi::hw::spu_privilege_1::{
-    INT_CLASS_TRANSLATION, INT_STAT_MFC_DATA_STORAGE, INT_STAT_OFFSETS, MFC_DSISR_OFFSET,
+    INT_CLASS_TRANSLATION, INT_STAT_MFC_DATA_STORAGE, INT_STAT_OFFSETS, MFC_DAR_OFFSET,
+    MFC_DSISR_OFFSET,
 };
 use cellgov_ps3_abi::lv2::spu::raw_spu;
 use cellgov_sync::MailboxId;
@@ -36,13 +44,15 @@ pub const SPU_PRIVILEGE_1_LABEL: &str = "spu_privilege_1";
 
 /// The parts of a privilege 1 area that the model answers, as offset and
 /// size, in order of offset: the three interrupt status registers, then
-/// `MFC_DSISR`.
+/// `MFC_DSISR`, then `MFC_DAR`.
 ///
 /// Before [`Runtime::open_spu_area`], the caller gives the memory a reserved
-/// region at each part.
-pub const SPU_PRIVILEGE_1_WINDOWS: [(u64, u64); 2] = [
+/// region at each part. The part of `MFC_DAR` stays reserved until the first
+/// MFC command of the SPU.
+pub const SPU_PRIVILEGE_1_WINDOWS: [(u64, u64); 3] = [
     (INT_STAT_OFFSETS[0], 8 * INT_STAT_OFFSETS.len() as u64),
     (MFC_DSISR_OFFSET, 8),
+    (MFC_DAR_OFFSET, 8),
 ];
 
 /// The class whose status holds the mailbox threshold interrupt.
@@ -58,6 +68,9 @@ const APPLICATION: usize = raw_spu::CLASS_APPLICATION as usize;
 /// - the data storage bit of class 1, when lv1 stores a bit to
 ///   `MFC_DSISR`;
 /// - the bit of each stop of the SPU, in class 0 or class 2.
+///
+/// The tag-group bit T of class 2 stays 0, because the area takes no store
+/// that requests a query in `Prxy_QueryType`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct InterruptStatus(pub(super) [u64; INT_STAT_OFFSETS.len()]);
 
@@ -105,7 +118,7 @@ impl InterruptStatus {
     }
 }
 
-/// A register that a window shows.
+/// A register that takes a store of the hypervisor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Register {
     /// The interrupt status register of a class.
@@ -121,10 +134,12 @@ impl SpuArea {
             .into_iter()
             .zip(self.interrupts.0)
             .chain([(MFC_DSISR_OFFSET, self.mfc_dsisr)])
+            .chain(self.mfc_dar.map(|ea| (MFC_DAR_OFFSET, ea)))
             .map(|(offset, word)| (self.at.privilege_1 + offset, word))
     }
 
-    /// The register that `range` covers exactly.
+    /// The register that `range` covers exactly and that takes a store of the
+    /// hypervisor. No handler stores to `MFC_DAR`.
     fn privilege_1_register_at(&self, range: ByteRange) -> Option<Register> {
         if range.length() != 8 {
             return None;
@@ -140,13 +155,9 @@ impl SpuArea {
     /// Lands a store of `value` to `register`.
     ///
     /// [CBEA p:220 s:15.5] `MFC_DSISR` takes loads and stores.
-    /// [CBEA p:273 s:21.7] After a store to the interrupt status register, the SPU can send another interrupt of the class.
     fn store_privilege_1(&mut self, register: Register, value: u64) {
         match register {
-            Register::InterruptStatus(class) => {
-                self.interrupts.clear(class, value);
-                self.packets[class] = false;
-            }
+            Register::InterruptStatus(class) => self.interrupts.clear(class, value),
             Register::MfcDsisr => self.mfc_dsisr = value,
         }
     }
@@ -163,7 +174,8 @@ impl SpuArea {
 }
 
 impl Runtime {
-    /// Maps the windows of the privilege 1 area at `base`.
+    /// Maps the windows of the privilege 1 area at `base`, apart from the one
+    /// of `MFC_DAR`; see [`Self::map_shown_mfc_dar`].
     ///
     /// # Errors
     ///
@@ -176,7 +188,31 @@ impl Runtime {
                 let at = base.saturating_add(offset);
                 self.memory
                     .map_window(at, len as usize, SPU_PRIVILEGE_1_LABEL)
-            })
+            })?;
+        // The map above proves that the memory holds the reserved region.
+        self.memory
+            .unmap_window(base.saturating_add(MFC_DAR_OFFSET))
+    }
+
+    /// Maps the window of `MFC_DAR` of `spu` when the area holds the word of
+    /// the register for the first time. The runtime logs a refusal as a broken
+    /// invariant.
+    pub(super) fn map_shown_mfc_dar(&mut self, spu: u64) {
+        let area = self.spu_areas.0.get(&spu);
+        let Some(area) = area.filter(|area| area.mfc_dar.is_some()) else {
+            return;
+        };
+        let at = area.at.privilege_1.saturating_add(MFC_DAR_OFFSET);
+        let window = ByteRange::new(GuestAddr::new(at), 8);
+        if window.is_some_and(|window| self.memory.read(window).is_some()) {
+            return;
+        }
+        if let Err(err) = self.memory.map_window(at, 8, SPU_PRIVILEGE_1_LABEL) {
+            self.lv2_host.log_invariant_break(
+                "runtime.spu_mfc_dar_unmapped",
+                format_args!("MFC_DAR of physical SPU {spu} has no reserved region: {err}"),
+            );
+        }
     }
 
     /// Repeats the stores of lv1's take-back reset to the privilege 1

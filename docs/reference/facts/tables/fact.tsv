@@ -291,6 +291,7 @@ hw.mfc.transfer_times.1	none	none	none	capture	current	none	The `spu_dma_timing`
 hw.mfc.transfer_times.2	none	none	none	capture	current	none	The SPU decrementer runs at the time-base frequency, 79.8 MHz.
 hw.mfc.transfer_times.3	none	none	none	capture	current	none	One SPU alone moves a get's bytes at about 177 per time-base tick.
 hw.mfc.transfer_times.4	none	none	none	capture	current	none	One SPU alone moves a put's bytes at about 286 per time-base tick.
+hw.mfc.translation.put_into_read_only_page_dar	none	none	none	capture	current	none	MFC_DAR names the first byte of the read-only page after a put that starts in the writable page before it and runs into that page.
 hw.mfc.translation.segment_without_spu_flag	none	none	none	capture	current	none	An MFC put or get in a PPU-writable program segment without an SPU flag raises a data-segment fault.
 hw.mfc.translation.unmapped_page	none	none	none	capture	current	none	An MFC get on an unmapped page within a translated effective segment raises a data-storage fault.
 hw.ohci.controller_halt.1	4.93	lv2_kernel	0x800000000024a7f4	disasm	current	none	The halt function starts at this address.
@@ -1230,6 +1231,7 @@ hw.spu.area_reset.storage_limit	4.93	lv1	0x3af9d8-0x3af9f8	disasm	current	none	T
 hw.spu.area_reset.take_back	4.93	lv1	0x2f90b0-0x2f9210	disasm	current	none	The function at 0x2F90B0 repeats the run state, next PC, configuration, MFC and interrupt mailbox steps of the boot reset.
 hw.spu.area_reset.take_back_caller	4.93	lv1	0x2fb4a0-0x2fb4ac	disasm	current	none	The teardown at 0x2FB414 calls the function at 0x2F90B0 for the physical SPU that the logical SPE holds.
 hw.spu.area_reset.take_back_channel_walks	4.93	lv1	0x2f9124-0x2f9240	disasm	current	none	The function at 0x2F90B0 walks the rows 0 to 8, 10, 11 and 9 of the channel table, then does the interrupt mailbox step, and then walks the rows 12 to 14.
+hw.spu.area_reset.take_back_data_address	4.93	lv1	0x2f90b0-0x2f9278	disasm	current	none	Neither the function at 0x2F90B0 nor a function that it calls stores to `MFC_DAR`.
 hw.spu.area_reset.take_back_interrupt_status	4.93	lv1	0x2f9244-0x2f926c	disasm	current	none	The function at 0x2F90B0 calls the function that clears the interrupt status registers, and after that stores 0 to `MFC_DSISR`.
 hw.spu.area_reset.take_back_local_store	4.93	lv1	0x2f90b0-0x2f9278	disasm	current	none	Neither the function at 0x2F90B0 nor a function that it calls stores to the local store of the SPU.
 hw.spu.area_reset.take_back_privileged_control	4.93	lv1	0x2f9214-0x2f9228	disasm	current	none	The function at 0x2F90B0 stores 0 to `SPU_PrivCntl`.

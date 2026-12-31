@@ -198,7 +198,7 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         stamp: Stamp::Version(53),
     },
     HashedSurface {
-        name: "the start of each physical SPU by a store, and the mark of each class whose interrupt the SPU sent",
+        name: "the start of each physical SPU by a store",
         source: Some(crate::lanes::source::SPU_AREA),
         stamp: Stamp::Version(53),
     },
@@ -229,6 +229,16 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     },
     HashedSurface {
         name: "the word of SPU_Out_Intr_Mbox after a load took its message in the area of each physical SPU",
+        source: None,
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
+        name: "the state of each physical SPU's area with no mark of a class whose interrupt the SPU sent",
+        source: Some(crate::lanes::source::SPU_AREA),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
+        name: "the region of MFC_DAR in the privilege 1 area of each physical SPU",
         source: None,
         stamp: Stamp::Pending,
     },

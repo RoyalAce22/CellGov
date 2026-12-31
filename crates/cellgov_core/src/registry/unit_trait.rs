@@ -295,7 +295,7 @@ pub trait RegisteredUnit: 'static {
     /// [`ExecutionUnit::drain_local_store_writes`].
     fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)>;
 
-    /// Takes the effective address of the unit's last MFC command. See
+    /// Takes the word that the unit's last MFC command left in `MFC_DAR`. See
     /// [`ExecutionUnit::take_mfc_address`].
     fn take_mfc_address(&mut self) -> Option<u64>;
 
