@@ -2,18 +2,23 @@
 //! starts and stops the network device's transmit DMA, and queues one
 //! start while that DMA runs.
 //!
-//! No source gives what the device does with a transmit descriptor while
-//! it has no link. In the model, a started transmit DMA sends no frame,
-//! writes no descriptor, raises no interrupt and runs until lv1 stops it.
-//! lv1 takes a queued start only from the device's interrupt, so a queued
-//! start stays queued.
+//! The model does not finish a transmit: a started transmit DMA sends no
+//! frame, writes no descriptor, raises no interrupt and runs until lv1
+//! stops it. lv1 takes a queued start only from the device's interrupt, so
+//! a queued start stays queued.
+//!
+//! Most likely the console's device finishes a transmit without an Ethernet
+//! link, because Linux puts the wireless frames in the same chain of
+//! descriptors. No source states it.
 //!
 //! The model's DMA always stops, so no stop gets lv1's -24 for a
-//! controller that does not become idle. lv1 writes no descriptor at a
-//! stop, and the model writes none. Linux
-//! `drivers/net/ethernet/toshiba/ps3_gelic_net.h` gives transmit
-//! descriptors a forced-end status. No source gives whether the device
-//! stores that status at a stop.
+//! controller that does not become idle. At a stop, lv1 clears only the
+//! enable bit of the DMA and asks for no force end, so the model writes no
+//! descriptor.
+//!
+//! Facts: `topic:lv1.network.dma_control_register`,
+//! `lv1.network.net_start_tx_dma.linux_one_chain`,
+//! `lv1.network.net_stop_tx_dma.linux_pending_descriptor`.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::{NET_START_TX_DMA, NET_STOP_TX_DMA};

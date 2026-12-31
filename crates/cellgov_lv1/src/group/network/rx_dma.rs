@@ -6,10 +6,10 @@
 //! receive DMA gets no frame, writes no descriptor and raises no
 //! interrupt.
 //!
-//! lv1 writes no descriptor at a stop, and the model writes none. Linux
-//! `drivers/net/ethernet/toshiba/ps3_gelic_net.h` gives receive
-//! descriptors a forced-end status. No source gives whether the device
-//! stores that status at a stop.
+//! At a stop, lv1 clears only the enable bit of the DMA and asks for no
+//! force end, so the model writes no descriptor.
+//!
+//! Facts: `topic:lv1.network.dma_control_register`.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::{NET_START_RX_DMA, NET_STOP_RX_DMA};

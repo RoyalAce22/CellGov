@@ -500,6 +500,7 @@ topic:lv1.network.4_93_kernel_s_calls_of_net_control_requests	The 4.93 kernel's 
 topic:lv1.network.4_93_kernel_s_calls_of_net_set_interrupt_mask	The 4.93 kernel's calls of `net_set_interrupt_mask`
 topic:lv1.network.a_storage_device_s_interrupt_port	A storage device's interrupt port
 topic:lv1.network.access_check	The access check
+topic:lv1.network.dma_control_register	The control register of a network DMA
 topic:lv1.network.indicator_address	The indicator address
 topic:lv1.network.multicast_add_function	The multicast address add function
 topic:lv1.network.multicast_remove_function	The multicast address remove function

@@ -5375,6 +5375,28 @@ lv1.network.disconnect_interrupt_event_receive_port.7	[OFW-4.93 lv1 a:0x0C08]
 lv1.network.disconnect_interrupt_event_receive_port.8	[OFW-4.93 lv1 a:0x2366A4-0x2366AC]
 lv1.network.disconnect_interrupt_event_receive_port.8	[OFW-4.93 lv1 a:0x236888-0x2368A8]
 lv1.network.disconnect_interrupt_event_receive_port.9	[OFW-4.93 lv1 a:0x2366B0-0x2366C4]
+lv1.network.dma_control_register.force_end	Linux `drivers/net/ethernet/toshiba/spider_net.h`, `SPIDER_NET_DMA_TX_FEND_VALUE`
+lv1.network.dma_control_register.force_end	Linux `drivers/net/ethernet/toshiba/spider_net.h`, the comment `DMAC control register GDMACCNTR`
+lv1.network.dma_control_register.offsets	Linux `drivers/net/ethernet/toshiba/spider_net.h`, `SPIDER_NET_GDADMACCNTR`
+lv1.network.dma_control_register.offsets	Linux `drivers/net/ethernet/toshiba/spider_net.h`, `SPIDER_NET_GDTDMACCNTR`
+lv1.network.dma_control_register.receive_enable_only	[OFW-4.93 lv1 a:0x242740-0x24276C]
+lv1.network.dma_control_register.receive_enable_only	[OFW-4.93 lv1 a:0x2427B8-0x2427DC]
+lv1.network.dma_control_register.receive_enable_only	[OFW-4.93 lv1 a:0x242B28-0x242B30]
+lv1.network.dma_control_register.receive_enable_only	[OFW-4.93 lv1 a:0x242E00-0x242E0C]
+lv1.network.dma_control_register.receive_enable_only	[OFW-4.93 lv1 a:0x245264-0x245270]
+lv1.network.dma_control_register.receive_enable_only	a search of the lv1 code from 0x200000 to 0x25AFFF and from 0x25C000 to 0x3BFFFF for the offsets 2564 and 2820
+lv1.network.dma_control_register.same_device	Linux `Documentation/networking/device_drivers/ethernet/toshiba/spider_net.rst`, `Abstract`
+lv1.network.dma_control_register.same_device	Linux `drivers/net/ethernet/toshiba/ps3_gelic_net.c`, `gelic_card_enable_rxdmac`
+lv1.network.dma_control_register.same_device	Linux `drivers/net/ethernet/toshiba/spider_net.h`, `SPIDER_NET_GDADMACCNTR`
+lv1.network.dma_control_register.transmit_enable_only	[OFW-4.93 lv1 a:0x242168-0x242178]
+lv1.network.dma_control_register.transmit_enable_only	[OFW-4.93 lv1 a:0x243618-0x243624]
+lv1.network.dma_control_register.transmit_enable_only	[OFW-4.93 lv1 a:0x243740-0x243760]
+lv1.network.dma_control_register.transmit_enable_only	[OFW-4.93 lv1 a:0x243828-0x243834]
+lv1.network.dma_control_register.transmit_enable_only	[OFW-4.93 lv1 a:0x243940-0x243950]
+lv1.network.dma_control_register.transmit_enable_only	[OFW-4.93 lv1 a:0x3ABF50-0x3ABF74]
+lv1.network.dma_control_register.transmit_enable_only	a search of the lv1 code from 0x200000 to 0x25AFFF and from 0x25C000 to 0x3BFFFF for the offset 3588
+lv1.network.dma_control_register.transmit_reset	[OFW-4.93 lv1 a:0x242200-0x242228]
+lv1.network.dma_control_register.transmit_reset	[OFW-4.93 lv1 a:0x3ABB5C]
 lv1.network.indicator_address.1	[OFW-4.93 lv1 a:0x2CE74C]
 lv1.network.indicator_address.1	[OFW-4.93 lv1 a:0x30841C-0x308458]
 lv1.network.indicator_address.2	[OFW-4.93 lv1 a:0x30845C-0x30846C]
@@ -5385,6 +5407,12 @@ lv1.network.indicator_address.5	[OFW-4.93 lv1 a:0x30847C-0x308498]
 lv1.network.indicator_address.6	[OFW-4.93 lv1 a:0x2DEA48]
 lv1.network.indicator_address.6	[OFW-4.93 lv1 a:0x358098]
 lv1.network.indicator_address.6	[OFW-4.93 lv1 a:0x359920]
+lv1.network.init_transmit	[OFW-4.93 lv1 a:0x22B6BC-0x22B6C4]
+lv1.network.init_transmit	[OFW-4.93 lv1 a:0x22B7A0-0x22B7B8]
+lv1.network.init_transmit	[OFW-4.93 lv1 a:0x3ABBD0-0x3ABBE0]
+lv1.network.init_transmit	[OFW-4.93 lv1 a:0x3ABC5C-0x3ABC88]
+lv1.network.init_transmit	[OFW-4.93 lv1 a:0x3ABF3C-0x3ABF84]
+lv1.network.init_transmit	[OFW-4.93 lv1 a:0x3AC030-0x3AC058]
 lv1.network.multicast_add_function.all_addresses	[OFW-4.93 lv1 a:0x243284-0x2432A8]
 lv1.network.multicast_add_function.all_addresses_status	[OFW-4.93 lv1 a:0x243284-0x24334C]
 lv1.network.multicast_add_function.broadcast	[OFW-4.93 lv1 a:0x243308-0x243320]
@@ -5546,6 +5574,8 @@ lv1.network.net_start_tx_dma.check_order	[OFW-4.93 lv1 a:0x307530-0x307544]
 lv1.network.net_start_tx_dma.check_order	[OFW-4.93 lv1 a:0x307584-0x307590]
 lv1.network.net_start_tx_dma.check_order	[OFW-4.93 lv1 a:0x307660-0x307664]
 lv1.network.net_start_tx_dma.handler	[OFW-4.93 lv1 a:0x307498]
+lv1.network.net_start_tx_dma.linux_one_chain	Linux `drivers/net/ethernet/toshiba/ps3_gelic_net.c`, `gelic_net_xmit`
+lv1.network.net_start_tx_dma.linux_one_chain	Linux `drivers/net/ethernet/toshiba/ps3_gelic_wireless.c`, `gelic_wl_netdevice_ops`
 lv1.network.net_start_tx_dma.lock	[OFW-4.93 lv1 a:0x307548-0x307584]
 lv1.network.net_start_tx_dma.return_slots	[OFW-4.93 lv1 a:0x307498-0x3076D8]
 lv1.network.net_start_tx_dma.return_slots	[OFW-4.93 lv1 a:0xC08]
@@ -5567,6 +5597,8 @@ lv1.network.net_stop_tx_dma.check_order	[OFW-4.93 lv1 a:0x3070B8-0x3070CC]
 lv1.network.net_stop_tx_dma.check_order	[OFW-4.93 lv1 a:0x30710C-0x307118]
 lv1.network.net_stop_tx_dma.handler	[OFW-4.93 lv1 a:0x307030]
 lv1.network.net_stop_tx_dma.inputs	[OFW-4.93 lv1 a:0x307030-0x307230]
+lv1.network.net_stop_tx_dma.linux_pending_descriptor	Linux `drivers/net/ethernet/toshiba/ps3_gelic_net.c`, `gelic_card_release_tx_chain`
+lv1.network.net_stop_tx_dma.linux_pending_descriptor	Linux `drivers/net/ethernet/toshiba/ps3_gelic_net.c`, `ps3_gelic_driver_remove`
 lv1.network.net_stop_tx_dma.lock	[OFW-4.93 lv1 a:0x3070D0-0x30710C]
 lv1.network.net_stop_tx_dma.return_slots	[OFW-4.93 lv1 a:0x307030-0x307230]
 lv1.network.net_stop_tx_dma.return_slots	[OFW-4.93 lv1 a:0xC08]

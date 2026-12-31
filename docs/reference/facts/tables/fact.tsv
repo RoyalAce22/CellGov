@@ -4070,12 +4070,19 @@ lv1.network.disconnect_interrupt_event_receive_port.6	4.93	lv1	0x305c50	disasm	c
 lv1.network.disconnect_interrupt_event_receive_port.7	4.93	lv1	0xc08	disasm	current	none	The vector's entry zeroes the return slots.
 lv1.network.disconnect_interrupt_event_receive_port.8	4.93	lv1	0x2366a4-0x2366ac	disasm	current	none	The disconnect function first runs the access check of the connect function with the same inputs, and marks its status in the same way.
 lv1.network.disconnect_interrupt_event_receive_port.9	4.93	lv1	0x2366b0-0x2366c4	disasm	current	none	The disconnect function then looks up the device. For bus 1 and bus 4 this is the lookup of the access check.
+lv1.network.dma_control_register.force_end	none	none	none	outside	current	none	The DMA control register of the Spidernet device has the enable in the bit 0x80000000 and the force end in the bit 0x10000, and its bit 0x20000 turns the descriptor writeback of a force end on or off.
+lv1.network.dma_control_register.offsets	none	none	none	outside	current	none	The Spidernet device has the control register of its first receive DMA at +2564 and the one of its transmit DMA at +3588.
+lv1.network.dma_control_register.receive_enable_only	4.93	lv1	none	image_search	current	none	Each store of lv1 to the controller's registers at +2564 and +2820 changes only the bit 0x80000000.
+lv1.network.dma_control_register.same_device	none	none	none	outside	current	none	The Linux documents name the PS3's Ethernet device a Spidernet, and the PS3 driver names its receive DMA control register as the Spidernet driver does.
+lv1.network.dma_control_register.transmit_enable_only	4.93	lv1	none	image_search	current	none	Each later store of lv1 to the controller's register at +3588 changes only the bit 0x80000000.
+lv1.network.dma_control_register.transmit_reset	4.93	lv1	0x242200-0x242228	disasm	current	none	lv1's init stores 0 in the controller's register at +3588.
 lv1.network.indicator_address.1	4.93	lv1	0x2ce74c	disasm	current	none	The handler looks up the memory region that holds r5 with the function at 0x2CE74C.
 lv1.network.indicator_address.2	4.93	lv1	0x30845c-0x30846c	disasm	current	none	The handler checks the region's class at +72 against the TOC slot at r2 - 1816.
 lv1.network.indicator_address.3	4.93	lv1	0x359920	disasm	current	none	The TOC slot at r2 - 1816 holds the same class as the slot that `configure_irq_state_bitmap` checks.
 lv1.network.indicator_address.4	4.93	lv1	0x308470-0x308478	disasm	current	none	The handler checks that the region holds a page object at +176.
 lv1.network.indicator_address.5	4.93	lv1	0x30847c-0x308498	disasm	current	none	The handler takes the real address from the page object's page array.
 lv1.network.indicator_address.6	4.93	lv1	0x358098	disasm	current	none	The TOC slot at r2 - 8096, whose class the constructor of an `allocate_memory` region stores, holds the class that the slot at r2 - 1816 holds.
+lv1.network.init_transmit	4.93	lv1	0x3abf3c-0x3abf84	disasm	current	none	When the low six bits of the byte at +24 of the object of the TOC slot at r2 - 27872 are not 4, lv1's init runs one transmit DMA of four descriptors while the controller's register at +3604 holds 0, waits with no limit for the bit 0x1000000 of the register at +0, and then stores 1 at +3604.
 lv1.network.multicast_add_function.all_addresses	4.93	lv1	0x243284-0x2432a8	disasm	current	none	For a third input of 1, the add function stores 1 in the byte at +284 and 0 in the 32 doublewords at +8 of the 288-byte object.
 lv1.network.multicast_add_function.all_addresses_status	4.93	lv1	0x243284-0x24334c	disasm	current	none	For a third input of 1, the add function returns 0 and does not use its second input.
 lv1.network.multicast_add_function.broadcast	4.93	lv1	0x243380-0x24338c	disasm	current	none	For the broadcast address, the add function returns 0 and stores nothing.
@@ -4181,6 +4188,7 @@ lv1.network.net_start_rx_dma.start_call	4.93	lv1	0x3089c4-0x3089cc	disasm	curren
 lv1.network.net_start_rx_dma.status	4.93	lv1	0x3089d0	disasm	current	none	The handler returns the low word of the start function's status, zero-extended.
 lv1.network.net_start_tx_dma.check_order	4.93	lv1	0x307530-0x307544	disasm	current	none	The handler checks the bus range (`NETWORK_DMA_BUS_MAX`), the bus id (`NETWORK_DMA_BUS`), the device id (`NETWORK_DMA_DEVICE`), the state word and r6, in this order. The first failure is the answer.
 lv1.network.net_start_tx_dma.handler	4.93	lv1	0x307498	disasm	current	none	The 4.93 row of `NETWORK_DMA_HANDLERS` holds the handler's address.
+lv1.network.net_start_tx_dma.linux_one_chain	none	none	none	outside	current	none	The Linux driver puts the frames for the Ethernet port and the frames for the wireless port in one chain of transmit descriptors.
 lv1.network.net_start_tx_dma.lock	4.93	lv1	0x307548-0x307584	disasm	current	none	For device 0 of bus 1, the handler takes the lock at +40 of the network device's global object and reads the object at +16 of it.
 lv1.network.net_start_tx_dma.return_slots	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot, and the vector's entry zeroes the return slots.
 lv1.network.net_start_tx_dma.start_call	4.93	lv1	0x307690-0x3076a0	disasm	current	none	A call that passes every check runs the start function with the transmit object, the device's object, r5 and 0.
@@ -4197,6 +4205,7 @@ lv1.network.net_stop_tx_dma.blocks	none	none	none	outside	current	none	Linux sta
 lv1.network.net_stop_tx_dma.check_order	4.93	lv1	0x3070b8-0x3070cc	disasm	current	none	The handler checks the bus range (`NETWORK_DMA_BUS_MAX`), the bus id (`NETWORK_DMA_BUS`), the device id (`NETWORK_DMA_DEVICE`) and the state word, in this order. The first failure is the answer.
 lv1.network.net_stop_tx_dma.handler	4.93	lv1	0x307030	disasm	current	none	The 4.93 row of `NETWORK_DMA_HANDLERS` holds the handler's address.
 lv1.network.net_stop_tx_dma.inputs	4.93	lv1	0x307030-0x307230	disasm	current	none	The handler reads r3 and r4, and no other input.
+lv1.network.net_stop_tx_dma.linux_pending_descriptor	none	none	none	outside	current	none	After a stop, the Linux driver releases a transmit descriptor whose status still says that the device owns it, and calls that descriptor a pending transmit.
 lv1.network.net_stop_tx_dma.lock	4.93	lv1	0x3070d0-0x30710c	disasm	current	none	For device 0 of bus 1, the handler takes the lock at +40 of the network device's global object and reads the object at +16 of it.
 lv1.network.net_stop_tx_dma.return_slots	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot, and the vector's entry zeroes the return slots.
 lv1.network.net_stop_tx_dma.status	4.93	lv1	0x307200	disasm	current	none	The handler returns the low word of the stop function's status, zero-extended.
