@@ -59,6 +59,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     // A command with no log.
     warn_line("log test: before");
     let subject = Subject {
+        id: Some(format!("in {}", dir.display())),
         title: None,
         firmware: Some(format!("4.93 {}", dir.display())),
         paths: Vec::new(),
@@ -91,6 +92,10 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     guest.write(GuestStream::LogicalConsole, b"lv2(2): \x1b\r\n");
     guest.write(GuestStream::LogicalConsole, b"part");
     let run = runs(&dir).pop().expect("a run folder");
+    let name = run.file_name().expect("a name").to_string_lossy();
+    let (_, label) = name.split_once("Z-").expect("a label");
+    let pid = std::process::id();
+    assert_eq!(label, format!("in_vfs_log-fw4.93_vfs_log-p{pid}"));
     // Both files have the text before the boot ends.
     assert_eq!(
         std::fs::read(run.join(TTY_FILE)).unwrap(),
@@ -155,7 +160,7 @@ fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
     let scratch = scratch_labeled("boot_log_no_file");
     let now = Start::now();
     // The second file exists, so the host refuses to create it.
-    let folder = RunFolder::create(&scratch, now.date, 1).expect("create the run");
+    let folder = RunFolder::create(&scratch, now.date, "t-fw1.00", 1).expect("create the run");
     std::fs::write(folder.path.join(REPORT_FILE), "").expect("write a file");
     let mask = Mask::of_process(&scratch, &[]);
     let refused = fill(folder, mask, &Subject::default(), &[], now);

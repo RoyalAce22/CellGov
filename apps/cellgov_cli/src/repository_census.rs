@@ -163,6 +163,7 @@ pub(crate) fn run(
     let mut out = std::io::stdout().lock();
     let guest = open_guest_output(args, quiet).map_err(|e| failed(e.into()))?;
     let subject = crate::boot_log::Subject {
+        id: Some("lv2-kernel".to_string()),
         title: Some(format!("none, the LV2 kernel {}", args.path.display())),
         firmware: Some(args.fw.clone()),
         paths: Vec::new(),

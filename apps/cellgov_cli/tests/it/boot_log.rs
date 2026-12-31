@@ -303,10 +303,11 @@ fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is
         let changes = ["", "changed files", "changed files unknown"];
         assert!(changes.contains(&changed), "{row}: {build}");
 
-        let digits = |text: &str| text.replace(|c: char| !c.is_ascii_digit(), "");
         let name = run.file_name().expect("a name").to_string_lossy();
-        let (time, _) = name.rsplit_once("-p").expect("a process id");
-        assert_eq!(digits(started), digits(time), "{row}");
+        let (named, _) = name.rsplit_once("-p").expect("a process id");
+        let start = started.replace(['-', ':'], "");
+        let (short, _) = id.split_once(' ').expect("an ID and a version");
+        assert_eq!(named, format!("{start}-{short}-fw{firmware}"), "{row}");
         assert_eq!((&started[10..11], &started[23..]), ("T", "Z"), "{row}");
 
         let (system, processor) = (std::env::consts::OS, std::env::consts::ARCH);

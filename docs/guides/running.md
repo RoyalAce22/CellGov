@@ -55,8 +55,18 @@ The text can name the console that the guest runs on. Do not commit it.
 `boot run` and `dev repository-census` keep a log of each boot, also with
 `--quiet`. The logs are in the folder `log/` of the directory that encloses
 the PS3 VFS root, which is `vfs/log/` by default. Each boot gets a folder
-with a name like `20261225-120626-345-p4242`: the UTC start time to the
-millisecond, and the process id. The names sort by the start time.
+with a name like `20261225T120626.345Z-TEST00000-fw4.93-p4242`:
+
+- the start time in UTC, to the millisecond, so the names sort by it;
+- the title ID, or `lv2-kernel` for a census. A title without an ID has its
+  short name here;
+- `fw` and the firmware version. It is `fwnone` for a boot without firmware and
+  `fwunknown` for a boot with `--firmware-dir`;
+- the process ID.
+
+The title and the firmware have at most 40 characters together. They keep ASCII
+letters, digits, `.`, `_` and `-`, and one `_` stands in place of other
+characters, so `My Game: II` is `My_Game_II`.
 
 | File | Contents |
 | --- | --- |
@@ -131,9 +141,11 @@ Neither does a census that refuses its kernel, PUP, firmware or `--dev-flash`
 tree.
 
 A new boot keeps the last 10 runs, itself included, and removes the older
-ones that ended. An older folder with no log goes only a day after its start,
-because its boot may still be starting. A new boot removes only files that a
-boot wrote. A file of your own in a run folder stays, and so does that folder.
+ones that ended. Runs of an older CellGov count too, whose folders have names
+like `20261225-120626-345-p4242`. An older folder with no log goes only a day
+after its start, because its boot may still be starting. A new boot removes
+only files that a boot wrote. A file of your own in a run folder stays, and so
+does that folder.
 
 Each file holds the first 64 MiB. `CellGov.log` says where it was cut, and a
 boot that is not killed then adds up to 64 KiB of its last messages. If

@@ -169,6 +169,7 @@ fn log_subject(title: &TitleManifest, composition: &BootComposition) -> Subject 
     let version = game.and_then(|game| game.app_version.as_ref());
     let version = version.map_or("version unknown", AppVersion::value);
     Subject {
+        id: Some(id.to_string()),
         title: Some(format!("{id} {version}, {}", title.display_name())),
         firmware: match &composition.firmware {
             FirmwareChoice::Managed(managed) => Some(managed.entry.version.clone()),

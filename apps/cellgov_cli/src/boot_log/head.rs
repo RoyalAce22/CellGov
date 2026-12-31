@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use super::folder::utc_text;
+use super::folder::{run_label, utc_text};
 use super::mask::Mask;
 
 /// The number of the format that `docs/reference/boot_log.md` describes.
@@ -16,11 +16,28 @@ const UNKNOWN: &str = "unknown";
 /// What a boot runs. `None` is a value that the command does not know.
 #[derive(Debug, Default)]
 pub(crate) struct Subject {
+    /// A short name for the run folder, such as the title ID.
+    pub(crate) id: Option<String>,
     pub(crate) title: Option<String>,
     pub(crate) firmware: Option<String>,
     /// The host paths of the boot that are not on the command line. The log
     /// hides them as it hides a path of the command line.
     pub(crate) paths: Vec<PathBuf>,
+}
+
+impl Subject {
+    /// The label of the run folder. It hides what the head hides.
+    pub(super) fn label(&self, mask: &Mask) -> String {
+        run_label(&shown(mask, &self.id), &shown(mask, &self.firmware))
+    }
+}
+
+/// The value `known` as the log holds it.
+fn shown(mask: &Mask, known: &Option<String>) -> String {
+    match known {
+        Some(text) => mask.line(text),
+        None => UNKNOWN.to_string(),
+    }
 }
 
 /// The build of this program.
@@ -75,17 +92,13 @@ pub(super) fn lines(
     subject: &Subject,
 ) -> Vec<String> {
     let threads = std::thread::available_parallelism().ok();
-    let value = |known: &Option<String>| match known {
-        Some(text) => mask.line(text),
-        None => UNKNOWN.to_string(),
-    };
     let fields = [
         ("version", Build::THIS.text()),
         ("started", utc_text(date)),
         ("host", host_text(threads.map(usize::from))),
         ("command", mask.command(args)),
-        ("title", value(&subject.title)),
-        ("firmware", value(&subject.firmware)),
+        ("title", shown(mask, &subject.title)),
+        ("firmware", shown(mask, &subject.firmware)),
     ];
     let mut lines = vec![format!("CellGov log, format {FORMAT}")];
     lines.extend(fields.map(|(name, value)| format!("{name:<9} {value}")));

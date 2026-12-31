@@ -304,7 +304,8 @@ fn start_run(
     held: &[Held],
     start: Start,
 ) -> std::io::Result<Started> {
-    let folder = RunFolder::create(log_dir, start.date, std::process::id())?;
+    let label = subject.label(&mask);
+    let folder = RunFolder::create(log_dir, start.date, &label, std::process::id())?;
     let (open, tty) = fill(folder, mask, subject, held, start)?;
     Ok((open, tty, remove_old_runs(log_dir, RUNS_KEPT, start.date)))
 }

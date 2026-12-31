@@ -13,6 +13,9 @@ pub(crate) const REPORT_FILE: &str = "CellGov.log";
 /// The host drops the lock of a killed boot.
 const LOCK_FILE: &str = "running.lock";
 
+/// The most characters of the label in the name of a run folder.
+const LABEL_LENGTH: usize = 40;
+
 /// How many runs a new boot leaves, itself included.
 pub(super) const RUNS_KEPT: usize = 10;
 
@@ -29,14 +32,19 @@ pub(super) struct RunFolder {
 
 impl RunFolder {
     /// Creates the folder of a run that starts at `now` in process `pid`,
-    /// and `log_dir` if it is not there.
+    /// and `log_dir` if it is not there. `label` comes from [`run_label`].
     ///
     /// # Errors
     ///
     /// Returns the host's error if it refuses the folder or its lock.
-    pub(super) fn create(log_dir: &Path, now: SystemTime, pid: u32) -> io::Result<Self> {
+    pub(super) fn create(
+        log_dir: &Path,
+        now: SystemTime,
+        label: &str,
+        pid: u32,
+    ) -> io::Result<Self> {
         std::fs::create_dir_all(log_dir)?;
-        let path = log_dir.join(run_name(now, pid));
+        let path = log_dir.join(run_name(now, label, pid));
         std::fs::create_dir(&path)?;
         let locked = File::create(path.join(LOCK_FILE)).and_then(|lock| {
             lock.try_lock()?;
@@ -113,27 +121,68 @@ pub(super) fn utc_text(now: SystemTime) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{milli:03}Z")
 }
 
-/// The folder name of a run. The names sort by the start of the runs, and two
-/// runs that start together have different process ids.
-fn run_name(now: SystemTime, pid: u32) -> String {
-    let [year, month, day, hour, minute, second, milli] = utc(now);
-    format!("{year:04}{month:02}{day:02}-{hour:02}{minute:02}{second:02}-{milli:03}-p{pid}")
+/// The label of a run in its folder name: what it boots, and the version of
+/// the firmware. A name from a manifest cannot add a separator to it.
+pub(super) fn run_label(id: &str, firmware: &str) -> String {
+    // Both parts are ASCII, so each cut is at a character.
+    let mut firmware = format!("-fw{}", name_part(firmware));
+    firmware.truncate(LABEL_LENGTH / 2);
+    let mut label = name_part(id);
+    label.truncate(LABEL_LENGTH - firmware.len());
+    label + &firmware
 }
 
-/// Whether `name` has the form that [`run_name`] gives.
-fn is_run_name(name: &str) -> bool {
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
-    let parts: Vec<&str> = name.split('-').collect();
-    match parts[..] {
-        [day, time, milli, pid] => {
-            (day.len(), time.len(), milli.len()) == (8, 6, 3)
-                && digits(day)
-                && digits(time)
-                && digits(milli)
-                && pid.strip_prefix('p').is_some_and(digits)
+/// `text` with one `_` in place of each run of characters that a label cannot
+/// have.
+fn name_part(text: &str) -> String {
+    let mut part = String::new();
+    for c in text.chars() {
+        if is_label_char(c) {
+            part.push(c);
+        } else if !part.ends_with('_') {
+            part.push('_');
         }
-        _ => false,
     }
+    part
+}
+
+fn is_label_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "._-".contains(c)
+}
+
+/// The folder name of a run with `label` from [`run_label`]. The names sort by
+/// the start of the runs, and two runs that start together have different
+/// process ids.
+fn run_name(now: SystemTime, label: &str, pid: u32) -> String {
+    // ISO 8601 basic form. A Windows file name cannot have a colon.
+    let start = utc_text(now).replace(['-', ':'], "");
+    format!("{start}-{label}-p{pid}")
+}
+
+/// The digits of `time`, a UTC time to the millisecond in any form. They sort
+/// as the times do.
+fn time_digits(time: &str) -> String {
+    time.chars().filter(char::is_ascii_digit).collect()
+}
+
+/// The [`time_digits`] of the start of the run with the folder name `name`, or
+/// `None` if no boot gives such a name. An older CellGov wrote names such as
+/// `20261225-203718-454-p44804`.
+fn run_start(name: &str) -> Option<String> {
+    const TIME: &str = "00000000T000000.000Z";
+    const OLD_TIME: &str = "00000000-000000-000";
+    let (start, pid) = name.rsplit_once("-p")?;
+    if pid.is_empty() || !pid.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let has_form = |time: &str, form: &str| time.replace(|c: char| c.is_ascii_digit(), "0") == form;
+    if has_form(start, OLD_TIME) {
+        return Some(time_digits(start));
+    }
+    let (time, label) = start.split_at_checked(TIME.len())?;
+    let label = label.strip_prefix('-')?;
+    let is_label = (1..=LABEL_LENGTH).contains(&label.len()) && label.chars().all(is_label_char);
+    (has_form(time, TIME) && is_label).then(|| time_digits(time))
 }
 
 /// Whether the run in the folder `path` ended. `may_start` says that the run
@@ -177,19 +226,19 @@ pub(super) fn remove_old_runs(log_dir: &Path, kept: usize, now: SystemTime) -> i
     let mut runs = Vec::new();
     for entry in std::fs::read_dir(log_dir)? {
         let entry = entry?;
+        let start = entry.file_name().to_str().and_then(run_start);
         // A link is no directory here, so its target stays.
-        if entry.file_type()?.is_dir() && entry.file_name().to_str().is_some_and(is_run_name) {
-            runs.push(entry.path());
+        if let (true, Some(start)) = (entry.file_type()?.is_dir(), start) {
+            runs.push((start, entry.path()));
         }
     }
     runs.sort();
     let old = runs.len().saturating_sub(kept);
-    // The names sort by the start of the runs.
     let limit = now.checked_sub(START_LIMIT).unwrap_or(UNIX_EPOCH);
-    let limit = log_dir.join(run_name(limit, 0));
+    let limit = time_digits(&utc_text(limit));
     let mut first = Ok(());
-    for run in &runs[..old] {
-        let removed = match has_ended(run, *run >= limit) {
+    for (start, run) in &runs[..old] {
+        let removed = match has_ended(run, *start >= limit) {
             Ok(true) => remove_run(run),
             Ok(false) => Ok(()),
             Err(error) => Err(error),

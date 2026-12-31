@@ -109,6 +109,14 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             .map(|entry| entry.expect("an entry").path())
             .max()
             .expect("the run of this boot");
+        let name = run.file_name().expect("a name").to_string_lossy();
+        let label = name
+            .split_once("Z-")
+            .and_then(|(_, rest)| rest.rsplit_once("-p"));
+        assert_eq!(
+            label.map(|(label, _)| label),
+            Some(&*format!("lv2-kernel-fw{fw}"))
+        );
         assert_eq!(read(&run.join("TTY.log")), text);
         let report = read(&run.join("CellGov.log"));
         // The log hides the store and the temporary directory.

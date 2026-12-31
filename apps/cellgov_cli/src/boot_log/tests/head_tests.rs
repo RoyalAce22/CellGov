@@ -40,6 +40,7 @@ fn a_head_has_each_field_in_its_order_and_says_unknown_for_a_missing_value() {
     let mask = Mask::of_process(&store, &[]);
     let kernel = store.join("lv2_kernel.self");
     let census = Subject {
+        id: Some("lv2-kernel".to_string()),
         title: Some(format!("none, the LV2 kernel {}", kernel.display())),
         firmware: Some("4.93".to_string()),
         paths: Vec::new(),
