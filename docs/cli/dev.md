@@ -329,9 +329,9 @@ Usage: cellgov dev repository-census [OPTIONS] --fw <VERSION> --pup-sha256 <SHA2
 | `--fw` | `VERSION` | Select the firmware version from `pup.tsv`. Required. |
 | `--pup-sha256` | `SHA256` | Use the source PUP's SHA-256 from `pup.tsv`. Required. |
 | `--dev-flash` | `DIR` | Serve the files of this installed `dev_flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash`. |
-| `--empty-dev-flash2` | -- | Serve an empty volume to the kernel for `/dev_flash2`. CellGov declares its layout. Without it, the boot stops at the first read of `/dev_flash2`. |
+| `--empty-dev-flash2` | -- | Serve an empty volume to the kernel for `/dev_flash2`. The layout is CellGov's own. Without it, the boot stops at the first read of `/dev_flash2`. |
 | `--dev-flash3` | -- | Serve the files of the `dev_flash3` tree beside the `--dev-flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash3`. |
-| `--dev-hdd0` | `DIR` | Serve the files of this tree to the kernel as the volume of `/dev_hdd0`, and an empty volume for `/dev_hdd1`. CellGov declares both layouts. Without it, the boot stops at the first read of the disk's volumes. |
+| `--dev-hdd0` | `DIR` | Serve the files of this tree to the kernel as the volume of `/dev_hdd0`, and an empty volume for `/dev_hdd1`. Both layouts are CellGov's own. Without it, the boot stops at the first read of the disk's volumes. |
 | `--list-storage-requests` | -- | List each storage read and write that the kernel asked for: the device, the region, the first sector and the number of sectors. |
 | `--output-dir` | `DIR` | Write the repository read table to this directory. Default `docs/reference/lv1`. |
 | `--max-steps` | `N` | Stop the boot after this many runtime steps. Default `10000000`. |

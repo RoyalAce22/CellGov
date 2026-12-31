@@ -31,7 +31,7 @@ Usage: cellgov log share [OPTIONS] --output <FILE> [RUN]
 | `--log-dir` | `DIR` | The directory with the logs, if the boot had `--log-dir` (default: `log/` in the directory that encloses the PS3 VFS root). |
 
 ```
-The copy is one text file with CellGov.log and then the guest's text. It
+The copy is one text file with debug.log and then the guest's text. It
 masks user names and what looks like an identifier or an address of a
 console, and it leaves out each dump of guest memory. Its head lists what
 was taken out. The log itself does not change.
