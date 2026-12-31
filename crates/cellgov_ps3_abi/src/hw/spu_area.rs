@@ -9,8 +9,9 @@
 use super::spu::{
     event, MFC_ATOMIC_STAT_G, MFC_ATOMIC_STAT_S, MFC_ATOMIC_STAT_U, MFC_CMD, MFC_RD_ATOMIC_STAT,
     MFC_RD_LIST_STALL_STAT, MFC_RD_TAG_STAT, MFC_SPU_QUEUE_DEPTH, MFC_WR_MSSYNC_REQ,
-    MFC_WR_TAG_UPDATE, SPU_RD_EVENT_STAT, SPU_RD_IN_MBOX, SPU_RD_SIG_NOTIFY_1, SPU_RD_SIG_NOTIFY_2,
-    SPU_WR_EVENT_MASK, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+    MFC_WR_TAG_MASK, MFC_WR_TAG_UPDATE, SPU_RD_EVENT_STAT, SPU_RD_IN_MBOX, SPU_RD_SIG_NOTIFY_1,
+    SPU_RD_SIG_NOTIFY_2, SPU_WR_DEC, SPU_WR_EVENT_MASK, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+    SPU_WR_SRR0,
 };
 
 /// `MFC_CNTL`'s offset in an SPE's privilege 2 area.
@@ -122,12 +123,84 @@ pub struct SpuChannelPort {
     pub reset_data: bool,
 }
 
+/// A store of lv1's reset to one half of an SPU channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpuChannelReset {
+    /// The store of a count through `SPU_ChnlCnt`.
+    Count {
+        /// The channel number.
+        channel: u8,
+        /// The count of the channel while it holds nothing.
+        count: u32,
+    },
+    /// The store of the data 0 through `SPU_ChnlData`.
+    Data {
+        /// The channel number.
+        channel: u8,
+    },
+}
+
+/// The channel stores of lv1's reset, in the order of the stores. The reset
+/// takes the message of `SPU_Out_Intr_Mbox` between the two lists.
+///
+/// Facts: `hw.spu.area_reset.channel_counts`,
+/// `hw.spu.area_reset.channel_data`, `hw.spu.area_reset.channel_rows`,
+/// `hw.spu.area_reset.take_back_channel_walks`.
+pub const SPU_CHANNEL_RESETS: [&[SpuChannelReset]; 2] = {
+    const fn count(channel: u8, count: u32) -> SpuChannelReset {
+        SpuChannelReset::Count { channel, count }
+    }
+    const fn data(channel: u8) -> SpuChannelReset {
+        SpuChannelReset::Data { channel }
+    }
+    [
+        &[
+            count(SPU_RD_EVENT_STAT, 0),
+            data(SPU_WR_EVENT_MASK),
+            count(SPU_RD_SIG_NOTIFY_1, 0),
+            count(SPU_RD_SIG_NOTIFY_2, 0),
+            data(SPU_WR_DEC),
+            data(SPU_WR_SRR0),
+            count(MFC_CMD, MFC_SPU_QUEUE_DEPTH),
+            data(MFC_WR_TAG_MASK),
+            count(MFC_WR_TAG_UPDATE, 1),
+            data(MFC_RD_LIST_STALL_STAT),
+            data(MFC_RD_ATOMIC_STAT),
+            count(MFC_RD_TAG_STAT, 0),
+        ],
+        &[
+            count(SPU_WR_OUT_MBOX, 1),
+            count(SPU_RD_IN_MBOX, 0),
+            count(SPU_WR_OUT_INTR_MBOX, 1),
+        ],
+    ]
+};
+
+/// Whether lv1's reset stores the count of `channel`, and whether it stores
+/// its data.
+const fn channel_resets(channel: u8) -> (bool, bool) {
+    let (mut count, mut data) = (false, false);
+    let mut list = 0;
+    while list < SPU_CHANNEL_RESETS.len() {
+        let mut at = 0;
+        while at < SPU_CHANNEL_RESETS[list].len() {
+            match SPU_CHANNEL_RESETS[list][at] {
+                SpuChannelReset::Count { channel: row, .. } => count |= row == channel,
+                SpuChannelReset::Data { channel: row } => data |= row == channel,
+            }
+            at += 1;
+        }
+        list += 1;
+    }
+    (count, data)
+}
+
 const fn channel_port(
     channel: u8,
     empty_count: Option<u32>,
     data: Option<SpuChannelData>,
-    (reset_count, reset_data): (bool, bool),
 ) -> SpuChannelPort {
+    let (reset_count, reset_data) = channel_resets(channel);
     SpuChannelPort {
         channel,
         empty_count,
@@ -158,19 +231,19 @@ pub const SPU_CHANNEL_PORTS: &[SpuChannelPort] = {
         MFC_ATOMIC_STAT_G | MFC_ATOMIC_STAT_U | MFC_ATOMIC_STAT_S,
     ));
     &[
-        channel_port(SPU_RD_EVENT_STAT, Some(0), EVENTS, (true, false)),
-        channel_port(SPU_WR_EVENT_MASK, None, WORD, (false, true)),
-        channel_port(SPU_RD_SIG_NOTIFY_1, Some(0), WORD, (true, false)),
-        channel_port(SPU_RD_SIG_NOTIFY_2, Some(0), WORD, (true, false)),
-        channel_port(MFC_WR_MSSYNC_REQ, Some(1), None, (false, false)),
-        channel_port(MFC_CMD, Some(MFC_SPU_QUEUE_DEPTH), None, (true, false)),
-        channel_port(MFC_WR_TAG_UPDATE, Some(1), None, (true, false)),
-        channel_port(MFC_RD_TAG_STAT, Some(0), Some(Zero), (true, false)),
-        channel_port(MFC_RD_LIST_STALL_STAT, Some(0), Some(Zero), (false, true)),
-        channel_port(MFC_RD_ATOMIC_STAT, Some(0), ATOMIC, (false, true)),
-        channel_port(SPU_WR_OUT_MBOX, Some(1), None, (true, false)),
-        channel_port(SPU_RD_IN_MBOX, Some(0), Some(Zero), (true, false)),
-        channel_port(SPU_WR_OUT_INTR_MBOX, Some(1), None, (true, false)),
+        channel_port(SPU_RD_EVENT_STAT, Some(0), EVENTS),
+        channel_port(SPU_WR_EVENT_MASK, None, WORD),
+        channel_port(SPU_RD_SIG_NOTIFY_1, Some(0), WORD),
+        channel_port(SPU_RD_SIG_NOTIFY_2, Some(0), WORD),
+        channel_port(MFC_WR_MSSYNC_REQ, Some(1), None),
+        channel_port(MFC_CMD, Some(MFC_SPU_QUEUE_DEPTH), None),
+        channel_port(MFC_WR_TAG_UPDATE, Some(1), None),
+        channel_port(MFC_RD_TAG_STAT, Some(0), Some(Zero)),
+        channel_port(MFC_RD_LIST_STALL_STAT, Some(0), Some(Zero)),
+        channel_port(MFC_RD_ATOMIC_STAT, Some(0), ATOMIC),
+        channel_port(SPU_WR_OUT_MBOX, Some(1), None),
+        channel_port(SPU_RD_IN_MBOX, Some(0), Some(Zero)),
+        channel_port(SPU_WR_OUT_INTR_MBOX, Some(1), None),
     ]
 };
 

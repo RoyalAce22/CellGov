@@ -43,6 +43,7 @@ mod spu_commands;
 mod spu_control;
 mod spu_privilege_1;
 mod spu_proxy;
+mod spu_reset;
 mod spu_run;
 mod spu_slb;
 mod spu_thread_stop;

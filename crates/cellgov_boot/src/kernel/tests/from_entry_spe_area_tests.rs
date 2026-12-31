@@ -253,6 +253,9 @@ mod interrupt;
 #[path = "from_entry_spe_area_proxy_tests.rs"]
 mod proxy;
 
+#[path = "from_entry_spe_area_reset_tests.rs"]
+mod reset;
+
 #[path = "from_entry_spe_area_run_tests.rs"]
 mod run;
 
@@ -698,36 +701,4 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
         let expected = stop(cause, at, offset, ea);
         assert_eq!(program.run().stop, expected, "{offset:#x} {access:#010x}");
     }
-}
-
-#[test]
-fn an_spu_that_lv1_took_back_answers_no_later_spe() {
-    let mut program = Program::new();
-    program.push([stw(10, LS, 0)]);
-    // mfmsr r24; xori r24, r24, MSR_DR; mtmsrd r24; isync
-    program.push([
-        0x7C00_00A6 | (24 << 21),
-        0x6800_0000 | (24 << 21) | (24 << 16) | MSR_DR as u32,
-        0x7C00_0164 | (24 << 21),
-        0x4C00_012C,
-    ]);
-    for n in 1..=SHADOW_PAGE {
-        program.push([li(5, 0), li(6, 0)]);
-        program.write_entry(n);
-    }
-    // The second SPE is there before the first goes, because no construct
-    // after a destruct gets an answer.
-    program.construct();
-    program.push([mr(27, 6), mr(30, 8), mr(28, 9), mr(3, 26)]);
-    program.push(hypercall(DESTRUCT_LOGICAL_SPE));
-    program.push([mr(6, 27), mr(8, 30), mr(9, 28)]);
-    program.enable_and_map();
-    program.push([
-        ori(9, 24, MSR_DR as u32),
-        0x7C00_0164 | (9 << 21),
-        0x4C00_012C,
-    ]);
-    let at = program.last(lwz(10, LS, 0));
-    let expected = stop(SpeAreaCause::Refused(SpuAreaRefusal::Released), at, 0, None);
-    assert_eq!(program.run().stop, expected);
 }

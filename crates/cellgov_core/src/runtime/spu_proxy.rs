@@ -310,9 +310,6 @@ impl Runtime {
         let Some((&spu, area)) = holder.into_iter().find(|(_, a)| a.unit == c.issuer()) else {
             return;
         };
-        if area.released {
-            return;
-        }
         let into = c.destination();
         let start = into.start().raw();
         area.written.insert(start, start + into.length());
@@ -338,9 +335,6 @@ impl Runtime {
         let Some(spu) = self.spu_areas.spu_of(c.issuer()) else {
             return;
         };
-        if self.spu_areas.0.get(&spu).is_none_or(|area| area.released) {
-            return;
-        }
         if let Err(err) = self.start_spu(spu) {
             self.lv2_host.log_invariant_break(
                 "runtime.spu_proxy_start_refused",

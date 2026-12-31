@@ -95,7 +95,8 @@ impl Runtime {
     /// running SPU changes nothing.
     ///
     /// CellGov starts each register of a new SPU at 0. No source gives what
-    /// lv1's reset leaves in them.
+    /// lv1's boot reset leaves in them. They keep their words when lv1 takes
+    /// the SPU back; see `spu_reset.rs`.
     ///
     /// # Errors
     ///
@@ -248,9 +249,6 @@ impl Runtime {
 
     /// Shows the step that `unit` took behind the area of `spu`.
     fn show_spu_step(&mut self, spu: u64, unit: UnitId) {
-        if self.spu_areas.0.get(&spu).is_none_or(|area| area.released) {
-            return;
-        }
         self.show_spu_stores(spu, unit);
         let translated = self.registry.get_mut(unit).and_then(|unit| {
             // The message itself holds the mailbox bit of the class 2 status
@@ -333,7 +331,7 @@ impl Runtime {
         }
         let due = |area: &SpuArea, spe: u64, class: usize| {
             let mask = masks.get(&(spe, class as u64)).map_or(0, |mask| mask.mask);
-            !area.released && !area.packets[class] && area.interrupts.0[class] & mask != 0
+            !area.packets[class] && area.interrupts.0[class] & mask != 0
         };
         let kept = |spe: &EnabledSpe, class: usize| {
             let sent = SpeInterruptClass {

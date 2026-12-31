@@ -18,15 +18,15 @@ pub(super) const START: u32 = 0x100;
 
 /// The offset of `SPU_Out_Intr_Mbox` in the page of [`CONTROL`]
 /// [CBEA p:231 s:15.12].
-const OUT_INTR_MBOX: u32 = 0;
+pub(super) const OUT_INTR_MBOX: u32 = 0;
 
 /// The offsets of the problem state registers in the page of [`PROBLEM`].
 const OUT_MBOX: u32 = 0x4;
-const IN_MBOX: u32 = 0xC;
-const MBOX_STAT: u32 = 0x14;
+pub(super) const IN_MBOX: u32 = 0xC;
+pub(super) const MBOX_STAT: u32 = 0x14;
 const RUN_CNTL: u32 = 0x1C;
-const STATUS: u32 = 0x24;
-const NPC: u32 = SPU_NPC_OFFSET & 0xFFF;
+pub(super) const STATUS: u32 = 0x24;
+pub(super) const NPC: u32 = SPU_NPC_OFFSET & 0xFFF;
 
 /// The kernel's load of `SPU_Status` that waits for the program it started.
 /// It keeps only R. [OFW-4.93 lv2_kernel a:0x8000000000036F1C-0x8000000000036F24]
@@ -53,12 +53,12 @@ pub(super) fn spu_wrch(channel: u8, rt: u32) -> u32 {
 }
 
 /// `br` to itself [SPU-ISA p:174 s:7].
-const SPU_LOOP: u32 = 0x064 << 23;
+pub(super) const SPU_LOOP: u32 = 0x064 << 23;
 
 /// `stop 0x2A` [SPU-ISA p:238 s:10], and the `SPU_Status` word after it
 /// [CBEA p:94 s:8.5.2].
 pub(super) const SPU_STOP: u32 = 0x2A;
-const STOPPED: u64 = 0x2A << 16 | 0b10;
+pub(super) const STOPPED: u64 = 0x2A << 16 | 0b10;
 
 /// `heq r0, r0`, whose condition always holds [SPU-ISA p:150 s:7].
 const SPU_HALT: u32 = 0x3D8 << 21;
@@ -92,7 +92,7 @@ impl Program {
 
     /// Loads `SPU_Mbox_Stat` until the outbound interrupt mailbox holds a
     /// message. Bits 8:15 count it [CBEA p:100 s:8.6.3].
-    fn wait_for_interrupt_message(&mut self) {
+    pub(super) fn wait_for_interrupt_message(&mut self) {
         let again = self.next();
         // lwz; andis. r9, r8, 1; beq again
         self.push([lwz(8, PROBLEM, MBOX_STAT), 0x7509_0001]);
@@ -132,7 +132,7 @@ fn a_started_spu_runs_to_its_stop_and_shows_its_status_and_its_bytes() {
 }
 
 /// The writes of `message` to `channel` of the SPU.
-fn spu_send(channel: u8, message: u32) -> [u32; 2] {
+pub(super) fn spu_send(channel: u8, message: u32) -> [u32; 2] {
     [spu_il(3, message), spu_wrch(channel, 3)]
 }
 

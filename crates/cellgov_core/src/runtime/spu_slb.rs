@@ -160,7 +160,6 @@ impl Runtime {
     /// [`MfcTranslationError::Unmodelled`] in one of these cases:
     /// - the SPU has no area;
     /// - no SPE that lv1 enabled holds the SPU;
-    /// - lv1 took the SPU back from an earlier SPE;
     /// - the runtime holds no page table for the SPE's address space;
     /// - that address space does not name two large page sizes;
     /// - two valid entries hold the segment.
@@ -206,11 +205,6 @@ impl SpuStorageView<'_> {
             .0
             .get(&spu)
             .ok_or_else(|| unmodelled("the SPU has no area"))?;
-        // The enable of a later SPE clears the SLB [OFW-4.93 lv1 a:0x2FC36C],
-        // and the area still holds the entries of the earlier SPE.
-        if area.released {
-            return Err(unmodelled("lv1 took the SPU back and reset it"));
-        }
         // [CBE-Handbook p:105 s:4.3.3.3] The SLB does not detect several entries that match, and the result is unpredictable.
         if area.slb.segment(ea).count() > 1 {
             return Err(unmodelled("two valid SLB entries hold the segment"));

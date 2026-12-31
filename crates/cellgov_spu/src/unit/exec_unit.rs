@@ -549,6 +549,16 @@ impl ExecutionUnit for SpuExecutionUnit {
     /// `MFC_RdListStallStat` only while the channel counts 1, so a count
     /// store drops the word.
     ///
+    /// lv1's reset stores the data 0 to `SPU_WrDec`, `SPU_WrSRR0` and
+    /// `MFC_WrTagMask`:
+    /// - The tag mask keeps its word, because only a channel write changes it.
+    /// - No source says what the store does to the other two, and CellGov
+    ///   chose the effects. The decrementer keeps its count and its run state,
+    ///   because only a channel write loads it. The word replaces SRR0,
+    ///   because a reset that stores 0 most likely clears it.
+    ///
+    /// [CBEA p:125 s:9.3.3] the MFC keeps the tag mask until a later wrch to `MFC_WrTagMask` changes it.
+    /// [CBEA p:139 s:9.7.1] the write of `SPU_WrDec` loads the decrementer.
     /// [CBEA p:237 s:16.3.2] a data store does not change the count and causes no channel activity, so it raises no event.
     fn write_channel_port(
         &mut self,
@@ -607,6 +617,8 @@ impl ExecutionUnit for SpuExecutionUnit {
                 spu::SPU_RD_SIG_NOTIFY_1 => state.signals[0].word = value,
                 spu::SPU_RD_SIG_NOTIFY_2 => state.signals[1].word = value,
                 spu::MFC_RD_ATOMIC_STAT => channels.atomic_status = value,
+                spu::SPU_WR_DEC | spu::MFC_WR_TAG_MASK => {}
+                spu::SPU_WR_SRR0 => state.set_srr0(value),
                 // The unit holds these words only while the channel counts 1.
                 spu::MFC_RD_TAG_STAT if value == 0 && channels.tag_status_read.is_none() => {}
                 spu::MFC_RD_LIST_STALL_STAT if value == 0 && channels.list_stall_status == 0 => {}

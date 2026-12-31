@@ -159,7 +159,8 @@ fn an_spu_sends_one_interrupt_of_a_masked_status_until_a_store_to_the_status_reg
     assert_eq!(due(&rt), [(2, 0x12)]);
 
     // lv1 took the SPU back.
-    rt.spu_areas.0.get_mut(&SPU).unwrap().released = true;
+    rt.hypervisor
+        .apply_change_unchecked(SpeChange::Destructed(SPE).into());
     assert_eq!(due(&rt), []);
 }
 

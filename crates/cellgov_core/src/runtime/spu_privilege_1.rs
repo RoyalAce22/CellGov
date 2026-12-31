@@ -7,8 +7,8 @@
 //!   the register's real address.
 //! - A handler clears status bits, or replaces `MFC_DSISR`, with a store
 //!   to that address. The runtime applies the store after it lands.
-//! - The memory holds no bytes at any other register, and at none after
-//!   lv1 took the SPU back. A handler that finds no bytes refuses the call.
+//! - The memory holds no bytes at any other register. A handler that finds
+//!   no bytes refuses the call.
 //!
 //! `MFC_CER`, `MFC_DSIPR`, `MFC_DAR` and `MFC_LSCRR` have no window. They
 //! describe the MFC command of an error, of a translation fault or of a
@@ -179,20 +179,22 @@ impl Runtime {
             })
     }
 
-    /// Unmaps the privilege 1 windows of `spu` after lv1 took the SPU back.
+    /// Repeats the stores of lv1's take-back reset to the privilege 1
+    /// registers of `spu`.
     ///
-    /// The model does not repeat lv1's reset, so it gives no word.
-    pub(super) fn unmap_spu_privilege_1(&mut self, spu: u64) {
-        let Some(base) = self.spu_areas.0.get(&spu).map(|area| area.at.privilege_1) else {
-            return;
-        };
-        for (offset, _) in SPU_PRIVILEGE_1_WINDOWS {
-            if let Err(err) = self.memory.unmap_window(base + offset) {
-                self.lv2_host.log_invariant_break(
-                    "runtime.spu_privilege_1_window_missing",
-                    format_args!("physical SPU {spu} has no window at 0x{offset:x}: {err}"),
-                );
+    /// The store to `MFC_DSISR` comes after the clear of class 1. So an old
+    /// bit of `MFC_DSISR` sets MF of class 1 again, and MF stays set.
+    ///
+    /// Facts: `hw.spu.area_reset.take_back_interrupt_status`.
+    pub(super) fn reset_spu_privilege_1(&mut self, spu: u64) {
+        if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+            for class in 0..INT_STAT_OFFSETS.len() {
+                area.store_privilege_1(Register::InterruptStatus(class), u64::MAX);
             }
+        }
+        self.sample_spu_privilege_1(spu);
+        if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+            area.store_privilege_1(Register::MfcDsisr, 0);
         }
     }
 

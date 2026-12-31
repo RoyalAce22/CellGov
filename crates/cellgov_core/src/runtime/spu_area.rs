@@ -8,8 +8,9 @@
 //! a step of another unit. [`Runtime::refused_spu_area_access`] names each
 //! access that the model does not answer.
 //!
-//! Seven modules hold other parts of an area:
+//! Eight modules hold other parts of an area:
 //! - `spu_run`: the start of the unit, and what follows from its steps;
+//! - `spu_reset`: lv1's reset of an SPU that it takes back;
 //! - `spu_control`: `SPU_PrivCntl`, `SPU_LSLR` and `MFC_MSSync`;
 //! - `spu_commands`: the main storage of the SPU's own MFC commands;
 //! - `spu_channels`: the registers that reach the SPU's channels, and the
@@ -63,7 +64,7 @@ use crate::registry::UnitRegistry;
 
 use super::spaces::AddressSpaceId;
 use super::spu_channels::{ChannelAccess, ChannelHalf, OutboundMailbox, CHANNEL_NUMBER_BITS};
-use super::spu_commands::{RefusedSpuMfc, SpuMfcStop};
+use super::spu_commands::RefusedSpuMfc;
 use super::spu_control::{ControlRegister, ControlState};
 use super::spu_privilege_1::InterruptStatus;
 use super::spu_proxy::{ProxyCommands, ProxyRegister, ProxySequence};
@@ -367,10 +368,6 @@ pub enum SpuAreaRefusal {
     /// The access takes a reservation or depends on one.
     #[error("CellGov does not model a reservation on an SPU's area")]
     Reservation,
-    /// lv1 reset the SPU when it took it back from a logical SPE. The
-    /// model does not repeat that reset.
-    #[error("lv1 took the SPU back and reset it, and CellGov does not model that reset")]
-    Released,
 }
 
 /// An access that the model of an SPU's area does not answer.
@@ -505,10 +502,9 @@ pub(super) struct SpuArea {
     /// before the first one, and after a channel store dropped a later
     /// message.
     pub(super) taken_intr_message: Option<u32>,
-    /// A logical SPE held the SPU at the end of a commit.
+    /// A logical SPE held the SPU when
+    /// [`Runtime::record_spus_taken_back`] last ran.
     held: bool,
-    /// lv1 took the SPU back after that.
-    pub(super) released: bool,
     /// The kernel started the SPU, with a store or with a proxy command.
     pub(super) started: bool,
     /// The SPU sent an interrupt of each class after the last store to the
@@ -527,7 +523,6 @@ impl LaneValue for SpuArea {
             self.mfc.purged,
             self.mfc.decrementer_halted,
             self.held,
-            self.released,
         ];
         for (slot, flag) in (0..).zip(flags) {
             lanes.lane(3, slot, u64::from(flag));
@@ -685,7 +680,7 @@ impl Runtime {
     /// Stop the new SPU `unit`, and put it behind the area of physical SPU
     /// `spu` at the real addresses `at`.
     ///
-    /// The area starts in the state that lv1's reset leaves. `translate`
+    /// The area starts in the state that lv1's boot reset leaves. `translate`
     /// gives the pages of the MFC's effective addresses.
     ///
     /// # Errors
@@ -739,7 +734,6 @@ impl Runtime {
             channels: ChannelAccess::default(),
             taken_intr_message: None,
             held: false,
-            released: false,
             started: false,
             packets: [false; INT_STAT_OFFSETS.len()],
         };
@@ -800,9 +794,6 @@ impl Runtime {
         store: Option<&[u8]>,
         pc: Option<u64>,
     ) -> Result<(), (u64, SpuAreaRefusal)> {
-        if area.released || (area.held && !self.spu_is_held(spu)) {
-            return Err((offset, SpuAreaRefusal::Released));
-        }
         if self.registry.effective_status(area.unit) == Some(UnitStatus::Faulted) {
             return Err((offset, SpuAreaRefusal::SpuFaulted));
         }
@@ -1045,9 +1036,14 @@ impl Runtime {
         }
     }
 
-    /// Records which SPUs a logical SPE holds. Stops each SPU that lv1 took
-    /// back, and unmaps its privilege 1 windows. A command in the MFC of
-    /// such an SPU stops the run.
+    /// Records which SPUs a logical SPE holds. Resets each SPU that lv1 took
+    /// back, and the SLB of each SPU that lv1 enabled an SPE on.
+    ///
+    /// The commit of the hypercall calls this, so no access comes between
+    /// the hypercall and the reset.
+    ///
+    /// Facts: `hw.spu.area_enable.slb_reset`,
+    /// `hw.spu.area_reset.take_back_caller`.
     pub(super) fn record_spus_taken_back(&mut self) {
         let spus: Vec<u64> = self.spu_areas.0.keys().copied().collect();
         for spu in spus {
@@ -1055,30 +1051,19 @@ impl Runtime {
             let Some(area) = self.spu_areas.0.get_mut(&spu) else {
                 continue;
             };
-            let taken_back = area.held && !holds && !area.released;
-            area.released |= taken_back;
-            area.held |= holds;
-            let unit = area.unit;
-            if !taken_back {
-                continue;
-            }
-            let area = self.spu_areas.0.get(&spu);
-            if area.is_some_and(|area| !self.mfc_queue_empty(area)) {
-                self.refuse_spu_mfc(spu, SpuMfcStop::TakenBack);
-            }
-            self.unmap_spu_privilege_1(spu);
-            // lv1's reset leaves a stopped SPU.
-            if let Err(err) = self.request_unit_stop(unit) {
-                self.lv2_host.log_invariant_break(
-                    "runtime.spu_area_stop_refused",
-                    format_args!("physical SPU {spu} takes no stop request: {err}"),
-                );
+            match (std::mem::replace(&mut area.held, holds), holds) {
+                (false, true) => {
+                    area.slb = MfcSlb::default();
+                    self.project_spu_area(spu);
+                }
+                (true, false) => self.reset_spu_area(spu),
+                _ => {}
             }
         }
     }
 
     /// Land the checked store of `bytes` at `offset` of the area of `spu`.
-    fn land_spu_area_store(
+    pub(super) fn land_spu_area_store(
         &mut self,
         spu: u64,
         offset: u64,
@@ -1185,13 +1170,12 @@ impl Runtime {
         Ok(())
     }
 
-    /// Rewrites the windows of each SPU among `units` that lv1 did not take
-    /// back. A command of either MFC queue changes `MFC_CNTL` when it
-    /// completes.
+    /// Rewrites the windows of each SPU among `units`. A command of either
+    /// MFC queue changes `MFC_CNTL` when it completes.
     pub(super) fn project_spu_areas_of(&mut self, units: impl Iterator<Item = UnitId> + Clone) {
         let areas = self.spu_areas.0.iter();
         let spus: Vec<u64> = areas
-            .filter(|(_, area)| !area.released && units.clone().any(|unit| unit == area.unit))
+            .filter(|(_, area)| units.clone().any(|unit| unit == area.unit))
             .map(|(&spu, _)| spu)
             .collect();
         for spu in spus {

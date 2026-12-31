@@ -33,7 +33,6 @@ fn area() -> SpuArea {
         channels: ChannelAccess::default(),
         taken_intr_message: None,
         held: false,
-        released: false,
         started: false,
         packets: [false; 3],
     }
@@ -248,7 +247,7 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     let units = UnitRegistry::new();
     assert_eq!(SpuAreas::default().sync_term(&units), 0);
     let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)]), None).sync_term(&units);
-    let changes: [fn(&mut SpuArea); 42] = [
+    let changes: [fn(&mut SpuArea); 41] = [
         |a| a.mfc_dar = Some(0),
         |a| a.mfc_dar = Some(1),
         |a| a.taken_intr_message = Some(0),
@@ -314,7 +313,6 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
         |a| a.channels.index = 0,
         |a| a.channels.past_oldest = true,
         |a| a.held = true,
-        |a| a.released = true,
     ];
     let mut terms = vec![term(0, area()), term(1, area())];
     for change in changes {

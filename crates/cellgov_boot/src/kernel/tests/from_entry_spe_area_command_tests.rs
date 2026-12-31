@@ -227,6 +227,37 @@ fn queue_state(rt: &Runtime) -> (u64, bool, bool) {
     (word, !rt.dma_queue().is_empty(), list)
 }
 
+/// The kernel's store of the count 0 of `MFC_RdListStallStat`. lv1's reset
+/// gives no such count, and the SPU's access to the channel depends on it.
+fn stall_count_0() -> [u32; 4] {
+    [
+        li(10, MFC_RD_LIST_STALL_STAT.into()),
+        std(10, CONTROL, INDEX),
+        li(10, 0),
+        std(10, CONTROL, COUNT),
+    ]
+}
+
+/// A program whose SPU acknowledges a stalled list, waits for the list and
+/// stops. The SPU does not read the stall status.
+pub(super) fn acknowledges_an_unread_stall() -> Program {
+    let mut code = list([(MFC_LIST_STALL_NOTIFY | 64, SOURCE), (64, SOURCE + 64)]);
+    code.extend(command(MFC_GETL, LINE, LIST, 16, 0));
+    code.extend([
+        // `rchcnt r4, channel` [SPU-ISA p:249 s:11], and `brz r4` back to
+        // it [SPU-ISA p:183 s:7].
+        0x00F << 21 | u32::from(MFC_RD_LIST_STALL_STAT) << 7 | 4,
+        0x040 << 23 | 0xFFFF << 7 | 4,
+        spu_il(4, 0),
+        spu_wrch(MFC_WR_LIST_STALL_ACK, 4),
+    ]);
+    code.extend(wait());
+    code.push(SPU_STOP);
+    let mut program = with_spu(&stall_count_0(), &code);
+    program.wait_for_stop();
+    program
+}
+
 #[test]
 fn mfc_cntl_shows_a_queue_that_holds_a_command_or_a_stalled_list() {
     // The list stalls after its first element, and an acknowledgment of tag
@@ -240,15 +271,7 @@ fn mfc_cntl_shows_a_queue_that_holds_a_command_or_a_stalled_list() {
     ]);
     code.extend(wait());
     code.push(SPU_STOP);
-    // lv1's reset gives no count of the stall status, and the SPU's read
-    // depends on it.
-    let count = [
-        li(10, MFC_RD_LIST_STALL_STAT.into()),
-        std(10, CONTROL, INDEX),
-        li(10, 0),
-        std(10, CONTROL, COUNT),
-    ];
-    let mut program = with_spu(&count, &code);
+    let mut program = with_spu(&stall_count_0(), &code);
     program.wait_for_stop();
     program.push(hypercall(STOP_CALL));
 

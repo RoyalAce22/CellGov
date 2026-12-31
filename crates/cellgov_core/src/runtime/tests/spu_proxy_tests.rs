@@ -3,11 +3,8 @@
 
 use cellgov_dma::MfcCommandError;
 use cellgov_exec::MfcPage;
-use cellgov_lv1::SpeChange;
 use cellgov_mem::{GuestMemory, OwnedBytes, PageSize, Region, RegionAccess, RegisterWord};
-use cellgov_ps3_abi::hw::spu_privilege_1::MFC_DSISR_OFFSET;
 
-use super::super::spaces::AddressSpaceId;
 use super::super::spu_area::WrittenBytes;
 use super::super::spu_privilege_1::tests::{runtime, runtime_with_spe, AT, SPU};
 use super::*;
@@ -288,12 +285,11 @@ fn each_transfer_opcode_gives_its_form_and_only_an_s_form_starts_the_spu() {
 }
 
 #[test]
-fn only_an_s_get_starts_the_spu_and_no_get_reaches_an_spu_taken_back() {
+fn only_the_last_part_of_an_s_get_starts_the_spu_and_each_part_shows_its_bytes() {
     const GET: u32 = 0x40;
     const GETS: u32 = 0x48;
-    const SPE: u64 = 40;
     for (word, started) in [(GET, false), (GETS, true)] {
-        let mut rt = runtime_with_spe(SPE);
+        let mut rt = runtime();
         let unit = rt.spu_areas.0[&SPU].unit;
         // `last` says whether the get holds the slot of its command. Only the
         // last part of a command holds it.
@@ -308,30 +304,21 @@ fn only_an_s_get_starts_the_spu_and_no_get_reaches_an_spu_taken_back() {
             };
             DmaCompletion::new(request, cellgov_time::GuestTicks::new(1))
         };
-        let at = GuestAddr::new(AT.privilege_1 + MFC_DSISR_OFFSET);
-        let dsisr = ByteRange::new(at, 8).unwrap();
         for (at, last) in [(0, false), (0x100, true)] {
             rt.note_spu_area_get(&get(at, last), &[0x5A; 16]);
             let starts = started && last;
             assert_eq!(rt.spu_areas.0[&SPU].started, starts, "{word:#x} {at:#x}");
-            // The window of a started SPU stays.
-            assert!(rt.memory.read(dsisr).is_some(), "{word:#x} {at:#x}");
+            let window = ByteRange::new(GuestAddr::new(AT.area + at), 16).unwrap();
+            let shown = rt.memory.read(window).unwrap();
+            assert_eq!(shown[..], [0x5A; 16], "{word:#x} {at:#x}");
         }
         let written = rt.spu_areas.0[&SPU].written.clone();
         let mut landed = WrittenBytes::default();
         landed.insert(0, 16);
         landed.insert(0x100, 0x110);
         assert_eq!(written, landed, "{word:#x}");
-
-        rt.hypervisor
-            .apply_change_unchecked(SpeChange::Destructed(SPE).into());
-        rt.route_spu_area_stores(AddressSpaceId::BOOT, &[]);
-        assert!(rt.memory.read(dsisr).is_none(), "{word:#x}");
-        rt.note_spu_area_get(&get(0x200, true), &[0x5A; 16]);
-        assert_eq!(rt.spu_areas.0[&SPU].written, written, "{word:#x}");
         for site in [
             "runtime.spu_proxy_start_refused",
-            "runtime.spu_privilege_1_window_missing",
             "runtime.spu_area_projection_failed",
         ] {
             let logged = rt.lv2_host.invariant_break_site_count(site);

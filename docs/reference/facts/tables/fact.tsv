@@ -1212,6 +1212,7 @@ hw.spu.area_reset.callers_at_boot	4.93	lv1	0x3afb10-0x3afb18	disasm	current	none
 hw.spu.area_reset.channel_counts	4.93	lv1	0x2f89d0-0x2f8a34	disasm	current	none	The table that the reset walks gives the channel count 0 to channels 0, 3, 4, 24 and 29, the count 1 to channels 23, 28 and 30, and the count 16 to channel 21.
 hw.spu.area_reset.channel_data	4.93	lv1	0x2f89d0-0x2f8a34	disasm	current	none	The table that the reset walks gives the channel data 0 to channels 1, 7, 14, 22, 25 and 27.
 hw.spu.area_reset.channel_index	4.93	lv1	0x3af9dc-0x3afa50	disasm	current	none	The last walk of the boot reset ends at the row of channel 30, and no later step of the reset stores `SPU_ChnlIndex`.
+hw.spu.area_reset.channel_rows	4.93	lv1	0x329a18-0x329a90	disasm	current	none	The table that the reset walks has the rows 0 to 14 for channels 0, 1, 3, 4, 7, 14, 21, 22, 23, 24, 25, 27, 28, 29 and 30, in this order.
 hw.spu.area_reset.configuration	4.93	lv1	0x3af8f0-0x3af8f8	disasm	current	none	The boot reset stores 0 to `SPU_Cfg`.
 hw.spu.area_reset.interrupt_mailbox	4.93	lv1	0x3af9a8-0x3af9cc	disasm	current	none	The boot reset loads `SPU_Out_Intr_Mbox` once when `SPU_Mbox_Stat` counts a message in it.
 hw.spu.area_reset.interrupt_masks	4.93	lv1	0x2f8ae8-0x2f8b04	disasm	current	none	The function at 0x2F8AE8, which the boot reset and the take-back reset call, stores 0 to the interrupt mask register of each class.
@@ -1228,7 +1229,12 @@ hw.spu.area_reset.storage_interrupt_status	4.93	lv1	0x3afa44	disasm	current	none
 hw.spu.area_reset.storage_limit	4.93	lv1	0x3af9d8-0x3af9f8	disasm	current	none	The boot reset stores 0x3FFFF to `SPU_LSLR`.
 hw.spu.area_reset.take_back	4.93	lv1	0x2f90b0-0x2f9210	disasm	current	none	The function at 0x2F90B0 repeats the run state, next PC, configuration, MFC and interrupt mailbox steps of the boot reset.
 hw.spu.area_reset.take_back_caller	4.93	lv1	0x2fb4a0-0x2fb4ac	disasm	current	none	The teardown at 0x2FB414 calls the function at 0x2F90B0 for the physical SPU that the logical SPE holds.
+hw.spu.area_reset.take_back_channel_walks	4.93	lv1	0x2f9124-0x2f9240	disasm	current	none	The function at 0x2F90B0 walks the rows 0 to 8, 10, 11 and 9 of the channel table, then does the interrupt mailbox step, and then walks the rows 12 to 14.
+hw.spu.area_reset.take_back_interrupt_status	4.93	lv1	0x2f9244-0x2f926c	disasm	current	none	The function at 0x2F90B0 calls the function that clears the interrupt status registers, and after that stores 0 to `MFC_DSISR`.
+hw.spu.area_reset.take_back_local_store	4.93	lv1	0x2f90b0-0x2f9278	disasm	current	none	Neither the function at 0x2F90B0 nor a function that it calls stores to the local store of the SPU.
 hw.spu.area_reset.take_back_privileged_control	4.93	lv1	0x2f9214-0x2f9228	disasm	current	none	The function at 0x2F90B0 stores 0 to `SPU_PrivCntl`.
+hw.spu.area_reset.take_back_query_registers	4.93	lv1	0x2f90b0-0x2f9278	disasm	current	none	Neither the function at 0x2F90B0 nor a function that it calls stores to `Prxy_QueryType` or to `Prxy_QueryMask`.
+hw.spu.area_reset.take_back_slb	4.93	lv1	0x2f90b0-0x2f9278	disasm	current	none	The function at 0x2F90B0 does not call the function at 0x2F8A6C, which resets the SLB.
 hw.spu.area_reset.take_back_storage_limit	4.93	lv1	0x2f921c-0x2f923c	disasm	current	none	The function at 0x2F90B0 stores 0x3FFFF to `SPU_LSLR`.
 hw.spu.area_save.command_registers	4.93	lv2_kernel	0x8000000000043c68-0x8000000000043c90	disasm	current	none	The function at 0x8000000000043A78 loads the doublewords at offsets 0x5008, 0x5010, 0x5018 and 0x5020 of the privilege 2 area.
 hw.spu.area_save.command_registers_restore	4.93	lv2_kernel	0x8000000000044d10-0x8000000000044d2c	disasm	current	none	The function at 0x8000000000044B88 stores kept doublewords to offsets 0x5008 and 0x5020 of the privilege 2 area.

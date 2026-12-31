@@ -327,38 +327,51 @@ fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_a_partial_sto
 }
 
 #[test]
-fn an_spu_that_lv1_took_back_gives_no_word_and_no_translation() {
+fn a_take_back_clears_the_status_before_mfc_dsisr_and_the_next_enable_clears_the_slb() {
     const EA: u64 = 0xC000_0000;
-    let taken_back = MfcTranslationError::Unmodelled {
-        ea: EA,
-        what: "lv1 took the SPU back and reset it",
-    };
+    /// [CBEA p:275 s:21.7.2] MF of the class 1 status.
+    const MF: u64 = 0x2;
     let mut rt = runtime();
     construct_space(&mut rt);
-    let new = [Some(0), Some(0), Some(console_words()[1])];
+    let threshold = Some(console_words()[1]);
     // The translator of the runtime gives the segment fault for each
     // address, so that fault shows that the search ran.
     let searched = MfcTranslationError::Segment { ea: EA };
+    let two_entries = MfcTranslationError::Unmodelled {
+        ea: EA,
+        what: "two valid SLB entries hold the segment",
+    };
+    // lv1 clears the status registers before MFC_DSISR, and a bit of
+    // MFC_DSISR sets MF again [CBEA p:267 s:21.5.2].
+    // Facts: `hw.spu.area_reset.take_back_interrupt_status`,
+    // `hw.spu.area_reset.take_back_slb`, `hw.spu.area_enable.slb_reset`.
     let rows = [
-        ("an SPE holds the SPU", enabled(40), new, searched),
+        ("an SPE holds the SPU", enabled(40), 0, searched),
         (
             "lv1 took it back",
             vec![SpeChange::Destructed(40)],
-            [None; 3],
-            taken_back,
+            MF,
+            two_entries,
         ),
-        ("a later SPE holds it", enabled(41), [None; 3], taken_back),
+        ("a later SPE holds it", enabled(41), MF, searched),
     ];
-    for (state, changes, words, translation) in rows {
+    for (state, changes, class_1, translation) in rows {
         for change in changes {
             rt.hypervisor.apply_change_unchecked(change.into());
         }
         // The next commit with an area sees the change.
         rt.route_spu_area_stores(AddressSpaceId::BOOT, &[]);
+        let words = [Some(0), Some(class_1), threshold];
         assert_eq!(statuses(&rt), words, "{state}");
-        let dsisr = load(&rt, MFC_DSISR_OFFSET);
-        assert_eq!(dsisr, words[0], "{state}");
+        assert_eq!(load(&rt, MFC_DSISR_OFFSET), Some(0), "{state}");
         let given = rt.translate_spu_mfc_address(SPU, EA, MfcAccess::Get);
         assert_eq!(given, Err(translation), "{state}");
+        if class_1 == 0 {
+            hypervisor_store(&mut rt, MFC_DSISR_OFFSET, &[0xFF; 8]);
+            let area = rt.spu_areas.0.get_mut(&SPU).unwrap();
+            for entry in &mut area.slb.entries[..2] {
+                entry.esid = EA | cellgov_ps3_abi::hw::ppu_supervisor::SLB_VALID;
+            }
+        }
     }
 }

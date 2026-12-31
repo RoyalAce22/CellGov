@@ -439,7 +439,7 @@ impl Runtime {
     pub(super) fn show_spu_channels(&mut self, reader: UnitId, tick: GuestTicks) {
         let areas = self.spu_areas.0.iter();
         let started: Vec<u64> = areas
-            .filter(|(_, area)| area.started && !area.released && area.unit != reader)
+            .filter(|(_, area)| area.started && area.unit != reader)
             .map(|(&spu, _)| spu)
             .collect();
         for spu in started {
