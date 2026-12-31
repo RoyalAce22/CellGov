@@ -296,12 +296,12 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             let result = state.gpr[rs as usize] ^ state.gpr[rb as usize];
             retire(state, ra, result, None, rc)
         }
-        // [PPC-Book1 p:65 s:3.3.11] eqv: RA <- ~((RS) XOR (RB)); bit-parallel XNOR.
+        // [PPC-Book1 p:68 s:3.3.11] eqv: RA <- ~((RS) XOR (RB)); bit-parallel XNOR.
         PpuInstruction::Eqv { ra, rs, rb, rc } => {
             let result = !(state.gpr[rs as usize] ^ state.gpr[rb as usize]);
             retire(state, ra, result, None, rc)
         }
-        // [PPC-Book1 p:65 s:3.3.11] nand: RA <- ~((RS) & (RB)); bit-parallel NAND.
+        // [PPC-Book1 p:67 s:3.3.11] nand: RA <- ~((RS) & (RB)); bit-parallel NAND.
         PpuInstruction::Nand { ra, rs, rb, rc } => {
             let result = !(state.gpr[rs as usize] & state.gpr[rb as usize]);
             retire(state, ra, result, None, rc)

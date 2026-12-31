@@ -774,8 +774,6 @@ fn report_sysutil_seed_witness(
             keyed.join(" ")
         ));
     }
-    // Parsed by the cellSysutil stall-signature tripwire; every
-    // field must stay a machine-readable integer.
     let cond0_slot0_key = cellgov_ps3_abi::lv2::ipc::CELLSYSUTIL_COND0_IPC_KEY_BASE;
     let cond0_slot0_signals = host
         .observability()

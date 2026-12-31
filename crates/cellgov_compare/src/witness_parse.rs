@@ -247,7 +247,7 @@ const DIAGNOSTIC_LINES: &[(&str, &str)] = &[
     ),
     (
         "BENCH_CELLSYSUTIL_SEED_WITNESS:",
-        "per-module stall signature read by the cellSysutil tripwire, repeated once per seeded module_start",
+        "per-module stall signature, repeated once per seeded module_start",
     ),
     (
         "BENCH_CHILD_MODULE_START_FAULTS:",

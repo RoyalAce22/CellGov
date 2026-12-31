@@ -212,7 +212,7 @@ pub enum PpuInstruction {
         oe: bool,
         rc: bool,
     },
-    /// [PPC-Book1 p:67 s:3.3.13 Fixed-Point Logical Instructions] or X-form.
+    /// [PPC-Book1 p:67 s:3.3.11 Fixed-Point Logical Instructions] or X-form.
     Or {
         ra: u8,
         rs: u8,
@@ -365,7 +365,7 @@ pub enum PpuInstruction {
         ra: u8,
         rb: u8,
     },
-    /// [PPC-Book1 p:66 s:3.3.13 Fixed-Point Logical Instructions] xori / xoris D-form.
+    /// [PPC-Book1 p:66 s:3.3.11 Fixed-Point Logical Instructions] xori / xoris D-form.
     Xori {
         ra: u8,
         rs: u8,
@@ -405,7 +405,7 @@ pub enum PpuInstruction {
         oe: bool,
         rc: bool,
     },
-    /// [PPC-Book1 p:67 s:3.3.13 Fixed-Point Logical Instructions] and / andc / nor / xor / orc X-form (p:67-68).
+    /// [PPC-Book1 p:67 s:3.3.11 Fixed-Point Logical Instructions] and / andc / nor / xor / orc X-form (p:67-68).
     And {
         ra: u8,
         rs: u8,
@@ -432,7 +432,7 @@ pub enum PpuInstruction {
     },
     /// Equivalent (XNOR): `RA = ~(RS XOR RB)`.
     ///
-    /// [PPC-Book1 p:65 s:3.3.13 Fixed-Point Logical Instructions] eqv X-form.
+    /// [PPC-Book1 p:68 s:3.3.11 Fixed-Point Logical Instructions] eqv X-form.
     Eqv {
         ra: u8,
         rs: u8,
@@ -441,14 +441,14 @@ pub enum PpuInstruction {
     },
     /// NAND: `RA = ~(RS & RB)`.
     ///
-    /// [PPC-Book1 p:65 s:3.3.13 Fixed-Point Logical Instructions] nand X-form.
+    /// [PPC-Book1 p:67 s:3.3.11 Fixed-Point Logical Instructions] nand X-form.
     Nand {
         ra: u8,
         rs: u8,
         rb: u8,
         rc: bool,
     },
-    /// [PPC-Book1 p:65 s:3.3.13 Fixed-Point Logical Instructions] andi. / andis. D-form (always record).
+    /// [PPC-Book1 p:65 s:3.3.11 Fixed-Point Logical Instructions] andi. / andis. D-form (always record).
     AndiDot {
         ra: u8,
         rs: u8,
@@ -513,7 +513,7 @@ pub enum PpuInstruction {
         rb: u8,
         rc: bool,
     },
-    /// [PPC-Book1 p:70 s:3.3.13 Fixed-Point Logical Instructions] cntlzw / cntlzd X-form.
+    /// [PPC-Book1 p:70 s:3.3.11 Fixed-Point Logical Instructions] cntlzw / cntlzd X-form.
     Cntlzw {
         ra: u8,
         rs: u8,
@@ -527,7 +527,7 @@ pub enum PpuInstruction {
     /// Population Count Bytes: each byte of RA gets the 1-bit count of
     /// the same byte of RS.
     ///
-    /// [PPC-Book1 p:70 s:3.3.13 Fixed-Point Logical Instructions] popcntb X-form, primary 31 XO 122; no Rc.
+    /// [PPC-Book1 p:70 s:3.3.11 Fixed-Point Logical Instructions] popcntb X-form, primary 31 XO 122; no Rc.
     Popcntb {
         ra: u8,
         rs: u8,
@@ -605,14 +605,15 @@ pub enum PpuInstruction {
     PpePrivileged {
         raw: u32,
     },
-    /// [PPC-Book1 p:68 s:3.3.13 Fixed-Point Logical Instructions] orc / nand / equivalent X-form.
+    /// [PPC-Book1 p:68 s:3.3.11 Fixed-Point Logical Instructions] orc / equivalent X-form.
+    /// [PPC-Book1 p:67 s:3.3.11 Fixed-Point Logical Instructions] nand X-form.
     Orc {
         ra: u8,
         rs: u8,
         rb: u8,
         rc: bool,
     },
-    /// [PPC-Book1 p:69 s:3.3.13 Fixed-Point Logical Instructions] extsb / extsh / extsw X-form.
+    /// [PPC-Book1 p:69 s:3.3.11 Fixed-Point Logical Instructions] extsb / extsh / extsw X-form.
     Extsh {
         ra: u8,
         rs: u8,
@@ -630,7 +631,7 @@ pub enum PpuInstruction {
     },
     /// `imm == 0 && ra == rs` encodes `nop`.
     ///
-    /// [PPC-Book1 p:66 s:3.3.13 Fixed-Point Logical Instructions] ori / oris D-form.
+    /// [PPC-Book1 p:66 s:3.3.11 Fixed-Point Logical Instructions] ori / oris D-form.
     Ori {
         ra: u8,
         rs: u8,

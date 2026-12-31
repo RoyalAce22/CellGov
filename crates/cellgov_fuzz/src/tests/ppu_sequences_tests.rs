@@ -24,7 +24,7 @@ fn encoders_produce_the_documented_words() {
     assert_eq!(addi(3, 3, 1), 0x3863_0001);
     // [PPC-Book1 p:162 s:B.9] li rT,value is addi rT,0,value.
     assert_eq!(li(3, 7), 0x3860_0007);
-    // [PPC-Book1 p:66 s:3.3.13 Fixed-Point Logical Instructions] ori D-form: OPCD 24, RS, RA, UI.
+    // [PPC-Book1 p:66 s:3.3.11 Fixed-Point Logical Instructions] ori D-form: OPCD 24, RS, RA, UI.
     assert_eq!(ori(3, 3, 0), 0x6063_0000);
     // [PPC-Book1 p:60 s:3.3.9] cmpi D-form: OPCD 11, BF, L = 1 for cmpdi, RA, SI.
     assert_eq!(cmpdi(1, 6, 0), 0x2ca6_0000);

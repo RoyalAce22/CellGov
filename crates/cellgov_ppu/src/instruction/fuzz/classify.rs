@@ -90,7 +90,7 @@ pub(super) fn sequence_flow(outcomes: &[PpuOutcomeClass]) -> PpuSequenceFlow {
 }
 
 pub(super) fn sequence_dependency(kind: PpuFuzzKind) -> Option<PpuSequenceDependency> {
-    // [PPC-Book1 p:66 s:3.3.13] These logical-immediate forms read RS and replace RA.
+    // [PPC-Book1 p:66 s:3.3.11] These logical-immediate forms read RS and replace RA.
     matches!(
         kind,
         PpuFuzzKind::Ordinary(

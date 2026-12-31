@@ -681,7 +681,8 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         60 => return Ok(PpuInstruction::Andc { ra, rs: rt, rb, rc }),
         124 => return Ok(PpuInstruction::Nor { ra, rs: rt, rb, rc }),
         316 => return Ok(PpuInstruction::Xor { ra, rs: rt, rb, rc }),
-        // [PPC-Book1 p:65 s:3.3.13] eqv (284, XNOR) and nand (476).
+        // [PPC-Book1 p:68 s:3.3.11] eqv (284, XNOR).
+        // [PPC-Book1 p:67 s:3.3.11] nand (476).
         284 => return Ok(PpuInstruction::Eqv { ra, rs: rt, rb, rc }),
         476 => return Ok(PpuInstruction::Nand { ra, rs: rt, rb, rc }),
 
@@ -707,7 +708,7 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
 
         26 => return Ok(PpuInstruction::Cntlzw { ra, rs: rt, rc }),
         58 => return Ok(PpuInstruction::Cntlzd { ra, rs: rt, rc }),
-        // [PPC-Book1 p:70 s:3.3.13] popcntb: per-byte 1-bit population count; no Rc.
+        // [PPC-Book1 p:70 s:3.3.11] popcntb: per-byte 1-bit population count; no Rc.
         122 => return Ok(PpuInstruction::Popcntb { ra, rs: rt }),
         // [PPC-Book1 p:64 s:3.3.10] tw / td: TO field rides in the rt slot (bits 6..10).
         4 => return Ok(PpuInstruction::Tw { to: rt, ra, rb }),
