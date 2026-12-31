@@ -74,17 +74,18 @@ records.
 The head says `changed files` if the program was built from source that differed
 from its commit. A debug build names no commit.
 
-`CellGov.log` hides the directories of your computer and the identity of a
-console. The terminal still shows them.
+`CellGov.log` hides the directories of your computer, your user name and the
+identity of a console. The terminal still shows them.
 
 | In the line | In `CellGov.log` |
 | --- | --- |
 | A path below the directory that encloses the PS3 VFS root | `<vfs>/` and the part below it |
 | A path below the working directory | `<cwd>/` and the part below it |
 | A path below the temporary directory | `<tmp>/` and the part below it |
-| A path below your home directory | `<home>/` and the part below it |
+| A path below your home directory, also a relative one | `<home>/` and the part below it |
 | Any other absolute path | `<path>/` and the last name |
 | A relative path that leaves the working directory, such as `../games/x.iso` | `<path>/` and the last name |
+| The name of your home directory or of your account, in any other place | `<user>` |
 | The path of the program | `cellgov` |
 | The value of `--console-identity` | `<console-identity>` |
 | Another MAC address | `<mac>` |
@@ -98,9 +99,18 @@ A title that is built beside its manifest can have the name of the manifest's
 directory as its ID. The head and the banner in `CellGov.log` have the short
 name of such a title in the place of the ID.
 
+Your user name is hidden where it is a whole word, in upper or lower case. If
+your user name is also a common word, such as `boot`, that word is `<user>` in
+each message, and the log is harder to read. A letter, a digit or an underscore
+beside the name makes another word, so the log keeps `ada2` and `ada_saves` of
+the user `ada`.
+
 Any other relative path and a guest path such as `/dev_hdd0/game` stay as they
 are. A line does not say where a path with a space ends, so the log can also
-hide words that follow a path.
+hide words that follow a path. For the same reason, the log can keep the
+name of a directory that looks like the end of a path, such as `games a=b`, or
+`Zelda: Link` on a Unix host. It hides such a name in a path that you gave to
+CellGov, and in a path to a file of the same directory.
 
 `TTY.log` is not masked, and neither is a file that you ask for, such as an
 observation or a state trace. The guest's text can name the console. Do not

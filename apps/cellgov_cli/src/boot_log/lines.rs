@@ -206,8 +206,9 @@ pub(crate) fn hold() {
     cellgov_terminal::progress::copy_plain_lines(|line| copy(Level::Info, line));
 }
 
-/// Copies `text` to the log as one record, with its host paths and console
-/// identifiers masked, or does nothing in a command with no log.
+/// Copies `text` to the log as one record, or does nothing in a command with
+/// no log. The record hides host paths, the name of the user and console
+/// identifiers.
 pub(crate) fn copy(level: Level, text: &str) {
     copy_to(lines(), level, text);
 }

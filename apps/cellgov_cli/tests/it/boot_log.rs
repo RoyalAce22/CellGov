@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use cellgov_ps3_abi::lv2::syscall;
+use cellgov_testkit::paths::workspace_root;
 
 use super::boot_firmware_floor_warning::{Store, FIRMWARE, TITLE_ID};
 
@@ -641,6 +642,8 @@ struct PrivateRow<'a> {
     name: &'a str,
     /// The home directory of the boot.
     home: &'a Path,
+    /// The working directory of the boot.
+    from: &'a Path,
     flags: Vec<&'a str>,
     code: i32,
     /// Texts that the terminal must have.
@@ -652,12 +655,18 @@ struct PrivateRow<'a> {
 #[test]
 fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both() {
     const USER: &str = "Ada Example";
+    const ACCOUNT: &str = "ada.account";
     const MAC: &str = "02:11:22:33:44:AB";
     let store = Store::below("boot_log_private", &format!("{USER}/store"), None);
     let home = store.root.parent().expect("the home directory");
     std::fs::write(store.root.join(EBOOT), endless_loop()).expect("write the executable");
     let below = |name: &str| home.join(name).display().to_string();
-    let (observation, trace) = (below("seen.json"), below("run.state"));
+    let above = home.parent().expect("the parent of the home directory");
+    let (observation, trace) = (below(&format!("{ACCOUNT}.json")), below("run.state"));
+    std::fs::create_dir(home.join("games a=b")).expect("create the directory");
+    let in_field = below("games a=b/seen.json");
+    let around = store.root.join("..");
+    let named_file = below(&format!("{USER}.json"));
     let refused = below("no folder/run.state");
     let identity = format!("132,8,{MAC}");
     let long = format!("--console-identity={identity}");
@@ -669,25 +678,38 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
     std::fs::write(home.join("EBOOT.BIN"), program(&[0], b"")).expect("write the title");
     let manifest = below("title.toml");
     let beside = vec!["--title-manifest", &manifest];
+    let relative_manifest = format!("{USER}/title.toml");
     let banner = format!("title    beside-fixture  {USER}  Firmware floor fixture\n");
     let logged_banner = "title    beside-fixture  beside-fixture  Firmware floor fixture\n";
+    let workspace = workspace_root();
     let rows = [
         PrivateRow {
             name: "both files saved, and an identity",
             home,
+            from: workspace,
             flags: [&saves[..], &[&trace, "--console-identity", &identity]].concat(),
             code: 11,
-            printed: vec![USER, named],
+            printed: vec![USER, ACCOUNT, named],
             logged: vec![
                 set,
-                "bytes to <home>/seen.json",
+                "bytes to <home>/<user>.json",
                 "override console_identity=<console-identity>",
                 r#""console_identity":"<console-identity>""#,
             ],
         },
         PrivateRow {
+            name: "a home directory whose variable does not end in its name",
+            home: &around,
+            from: workspace,
+            flags: vec!["--save-observation", &named_file],
+            code: 11,
+            printed: vec![USER],
+            logged: vec!["bytes to <home>/<user>.json"],
+        },
+        PrivateRow {
             name: "an error that names a path",
             home,
+            from: workspace,
             flags: [&saves[..], &[&refused]].concat(),
             code: 1,
             printed: vec![USER],
@@ -696,6 +718,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
         PrivateRow {
             name: "the other form of the flag",
             home,
+            from: workspace,
             flags: vec![&long],
             code: 11,
             printed: vec![USER, named],
@@ -704,6 +727,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
         PrivateRow {
             name: "a title beside its manifest, in the home directory",
             home,
+            from: workspace,
             flags: beside.clone(),
             code: 10,
             printed: vec![&banner],
@@ -716,8 +740,33 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             ],
         },
         PrivateRow {
+            name: "a relative path to that title, from above the home directory",
+            home,
+            from: above,
+            flags: vec!["--title-manifest", &relative_manifest],
+            code: 10,
+            printed: vec![&banner],
+            logged: vec![
+                "--title-manifest <home>/title.toml ",
+                logged_banner,
+                "eboot=<home>/EBOOT.BIN ",
+                "from EBOOT directories (<home>/.)",
+                "ERROR outcome: ",
+            ],
+        },
+        PrivateRow {
+            name: "a directory with a name that looks like a field of a line",
+            home: &store.root,
+            from: workspace,
+            flags: vec!["--save-observation", &in_field],
+            code: 11,
+            printed: vec!["games a=b"],
+            logged: vec!["bytes to <path>/seen.json"],
+        },
+        PrivateRow {
             name: "a title beside its manifest, below no known directory",
             home: &store.root,
+            from: workspace,
             flags: beside,
             code: 10,
             printed: vec![&banner],
@@ -735,6 +784,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
         let PrivateRow {
             name: row,
             home,
+            from,
             flags,
             code,
             printed,
@@ -743,6 +793,8 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
         let variables = [
             ("HOME", home),
             ("USERPROFILE", home),
+            ("USERNAME", Path::new(ACCOUNT)),
+            ("USER", Path::new(ACCOUNT)),
             // The store of the test is below the temporary directory.
             ("TMP", store.root.as_path()),
             ("TMPDIR", store.root.as_path()),
@@ -750,8 +802,9 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             ("CELLGOV_NO_FIRMWARE_DIR", Path::new("1")),
         ];
         let flags = [&flags[..], &["--budget", "1"]].concat();
-        let unlogged = store.boot_in(&[&flags[..], &["--no-log"]].concat(), &variables);
-        let logged = store.boot_in(&flags, &variables);
+        let boot = |flags: &[&str]| store.boot_from(from, flags, &variables);
+        let unlogged = boot(&[&flags[..], &["--no-log"]].concat());
+        let logged = boot(&flags);
         assert_eq!(logged, unlogged, "{row}");
         let (logged_code, stdout, stderr) = logged;
         assert_eq!(logged_code, code, "{row}: {stderr}");
@@ -763,7 +816,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
         let run = entries(&log).pop().expect("the run of the boot");
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
         let lower = report.to_lowercase();
-        for hidden in [USER, MAC, "132,8", "0x84,0x8"] {
+        for hidden in [USER, ACCOUNT, MAC, "132,8", "0x84,0x8", "games a=b"] {
             assert!(!lower.contains(&hidden.to_lowercase()), "{row}: {report}");
         }
         for text in shown {

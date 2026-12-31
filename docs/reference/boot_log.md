@@ -192,7 +192,8 @@ process that this one starts.
 - **A control character.** It stands as an escape: `\r`, `\t`, `\x1b`,
   `\u{85}`. The two line separators of Unicode are escaped too. A backslash
   that the message has stays as it is.
-- **A directory of the host, or the identity of a console.** The guide lists
+- **A directory of the host, the name of its user, or the identity of a
+  console.** The guide lists
   [what stands in their place](../guides/running.md#the-log-of-each-boot).
 - **The ID of a title that is built beside its manifest.** It can be the name
   of a host directory. The head and the banner have the title's short name in

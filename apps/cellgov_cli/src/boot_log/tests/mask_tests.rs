@@ -13,24 +13,49 @@ fn windows() -> Mask {
         ("<home>", r"\\?\C:\Users\Ada Example"),
         ("<home>", r"\\files\homes\ada.example"),
         (PROGRAM, r"D:\apps\bin\cellgov.exe"),
-        ("<other>", r"relative\path"),
         ("<drive>", r"F:\"),
         ("<share>", r"\\?\UNC\nas\media"),
     ];
     let roots = roots.map(|(label, path)| (label, path.to_string()));
-    Mask::new(&roots, &args, true)
+    let given = host_paths([r"E:\dev_hdd0\game\X\EBOOT.BIN".to_string()].into_iter());
+    let users = ["Ada Example", "adaex"].map(str::to_string);
+    Mask::new(&roots, &args, &given, &users, true)
 }
 
+/// A Unix host. The working directory is above the home directory.
 fn unix() -> Mask {
     let roots = [
         ("<vfs>", "/home/ada/store"),
         ("<cwd>", "/"),
         ("<tmp>", "/tmp"),
         ("<home>", "/home/ada"),
+        ("<home>", "home/ada"),
+        ("<tools>", "/(opt)/ada"),
         (PROGRAM, "/usr/local/bin/cellgov"),
     ];
     let roots = roots.map(|(label, path)| (label, path.to_string()));
-    Mask::new(&roots, &[], false)
+    let args = [
+        "--title-manifest=/srv/Zelda: Link/title.toml",
+        "/srv/Bob' s/x.iso",
+        r#"/srv/Bob" s/x.iso"#,
+        "../Zelda: Link/x.iso",
+        "dev_old/../../Halo: Two/x.iso",
+        "store/../Zelda: Link/x.iso",
+        "/Zelda: Link/x.iso",
+        "/srv/Halo:/x.iso",
+        "/srv/My Saves /x.iso",
+        "/[old] games/x.iso",
+        "/dev_hdd0/game/X/a",
+    ];
+    let given = host_paths(args.iter().map(|arg| arg.to_string()));
+    Mask::new(&roots, &[], &given, &["ada".to_string()], false)
+}
+
+/// A host whose working directory is the parent of the home directory, and
+/// whose user has the name `user`.
+fn above_home(user: &str, windows: bool) -> Mask {
+    let roots = [("<home>", user.to_string())];
+    Mask::new(&roots, &[], &[], &[user.to_string()], windows)
 }
 
 fn check(mask: &Mask, rows: &[(&str, &str)]) {
@@ -145,6 +170,10 @@ fn a_line_of_a_windows_host_keeps_only_the_part_below_a_known_directory() {
         ),
         (r#""//dev_flash/sys/a.sprx""#, r#""//dev_flash/sys/a.sprx""#),
         (
+            r"E:\dev_hdd0\game\X\a has /dev_hdd0/game/X/a",
+            "<path>/a has /dev_hdd0/game/X/a",
+        ),
+        (
             r"store\dev_hdd0/game a\..\b/c 3/4 a / b /c",
             r"store\dev_hdd0/game a\..\b/c 3/4 a / b /c",
         ),
@@ -171,7 +200,33 @@ fn a_line_of_a_unix_host_keeps_only_the_part_below_a_known_directory() {
         ("\"/tmp/c /home/ada/b\"", "\"<tmp>/c <home>/b\""),
         ("/tmp/c https://a.example/b", "<tmp>/c https://a.example/b"),
         ("'/home/ada'", "'<home>'"),
-        (r"text \Users\ada", r"text \Users\ada"),
+        (r"text \Users\bob", r"text \Users\bob"),
+        ("eboot=home/ada/a b/x.iso n=1", "eboot=<home>/a b/x.iso n=1"),
+        ("in home/ada: gone", "in <home>: gone"),
+        ("home/ada2/x.iso", "home/ada2/x.iso"),
+        ("home/ada/../bob/x.iso", "home/<user>/../bob/x.iso"),
+        ("/srv/Zelda: Link/x.iso: gone", "<path>/x.iso: gone"),
+        ("in /srv/Zelda: Link: gone", "in <path>/Zelda: Link: gone"),
+        ("/srv/Zelda: Link/a/b.iso", "<path>/b.iso"),
+        ("/srv/Zelda: Link2/x.iso", "<path>/Zelda: Link2/x.iso"),
+        ("in '/srv/Bob' s/x.iso' n=a/b", "in '<path>/x.iso' n=a/b"),
+        (
+            r#"in "/srv/Bob\" s/x.iso" n=a/b"#,
+            r#"in "<path>/x.iso" n=a/b"#,
+        ),
+        ("../Zelda: Link/b.iso: gone", "<path>/b.iso: gone"),
+        ("/Zelda: Link/b.iso: gone", "<path>/b.iso: gone"),
+        ("/srv/Halo:/x.iso: gone", "<path>/x.iso: gone"),
+        ("/srv/My Saves /b.iso: gone", "<path>/b.iso: gone"),
+        ("read /[old] games/x.iso: gone", "read <path>/x.iso: gone"),
+        ("read /[old] games/b.iso: gone", "read <path>/b.iso: gone"),
+        ("/(opt)/ada/a and /(a)/b", "<tools>/a and /(a)/b"),
+        ("/(opt)/ada/../bob/a", "<path>/a"),
+        ("/Zelda", "/Zelda"),
+        ("store/../Zelda: Link/x.iso", "store/../Zelda: Link/x.iso"),
+        // A relative path is no guest path, whatever its first name is.
+        ("dev_old/../../Halo: Two/b.iso: gone", "<path>/b.iso: gone"),
+        ("/dev_hdd0/game/X/b", "/dev_hdd0/game/X/b"),
         ("a/../../bob/x.iso", "<path>/x.iso"),
         (r"a\b/../../bob/x.iso", "<path>/x.iso"),
         ("./a/../b", "./a/../b"),
@@ -225,7 +280,7 @@ fn a_command_line_masks_each_argument_by_itself() {
         ),
         (
             &["cellgov", r"C:\Users\Ada Example", r"E:\Ada Example", "x/y"],
-            "cellgov <home> <path>/Ada Example x/y",
+            "cellgov <home> <path>/<user> x/y",
         ),
         (
             &[
@@ -255,8 +310,80 @@ fn a_command_line_masks_each_argument_by_itself() {
         assert_eq!(windows().command(args), masked);
     }
     let joined = ["cellgov".to_string(), long.clone()];
-    let mask = Mask::new(&[], &joined, false);
+    let mask = Mask::new(&[], &joined, &[], &[], false);
     assert_eq!(mask.line(IDENTITY_VALUE), IDENTITY);
+}
+
+#[test]
+fn a_line_masks_the_name_of_the_user_as_a_whole_word_whatever_is_around_it() {
+    let psid = "0123456789abcdef".repeat(2);
+    let labeled = format!("PSID {}{psid}", "u ".repeat(95));
+    let labeled_masked = format!("PSID {}<id>", "<user> ".repeat(95));
+    let rows = [
+        ("Ada Example", "Ada Example/EBOOT.BIN", "<home>/EBOOT.BIN"),
+        (
+            "Ada Example",
+            r"m=ada example\a b.x n=1",
+            "m=<home>/a b.x n=1",
+        ),
+        (
+            "Ada Example",
+            "in Ada Example/../../Bob/x.iso",
+            "in <path>/x.iso",
+        ),
+        (
+            "Ada Example",
+            "in my-Ada Example/../../Bob/x.iso",
+            "in my-<path>/x.iso",
+        ),
+        ("Ada Example", "my-Ada Example/x", "my-<user>/x"),
+        ("Ada Example", "./Ada Example/x", "./<user>/x"),
+        ("Ada Example", "Ada Example: hi", "<user>: hi"),
+        ("Ada Example", r"in E:\ADA EXAMPLE", "in <path>/<user>"),
+        ("Ada Example", r"in E:\x\ADAEXA~1", "in <path>/<user>"),
+        ("Ada Example", "Ada, Example", "Ada, Example"),
+        ("ada", "ada-ada.ADA", "<user>-<user>.<user>"),
+        (
+            "ada",
+            "adam nada ada2 ada_1 _ada",
+            "adam nada ada2 ada_1 _ada",
+        ),
+        ("(ada)", "a(ada)b", "a<user>b"),
+        ("boot", "boot: boot_id=1 of 2", "<user>: boot_id=1 of 2"),
+        ("dev", "/dev_hdd0/a in dev", "/dev_hdd0/a in <user>"),
+        ("home", r"E:\home\home in <home>", "<path>/<user> in <home>"),
+        ("path", r"path E:\a\b", "<user> <path>/b"),
+        ("mac", "mac 02:11:22:33:44:55", "<user> <mac>"),
+        (
+            "id",
+            "id PSID 0123456789abcdef0123456789abcdef",
+            "<user> PSID <id>",
+        ),
+        ("u", &labeled, &labeled_masked),
+        ("", "a  b", "a  b"),
+    ];
+    for (user, line, masked) in rows {
+        assert_eq!(above_home(user, true).line(line), masked, "{user}: {line}");
+    }
+    let unix = above_home("ada", false);
+    assert_eq!(unix.line("Ada and ADA~1"), "<user> and <user>~1");
+}
+
+#[test]
+fn the_name_of_a_home_directory_is_its_last_name() {
+    let rows = [
+        ("/home/ada", Some("ada")),
+        ("/home/ada/", Some("ada")),
+        ("//files/ada", Some("ada")),
+        ("H:/", None),
+        ("/", None),
+        ("/home/ada/..", None),
+        (".", None),
+        ("", None),
+    ];
+    for (path, name) in rows {
+        assert_eq!(last_name(path).as_deref(), name, "{path}");
+    }
 }
 
 #[test]

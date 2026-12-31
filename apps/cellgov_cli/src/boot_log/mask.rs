@@ -1,26 +1,33 @@
-//! Masks host paths and console identifiers in the text that enters a log.
+//! Masks host paths, the name of the user and console identifiers in the text
+//! that enters a log.
 //!
 //! A path below a known directory keeps the part below it. Any other
 //! absolute host path, and a relative path that leaves the working directory,
 //! keep only the last name. The text of a line does not say where a path
 //! with a space ends, so a mask can also take words that follow a path.
+//!
+//! The name of the user is masked last, in each place where it is a whole
+//! word. That rule does not look at the path around the name.
 
 use std::path::Path;
 
 use cellgov_compare::ConsoleIdentityOverride;
-use runner_ps3::transcript::redact_identifiers;
+use runner_ps3::transcript::{redact_identifiers, MASKED_ID, MASKED_MAC};
 
 /// What stands for the program's own path.
 const PROGRAM: &str = "cellgov";
 /// What stands for the directories of a path below no known directory.
 const OTHER: &str = "<path>";
+const HOME: &str = "<home>";
+/// What stands for the name of the user outside of a known directory.
+const USER: &str = "<user>";
 /// What stands for a console identity from the command line.
 const IDENTITY: &str = "<console-identity>";
 const IDENTITY_FLAG: &str = "--console-identity";
 /// The marks that can stand directly before a path.
 const OPENS_WORD: &str = "\"'`=([{<,;:|";
 
-/// How an absolute path starts.
+/// How a path starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     /// `C:\`, with the letter in lower case.
@@ -29,22 +36,34 @@ enum Kind {
     Share,
     /// One separator: a Unix path, or a path on the current drive.
     Rooted,
+    /// A name of a path from the working directory.
+    Relative,
 }
 
-/// The start of an absolute path in a text.
+/// The start of a path in a text.
 #[derive(Debug, Clone, Copy)]
 struct Opening {
     kind: Kind,
-    /// Where the separators before the first name are.
+    /// Where the separators before the first name are, or the first name of a
+    /// relative path.
     names_at: usize,
 }
 
-/// A directory with a label, or the program's file.
-#[derive(Debug)]
+/// A directory with a label, or a file that has one.
+#[derive(Debug, Clone)]
 struct Root {
     label: &'static str,
     kind: Kind,
     names: Vec<Vec<char>>,
+}
+
+/// A path in a text that is a [`Root`] or is below it.
+struct Found<'a> {
+    root: &'a Root,
+    /// Where the names of the root end.
+    at: usize,
+    /// Where the path ends, if the text says so.
+    end: Option<usize>,
 }
 
 /// The names of a path from one point on.
@@ -72,7 +91,12 @@ impl Names {
 #[derive(Debug)]
 pub(super) struct Mask {
     roots: Vec<Root>,
+    /// Each path that the operator gave, and its directory. Their names are
+    /// known, so a line does not have to mark where they end.
+    given: Vec<Root>,
     identities: Vec<String>,
+    /// The names of the user, the longest one first.
+    users: Vec<Vec<char>>,
     /// Whether names ignore case and can have an 8.3 short form.
     windows: bool,
 }
@@ -80,40 +104,93 @@ pub(super) struct Mask {
 impl Mask {
     /// The mask for this process. `store` encloses the PS3 VFS root.
     pub(super) fn of_process(store: &Path) -> Self {
+        // The second form has no link and no 8.3 short name.
+        let forms = |path: &Path| {
+            let forms = [std::path::absolute(path), std::fs::canonicalize(path)];
+            forms.into_iter().flatten().collect::<Vec<_>>()
+        };
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let home = std::env::home_dir();
+        let cwd = std::env::current_dir().ok();
         let directories = [
             ("<vfs>", Some(store.to_path_buf())),
-            ("<cwd>", std::env::current_dir().ok()),
+            ("<cwd>", cwd.clone()),
             ("<tmp>", Some(std::env::temp_dir())),
-            ("<home>", std::env::home_dir()),
+            (HOME, home.clone()),
             (PROGRAM, std::env::current_exe().ok()),
         ];
         let mut roots = Vec::new();
         for (label, directory) in directories {
-            let Some(directory) = directory else { continue };
-            // The second form has no link and no 8.3 short name.
-            let forms = [
-                std::path::absolute(&directory),
-                std::fs::canonicalize(&directory),
-            ];
-            for form in forms.into_iter().flatten() {
-                roots.push((label, form.to_string_lossy().into_owned()));
+            let forms = directory.iter().flat_map(|path| forms(path));
+            roots.extend(forms.map(|form| (label, text(&form))));
+        }
+        let homes: Vec<_> = home.iter().flat_map(|path| forms(path)).collect();
+        for home in &homes {
+            for cwd in cwd.iter().flat_map(|path| forms(path)) {
+                if let Ok(below) = home.strip_prefix(cwd) {
+                    roots.push((HOME, text(below)));
+                }
             }
         }
-        let args: Vec<String> = std::env::args_os()
-            .map(|arg| arg.to_string_lossy().into_owned())
+
+        let args: Vec<String> = std::env::args_os().map(|arg| text(arg.as_ref())).collect();
+        let variables = std::env::vars_os()
+            .filter(|(name, _)| name.to_string_lossy().starts_with("CELLGOV_"))
+            .map(|(_, value)| text(value.as_ref()));
+        let mut given = host_paths(args.iter().skip(1).cloned().chain(variables));
+        let other_forms: Vec<String> = given
+            .iter()
+            .flat_map(|path| Path::new(path).ancestors().take(2))
+            .flat_map(forms)
+            .map(|form| text(&form))
             .collect();
-        Self::new(&roots, &args, cfg!(windows))
+        given.extend(other_forms);
+
+        let accounts = ["USERNAME", "USER", "LOGNAME"].map(std::env::var_os);
+        let accounts = accounts.iter().flatten().map(|name| text(name.as_ref()));
+        let users: Vec<String> = homes
+            .iter()
+            .filter_map(|home| last_name(&text(home)))
+            .chain(accounts)
+            .collect();
+        Self::new(&roots, &args, &given, &users, cfg!(windows))
     }
 
-    /// A mask for the directories `roots`, each with its label, and the
-    /// console identities in `args`. The first of two equal directories wins.
-    fn new(roots: &[(&'static str, String)], args: &[String], windows: bool) -> Self {
+    /// A mask for the directories `roots`, each with its label, the console
+    /// identities in `args`, the paths `given` and the names `users`. The first
+    /// of two equal directories wins.
+    fn new(
+        roots: &[(&'static str, String)],
+        args: &[String],
+        given: &[String],
+        users: &[String],
+        windows: bool,
+    ) -> Self {
+        let mut users: Vec<Vec<char>> = users
+            .iter()
+            .map(|name| name.trim().chars().collect())
+            .filter(|name: &Vec<char>| !name.is_empty())
+            .collect();
+        users.sort_by_key(|name| std::cmp::Reverse(name.len()));
         Self {
             roots: roots
                 .iter()
                 .filter_map(|(label, path)| Root::parse(label, path))
                 .collect(),
+            given: given
+                .iter()
+                .flat_map(|path| {
+                    // `{:?}` puts a backslash before a quote in the path.
+                    let quoted = path.contains('"').then(|| path.replace('"', "\\\""));
+                    [Some(path.clone()), quoted]
+                })
+                .flatten()
+                .filter_map(|path| Root::given(&path))
+                .flat_map(|path| [path.directory(), Some(path)])
+                .flatten()
+                .collect(),
             identities: identities(args),
+            users,
             windows,
         }
     }
@@ -139,25 +216,61 @@ impl Mask {
         for identity in &self.identities {
             masked = masked.replace(identity, IDENTITY);
         }
-        redact_identifiers(&masked)
+        self.user_names(&redact_identifiers(&masked))
+    }
+
+    /// `text` with [`USER`] in place of each name of the user, except in the
+    /// marks that the mask itself puts.
+    fn user_names(&self, text: &str) -> String {
+        let roots = self.roots.iter().map(|root| root.label);
+        let marks: Vec<&str> = roots
+            .filter(|label| label.starts_with('<'))
+            .chain([OTHER, HOME, IDENTITY, MASKED_ID, MASKED_MAC])
+            .collect();
+        let chars: Vec<char> = text.chars().collect();
+        let mut out = String::with_capacity(text.len());
+        let mut at = 0;
+        while at < chars.len() {
+            let is_here = |mark: &&&str| {
+                chars[at] == '<'
+                    && mark
+                        .chars()
+                        .eq(chars[at..].iter().copied().take(mark.len()))
+            };
+            if let Some(mark) = marks.iter().find(is_here) {
+                out.push_str(mark);
+                at += mark.len();
+            } else if let Some(end) = self.user_name_end(&chars, at) {
+                out.push_str(USER);
+                at = end;
+            } else {
+                out.push(chars[at]);
+                at += 1;
+            }
+        }
+        out
+    }
+
+    /// Where the name of the user ends, if it is at `at` as a whole word.
+    fn user_name_end(&self, chars: &[char], at: usize) -> Option<usize> {
+        if is_inside_word(chars, at) {
+            return None;
+        }
+        self.users.iter().find_map(|name| {
+            let end = self.name_match(chars, at, name, true)?;
+            (!is_inside_word(chars, end)).then_some(end)
+        })
     }
 
     fn paths(&self, text: &str, argument: bool) -> String {
         if !text.contains(['/', '\\']) {
             return text.to_string();
         }
-        let climbs = text.contains("..");
         let chars: Vec<char> = text.chars().collect();
         let mut out = String::with_capacity(text.len());
         let mut at = 0;
         while at < chars.len() {
-            let end = known_end(&chars, at, argument);
-            let path = match opening(&chars, at) {
-                Some(opening) => self.path(&chars, opening, end),
-                None if climbs => self.relative_path(&chars, at, end),
-                None => None,
-            };
-            match path {
+            match self.path(&chars, at, argument) {
                 Some((masked, end)) => {
                     out.push_str(&masked);
                     at = end;
@@ -171,23 +284,18 @@ impl Mask {
         out
     }
 
-    /// The masked form and the end of the path at `opening`, or `None` for a
-    /// text that is no host path.
-    fn path(
-        &self,
-        chars: &[char],
-        opening: Opening,
-        end: Option<usize>,
-    ) -> Option<(String, usize)> {
-        let mut known: Option<(&Root, usize)> = None;
-        for root in &self.roots {
-            if let Some(at) = self.root_end(chars, opening, root, end) {
-                if known.is_none_or(|(_, longest)| at > longest) {
-                    known = Some((root, at));
-                }
-            }
+    /// The masked form and the end of the path at `start`, or `None` for a
+    /// text that is no host path or stays as it is.
+    fn path(&self, chars: &[char], start: usize, argument: bool) -> Option<(String, usize)> {
+        let absolute = opening(chars, start);
+        if absolute.is_none() && !starts_word(chars, start) {
+            // The user's name can also follow a mark that opens no path.
+            self.user_name_end(chars, start)?;
+            return self.relative_path(chars, start, None);
         }
-        if let Some((root, at)) = known {
+        let opening = absolute.unwrap_or_else(|| unmarked_opening(chars, start));
+        let known = self.longest(&self.roots, chars, start, opening, argument);
+        if let Some(Found { root, at, end }) = known {
             let below = names(chars, at, end);
             // A path that goes up again can leave the directory.
             if !below.names.iter().any(|name| name == "..") {
@@ -201,6 +309,22 @@ impl Mask {
                 }
                 return Some((masked, below.end));
             }
+        }
+        let given = self.longest(&self.given, chars, start, opening, argument);
+        if let Some(Found { root, at, end }) = given {
+            let mut below = names(chars, at, end);
+            let count = root.names.len() + below.names.len();
+            // One name below the root of a host names no directory.
+            if opening.kind != Kind::Rooted || count > 1 {
+                if below.names.is_empty() {
+                    below.names.extend(root.names.last().map(String::from_iter));
+                }
+                return Some(below.last_only());
+            }
+        }
+        let end = known_end(chars, start, start, argument);
+        if opening.kind == Kind::Relative || absolute.is_none() && known.is_none() {
+            return self.relative_path(chars, start, end);
         }
         let all = names(chars, opening.names_at, end);
         let slash = chars[opening.names_at] == '/';
@@ -221,88 +345,108 @@ impl Mask {
     }
 
     /// The masked form and the end of the relative path at `at`, if that path
-    /// leaves the working directory. In an argument, a path that does not leave
-    /// it comes back unchanged.
+    /// leaves the working directory. In an argument, a path that goes up but
+    /// does not leave it comes back unchanged.
     fn relative_path(
         &self,
         chars: &[char],
         at: usize,
         end: Option<usize>,
     ) -> Option<(String, usize)> {
-        if !starts_word(chars, at) {
-            return None;
-        }
         // A name on a Unix host can hold a backslash.
         let separates = |c: char| c == '/' || self.windows && c == '\\';
         // A path after a mark in the first name has its own start.
         let ends_first = |c: &char| {
             separates(*c) || OPENS_WORD.contains(*c) || end.is_none() && c.is_whitespace()
         };
-        let first_end = at + chars[at..].iter().position(ends_first)?;
+        // A path that starts at the second word of the user's name would leave
+        // the first word in the log.
+        let from = self.user_name_end(chars, at).unwrap_or(at);
+        let first_end = from + chars[from..].iter().position(ends_first)?;
         if first_end == at || !separates(chars[first_end]) {
             return None;
         }
         let mut all = names(chars, first_end, end);
         all.names
             .insert(0, chars[at..first_end].iter().collect::<String>());
-        let mut depth = 0_i64;
-        let leaves = all.names.iter().any(|name| {
-            depth += match name.as_str() {
-                "." => 0,
-                ".." => -1,
-                _ => 1,
-            };
-            depth < 0
-        });
-        if leaves {
+        if leaves_directory(all.names.iter().map(String::as_str)) {
             return Some(all.last_only());
         }
         // An argument is one path, so no word in it starts another one.
         let is_argument = end == Some(chars.len());
-        is_argument.then(|| (chars[at..all.end].iter().collect(), all.end))
+        let climbs = all.names.iter().any(|name| name == "..");
+        (is_argument && climbs).then(|| (chars[at..all.end].iter().collect(), all.end))
     }
 
-    /// Where `root` ends in the path at `opening`, if the path is `root` or
-    /// is below it.
-    fn root_end(
+    /// The longest one of `roots` that encloses the path at `opening`. The text
+    /// of the path starts at `start`.
+    fn longest<'a>(
         &self,
+        roots: &'a [Root],
         chars: &[char],
+        start: usize,
         opening: Opening,
-        root: &Root,
-        end: Option<usize>,
-    ) -> Option<usize> {
-        let on_current_drive = opening.kind == Kind::Rooted && matches!(root.kind, Kind::Drive(_));
+        argument: bool,
+    ) -> Option<Found<'a>> {
+        let mut longest: Option<Found<'a>> = None;
+        for root in roots {
+            let Some(at) = self.names_match(chars, opening, root) else {
+                continue;
+            };
+            // A quote inside the names of the root does not close the path.
+            let end = known_end(chars, start, at, argument);
+            let is_longer = longest.as_ref().is_none_or(|found| at > found.at);
+            if is_longer && ends_root(chars, at, end) {
+                longest = Some(Found { root, at, end });
+            }
+        }
+        // One name with no separator can be a word of the message.
+        longest.filter(|found| {
+            opening.kind != Kind::Relative
+                || found.root.names.len() > 1
+                || is_separator(chars.get(found.at))
+        })
+    }
+
+    /// Where the names of `root` end, if the path at `opening` starts with them.
+    fn names_match(&self, chars: &[char], opening: Opening, root: &Root) -> Option<usize> {
+        // A guest path can have the same names as a path from the root of a drive.
+        let looks_like_guest_path = || {
+            let first = root.names.first().map(String::from_iter);
+            first.is_some_and(|name| is_guest_root(&name.to_lowercase()))
+        };
+        let on_current_drive = opening.kind == Kind::Rooted
+            && matches!(root.kind, Kind::Drive(_))
+            && !looks_like_guest_path();
         if opening.kind != root.kind && !on_current_drive {
             return None;
         }
         let mut at = opening.names_at;
-        for name in &root.names {
-            if !is_separator(chars.get(at)) {
-                return None;
+        for (index, name) in root.names.iter().enumerate() {
+            if index > 0 || opening.kind != Kind::Relative {
+                if !is_separator(chars.get(at)) {
+                    return None;
+                }
+                at = separators_end(chars, at);
             }
-            at = separators_end(chars, at);
-            at = self.name_match(chars, at, name)?;
+            at = self.name_match(chars, at, name, self.windows)?;
         }
-        let goes_on = || match end {
-            None => name_goes_on(chars, at, at),
-            Some(_) => is_separator(chars.get(name_end(chars, at, end))),
-        };
-        let ends = match chars.get(at) {
-            _ if end == Some(at) => true,
-            None | Some('/' | '\\') => true,
-            Some('.') if chars.get(at + 1).is_some_and(|c| c.is_alphanumeric()) => false,
-            Some(c) => !(c.is_alphanumeric() || "_-~$@+%&#".contains(*c)) && !goes_on(),
-        };
-        ends.then_some(at)
+        Some(at)
     }
 
     /// Where `name` or its 8.3 short form ends, if it is at `at`.
-    fn name_match(&self, chars: &[char], at: usize, name: &[char]) -> Option<usize> {
+    fn name_match(
+        &self,
+        chars: &[char],
+        at: usize,
+        name: &[char],
+        any_case: bool,
+    ) -> Option<usize> {
         let end = at + name.len();
         let same = chars.get(at..end).is_some_and(|text| {
             text.iter()
                 .zip(name)
-                .all(|(a, b)| a == b || self.windows && a.to_lowercase().eq(b.to_lowercase()))
+                .all(|(a, b)| a == b || any_case && a.to_lowercase().eq(b.to_lowercase()))
         });
         if same {
             return Some(end);
@@ -321,22 +465,106 @@ impl Mask {
 }
 
 impl Root {
-    /// `None` for a relative path, and for the root of a drive, of a share or
-    /// of a Unix host: the names below such a root are not CellGov's.
+    /// `None` for an empty path, and for the root of a drive, of a share or of
+    /// a Unix host: the names below such a root are not CellGov's.
     fn parse(label: &'static str, path: &str) -> Option<Self> {
         let chars: Vec<char> = path.chars().collect();
-        let opening = opening(&chars, 0)?;
-        let names = names(&chars, opening.names_at, Some(chars.len())).names;
-        let root_names = match opening.kind {
+        let Opening { kind, names_at } =
+            opening(&chars, 0).unwrap_or_else(|| unmarked_opening(&chars, 0));
+        // `path` is one path, so only a separator ends a name in it.
+        let names: Vec<Vec<char>> = chars
+            .get(names_at..)
+            .unwrap_or_default()
+            .split(|c| is_separator(Some(c)))
+            .filter(|name| !name.is_empty())
+            .map(<[char]>::to_vec)
+            .collect();
+        let root_names = match kind {
             // The server and the share.
             Kind::Share => 2,
-            Kind::Drive(_) | Kind::Rooted => 0,
+            Kind::Drive(_) | Kind::Rooted | Kind::Relative => 0,
         };
-        (names.len() > root_names).then(|| Self {
-            label,
-            kind: opening.kind,
-            names: names.iter().map(|name| name.chars().collect()).collect(),
+        (names.len() > root_names).then_some(Self { label, kind, names })
+    }
+
+    /// The path `path` that the operator gave, or `None` for a relative path
+    /// that does not leave the working directory. Such a path is no secret.
+    fn given(path: &str) -> Option<Self> {
+        let root = Self::parse(OTHER, path)?;
+        let names: Vec<String> = root.names.iter().map(String::from_iter).collect();
+        let is_hidden =
+            root.kind != Kind::Relative || leaves_directory(names.iter().map(String::as_str));
+        is_hidden.then_some(root)
+    }
+
+    /// The directory of the file `self`, if it has a name.
+    fn directory(&self) -> Option<Self> {
+        let mut directory = self.clone();
+        directory.names.pop();
+        (!directory.names.is_empty()).then_some(directory)
+    }
+}
+
+/// Whether a relative path with these names goes above the directory where it
+/// starts.
+fn leaves_directory<'a>(names: impl Iterator<Item = &'a str>) -> bool {
+    let mut depth = 0_i64;
+    for name in names {
+        depth += match name {
+            "." => 0,
+            ".." => -1,
+            _ => 1,
+        };
+        if depth < 0 {
+            return true;
+        }
+    }
+    false
+}
+
+/// The paths of the host in `values`, which are arguments or the values of
+/// variables: each value, and the part after its first `=`.
+fn host_paths(values: impl Iterator<Item = String>) -> Vec<String> {
+    let is_guest_path = |path: &str| {
+        let below = path.trim_start_matches(['/', '\\']);
+        below.len() < path.len() && below.split(['/', '\\']).next().is_some_and(is_guest_root)
+    };
+    values
+        .flat_map(|value| {
+            let part = value.split_once('=').map(|(_, part)| part.to_string());
+            [Some(value), part]
         })
+        .flatten()
+        .filter(|path| path.contains(['/', '\\']) && !is_guest_path(path))
+        .collect()
+}
+
+/// The last name of the directory `path`, or `None` for the root of a drive or
+/// of a Unix host and for a path that ends in dots.
+fn last_name(path: &str) -> Option<String> {
+    let mut names = path.rsplit(std::path::is_separator);
+    let last = names.find(|name| !name.is_empty())?;
+    (!last.ends_with(':') && !matches!(last, "." | "..")).then(|| last.to_string())
+}
+
+/// Whether the characters before and at `at` are in one word.
+fn is_inside_word(chars: &[char], at: usize) -> bool {
+    let in_word = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric() || *c == '_');
+    at > 0 && in_word(chars.get(at - 1)) && in_word(chars.get(at))
+}
+
+/// Whether a path can go from a [`Root`] whose names end at `at` to a name
+/// below it, or ends there.
+fn ends_root(chars: &[char], at: usize, end: Option<usize>) -> bool {
+    let goes_on = || match end {
+        None => name_goes_on(chars, at, at),
+        Some(_) => is_separator(chars.get(name_end(chars, at, end))),
+    };
+    match chars.get(at) {
+        _ if end == Some(at) => true,
+        None | Some('/' | '\\') => true,
+        Some('.') if chars.get(at + 1).is_some_and(|c| c.is_alphanumeric()) => false,
+        Some(c) => !(c.is_alphanumeric() || "_-~$@+%&#".contains(*c)) && !goes_on(),
     }
 }
 
@@ -446,6 +674,18 @@ fn opening(chars: &[char], at: usize) -> Option<Opening> {
     })
 }
 
+/// The start of a path at `at` where [`opening`] sees none: a relative path, or
+/// an absolute one whose first name starts with a mark, such as `/[old]/a`.
+/// Only a known path shows that such a text is a path.
+fn unmarked_opening(chars: &[char], at: usize) -> Opening {
+    let kind = if is_separator(chars.get(at)) {
+        Kind::Rooted
+    } else {
+        Kind::Relative
+    };
+    Opening { kind, names_at: at }
+}
+
 /// Whether the backslash before `name` can start an escape of `{:?}` text.
 fn starts_with_escape(name: &str) -> bool {
     let hex = |byte: Option<&u8>| byte.is_some_and(u8::is_ascii_hexdigit);
@@ -461,10 +701,10 @@ fn is_guest_root(name: &str) -> bool {
     name.starts_with("dev_") || matches!(name, "app_home" | "host_root")
 }
 
-/// Where the path at `at` ends, if the text says so: at the quote that closes
-/// it, or at the end of an argument.
-fn known_end(chars: &[char], at: usize, argument: bool) -> Option<usize> {
-    let before = at.checked_sub(1).map(|before| chars[before]);
+/// Where the path at `start` ends, if the text says so: at the first quote
+/// from `at` on that closes it, or at the end of an argument.
+fn known_end(chars: &[char], start: usize, at: usize, argument: bool) -> Option<usize> {
+    let before = start.checked_sub(1).map(|before| chars[before]);
     if let Some(quote @ ('"' | '\'' | '`')) = before {
         let closes = |i: &usize| {
             chars[*i] == quote && !chars.get(i + 1).is_some_and(|c| c.is_alphanumeric())
@@ -496,15 +736,22 @@ fn names(chars: &[char], mut at: usize, end: Option<usize>) -> Names {
 
 fn name_end(chars: &[char], start: usize, end: Option<usize>) -> usize {
     let mut at = start;
+    // A name that goes on at one word goes on to its separator. One scan for
+    // each space of a long run would take a time with the cube of the run.
+    let mut goes_on = false;
     while at < chars.len() {
         let ends = end == Some(at)
             || is_separator(chars.get(at))
             || another_path_follows(chars, at)
-            || end.is_none()
-                && (ends_path(chars, start, at)
-                    || may_end_path(chars, at) && !name_goes_on(chars, start, at));
+            || end.is_none() && ends_path(chars, start, at);
         if ends {
             break;
+        }
+        if end.is_none() && !goes_on && may_end_path(chars, at) {
+            goes_on = name_goes_on(chars, start, at);
+            if !goes_on {
+                break;
+            }
         }
         at += 1;
     }

@@ -155,8 +155,19 @@ impl Store {
         flags: &[&str],
         variables: &[(&str, &Path)],
     ) -> (i32, String, String) {
+        self.boot_from(workspace_root(), flags, variables)
+    }
+
+    /// [`Self::boot_in`] with the working directory `from`.
+    pub(super) fn boot_from(
+        &self,
+        from: &Path,
+        flags: &[&str],
+        variables: &[(&str, &Path)],
+    ) -> (i32, String, String) {
         let out = self
             .command(flags, variables)
+            .current_dir(from)
             .output()
             .expect("spawn cellgov boot run");
         (
@@ -191,6 +202,10 @@ impl Store {
             // An exported switch would boot with no firmware, and so
             // with no floor warning.
             .env_remove("CELLGOV_NO_FIRMWARE_DIR")
+            // A log hides the name of the user, which can be a word of the
+            // messages.
+            .envs(["USERNAME", "USER", "LOGNAME"].map(|name| (name, "no-such-user")))
+            .envs(["HOME", "USERPROFILE"].map(|name| (name, self.root.join("no-such-user"))))
             .envs(variables.iter().copied())
             .current_dir(workspace_root());
         command
