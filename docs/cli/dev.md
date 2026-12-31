@@ -331,7 +331,7 @@ Usage: cellgov dev repository-census [OPTIONS] --fw <VERSION> --pup-sha256 <SHA2
 | `--dev-flash` | `DIR` | Serve the files of this installed `dev_flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash`. |
 | `--empty-dev-flash2` | -- | Serve an empty volume to the kernel for `/dev_flash2`. CellGov declares its layout. Without it, the boot stops at the first read of `/dev_flash2`. |
 | `--dev-flash3` | -- | Serve the files of the `dev_flash3` tree beside the `--dev-flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash3`. |
-| `--dev-hdd0` | `DIR` | Serve the files of this tree to the kernel as the volume of `/dev_hdd0`. CellGov declares its layout. |
+| `--dev-hdd0` | `DIR` | Serve the files of this tree to the kernel as the volume of `/dev_hdd0`, and an empty volume for `/dev_hdd1`. CellGov declares both layouts. Without it, the boot stops at the first read of the disk's volumes. |
 | `--output-dir` | `DIR` | Write the repository read table to this directory. Default `docs/reference/lv1`. |
 | `--max-steps` | `N` | Stop the boot after this many runtime steps. Default `10000000`. |
 | `--no-guest-output` | -- | Do not show the text that the guest prints. Without this flag or --quiet, each line of it goes to stderr after the prefix `guest: `. |
