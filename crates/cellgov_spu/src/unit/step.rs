@@ -2,7 +2,7 @@
 //!
 //! - the state refresh at step entry
 //! - interrupt entry
-//! - one instruction, with the event updates its channel access makes
+//! - one instruction, with the event updates that it makes
 //! - the completion of an atomic read
 //!
 //! The execution unit runs them in its loop. A caller that executes
@@ -91,8 +91,7 @@ pub fn enter_step(state: &mut SpuState, unit: UnitId, ctx: &ExecutionContext<'_>
 
 /// Takes a pending interrupt before the next instruction; returns whether it took one.
 ///
-/// After the entry of a step, an interrupt is the one way the unit sees
-/// the decrementer pass zero between two channel accesses.
+/// With interrupts enabled, the check samples the decrementer first.
 pub fn take_pending_interrupt(state: &mut SpuState) -> bool {
     if state.interrupts_enabled() {
         // A Tm interrupt still to come lands at a tick, so the check
@@ -112,8 +111,8 @@ pub fn take_pending_interrupt(state: &mut SpuState) -> bool {
 
 /// Executes `insn` against `state` as the execution unit's loop does.
 ///
-/// A channel access samples the decrementer first. A channel read or
-/// write then updates the event sources. An MFC command reads the
+/// A channel access or a bisled samples the decrementer first. A channel
+/// read or write then updates the event sources. An MFC command reads the
 /// caching attribute of its line from `storage`.
 pub fn execute_instruction(
     insn: &SpuInstruction,
@@ -121,14 +120,10 @@ pub fn execute_instruction(
     unit: UnitId,
     storage: &dyn MainStorage,
 ) -> SpuStepOutcome {
-    let channel_access = matches!(
-        insn,
-        SpuInstruction::Rdch { .. } | SpuInstruction::Wrch { .. } | SpuInstruction::Rchcnt { .. }
-    );
     note_clock_dependence(insn, state);
-    // The decrementer runs between instructions, so a channel access
-    // first looks for the zero crossing it can report.
-    if channel_access {
+    // The decrementer runs between instructions, so an instruction that
+    // depends on the event state first looks for the zero crossing.
+    if insn.samples_decrementer() {
         state.sample_decrementer();
     }
     let outcome = exec::execute_in(insn, state, unit, storage);
@@ -158,8 +153,8 @@ pub fn execute_instruction(
 /// - an acknowledgment while Tm can still rise, or one of Tm while the
 ///   count runs.
 ///
-/// The check runs before the access samples the decrementer, which can
-/// raise Tm and end the condition.
+/// The check runs before the instruction samples the decrementer, which
+/// can raise Tm and end the condition.
 fn note_clock_dependence(insn: &SpuInstruction, state: &mut SpuState) {
     let reads = match *insn {
         SpuInstruction::Rdch {

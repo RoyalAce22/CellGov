@@ -13,6 +13,7 @@ use cellgov_spu::observation::{SpuAllowedFootprint, SpuObservationComponent};
 use cellgov_spu::state::{SpuObservableSnapshot, SpuState};
 use cellgov_spu::step;
 use cellgov_sync::ReservedLine;
+use cellgov_time::GuestTicks;
 
 const UNIT: UnitId = UnitId::new(0);
 
@@ -97,6 +98,51 @@ fn a_channel_write_may_move_the_facility_it_names_and_no_other() {
         out_mbox.violations_after(&initial, &stray, &SpuStepOutcome::Continue),
         BTreeSet::from([SpuObservationComponent::OutboundInterruptMailbox])
     );
+}
+
+#[test]
+fn a_look_at_the_event_count_may_raise_the_event_of_a_zero_crossing() {
+    let mut initial = SpuState::new();
+    initial.set_reg_word_splat(4, 0);
+    let load = SpuInstruction::Wrch {
+        channel: spu::SPU_WR_DEC,
+        rt: 4,
+    };
+    let (mut loaded, _) = executed(&load, &initial);
+    loaded.set_clock(GuestTicks::new(1_000_000));
+    for instruction in [
+        SpuInstruction::Rchcnt {
+            rt: 3,
+            channel: spu::SPU_RD_EVENT_STAT,
+        },
+        SpuInstruction::Bisled {
+            rt: 3,
+            ra: 4,
+            d: false,
+            e: false,
+        },
+    ] {
+        let (after, outcome) = executed(&instruction, &loaded);
+        assert_eq!(
+            after.channels.pending_events ^ loaded.channels.pending_events,
+            spu::event::TM,
+            "{instruction:?}"
+        );
+        assert_eq!(
+            SpuAllowedFootprint::for_instruction(&instruction)
+                .violations_after(&loaded, &after, &outcome),
+            BTreeSet::new(),
+            "{instruction:?}"
+        );
+    }
+    // An instruction that looks at no count leaves the event for a later look.
+    let nop = SpuInstruction::Nop { rt: 0 };
+    let (after, _) = executed(&nop, &loaded);
+    assert_eq!(
+        after.channels.pending_events,
+        loaded.channels.pending_events
+    );
+    assert!(!SpuAllowedFootprint::for_instruction(&nop).events);
 }
 
 #[test]

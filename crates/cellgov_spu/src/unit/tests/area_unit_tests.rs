@@ -119,7 +119,7 @@ fn an_instruction_that_depends_on_a_channel_word_with_no_source_stops_by_name() 
     let event_count = rchcnt(5, SPU_RD_EVENT_STAT);
     let event_stat = Some(Count(SPU_RD_EVENT_STAT));
     // The instructions after `set`, and the port of the stop.
-    let rows: [(&str, Setup, Vec<u32>, Option<ChannelPort>); 24] = [
+    let rows: [(&str, Setup, Vec<u32>, Option<ChannelPort>); 25] = [
         ("first count", none, vec![rdch(5, 8)], Some(Data(8))),
         ("a count", none, vec![wrch(7, 4), rdch(5, 8)], None),
         ("rchcnt", none, vec![rchcnt(5, 9)], Some(Count(9))),
@@ -189,6 +189,19 @@ fn an_instruction_that_depends_on_a_channel_word_with_no_source_stops_by_name() 
             none,
             vec![enable, rr_named("bisled", 6, 5, 0)],
             event_stat,
+        ),
+        // The Tm of the crossing gives the count. The target of the branch is
+        // the stop, at word 67.
+        (
+            "a bisled after a zero crossing in its step",
+            none,
+            [
+                &[enable, il(8, 0), il(5, 67 * 4), wrch(SPU_WR_DEC, 8)][..],
+                &[NOP; 60],
+                &[rr_named("bisled", 6, 5, 0)],
+            ]
+            .concat(),
+            None,
         ),
         ("an interrupt", interrupts, vec![enable, NOP], event_stat),
         ("no interrupt", interrupts, vec![NOP], None),

@@ -332,17 +332,17 @@ impl SpuAllowedFootprint {
     /// Derives permitted writes from the decoded instruction and its effect contract.
     pub fn for_instruction(instruction: &SpuInstruction) -> Self {
         use cellgov_ps3_abi::hw::spu as ch;
-        // Any channel access may sample the decrementer and raise an
-        // event (`step::execute_instruction`).
-        let channel_access = instruction.is_channel_access();
+        // A sample of the decrementer can raise an event
+        // (`step::execute_instruction`).
+        let samples_decrementer = instruction.samples_decrementer();
         let mut footprint = Self {
             registers: BTreeSet::new(),
             local_store: false,
             channels: BTreeSet::new(),
             reservation: false,
             control_transfer: instruction.is_branch(),
-            events: channel_access,
-            decrementer: channel_access,
+            events: samples_decrementer,
+            decrementer: samples_decrementer,
             out_intr_mbox: matches!(
                 instruction,
                 SpuInstruction::Wrch {

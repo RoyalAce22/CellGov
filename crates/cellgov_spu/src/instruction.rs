@@ -1786,6 +1786,15 @@ impl SpuInstruction {
                 | SpuInstruction::Rchcnt { .. }
         )
     }
+
+    /// Whether the instruction can report a zero crossing of the
+    /// decrementer, so a step samples the decrementer before it.
+    ///
+    /// [CBEA p:147 s:9.11.1] the count of SPU_RdEventStat is the condition of a bisled.
+    #[inline]
+    pub(crate) const fn samples_decrementer(&self) -> bool {
+        self.is_channel_access() || matches!(self, SpuInstruction::Bisled { .. })
+    }
 }
 
 /// Decode failure.
