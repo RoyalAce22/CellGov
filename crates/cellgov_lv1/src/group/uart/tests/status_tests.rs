@@ -24,14 +24,14 @@ const TX_RAISE: &str = "the transmit bit 1 of a virtual UART interrupt mask on a
                         holds no more bytes than the transmit trigger, with which lv1 raises the \
                         port's interrupt";
 
-const TX_UNKNOWN: &str = "the transmit bit 1 of a virtual UART interrupt mask on a port whose \
-                          peer and traffic no source gives";
+const TX_UNKNOWN: &str =
+    "the transmit bit 1 of a virtual UART interrupt mask on a port with unknown peer and traffic";
 
-const RX_UNKNOWN: &str = "the receive bit 2 of a virtual UART interrupt mask on a port whose \
-                          peer and traffic no source gives";
+const RX_UNKNOWN: &str =
+    "the receive bit 2 of a virtual UART interrupt mask on a port with unknown peer and traffic";
 
 const DISCONNECT_UNKNOWN: &str = "the disconnect bit 4 of a virtual UART interrupt mask on a port \
-                                  whose peer and traffic no source gives";
+                                  with unknown peer and traffic";
 
 fn params(port: u64, tx: u64, rx: u64, mask: u64) -> VirtualUartPortParams {
     VirtualUartPortParams {

@@ -51,7 +51,7 @@ pub(super) const NETWORK_DEVICE: OpenDevice = OpenDevice {
 /// Facts: `topic:lv1.storage.request_cancel`.
 const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
     "a close of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or of devices 0 \
-     to 6 of bus 4, which lv1 finds through state that CellGov does not model",
+     to 6 of bus 4, which lv1 finds through unmodelled state",
 );
 
 /// The close of the storage bus that the partition holds open.

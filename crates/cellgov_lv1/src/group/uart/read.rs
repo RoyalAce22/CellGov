@@ -223,7 +223,7 @@ fn check<'a>(
     }
     if game_os_virtual_uart_port(firmware, port).is_none() {
         return Err(Failed::Refused(
-            "a virtual UART port that no source shows lv1 holds or lacks",
+            "a virtual UART port that lv1 may or may not hold",
         ));
     }
     let region = match buffer::check(firmware, regions, address, size, real_mode_size) {
@@ -232,7 +232,7 @@ fn check<'a>(
         BufferCheck::TooFewBytes => return Err(Failed::Lv1(READ_VIRTUAL_UART_REGION_R3)),
         BufferCheck::RealModeSizeUnknown => {
             return Err(Failed::Refused(
-                "a virtual UART read buffer at a firmware whose real mode size no source gives",
+                "a virtual UART read buffer at a firmware with an unknown real mode size",
             ));
         }
         BufferCheck::RegionNotHeld => {

@@ -54,9 +54,8 @@ pub(crate) const REQUEST_TIME: GuestTicks = GuestTicks::new(usec_to_ticks(100));
 
 /// The read at a firmware whose bus table or region access entries no
 /// source gives.
-const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
-    "a storage_read at a firmware whose storage device regions no source gives",
-);
+const UNSOURCED_TABLE: UnmodelledError =
+    UnmodelledError::new("a storage_read at a firmware with unknown storage device regions");
 
 /// The read of an open device other than the disk and the flash device.
 const DEVICE_METHOD: UnmodelledError =

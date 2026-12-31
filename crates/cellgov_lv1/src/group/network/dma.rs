@@ -17,20 +17,19 @@ use crate::request::HypercallRequest;
 
 /// A start at a descriptor that is not at a multiple of its size.
 pub(super) const UNALIGNED_DESCRIPTOR: UnmodelledError = UnmodelledError::new(
-    "a network DMA start at a descriptor whose bus address is not a multiple of 32, whose effect \
-     on the network device no source gives",
+    "a network DMA start at a descriptor whose bus address is not a multiple of 32",
 );
 
 /// A start at a descriptor outside the device's DMA mappings.
 pub(super) const UNMAPPED_DESCRIPTOR: UnmodelledError = UnmodelledError::new(
     "a network DMA start at a descriptor whose bus address no DMA mapping of the network device \
-     holds, whose effect on the device no source gives",
+     holds",
 );
 
 /// A start at a descriptor that the device does not own.
 pub(super) const UNOWNED_DESCRIPTOR: UnmodelledError = UnmodelledError::new(
     "a network DMA start at a descriptor whose status word does not give it to the network \
-     device, whose effect on the device no source gives",
+     device",
 );
 
 /// lv1's own r3 with r4 to r10 cleared.

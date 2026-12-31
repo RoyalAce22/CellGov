@@ -244,7 +244,7 @@ fn plug_args(
     };
     let Some(logical_ppe_id) = game_os_logical_ppe_id(firmware) else {
         return Err(PlugArgsFailure::Refused(
-            "an IRQ plug call at a firmware whose logical PPE id no source gives",
+            "an IRQ plug call at a firmware with an unknown logical PPE id",
         ));
     };
     let (ppe_id, thread, plug) = (request.r(3), request.r(4), request.r(5));

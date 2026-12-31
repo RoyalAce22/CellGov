@@ -118,8 +118,8 @@ pub(crate) fn region_page(
         if inside(spe.area, LOGICAL_SPE_AREA_SIZE) {
             if group.enabled().requests().runs(spe.id) {
                 return Some(SpeRegionPage::Refused(
-                    "a valid entry whose page lies in the area of an SPE that runs a request, \
-                     whose physical SPU CellGov does not hold",
+                    "a valid entry whose page lies in the area of an SPE that runs a request \
+                     with an unmodelled physical SPU",
                 ));
             }
             let enabled = group.enabled().enabled().get(&spe.id);
@@ -163,7 +163,7 @@ fn area_page(
         Some(area) => SpeRegionPage::Area(area + offset),
         None => SpeRegionPage::Refused(
             "a valid entry whose page lies in the area of a physical SPU \
-             whose real address no source gives",
+             with an unknown real address",
         ),
     }
 }

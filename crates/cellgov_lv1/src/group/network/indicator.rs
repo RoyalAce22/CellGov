@@ -57,7 +57,7 @@ const DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
 
 /// The call at a firmware whose real mode size no source gives.
 const NO_REAL_MODE_SIZE: UnmodelledError = UnmodelledError::new(
-    "a net_set_interrupt_status_indicator at a firmware whose real mode size no source gives",
+    "a net_set_interrupt_status_indicator at a firmware with an unknown real mode size",
 );
 
 /// The call for an indicator in neither the real mode region nor an

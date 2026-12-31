@@ -151,7 +151,7 @@ pub(super) fn port_status(
     let received = uart.received(port).len() as u64;
     let Some(traffic) = service_port_traffic(firmware, port, received) else {
         return Err(UnmodelledError::new(
-            "the interrupt status of a virtual UART port whose peer and traffic no source gives",
+            "the interrupt status of a virtual UART port with unknown peer and traffic",
         ));
     };
     let unread = VirtualUartTraffic {
@@ -194,8 +194,7 @@ pub(super) fn peer_bytes(
 ) -> Result<u64, UnmodelledError> {
     if game_os_service_port(firmware, port).is_none() {
         return Err(UnmodelledError::new(
-            "the bytes that wait in the transmit buffer of a virtual UART port whose service no \
-             source gives",
+            "the bytes that wait in the transmit buffer of a virtual UART port with an unknown service",
         ));
     }
     if uart.pending_request(port).sent != 0 {
@@ -237,16 +236,15 @@ fn raise(bit: u64) -> &'static str {
 fn unknown_traffic(bit: u64) -> &'static str {
     match bit {
         VIRTUAL_UART_STATUS_TX => {
-            "the transmit bit 1 of a virtual UART interrupt mask on a port whose peer and \
-             traffic no source gives"
+            "the transmit bit 1 of a virtual UART interrupt mask on a port with unknown peer and \
+             traffic"
         }
         VIRTUAL_UART_STATUS_RX => {
-            "the receive bit 2 of a virtual UART interrupt mask on a port whose peer and traffic \
-             no source gives"
+            "the receive bit 2 of a virtual UART interrupt mask on a port with unknown peer and traffic"
         }
         _ => {
-            "the disconnect bit 4 of a virtual UART interrupt mask on a port whose peer and \
-             traffic no source gives"
+            "the disconnect bit 4 of a virtual UART interrupt mask on a port with unknown peer and \
+             traffic"
         }
     }
 }

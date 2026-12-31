@@ -197,17 +197,17 @@ fn an_interrupt_that_the_model_does_not_cover_is_kept_as_a_refusal_and_changes_n
         (
             interrupt(1, 0x2),
             whole(),
-            "an SPU interrupt of class 1, for which lv1 copies MFC_DSIPR, whose word no source gives",
+            "an SPU interrupt of class 1, for which lv1 copies MFC_DSIPR",
         ),
         (
             interrupt(0, 0x5),
             whole(),
-            "an SPU interrupt of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives",
+            "an SPU interrupt of a class 0 MFC error, for which lv1 copies MFC_CER",
         ),
         (
             interrupt(0, 0x2),
             whole(),
-            "an SPU interrupt of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives",
+            "an SPU interrupt of a class 0 MFC error, for which lv1 copies MFC_CER",
         ),
         (
             interrupt(2, 0x2),
@@ -259,6 +259,6 @@ fn an_interrupt_that_the_model_does_not_cover_is_kept_as_a_refusal_and_changes_n
     assert_eq!(what(&mut disabled), no_holder);
     let mut no_firmware = Hypervisor::new();
     enable_spe(&mut no_firmware);
-    let no_outlet = "an SPU interrupt on an irq outlet whose id no source gives";
+    let no_outlet = "an SPU interrupt on an irq outlet with an unknown id";
     assert_eq!(what(&mut no_firmware), no_outlet);
 }

@@ -25,8 +25,7 @@ use crate::answer::UnmodelledError;
 /// A call of more than a segment that the search answers.
 pub(crate) const FREED_POOL_LARGE: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region of more than 256 MB whose address comes from lv1's search of \
-     the partition's blocks of the device, whose block of more than one I/O segment is not \
-     modelled",
+     the partition's blocks of the device, for a block of more than one I/O segment",
 );
 
 /// A call whose rounded size is 0.
@@ -43,14 +42,14 @@ pub(crate) const FREED_POOL_LARGE: UnmodelledError = UnmodelledError::new(
 pub(crate) const ROUNDED_SIZE_ZERO: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region whose size lv1 rounds to 0 at 64 bits, whose region of more \
      than 2^63 bytes can hold the addresses of other regions of the device, where lv1's lookup \
-     depends on an order of the regions that is not modelled",
+     depends on the order of the regions",
 );
 
 /// A call of more than a segment while the device's address allocator holds
 /// no region.
 pub(crate) const EMPTY_POOL_LARGE: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region of more than 256 MB for a device while the partition holds \
-     no region of the device, whose block of more than one I/O segment is not modelled",
+     no region of the device, for a block of more than one I/O segment",
 );
 
 /// One block of lv1's address allocators that holds a region for the

@@ -49,7 +49,7 @@ const DEVICE_METHOD: UnmodelledError = UnmodelledError::new(
 /// The call for a device from 0 to 6 at a firmware whose storage bus table
 /// no source gives.
 const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
-    "a storage_get_async_status at a firmware whose storage bus table no source gives",
+    "a storage_get_async_status at a firmware with an unknown storage bus table",
 );
 
 /// The call with no completed request, for an open whose r5 makes lv1

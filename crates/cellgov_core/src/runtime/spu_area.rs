@@ -267,10 +267,10 @@ pub enum SpuAreaError {
 pub enum SpuAreaRefusal {
     /// A load reaches a byte of the local store that no store wrote. No
     /// source gives the byte.
-    #[error("no store wrote this byte of the local store, and no source gives it")]
+    #[error("not modelled: a load of a local store byte that no store wrote")]
     UnwrittenLocalStore,
     /// A load keeps these bits of a register, and no source gives them.
-    #[error("no source gives the bits 0x{0:x} of the register")]
+    #[error("not modelled: the bits 0x{0:x} of the register")]
     UnknownBits(u64),
     /// A load reaches an outbound mailbox that holds no message, and no
     /// source gives the word of the load. The outbound interrupt mailbox
@@ -288,24 +288,22 @@ pub enum SpuAreaRefusal {
     #[error("the register takes no store")]
     ReadOnly,
     /// A store sets these bits, which the model does not take.
-    #[error("CellGov does not model a store that sets the bits 0x{0:x} of the register")]
+    #[error("not modelled: a store that sets the bits 0x{0:x} of the register")]
     StoreBits(u64),
     /// A store of this word to `SPU_RunCntl` asks for a change of the
     /// isolated state.
     #[error(
-        "a store of 0x{0:x} to SPU_RunCntl asks the SPU to change its isolated state, which \
-         CellGov does not do"
+        "not modelled: a store of 0x{0:x} to SPU_RunCntl, which asks the SPU to change its isolated \
+         state"
     )]
     RunRequest(u32),
     /// An access to the count or the data of this SPU channel, which the
     /// model does not answer.
-    #[error("CellGov does not model this register for SPU channel {0}")]
+    #[error("not modelled: this register for SPU channel {0}")]
     UnmodelledChannel(u8),
     /// A store of `value` to the count or the data of an SPU channel. The
     /// model does not hold the channel in that state.
-    #[error(
-        "CellGov does not model a store of 0x{value:x} to this register for SPU channel {channel}"
-    )]
+    #[error("not modelled: a store of 0x{value:x} to this register for SPU channel {channel}")]
     ChannelStore {
         /// The channel that `SPU_ChnlIndex` selects.
         channel: u8,
@@ -314,14 +312,14 @@ pub enum SpuAreaRefusal {
     },
     /// A store to `SLB_Invalidate_Entry` names the segment of a valid entry
     /// and not its class. No source gives the effect.
-    #[error("no source gives an SLB invalidate that names an entry's segment and another class")]
+    #[error("not modelled: an SLB invalidate that names an entry's segment and another class")]
     SlbClass,
     /// A load of `MFC_CMDStatus` finds no whole sequence of parameters for
     /// a proxy command.
     #[error("the stores before the load of MFC_CMDStatus give no MFC proxy command in sequence")]
     ProxySequence,
     /// CellGov does not run the proxy command with this opcode.
-    #[error("CellGov does not run the MFC proxy command with the opcode 0x{0:x}")]
+    #[error("not modelled: the MFC proxy command with the opcode 0x{0:x}")]
     ProxyOpcode(u16),
     /// The MFC refuses a parameter of the proxy command.
     #[error("the MFC refuses the MFC proxy command: {0}")]
@@ -334,11 +332,11 @@ pub enum SpuAreaRefusal {
     #[error("the MFC proxy command reads the local store at 0x{0:05x}, which nothing wrote")]
     ProxyLocalStore(u32),
     /// CellGov does not run the proxy command for this reason.
-    #[error("CellGov does not run the MFC proxy command, because {0}")]
+    #[error("not modelled: the MFC proxy command, because {0}")]
     ProxyUnmodelled(&'static str),
     /// The access reaches a byte of the local store past the limit in
     /// `SPU_LSLR`. No source says which byte the access gets.
-    #[error("no source gives an access to the local store past the limit in SPU_LSLR")]
+    #[error("not modelled: an access to the local store past the limit in SPU_LSLR")]
     PastStorageLimit,
     /// `SPU_LSLR` cannot hold this limit.
     #[error("0x{0:x} is no local storage limit of the SPU")]
@@ -351,15 +349,15 @@ pub enum SpuAreaRefusal {
     StorageLimitInUse,
     /// The access reaches an implementation-dependent register, in the part
     /// of the area with this name.
-    #[error("no source gives the bits of the implementation-dependent registers {0}")]
+    #[error("not modelled: the bits of the implementation-dependent registers {0}")]
     ImplementationRegister(&'static str),
     /// The SPU reached an instruction that the model does not run, so the
     /// area holds no state that a console could show. A run that stops at
     /// the fault of the SPU does not reach this refusal.
-    #[error("the SPU stopped at an instruction that CellGov does not run")]
+    #[error("not modelled: the instruction at which the SPU stopped")]
     SpuFaulted,
     /// The access takes a reservation or depends on one.
-    #[error("CellGov does not model a reservation on an SPU's area")]
+    #[error("not modelled: a reservation on an SPU's area")]
     Reservation,
 }
 

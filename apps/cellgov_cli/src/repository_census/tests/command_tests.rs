@@ -1,12 +1,13 @@
 use super::*;
 use crate::census_support;
 use crate::cli::parse::{Command, DevCommand};
+use cellgov_boot::kernel::KernelStorageRequest;
 use cellgov_lv1::SectorSource;
 use cellgov_testkit::scratch::scratch_labeled;
 
 const PUP_355: &str = "334e60a4ef5843a688c1c6aebf0951c3259429233c7a5aca5a24f0edad78a192";
 
-fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs {
+pub(super) fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs {
     RepositoryCensusArgs {
         path: "kernel.elf".into(),
         fw: fw.to_string(),
@@ -254,15 +255,13 @@ fn the_report_names_the_last_program_by_its_path_in_each_tree_that_the_run_serve
     let mut args = args(PUP_355, "3.55", "archive".into());
     let parameters = [0; cellgov_ps3_abi::lv1::spe::segment_request::SEGMENT_PARAMETER_BYTES];
     let request = SegmentRequest::new(parameters, b"HEADER".to_vec());
-    let text = |args: &RepositoryCensusArgs| opened_text(args, "program", Some(&request));
-    let unknown = "the run does not know the path of the last program opened";
-    assert_eq!(
-        text(&args),
-        format!("{unknown}: no file of the trees that the run serves has its header")
-    );
+    let text =
+        |args: &RepositoryCensusArgs| shown(&opened_records(args, "program", Some(&request)));
+    let unknown = "Info boot: last program not in the trees of this run";
+    assert_eq!(text(&args), unknown);
 
     args.dev_flash = Some(entry.join("dev_flash"));
-    let flash = "the last program opened is /dev_flash/vsh/module/vsh.self";
+    let flash = "Info boot: last program /dev_flash/vsh/module/vsh.self";
     assert_eq!(text(&args), flash);
     args.dev_flash3 = true;
     let flash3 = format!("{flash} or /dev_flash3/copy.self");
@@ -271,11 +270,13 @@ fn the_report_names_the_last_program_by_its_path_in_each_tree_that_the_run_serve
     assert_eq!(text(&args), format!("{flash3} or /dev_hdd0/app.self"));
     args.dev_hdd0 = Some(entry.join("absent"));
     let error = program_paths(&entry.join("absent"), b"HEADER").unwrap_err();
-    let failure = format!("; the search of /dev_hdd0 failed: {error}");
+    let failure =
+        format!("\nWarn boot: the search of /dev_hdd0 for the last program failed: {error}");
     // A tree that the host cannot search hides no path of another tree.
     assert_eq!(text(&args), format!("{flash3}{failure}"));
     args.dev_flash = None;
-    assert_eq!(text(&args), format!("{unknown}{failure}"));
+    let unsearched = "Info boot: last program at a path that the run does not know";
+    assert_eq!(text(&args), format!("{unsearched}{failure}"));
 }
 
 #[test]
@@ -286,19 +287,21 @@ fn the_report_tells_a_program_from_a_module_and_lists_the_storage_requests_on_re
     let mut args = args(PUP_355, "3.55", "archive".into());
     args.dev_flash = Some(tree.as_ref().to_path_buf());
     let mut boot = boot_stopped_by(KernelRunStop::StepCap);
-    // The lines of the whole report after those about the inputs of the run.
+    // The records about the programs, the storage requests and the volumes.
     let lines = |args: &RepositoryCensusArgs, boot: &KernelRun| {
-        let mut inputs = Vec::new();
-        write_inputs(&mut inputs, boot, None).expect("written lines");
-        let mut out = Vec::new();
-        write_report(&mut out, args, boot, None).expect("written lines");
-        let work = out.strip_prefix(&inputs[..]).expect("the inputs first");
-        String::from_utf8(work.to_vec()).expect("text")
+        let mut records = report(args, boot, None);
+        let is_work = |record: &Record| {
+            [" opened", "last ", "storage: "]
+                .iter()
+                .any(|part| record.line.contains(part))
+                && !record.line.starts_with("thread ")
+        };
+        records.retain(is_work);
+        shown(&records)
     };
     assert_eq!(
         lines(&args, &boot),
-        "repository-census: the boot opened no program\n\
-         repository-census: the boot opened no module\n"
+        "Info boot: no program opened\nInfo boot: no module opened"
     );
 
     let parameters = [0; cellgov_ps3_abi::lv1::spe::segment_request::SEGMENT_PARAMETER_BYTES];
@@ -320,22 +323,24 @@ fn the_report_tells_a_program_from_a_module_and_lists_the_storage_requests_on_re
         ..read
     };
     boot.storage_requests = vec![read, write];
-    let opened = "repository-census: the last program opened is /dev_flash/a.self\n\
-                  repository-census: the last module opened is /dev_flash/a.sprx\n";
+    let opened = "Info boot: last program /dev_flash/a.self\n\
+                  Info boot: last module /dev_flash/a.sprx";
     assert_eq!(lines(&args, &boot), opened);
     args.list_storage_requests = true;
     assert_eq!(
         lines(&args, &boot),
         format!(
-            "{opened}repository-census: a storage read in step 9: device 3, region 2, first \
-             sector 0x7e00f8, 32 sectors\n\
-             repository-census: a storage write in step 12: device -1, region 2, first sector \
-             0x7e00f8, 32 sectors\n"
+            "{opened}\nDebug storage: read in step 9: device 3, region 2, first sector 0x7e00f8, 32 \
+             sectors\n\
+             Debug storage: write in step 12: device -1, region 2, first sector 0x7e00f8, 32 \
+             sectors"
         )
     );
     args.list_storage_requests = false;
     args.empty_dev_flash2 = true;
-    let declared = format!("{opened}repository-census: {EMPTY_DEV_FLASH2_TEXT}\n");
+    let declared = format!(
+        "{opened}\nWarn storage: Not modelled: the files of /dev_flash2 (the volume is empty)"
+    );
     assert_eq!(lines(&args, &boot), declared);
 }
 
@@ -358,7 +363,19 @@ fn bi_rgntotal() -> cellgov_ps3_abi::lv1::repository::RepositoryKey {
     }
 }
 
-fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
+/// The level and the line of each of `records`, in lines.
+pub(super) fn shown(records: &[Record]) -> String {
+    let lines = records.iter();
+    let lines = lines.map(|Record { level, line }| format!("{level:?} {line}"));
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// The records of a boot that `stop` ends, as [`shown`] gives them.
+pub(super) fn stop_text(stop: &KernelRunStop) -> String {
+    shown(&stop_records(&boot_stopped_by(stop.clone()), 100))
+}
+
+pub(super) fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
     KernelRun {
         steps: 100,
         stop,
@@ -394,8 +411,7 @@ fn a_boot_cut_off_by_its_step_cap_yields_no_rows() {
             max_steps: 100,
             steps: 100,
             reads: 1,
-            ref threads,
-        }) if threads.iter().all(Option::is_none)
+        })
     ));
 }
 
@@ -430,6 +446,7 @@ fn a_refused_repository_read_names_its_key_as_text() {
     });
     assert_eq!(
         stop_text(&stop),
-        "a refused repository read of lpar 2 bi.rgntotal at pc 0x800000000000ce3c"
+        "Error lv1: Stopped: not modelled: repository node lpar 2 bi.rgntotal\n\
+         Debug lv1: repository read from UnitId(1) at pc 0x800000000000ce3c"
     );
 }

@@ -134,7 +134,7 @@ pub(super) fn after_store(
         return Ok(());
     }
     let outlet = outlet(firmware, spe, class).ok_or(UnmodelledError::new(
-        "an SPE interrupt on an irq outlet whose id no source gives",
+        "an SPE interrupt on an irq outlet with an unknown id",
     ))?;
     status_copy(
         request,
@@ -186,7 +186,7 @@ pub(crate) fn type_0_spe_node_raise(
     let status = physical_interrupt_status(firmware, enabled, class)
         .and_then(|register| read_register(storage, register, 8));
     Some(status.map(|status| status & mask.mask != 0).ok_or(
-        "an end of interrupt on an irq outlet of an enabled SPE whose physical SPU's status register CellGov does not hold",
+        "an end of interrupt on an irq outlet of an enabled SPE with an unmodelled physical SPU status register",
     ))
 }
 

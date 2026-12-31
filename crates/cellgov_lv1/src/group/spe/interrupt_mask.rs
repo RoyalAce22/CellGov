@@ -54,7 +54,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             request,
             input.groups.spe(),
             on_physical_spu(request, input.firmware, input.groups.spe(), &raise, kept),
-            "an SPE interrupt mask call on an SPE that runs a request, whose physical SPU CellGov does not hold",
+            "an SPE interrupt mask call on an SPE that runs a request with an unmodelled physical SPU",
         )
     },
 }];
@@ -129,7 +129,7 @@ fn store_mask(
     let status = physical_interrupt_status(firmware, enabled, class)
         .and_then(|register| read_register(state.storage, register, 8))
         .ok_or(UnmodelledError::new(
-            "an SPE interrupt mask call on an enabled SPE whose physical SPU's status register CellGov does not hold",
+            "an SPE interrupt mask call on an enabled SPE with an unmodelled physical SPU status register",
         ))?;
     after_store(
         request,

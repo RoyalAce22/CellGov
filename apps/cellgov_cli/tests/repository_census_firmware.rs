@@ -115,7 +115,7 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             Some(&*format!("lv2-kernel-fw{fw}"))
         );
         assert_eq!(read(&run.join("TTY.log")), text);
-        let report = read(&run.join("CellGov.log"));
+        let report = read(&run.join("debug.log"));
         // The log hides the store and the temporary directory.
         let below_store = kernel
             .strip_prefix(root.join(DEFAULT_VFS_ROOT))
@@ -142,14 +142,16 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         // No message comes while the kernel runs, so one record has all its text.
         assert_eq!(parts, [text.as_bytes()]);
         let end = boot_log_messages::take_end(&mut logged);
-        let steps = end.strip_prefix("exit 0, boot stopped, ");
-        let steps = steps.unwrap_or_else(|| panic!("{end}"));
-        assert!(
-            stdout.contains(&format!(" in {steps}; stopped at ")),
-            "{end}"
-        );
-        let printed = printed.lines().map(|line| ("INFO".into(), line.into()));
-        assert_eq!(logged, printed.collect::<Vec<(String, String)>>());
+        assert!(end.starts_with("exit 0, boot stopped, "), "{end}");
+        // `messages` leaves out a `boot:` that the log can have added.
+        let bare = |line: &str| line.strip_prefix("boot: ").unwrap_or(line).to_string();
+        let printed: Vec<String> = printed.lines().map(bare).collect();
+        let logged = logged.iter().flat_map(|(_, text)| text.lines());
+        assert_eq!(logged.map(bare).collect::<Vec<_>>(), printed);
+        let brief = boot_log_messages::messages(&read(&run.join("CellGov.log")));
+        let problems = brief.iter().filter(|(level, _)| level == "ERROR");
+        assert_eq!(problems.count(), 1, "{brief:?}");
+        assert!(brief.len() <= 10, "{brief:?}");
 
         // The volume refuses a name that starts with a full stop. The refusal
         // comes after the check of the kernel, and it adds no log.

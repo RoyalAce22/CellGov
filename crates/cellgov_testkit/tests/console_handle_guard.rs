@@ -95,7 +95,7 @@ const SITES: [Site; 14] = [
                  the warnings with `eprintln!`",
     },
     Site {
-        path: "apps/cellgov_cli/src/repository_census.rs",
+        path: "apps/cellgov_cli/src/repository_census/command.rs",
         count: 1,
         shield: Shield::Reason,
         reason: "`run` binds stdout; the tests call `emit` and `write_line` with a writer of \

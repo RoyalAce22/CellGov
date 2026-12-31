@@ -96,23 +96,23 @@ fn a_boot_whose_reads_depend_on_the_hosts_keys_or_memory_gives_no_rows() {
 #[test]
 fn a_census_report_names_the_segment_service_or_why_there_is_none_and_each_refusal() {
     let lines = |boot: &KernelRun, unavailable| {
-        let mut out = Vec::new();
-        write_inputs(&mut out, boot, unavailable).expect("written lines");
-        String::from_utf8(out).expect("text")
+        let args = tests::args("00", "4.93", "archive".into());
+        let mut records = report(&args, boot, unavailable);
+        records
+            .retain(|record| record.line.starts_with("lv1: ") && !record.line.contains("Stopped"));
+        // The place of the stop follows the inputs.
+        records.pop();
+        tests::shown(&records)
     };
-    let sources = "repository-census: no storage region has a sector source\n";
-    let progress = "repository-census: the kernel entered no process; the boot ran 0 instructions \
-                    and 0 guest ticks in 10 steps\n";
     assert_eq!(
         lines(&boot(99, None, vec![]), Some(&UNAVAILABLE)),
-        format!("{sources}repository-census: {UNAVAILABLE}\n{progress}")
+        format!("Warn lv1: {UNAVAILABLE}")
     );
     let no_key = refused(SegmentRefusal::NoKey);
     assert_eq!(
         lines(&boot(248, Some([0xAB; 32]), vec![no_key]), None),
         format!(
-            "{sources}repository-census: the program segment service is {}\n\
-             repository-census: {no_key}\n{progress}",
+            "Debug lv1: program segment service {}\nWarn lv1: {no_key}",
             "ab".repeat(32)
         )
     );

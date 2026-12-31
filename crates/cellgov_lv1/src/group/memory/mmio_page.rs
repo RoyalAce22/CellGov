@@ -58,7 +58,7 @@ pub(crate) fn mapping_page(
         ),
         MmioRealAddress::BusDoubleword => MmioPage::Refused(
             "a valid entry in an MMIO mapping of a device of index 6, \
-             whose real address adds a bus object doubleword that CellGov does not hold",
+             whose real address adds a bus object doubleword",
         ),
     })
 }

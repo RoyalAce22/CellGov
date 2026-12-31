@@ -49,7 +49,7 @@ const PRIVILEGED_DEVICE: UnmodelledError = UnmodelledError::new(
 
 /// The call at a firmware whose region counter no source gives.
 const NO_COUNTER: UnmodelledError =
-    UnmodelledError::new("a gpu_device_map at a firmware whose region counter no source gives");
+    UnmodelledError::new("a gpu_device_map at a firmware with an unknown region counter");
 
 /// The region of a device that `gpu_device_map` mapped.
 ///

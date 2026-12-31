@@ -74,7 +74,7 @@ pub(crate) fn construct(
     gate_off_status(
         request,
         firmware,
-        "a console construct at a firmware whose console gate no capture gives",
+        "a console construct at a firmware with an unknown console gate",
     )
 }
 
@@ -92,7 +92,7 @@ pub(crate) fn send(request: &HypercallRequest, firmware: Option<&str>) -> Hyperc
     if let Some(refused) = gate_refusal(
         request,
         firmware,
-        "a console send at a firmware whose console gate no capture gives",
+        "a console send at a firmware with an unknown console gate",
     ) {
         return refused;
     }
@@ -124,7 +124,7 @@ pub(crate) fn flush(request: &HypercallRequest, firmware: Option<&str>) -> Hyper
     gate_off_status(
         request,
         firmware,
-        "a console flush at a firmware whose console gate no capture gives",
+        "a console flush at a firmware with an unknown console gate",
     )
 }
 
@@ -140,7 +140,7 @@ pub(crate) fn destruct(request: &HypercallRequest, firmware: Option<&str>) -> Hy
     gate_off_status(
         request,
         firmware,
-        "a console destruct at a firmware whose console gate no capture gives",
+        "a console destruct at a firmware with an unknown console gate",
     )
 }
 
@@ -156,7 +156,7 @@ pub(crate) fn try_flush(
     gate_off_status(
         request,
         firmware,
-        "a console try-flush at a firmware whose console gate no capture gives",
+        "a console try-flush at a firmware with an unknown console gate",
     )
 }
 

@@ -126,7 +126,7 @@ fn an_interrupt_status_call_of_another_class_is_refused_while_the_request_runs()
                     number,
                     unit: UnitId::new(1),
                     pc: 0x8000_0000_0004_EED8,
-                    what: "an interrupt status call of class 0 or 1 on an SPE that runs a request, whose program CellGov does not run",
+                    what: "an interrupt status call of class 0 or 1 on an SPE that runs a request",
                 }),
                 "hypercall {number}, class {class}"
             );

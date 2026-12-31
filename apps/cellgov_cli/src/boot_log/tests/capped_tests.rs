@@ -163,7 +163,11 @@ fn a_file_that_refuses_bytes_gives_the_error_one_time() {
     }
 
     let refused_report = || Report {
-        file: refused_log(&scratch),
+        file: LogFile {
+            name: DEBUG_FILE,
+            ..refused_log(&scratch)
+        },
+        brief: refused_log(&scratch),
         printed: None,
     };
     let long = "a: a text past the cap";
@@ -174,13 +178,33 @@ fn a_file_that_refuses_bytes_gives_the_error_one_time() {
 
     // The host refuses the record that says where the file is cut.
     let mut report = refused_report();
-    assert!(report.message(Duration::ZERO, Level::Info, long).is_err());
+    let refused = report.message(Duration::ZERO, Level::Info, long);
+    let refused = refused.expect_err("the host refuses both logs").to_string();
+    let named = refused.split_once("; ").expect("two errors");
+    assert!(named.0.starts_with("debug.log: "), "{refused}");
+    assert!(named.1.starts_with("CellGov.log: "), "{refused}");
     assert!(report.message(Duration::ZERO, Level::Info, long).is_ok());
 
     // The host refuses the record of the guest's text.
     let mut report = refused_report();
     report.guest_printed(Duration::ZERO, 0, 3);
     assert!(report.message(Duration::ZERO, Level::Info, long).is_err());
+
+    // The other log says one time that the host refused the debug log.
+    let run = scratch.join("one refused");
+    std::fs::create_dir(&run).expect("create a folder");
+    let mut report = Report {
+        brief: LogFile::create(&run, REPORT_FILE, LIMITS).expect("create it"),
+        ..refused_report()
+    };
+    let refused = report.message(Duration::ZERO, Level::Debug, "a: b");
+    let refused = refused.expect_err("the host refuses the debug log");
+    assert!(report.message(Duration::ZERO, Level::Info, "a: c").is_ok());
+    let brief = format!(
+        "    0.000000 WARN  {}\n    0.000000 INFO  a: c\n",
+        refusal(&refused)
+    );
+    assert_eq!(files(&run), owned(&[(REPORT_FILE, &brief)]));
 }
 
 #[test]
@@ -204,7 +228,8 @@ fn an_end_file_that_the_host_does_not_remove_ends_the_log() {
 }
 
 #[test]
-fn the_guests_writes_between_two_messages_get_one_record_with_the_time_of_the_first() {
+fn the_debug_log_has_one_record_for_the_guests_writes_between_two_messages_and_the_other_log_none()
+{
     let scratch = scratch_labeled("boot_log_guest_prints");
     let mut report = Report::create(&scratch, LIMITS).expect("create it");
     for byte in 0..5000 {
@@ -216,18 +241,38 @@ fn the_guests_writes_between_two_messages_get_one_record_with_the_time_of_the_fi
     report.guest_printed(at(5001), 5000, 0);
     report.message(at(5002), Level::Info, "a: c").unwrap();
     report.guest_printed(at(5002), 5000, 7);
-    report.message(at(5003), Level::Info, "a: d").unwrap();
+    report.message(at(5003), Level::Warn, "a: d\n  e").unwrap();
+    report
+        .message(at(5004), Level::Error, "a: f\n\n  g")
+        .unwrap();
+    report.message(at(5005), Level::Trace, "a: h").unwrap();
     let whole = "    0.000001 DEBUG guest: 5000 bytes at 0 of TTY.log\n    \
                  0.005001 INFO  a: b\n    \
                  0.005002 INFO  a: c\n    \
                  0.005002 DEBUG guest: 7 bytes at 5000 of TTY.log\n    \
-                 0.005003 INFO  a: d\n";
-    assert_eq!(files(&scratch), owned(&[(REPORT_FILE, whole)]));
+                 0.005003 WARN  a: d\n             |   e\n    \
+                 0.005004 ERROR a: f\n             |\n             |   g\n    \
+                 0.005005 TRACE a: h\n";
+    let brief = "    0.005001 INFO  a: b\n    \
+                 0.005002 INFO  a: c\n    \
+                 0.005003 WARN  a: d (1 more line in debug.log)\n    \
+                 0.005004 ERROR a: f (2 more lines in debug.log)\n";
+    assert_eq!(
+        files(&scratch),
+        owned(&[(REPORT_FILE, brief), (DEBUG_FILE, whole)])
+    );
 }
 
 /// The length of a record of `a: ` and `text` more bytes, with its line end.
 const fn record_bytes(text: usize) -> usize {
     "    0.000000 INFO  a: \n".len() + text
+}
+
+/// The files of the log with each record.
+fn full_log(run: &Path) -> Vec<(String, String)> {
+    let mut files = files(run);
+    files.retain(|(name, _)| name.starts_with("debug."));
+    files
 }
 
 #[test]
@@ -248,18 +293,18 @@ fn a_cut_report_has_each_record_whole_and_says_what_is_missing() {
     add(1, "one");
     add(2, "two");
     let whole = "    0.000001 INFO  a: one\n    0.000002 INFO  a: two\n";
-    assert_eq!(files(&scratch), owned(&[(REPORT_FILE, whole)]));
+    assert_eq!(full_log(&scratch), owned(&[(DEBUG_FILE, whole)]));
     // The first line of this record would fit in the first file.
     add(3, "\n");
     let start = format!(
         "{whole}    0.000003 WARN  boot log: cut: this file has a limit of {cap} bytes, and the \
          end files have the next records\n"
     );
-    let ends = [0, 1, 2].map(|end| end_file(REPORT_FILE, (start.len() + end * END) as u64));
+    let ends = [0, 1, 2].map(|end| end_file(DEBUG_FILE, (start.len() + end * END) as u64));
     let third = "    0.000003 INFO  a: \n             |\n";
     assert_eq!(
-        files(&scratch),
-        owned(&[(&ends[0], third), (REPORT_FILE, &start)])
+        full_log(&scratch),
+        owned(&[(&ends[0], third), (DEBUG_FILE, &start)])
     );
     // The next two records fill two end files to the last byte.
     let x = "x".repeat(END - third.len() - record_bytes(0));
@@ -269,30 +314,26 @@ fn a_cut_report_has_each_record_whole_and_says_what_is_missing() {
     let first = format!("{third}    0.000004 INFO  a: {x}\n");
     let second = format!("    0.000005 INFO  a: {y}\n");
     assert_eq!(
-        files(&scratch),
+        full_log(&scratch),
         owned(&[
             (&ends[0], &first),
             (&ends[1], &second),
-            (REPORT_FILE, &start)
+            (DEBUG_FILE, &start)
         ])
     );
     add(6, "stopped");
     let last = format!(
-        "    0.000006 WARN  boot log: cut: {END} bytes are missing between CellGov.log and {}\n    \
+        "    0.000006 WARN  boot log: cut: {END} bytes are missing between debug.log and {}\n    \
          0.000006 INFO  a: stopped\n",
         ends[1]
     );
     assert_eq!(
-        files(&scratch),
-        owned(&[
-            (&ends[1], &second),
-            (&ends[2], &last),
-            (REPORT_FILE, &start)
-        ])
+        full_log(&scratch),
+        owned(&[(&ends[1], &second), (&ends[2], &last), (DEBUG_FILE, &start)])
     );
     // A record that no end file has room for is whole too.
     let long = "z".repeat(3 * END);
     add(7, &long);
-    let (_, newest) = files(&scratch).swap_remove(1);
+    let (_, newest) = full_log(&scratch).swap_remove(1);
     assert!(newest.ends_with(&format!("    0.000007 INFO  a: {long}\n")));
 }

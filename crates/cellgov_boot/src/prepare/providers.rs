@@ -211,7 +211,7 @@ pub(super) fn register_content(
     )?;
     if diagnostics.print_banner {
         let label = content_source_label(&source, override_base.as_deref());
-        sink.note(&format!(
+        sink.debug(&format!(
             "content: registered {} blob(s) from {label}",
             content.files.len(),
         ));
@@ -259,7 +259,7 @@ pub(super) fn register_mounts(
         rt.lv2_host_mut(),
     )?;
     if diagnostics.print_banner {
-        sink.note(&format!("mounts: registered {n} mount(s)"));
+        sink.debug(&format!("mounts: registered {n} mount(s)"));
     }
     Ok(())
 }
@@ -315,7 +315,7 @@ fn register_composed_mounts(
         registered?;
     }
     if diagnostics.print_banner && !title.composed_mounts.is_empty() {
-        sink.note(&format!(
+        sink.debug(&format!(
             "mounts: composed {} store mount(s)",
             title.composed_mounts.len()
         ));

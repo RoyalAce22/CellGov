@@ -85,7 +85,7 @@ pub(crate) fn irq_outlet(
     let Some(call) = game_os_spe_by_id(firmware, spe.id) else {
         return refuse(
             request,
-            "an SPE irq outlet call on an SPE whose outlet ids no source gives",
+            "an SPE irq outlet call on an SPE with unknown outlet ids",
         );
     };
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(

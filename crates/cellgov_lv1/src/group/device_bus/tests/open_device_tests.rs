@@ -150,7 +150,7 @@ fn an_open_of_another_device_on_a_bus_that_passes_the_checks_is_a_refusal() {
     // device whose answer reads that state.
     let what = "an open of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or \
                 of a device 0 to 6 of bus 4 that the firmware's storage bus table holds no entry \
-                for, which lv1 finds through state that CellGov does not model";
+                for, which lv1 finds through unmodelled state";
     let cases = [
         (1, 3),
         (1, 4),

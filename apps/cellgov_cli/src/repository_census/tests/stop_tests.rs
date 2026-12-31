@@ -1,10 +1,12 @@
+use super::tests::{shown, stop_text};
 use super::*;
+use cellgov_boot::kernel::KernelPosition;
 use cellgov_effects::FaultKind;
 use cellgov_lv1::{PausedThread, SectorSourceError};
 
-#[path = "repository_census_command_stop_tests.rs"]
+#[path = "command_stop_tests.rs"]
 mod command;
-#[path = "repository_census_report_tests.rs"]
+#[path = "report_tests.rs"]
 mod report;
 
 #[test]
@@ -25,8 +27,9 @@ fn a_pause_of_every_thread_names_each_thread_and_its_decrementer_wake() {
     };
     assert_eq!(
         stop_text(&stop),
-        "a pause of every hardware thread that no wake CellGov delivers ends: thread 0 (no \
-         decrementer wake), thread 1 (its decrementer wakes it)"
+        "Error boot: Stopped: each hardware thread is paused, and CellGov delivers no wake\n\
+         Debug boot: hardware thread 0: no decrementer wake\n\
+         Debug boot: hardware thread 1: its decrementer wakes it"
     );
 }
 
@@ -47,9 +50,10 @@ fn an_unsourced_byte_stop_names_its_addresses_and_the_call_that_left_it() {
         assert_eq!(
             stop_text(&stop),
             format!(
-                "an access to real address 0x1234620 and EA 0x80000000e0007620 by hardware \
-                 thread 1{at}, a byte whose value no source gives: hypercall 67 left a copy of \
-                 MFC_DAR"
+                "Error memory: Stopped: not modelled: the value of the byte at real address \
+                 0x1234620\n\
+                 Debug memory: hardware thread 1{at}, EA 0x80000000e0007620: hypercall 67 left a \
+                 copy of MFC_DAR"
             )
         );
     }
@@ -65,7 +69,7 @@ fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     };
     assert_eq!(
         stop_text(&at),
-        format!("a fault {fault:?} of hardware thread 1 at pc 0x0000000000000110")
+        format!("Error ppu: Stopped: a fault of hardware thread 1 at pc 0x0000000000000110\nDebug ppu: {fault:?}")
     );
     let nowhere = KernelRunStop::Fault {
         thread: 0,
@@ -74,13 +78,13 @@ fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     };
     assert_eq!(
         stop_text(&nowhere),
-        format!("a fault {fault:?} of hardware thread 0")
+        format!("Error ppu: Stopped: a fault of hardware thread 0\nDebug ppu: {fault:?}")
     );
     let unit = cellgov_event::UnitId::new(5);
     for (pc, at) in [(Some(0x40), " at pc 0x0000000000000040"), (None, "")] {
         assert_eq!(
             stop_text(&KernelRunStop::UnitFault { unit, fault, pc }),
-            format!("a fault {fault:?} of unit 5{at}, which is no hardware thread")
+            format!("Error boot: Stopped: a fault of unit 5{at}, which is no hardware thread\nDebug boot: {fault:?}")
         );
     }
 }
@@ -110,14 +114,61 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         hypercall_sites: Default::default(),
         progress: Default::default(),
     };
+    let place = "\nDebug storage: hypercall 245 from UnitId(1) at pc 0x80000000000aacc4";
+    // The regions of the volumes that the options of the command give.
+    let rows = [
+        (
+            (3, 1),
+            "not provided: an image of region 1 of storage device 3 (--dev-hdd0)",
+        ),
+        (
+            (3, 2),
+            "not provided: an image of region 2 of storage device 3 (--dev-hdd0)",
+        ),
+        ((3, 9), "not modelled: region 9 of storage device 3"),
+        (
+            (4, 2),
+            "not provided: an image of region 2 of storage device 4 (--dev-flash)",
+        ),
+        (
+            (4, 3),
+            "not provided: an image of region 3 of storage device 4 (--empty-dev-flash2)",
+        ),
+        (
+            (4, 4),
+            "not provided: an image of region 4 of storage device 4 (--dev-flash3)",
+        ),
+    ];
+    for ((device, region), text) in rows {
+        let boot = KernelRun {
+            missing_sectors: Some(MissingSectors::NoSource { device, region }),
+            ..boot.clone()
+        };
+        assert_eq!(
+            shown(&stop_records(&boot, 10)),
+            format!("Error storage: Stopped: {text}{place}")
+        );
+    }
+    assert_eq!(census_rows("00", 10, &boot).expect("a census end"), vec![]);
+
+    // The commit of a step that faults can also complete the read.
+    let fault = FaultKind::Guest(0x0000_0007);
+    let faulted = KernelRun {
+        stop: KernelRunStop::Fault {
+            thread: 1,
+            fault,
+            pc: Some(0x110),
+        },
+        ..boot.clone()
+    };
     assert_eq!(
-        end_text(&boot),
+        shown(&stop_records(&faulted, 10)),
         format!(
-            "{}: no source gives the sectors of region 2 of storage device 4",
-            stop_text(&boot.stop)
+            "Error ppu: Stopped: a fault of hardware thread 1 at pc 0x0000000000000110\n\
+             Debug ppu: {fault:?}\n\
+             Warn storage: not provided: an image of region 2 of storage device 4 (--dev-flash)"
         )
     );
-    assert_eq!(census_rows("00", 10, &boot).expect("a census end"), vec![]);
 
     let name = "d/file".to_string();
     let reason = "denied".to_string();
@@ -177,7 +228,11 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         missing_sectors: None,
         ..boot
     };
-    assert_eq!(end_text(&unnamed), stop_text(&unnamed.stop));
+    assert_eq!(
+        shown(&stop_records(&unnamed, 10)),
+        "Error lv1: Stopped: not modelled: the completion of a storage_read\n\
+         Debug lv1: hypercall 245 from UnitId(1) at pc 0x80000000000aacc4"
+    );
 }
 
 fn parked_at(pc: u64) -> KernelPosition {
@@ -193,21 +248,20 @@ fn parked_at(pc: u64) -> KernelPosition {
 }
 
 #[test]
-fn the_cap_message_names_thread_0_then_thread_1_each_at_its_own_pc() {
+fn the_step_cap_is_a_planned_stop_and_the_error_says_how_to_go_on() {
+    assert_eq!(
+        stop_text(&KernelRunStop::StepCap),
+        "Info boot: Stopped: the step cap of 100"
+    );
     let error = RepositoryCensusError::StepCap {
         max_steps: 10,
-        steps: 10,
-        reads: 0,
-        threads: Box::new([Some(parked_at(0x100)), Some(parked_at(0x200))]),
+        steps: 9,
+        reads: 1,
     };
     assert_eq!(
         error.to_string(),
-        "the boot reached the step cap of 10 after 10 steps and 0 repository reads, before \
-         CellGov's hypervisor stopped it; hardware thread 0 is at pc 0x0000000000000100 with \
-         MSR 0x0000000000000000 and status none; it made no hypercall; it made no system call; it \
-         was never in problem state; it took no step; hardware thread 1 is at pc \
-         0x0000000000000200 with MSR 0x0000000000000000 and status none; it made no hypercall; it \
-         made no system call; it was never in problem state; it took no step; raise --max-steps"
+        "a boot that ends at its step cap gives no rows: 9 steps, 1 repository reads; raise \
+         --max-steps above 10"
     );
 }
 

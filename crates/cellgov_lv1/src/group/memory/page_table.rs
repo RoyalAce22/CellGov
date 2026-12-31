@@ -692,7 +692,7 @@ fn real_mode_page(
 ) -> RegionPage {
     let Some(rm_size) = real_mode_size(firmware) else {
         return RegionPage::Unheld(NoRealPage::Refused(
-            "a valid entry at a firmware whose real mode size no source gives",
+            "a valid entry at a firmware with an unknown real mode size",
         ));
     };
     let outside = NoRealPage::Refused(
@@ -887,7 +887,7 @@ pub(crate) fn map_table(
     let Some(mut draw) = CounterDraw::of(memory, firmware) else {
         return refuse(
             request,
-            "a page table mapping at a firmware whose region counter no source gives",
+            "a page table mapping at a firmware with an unknown region counter",
         );
     };
     let (lpar_address, counter) = match draw.place(htab_size(space.htab_size_exp), held) {

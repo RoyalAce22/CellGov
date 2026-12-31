@@ -342,7 +342,7 @@ fn a_command_that_cellgov_does_not_run_stops_the_run_by_its_own_name() {
     let hole = SEGMENT | (KEYED_PAGE + 3) << 12;
     let shadow = SEGMENT | SHADOW_PAGE << 12;
     let area = "its main storage is in the area of an SPU";
-    let cache = "no source says which translation faults a cache store or flush raises";
+    let cache = "the translation faults of a cache store or flush are unknown";
     let end = "it runs past the end of the local store";
     let ahead = "it can read the local store before a queued get writes it";
     let waits = "the list waits for an earlier command, and the model translates no address \

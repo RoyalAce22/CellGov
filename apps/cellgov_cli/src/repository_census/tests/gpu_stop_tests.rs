@@ -1,6 +1,9 @@
 //! A census stop at an access to the GPU names the window, the offset, each
 //! address of the access and why the run stops.
 
+use cellgov_boot::kernel::{DeviceMmioCause, GpuAccess, GpuWindow};
+
+use super::tests::stop_text;
 use super::*;
 
 #[test]
@@ -12,26 +15,26 @@ fn a_gpu_stop_names_the_window_the_offset_each_address_and_the_cause() {
             0x280_8000_0000,
             PC,
             DeviceMmioCause::Unmodelled,
-            "an access to offset 0x1234 of the GPU's local memory, real address 0x28080001234 \
-             and EA 0x80000000e0304234, by hardware thread 1 at pc 0x8000000000037e64, which \
-             CellGov does not model",
+            "Error gpu: Stopped: not modelled: offset 0x1234 of the GPU's local memory\n\
+             Debug gpu: hardware thread 1 at pc 0x8000000000037e64, real address 0x28080001234, EA \
+             0x80000000e0304234",
         ),
         (
             GpuWindow::Registers,
             0x280_0000_0000,
             None,
             DeviceMmioCause::Unmodelled,
-            "an access to offset 0x1234 of the GPU's registers, real address 0x28000001234 and \
-             EA 0x80000000e0304234, by hardware thread 1, which CellGov does not model",
+            "Error gpu: Stopped: not modelled: offset 0x1234 of the GPU's registers\n\
+             Debug gpu: hardware thread 1, real address 0x28000001234, EA 0x80000000e0304234",
         ),
         (
             GpuWindow::Registers,
             0x280_0000_0000,
             None,
             DeviceMmioCause::Refused,
-            "an access to offset 0x1234 of the GPU's registers, real address 0x28000001234 and \
-             EA 0x80000000e0304234, by hardware thread 1, which the model of a register word \
-             refuses",
+            "Error gpu: Stopped: not modelled: this form of access to offset 0x1234 of the GPU's \
+             registers\n\
+             Debug gpu: hardware thread 1, real address 0x28000001234, EA 0x80000000e0304234",
         ),
     ];
     for (window, base, pc, cause, expected) in cases {

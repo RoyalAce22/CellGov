@@ -77,7 +77,7 @@ const UNREAD_FIRMWARE: UnmodelledError = UnmodelledError::new(
 
 /// The call at a firmware whose storage bus table no source gives.
 pub(super) const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
-    "a storage_send_device_command at a firmware whose storage bus table no source gives",
+    "a storage_send_device_command at a firmware with an unknown storage bus table",
 );
 
 /// The call for device -1, from a partition that opened the storage

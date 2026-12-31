@@ -148,7 +148,7 @@ impl NoPlacement {
             }
             Self::DestroyedSpeRegion => {
                 "a region at the address of a destroyed logical SPE's region, which lv1 holds \
-                 until a reclaim that CellGov does not model"
+                 until an unmodelled reclaim"
             }
         }
     }

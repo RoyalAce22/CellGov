@@ -11,7 +11,7 @@ pub(crate) enum LogCommand {
 
 /// What a copy does not have, as help text.
 const LEFT_OUT: &str = "\
-The copy is one text file with CellGov.log and then the guest's text. It
+The copy is one text file with debug.log and then the guest's text. It
 masks user names and what looks like an identifier or an address of a
 console, and it leaves out each dump of guest memory. Its head lists what
 was taken out. The log itself does not change.

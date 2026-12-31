@@ -39,7 +39,7 @@ const UNREAD_FIRMWARE: UnmodelledError =
 /// access entries or protection word no source gives, and the call
 /// whose protection check reads the rights of an unused entry 0.
 const UNSOURCED_STATE: UnmodelledError = UnmodelledError::new(
-    "a storage_delete_region at a firmware whose regions or protection word no source gives",
+    "a storage_delete_region at a firmware with unknown regions or protection word",
 );
 
 /// The call for device -1, from a partition that opened the storage

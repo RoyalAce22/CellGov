@@ -90,7 +90,7 @@ pub enum MmioRealRefusal {
     /// The device has the index for which lv1 also adds a doubleword of
     /// the bus object. CellGov does not hold that doubleword.
     #[error(
-        "lv1 adds a doubleword of the bus object for device index {}, and CellGov does not hold it",
+        "not modelled: the doubleword of the bus object that lv1 adds for device index {}",
         MMIO_BUS_DOUBLEWORD_INDEX
     )]
     BusDoubleword,

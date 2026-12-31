@@ -35,7 +35,7 @@ pub(super) const WRITE: Transfer = Transfer {
     set_flags: DEVICE_WRITE_FLAG,
     refusals: TransferRefusals {
         table: UnmodelledError::new(
-            "a storage_write at a firmware whose storage device regions no source gives",
+            "a storage_write at a firmware with unknown storage device regions",
         ),
         device: UnmodelledError::new(
             "a storage_write to a storage device other than the disk and the flash",

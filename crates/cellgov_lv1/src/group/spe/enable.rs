@@ -297,7 +297,7 @@ fn give_spu(
     enabled: EnabledSpe,
 ) -> Result<HypercallAnswer, UnmodelledError> {
     const NO_REGISTERS: UnmodelledError = UnmodelledError::new(
-        "an SPE enable call with an interrupt mask for a physical SPU whose registers CellGov does not hold",
+        "an SPE enable call with an interrupt mask for a physical SPU with unmodelled registers",
     );
     let storage = state.storage;
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);

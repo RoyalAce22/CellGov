@@ -9,7 +9,7 @@ use super::capped::counted_end;
 use super::clean::Cleaner;
 use super::compress::read_log;
 use super::ending::ENDED;
-use super::folder::{files_of_log, newest_run, run_with_name, REPORT_FILE, TTY_FILE};
+use super::folder::{files_of_log, newest_run, run_with_name, DEBUG_FILE, TTY_FILE};
 use super::head::{format_of, FORMAT};
 use super::lines::is_tty_refusal;
 use super::mask::Mask;
@@ -36,10 +36,13 @@ pub(crate) enum ShareError {
     NoRun { log_dir: PathBuf },
     #[error("no run has the name {run} in {}", log_dir.display())]
     UnknownRun { run: String, log_dir: PathBuf },
-    #[error("the run {run} has no {REPORT_FILE}, so nothing says what its files hold")]
+    #[error(
+        "the run {run} has no {DEBUG_FILE}, so nothing says what its files hold. An older CellGov \
+         writes none. Boot again, and copy the new run"
+    )]
     NoReport { run: String },
     #[error(
-        "the {REPORT_FILE} of the run {run} has {}, and this CellGov copies only format {FORMAT}. \
+        "the {DEBUG_FILE} of the run {run} has {}, and this CellGov copies only format {FORMAT}. \
          A log of an older format does not mark the bytes of guest memory. Boot again, and copy \
          the new run",
         found.map_or_else(|| "no format number".to_string(), |found| format!("format {found}"))
@@ -82,7 +85,7 @@ pub(crate) fn share(
 ) -> Result<SharedCopy, ShareError> {
     let run = find_run(log_dir, run)?;
     let name = run.file_name().unwrap_or_default().display().to_string();
-    let report = read_pieces(&run, REPORT_FILE)?;
+    let report = read_pieces(&run, DEBUG_FILE)?;
     let Some(first) = report.first().filter(|piece| piece.offset == 0) else {
         return Err(ShareError::NoReport { run: name });
     };
@@ -202,7 +205,7 @@ fn guest_end(line: &str) -> Option<u64> {
 }
 
 fn compose(run: String, report: &[Piece], guest: &[Piece], mut cleaner: Cleaner) -> SharedCopy {
-    let mut body = format!("== {REPORT_FILE}\n");
+    let mut body = format!("== {DEBUG_FILE}\n");
     let reported = add_report(&mut body, report, &mut cleaner);
     add_guest_text(&mut body, guest, &reported, &mut cleaner);
     let summary = cleaner.summary(&body);

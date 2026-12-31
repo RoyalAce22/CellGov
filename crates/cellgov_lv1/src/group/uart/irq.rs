@@ -202,7 +202,7 @@ fn configure_irq_with(
             BufferCheck::RealModeSizeUnknown => {
                 return refuse(
                     request,
-                    "a virtual UART bitmap at a firmware whose real mode size no source gives",
+                    "a virtual UART bitmap at a firmware with an unknown real mode size",
                 )
             }
             BufferCheck::RegionNotHeld => return refuse(
@@ -215,7 +215,7 @@ fn configure_irq_with(
         BufferRegion::RealMode if !virtual_uart_irq_bitmap_in_small_page(address) => {
             return refuse(
                 request,
-                "a virtual UART bitmap across a 4 KB page, whose region page size no source gives",
+                "a virtual UART bitmap across a 4 KB page with an unknown region page size",
             );
         }
         BufferRegion::Allocated(region) if !in_one_page(address, &region) => {
@@ -229,7 +229,7 @@ fn configure_irq_with(
     let Some(outlet) = game_os_virtual_uart_outlet(firmware, request.pc) else {
         return refuse(
             request,
-            "a virtual UART interrupt call whose outlet id no source gives for its address",
+            "a virtual UART interrupt call with an unknown outlet id for its address",
         );
     };
     // UART outlets share the hypervisor's object id table.
@@ -239,7 +239,7 @@ fn configure_irq_with(
         Err(CapturedIdRefusal::NoHeldIdSource) => {
             return refuse(
                 request,
-                "a virtual UART interrupt call at a firmware whose held object ids no source gives",
+                "a virtual UART interrupt call at a firmware with unknown held object ids",
             )
         }
         Err(CapturedIdRefusal::Held) => {

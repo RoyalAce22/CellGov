@@ -181,10 +181,7 @@ fn write_with(
         return lv1_answer(WRITE_VIRTUAL_UART_NO_REGION_R3);
     }
     let Some(row) = game_os_virtual_uart_port(firmware, port) else {
-        return refuse(
-            request,
-            "a virtual UART port that no source shows lv1 holds or lacks",
-        );
+        return refuse(request, "a virtual UART port that lv1 may or may not hold");
     };
     let region = match buffer::check(
         firmware,
@@ -199,7 +196,7 @@ fn write_with(
         BufferCheck::RealModeSizeUnknown => {
             return refuse(
                 request,
-                "a virtual UART write buffer at a firmware whose real mode size no source gives",
+                "a virtual UART write buffer at a firmware with an unknown real mode size",
             );
         }
         BufferCheck::RegionNotHeld => {
@@ -212,7 +209,7 @@ fn write_with(
     let Some(service) = game_os_service_port(firmware, port) else {
         return refuse(
             request,
-            "a virtual UART write to a port whose service no source gives",
+            "a virtual UART write to a port with an unknown service",
         );
     };
     if size == 0 {

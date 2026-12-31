@@ -35,7 +35,7 @@ const FIRST: MemoryRegion = MemoryRegion {
     counter: 2,
 };
 
-const PORT_WHAT: &str = "a virtual UART port that no source shows lv1 holds or lacks";
+const PORT_WHAT: &str = "a virtual UART port that lv1 may or may not hold";
 
 /// A thread 0 call of hypercall 163 at the kernel's `sc`.
 fn request(port: u64, address: u64, size: u64) -> HypercallRequest {

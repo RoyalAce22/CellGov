@@ -112,10 +112,7 @@ fn an_address_at_the_bound_passes_the_bound_check_to_the_port_lookup() {
     let r = request(1, VIRTUAL_UART_READ_ADDRESS_MAX, HEADER_BYTES);
     assert_eq!(
         at_4_93(&r),
-        refused(
-            &r,
-            "a virtual UART port that no source shows lv1 holds or lacks"
-        )
+        refused(&r, "a virtual UART port that lv1 may or may not hold")
     );
 }
 
@@ -125,10 +122,7 @@ fn a_port_that_no_source_gives_is_a_refusal() {
         let r = request(port, BUFFER, HEADER_BYTES);
         assert_eq!(
             at_4_93(&r),
-            refused(
-                &r,
-                "a virtual UART port that no source shows lv1 holds or lacks"
-            ),
+            refused(&r, "a virtual UART port that lv1 may or may not hold"),
             "{port}"
         );
     }

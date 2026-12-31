@@ -382,7 +382,7 @@ fn configure_bitmap_with(
     let Some(logical_ppe_id) = game_os_logical_ppe_id(firmware) else {
         return refuse(
             request,
-            "an interrupt state bitmap call at a firmware whose logical PPE id no source gives",
+            "an interrupt state bitmap call at a firmware with an unknown logical PPE id",
         );
     };
     let (ppe_id, thread, address) = (request.r(3), request.r(4), request.r(5));
@@ -469,7 +469,7 @@ fn bitmap_real_address(
     if base == 0 {
         let Some(rm_size) = real_mode_size(firmware) else {
             return Err(Unplaced::Refused(
-                "an interrupt state bitmap at a firmware whose real mode size no source gives",
+                "an interrupt state bitmap at a firmware with an unknown real mode size",
             ));
         };
         return match region_size_check(offset, rm_size) {

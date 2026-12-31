@@ -74,11 +74,20 @@ two boots run at once, that is the one that started last.
 | File | Contents |
 | --- | --- |
 | `TTY.log` | The bytes that the guest prints, unchanged. |
-| `CellGov.log` | A head with the CellGov build, the start time, the kind of host, the command line, the title and the firmware. Then each message that the command prints, up to the stop. The last line says how the run ended. The moving progress bar of a terminal is not in it, and neither is the guest's text, except for the last text of a guest that ended its process and what `--trace` quotes. |
+| `CellGov.log` | The log to open first. A head with the CellGov build, the start time, the kind of host, the command line, the title and the firmware. Then one line for each message at `INFO`, `WARN` and `ERROR`, up to the stop. The last line says how the run ended. |
+| `debug.log` | The same head, and then each message that the command prints with all of its lines, the details at `DEBUG` too. The moving progress bar of a terminal is not in it, and neither is the guest's text, except for the last text of a guest that ended its process and what `--trace` quotes. |
 
-In `CellGov.log`, each message has the time since the start of the run and a
-level such as `INFO` or `ERROR`. The terminal shows neither. When the guest
-prints, `CellGov.log` gets a record such as
+`CellGov.log` says in a few lines what the boot did, what it lacked and where it
+stopped. For the details behind a line, find the same time in `debug.log`. Two
+forms of message say what a boot lacked, and you can search for them:
+
+- `Not modelled:` names a part of the console that CellGov does not have yet;
+- `not provided:` names a file or an option that the run needs, such as
+  `not provided: an image of region 2 of storage device 4 (--dev-flash)`.
+
+Each message has the time since the start of the run and a level such as `INFO`
+or `ERROR`. The terminal shows neither. When the guest prints, `debug.log` gets a
+record such as
 `guest: 143 bytes at 628 of TTY.log`, so you can see which messages came before
 the text and which came after it.
 [The format of a boot log](../reference/boot_log.md) describes the head and the
@@ -87,10 +96,10 @@ records.
 The head says `changed files` if the program was built from source that differed
 from its commit. A debug build names no commit.
 
-`CellGov.log` hides the directories of your computer, your user name and the
+Both hide the directories of your computer, your user name and the
 identity of a console. The terminal still shows them.
 
-| In the line | In `CellGov.log` |
+| In the line | In the log |
 | --- | --- |
 | A path below the directory that encloses the PS3 VFS root | `<vfs>/` and the part below it |
 | A path below the working directory | `<cwd>/` and the part below it |
@@ -109,7 +118,7 @@ the label. A directory that is the root of a drive, of a network share or of a
 Unix host gives no label, so a path below it is any other absolute path.
 
 A title that is built beside its manifest can have the name of the manifest's
-directory as its ID. The head and the banner in `CellGov.log` have the short
+directory as its ID. The head and the banner in the log have the short
 name of such a title in the place of the ID.
 
 Your user name is hidden where it is a whole word, in upper or lower case. If
@@ -131,7 +140,7 @@ directory.
 
 `TTY.log` is not masked, and neither is a file that you ask for, such as an
 observation or a state trace. The guest's text can name the console, and
-`CellGov.log` can hold bytes of the title or of the firmware. Do not commit a log
+`debug.log` can hold bytes of the title or of the firmware. Do not commit a log
 or send it to anyone.
 
 To send a log to another person, make a copy of it:
@@ -144,7 +153,7 @@ This copies the newest run. To copy another one, give its folder name before
 `--output`. With `--log-dir`, the command looks for runs in that directory. The
 log itself does not change.
 
-The copy is one text file with the messages and then the guest's text. It masks
+The copy is one text file with the messages of `debug.log` and then the guest's text. It masks
 user names and what can be an identifier or an address of a console. It leaves
 out each dump of guest memory and each line that CellGov cannot check. Its head
 lists what was taken out.
@@ -156,9 +165,9 @@ does not know, or an identifier in several lines. Read the copy before you send
 it.
 
 A run of an older CellGov cannot be copied, because its log does not mark the
-bytes of guest memory. Boot again, and copy the new run.
+bytes of guest memory or has no `debug.log`. Boot again, and copy the new run.
 
-CellGov writes both files while the boot runs, so a killed boot leaves its
+CellGov writes the files while the boot runs, so a killed boot leaves its
 text so far. The last line of the messages, such as
 `run: ended, exit 10, guest fault, 6 steps, 12.0 s`, is there after a normal
 end, an error, a panic and Ctrl-C. A log without it belongs to a killed run, or
@@ -177,14 +186,14 @@ does that folder.
 
 Each file holds the first 64 MiB of its text. The text then goes on in end files
 of 8 MiB, with names like `TTY.end-000067108864.log` and
-`CellGov.end-000067108957.log`. The boot keeps the two newest end files of each
+`debug.end-000067108957.log`. The boot keeps the two newest end files of each
 log and removes the older ones, so you find 8 to 16 MiB of the last text of a
 long boot. This also holds for a killed boot. All files of a run together take
-about 160 MiB at most, or more if one message is longer than 8 MiB.
+about 240 MiB at most, or more if one message is longer than 8 MiB.
 
 To find what came before a failure, open the end file with the highest number.
 The number is the offset of the file's first byte in the whole text. If the lower
-of the two numbers is more than the size of `TTY.log` or `CellGov.log`, the
+of the two numbers is more than the size of `TTY.log` or `debug.log`, the
 difference is the number of bytes that are missing between the two files. The
 newest messages also say so.
 

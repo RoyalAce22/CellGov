@@ -21,9 +21,8 @@ use crate::group::interrupt::InterruptChange;
 use crate::request::HypercallRequest;
 
 /// The construction at a firmware whose held ids no source gives.
-const NO_HELD_IDS: UnmodelledError = UnmodelledError::new(
-    "an irq outlet of the GPU at a firmware whose held object ids no source gives",
-);
+const NO_HELD_IDS: UnmodelledError =
+    UnmodelledError::new("an irq outlet of the GPU at a firmware with unknown held object ids");
 
 /// The construction while a released id is at or below the lowest id that no
 /// object holds.

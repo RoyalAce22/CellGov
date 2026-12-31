@@ -86,7 +86,7 @@ fn device_minus_1_of_another_bus_and_bus_4_devices_off_the_table_stay_refusals()
     // [OFW-4.93 lv1 a:0x236604-0x23661C].
     let what = "an open of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or \
                 of a device 0 to 6 of bus 4 that the firmware's storage bus table holds no entry \
-                for, which lv1 finds through state that CellGov does not model";
+                for, which lv1 finds through unmodelled state";
     let cases = [(1, u64::MAX), (2, u64::MAX), (3, u64::MAX), (4, 6), (4, 5)];
     assert_eq!(cases.len(), 5);
     for (bus, device) in cases {

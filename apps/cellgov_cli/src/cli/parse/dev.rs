@@ -134,13 +134,13 @@ pub(crate) struct RepositoryCensusArgs {
     // the rows of a boot with it never go to the default directory.
     #[arg(long, value_name = "DIR", requires = "output_dir")]
     pub dev_flash: Option<PathBuf>,
-    /// Serve an empty volume to the kernel for `/dev_flash2`. CellGov declares its layout. Without it, the boot stops at the first read of `/dev_flash2`.
+    /// Serve an empty volume to the kernel for `/dev_flash2`. The layout is CellGov's own. Without it, the boot stops at the first read of `/dev_flash2`.
     #[arg(long, requires = "dev_flash")]
     pub empty_dev_flash2: bool,
     /// Serve the files of the `dev_flash3` tree beside the `--dev-flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash3`.
     #[arg(long, requires = "dev_flash")]
     pub dev_flash3: bool,
-    /// Serve the files of this tree to the kernel as the volume of `/dev_hdd0`, and an empty volume for `/dev_hdd1`. CellGov declares both layouts. Without it, the boot stops at the first read of the disk's volumes.
+    /// Serve the files of this tree to the kernel as the volume of `/dev_hdd0`, and an empty volume for `/dev_hdd1`. Both layouts are CellGov's own. Without it, the boot stops at the first read of the disk's volumes.
     #[arg(long, value_name = "DIR", requires = "dev_flash")]
     pub dev_hdd0: Option<PathBuf>,
     /// List each storage read and write that the kernel asked for: the device, the region, the first sector and the number of sectors.

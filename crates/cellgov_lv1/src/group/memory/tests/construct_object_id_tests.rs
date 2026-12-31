@@ -128,7 +128,7 @@ fn the_boot_vas_id_is_the_answer_only_while_each_lower_id_is_held() {
 fn a_construction_with_no_held_id_layout_is_a_refusal() {
     assert_eq!(
         vas_id_refusal(BootObjects::default().table(), None, BOOT_VAS_ID),
-        Some("an address space construction at a firmware whose held object ids no source gives")
+        Some("an address space construction at a firmware with unknown held object ids")
     );
 }
 

@@ -71,7 +71,7 @@ pub enum SectorSourceError {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MissingSectors {
     /// The run has no source for the region.
-    #[error("no source gives the sectors of region {region} of storage device {device}")]
+    #[error("not provided: an image of region {region} of storage device {device}")]
     NoSource {
         /// The storage device id.
         device: u64,
@@ -84,7 +84,9 @@ pub enum MissingSectors {
     /// The kernel reads the regions of this device with the bit, and a source
     /// holds the bytes that it reads. No evidence shows the bytes of a
     /// transfer without the bit.
-    #[error("no evidence shows the bytes of a transfer of region {region} of storage device {device} without flag bit 2")]
+    #[error(
+        "not modelled: a transfer of region {region} of storage device {device} without flag bit 2"
+    )]
     FlagClear {
         /// The storage device id.
         device: u64,
@@ -93,7 +95,9 @@ pub enum MissingSectors {
     },
     /// The call sets the bit of [`Self::FlagClear`], and the kernel reads the
     /// regions of this device without it.
-    #[error("no evidence shows the bytes of a transfer of region {region} of storage device {device} with flag bit 2")]
+    #[error(
+        "not modelled: a transfer of region {region} of storage device {device} with flag bit 2"
+    )]
     FlagSet {
         /// The storage device id.
         device: u64,
@@ -131,20 +135,16 @@ impl MissingSectors {
                 "the completion of a storage_write of a storage region that has no sector source"
             }
             Self::FlagClear { .. } if matches!(kind, StorageRequestKind::Write) => {
-                "the completion of a storage_write with flag bit 2 clear, whose bytes no evidence shows"
+                "the bytes of a storage_write with flag bit 2 clear"
             }
             Self::FlagSet { .. } if matches!(kind, StorageRequestKind::Write) => {
-                "the completion of a storage_write with flag bit 2 set, whose bytes no evidence shows"
+                "the bytes of a storage_write with flag bit 2 set"
             }
-            Self::FlagSet { .. } => {
-                "the completion of a storage_read with flag bit 2 set, whose bytes no evidence shows"
-            }
+            Self::FlagSet { .. } => "the bytes of a storage_read with flag bit 2 set",
             Self::NoSource { .. } => {
                 "the completion of a storage_read of a storage region that has no sector source"
             }
-            Self::FlagClear { .. } => {
-                "the completion of a storage_read with flag bit 2 clear, whose bytes no evidence shows"
-            }
+            Self::FlagClear { .. } => "the bytes of a storage_read with flag bit 2 clear",
             Self::Source { source, .. } => match source {
                 SectorSourceError::PastEnd { .. } => {
                     "the completion of a storage_read past the end of its sector source"

@@ -34,10 +34,11 @@ const NO_FIELD: UnmodelledError = UnmodelledError::new(
      stores the field bit of GPU register 0x60014C of that output at each of its events",
 );
 
-/// A flip mode of a head whose output has a clock that is off.
+/// A flip mode of a head whose output has a clock that is off. The mode turns
+/// the clock on again, and no source shows the count that the clock then has.
 const STOPPED_CLOCK: UnmodelledError = UnmodelledError::new(
-    "a flip mode that turns on the clock of a display event again: no source shows the count of \
-     the clock after operation 0x108 of gpu_context_attribute turned it off",
+    "a flip mode that turns on the clock of a display event again after operation 0x108 of \
+     gpu_context_attribute turned it off",
 );
 
 /// A new source while an event of the old source is due.

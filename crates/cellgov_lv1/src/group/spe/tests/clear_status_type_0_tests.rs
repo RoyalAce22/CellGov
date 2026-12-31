@@ -138,7 +138,8 @@ fn a_clear_stores_the_masked_r5_and_copies_the_status_to_the_shadow_page() {
 
 #[test]
 fn a_clear_whose_steps_need_a_word_that_cellgov_lacks_is_refused() {
-    let no_registers = "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold";
+    let no_registers =
+        "an SPE interrupt status clear on an enabled SPE with unmodelled physical SPU registers";
     // The class and r5, with the storage.
     let rows = [
         (

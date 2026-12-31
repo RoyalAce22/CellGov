@@ -89,7 +89,7 @@ pub(in crate::cli) fn try_resolve_composition(
     }
     // The parent process reads this line to identify the composition.
     match composition.identity.render_sentinel_line() {
-        Ok(line) => eprintln!("{line}"),
+        Ok(line) => crate::boot_log::err_line(crate::boot_log::Level::Debug, &line),
         Err(error) => {
             return Err(ComposeError::IdentityRender {
                 message: error.to_string(),

@@ -172,7 +172,7 @@ fn the_storage_sc_on_thread_1_is_refused() {
         hv.dispatch(&r),
         refused(
             &r,
-            "an event receive port call whose port id no source gives for its thread and address"
+            "an event receive port call with an unknown port id for its thread and address"
         )
     );
     let ids: Vec<u64> = ports_from(&hv, network);

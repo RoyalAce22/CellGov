@@ -45,15 +45,12 @@ const UNREAD_FIRMWARE: UnmodelledError = UnmodelledError::new(
 );
 
 /// The call on a console whose network device has no MAC address.
-const NO_MAC_ADDRESS: UnmodelledError = UnmodelledError::new(
-    "a wireless adapter hypercall on a console with a MAC address of 0, whose ready byte in lv1 \
-     no source gives",
-);
+const NO_MAC_ADDRESS: UnmodelledError =
+    UnmodelledError::new("a wireless adapter hypercall on a console with a MAC address of 0");
 
 /// The call on a console that has the adapter.
-const HAS_ADAPTER: UnmodelledError = UnmodelledError::new(
-    "a wireless adapter hypercall on a console with the adapter, which CellGov does not model",
-);
+const HAS_ADAPTER: UnmodelledError =
+    UnmodelledError::new("a wireless adapter hypercall on a console with the adapter");
 
 /// Hypercalls 195 and 196 use the wireless adapter, which the model's console does not have.
 ///

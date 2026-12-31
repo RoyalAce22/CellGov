@@ -282,7 +282,7 @@ fn vas_id_refusal(
     match table.check_captured_in(layout, vas_id) {
         Ok(()) => None,
         Err(CapturedIdRefusal::NoHeldIdSource) => Some(
-            "an address space construction at a firmware whose held object ids no source gives",
+            "an address space construction at a firmware with unknown held object ids",
         ),
         Err(CapturedIdRefusal::Held) => Some(
             "an address space construction whose boot vas id an object already holds, so lv1 would give it another id",
@@ -349,13 +349,13 @@ pub(crate) fn construct(
     if !spaces.spaces().is_empty() {
         return refuse(
             request,
-            "a second address space construction, whose vas id no source gives",
+            "a second address space construction with an unknown vas id",
         );
     }
     let Some(vas_id) = game_os_boot_vas_id(firmware) else {
         return refuse(
             request,
-            "an address space construction at a firmware whose boot vas id no source gives",
+            "an address space construction at a firmware with an unknown boot vas id",
         );
     };
     if let Some(what) = vas_id_refusal(table, HeldIdLayout::at(firmware), vas_id) {

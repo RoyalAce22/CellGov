@@ -1,12 +1,20 @@
 # The format of a boot log
 
-`boot run` and `dev repository-census` write `CellGov.log` for each boot.
+`boot run` and `dev repository-census` write two logs of their messages for each
+boot, `CellGov.log` and `debug.log`. Both have the form on this page.
+
+- `debug.log` has each message, with all of its lines.
+- `CellGov.log` has the messages at `INFO`, `WARN` and `ERROR`. If a message has
+  more lines, it has only the first one, and `(97 more lines in debug.log)` at
+  its end.
+
+A script reads `debug.log`, because `CellGov.log` lacks the details.
 [The guide on running](../guides/running.md#the-log-of-each-boot) says where
 the file is and how to turn it off. This page describes its lines, for a
 person who reads a log and for a script that takes one apart.
 
 ```text
-CellGov log, format 2
+CellGov log, format 3
 version   0.0.0, commit 3f2a91c7e, changed files, release, decrypt
 started   2026-12-25T20:37:18.454Z
 host      windows x86_64, 16 threads
@@ -24,9 +32,11 @@ firmware  1.00
 ## The head
 
 The first lines are the head, and the line `---` ends it. The first line has the
-number of the log format, which is 2. The number changes when a script that
-reads the old format can no longer read the new one. Format 1 did not mark the
-[bytes of guest memory](#bytes-of-guest-memory).
+number of the log format, which is 3. The number changes when a script that
+reads the old format can no longer read the new one:
+
+- Format 1 did not mark the [bytes of guest memory](#bytes-of-guest-memory).
+- Format 2 had no `debug.log`, and `CellGov.log` had each message.
 
 Each other line of the head is a field: a name, spaces up to column 10, and a
 value. Both commands write the same fields in this order:
@@ -76,14 +86,13 @@ colon: `elf:`, `boot run:`. Its words have only ASCII letters, digits, `_`, `-`
 and `.`, and a space or the end of the line follows the colon. If a message
 names no source, the log adds `debug:` at `DEBUG`, `trace:` at `TRACE` and
 `boot:` at the other levels. So `mem[0x10000]: unmapped` becomes
-`debug: mem[0x10000]: unmapped`. A message with no text has no source.
+`debug: mem[0x10000]: unmapped`.
 
 A message can have more than one line. Each further line starts with 13 spaces
 and `|`, then a space and the line. An empty line ends at the `|`. Each line
 after the head that does not start like this is a new record. A block that the command prints, such as the
-profile of a run, is one record without the empty lines around it. Some
-reports print each of their lines as a message of its own, for example the
-instruction coverage.
+profile of a run, is one record without the empty lines around it. A message with no
+text has no record.
 
 ## Bytes of guest memory
 
@@ -114,7 +123,7 @@ name of the site, and its number is the length of that text. Each row of
 
 ## When the guest printed
 
-A record says where the guest's text is in `TTY.log`, and never has the text:
+A record of `debug.log` says where the guest's text is in `TTY.log`, and never has the text:
 
 ```text
     3.118204 DEBUG guest: 143 bytes at 628 of TTY.log
@@ -135,7 +144,7 @@ text is missing.
 - CellGov writes the record at the next message or at the end of the boot. A
   killed boot loses the record of its last text. The bytes after the last record
   are that text.
-- A `CellGov.log` that was cut, or that the host refused to write, can lack some
+- A `debug.log` that was cut, or that the host refused to write, can lack some
   of these records. The bytes that no record names are their text.
 - A text that the host refused to write to `TTY.log` has no record.
 
@@ -156,8 +165,8 @@ The last record says how the run ended, and the host time that it took:
 
 The outcomes of `boot run` are `process exit`, `checkpoint`, `guest fault`,
 `step cap`, `guest time overflow` and `lost wake response`. The outcome of
-`dev repository-census` is `boot stopped`, and its end line says where the boot
-stopped.
+`dev repository-census` is `boot stopped`, and its `Stopped:` record says why the
+boot stopped.
 
 A panic is an `ERROR` record with its message, its thread and its source line:
 
@@ -177,9 +186,37 @@ that crashed, or to a file that the host refused. Ctrl-C also leaves no last
 record if the host does not finish a write to the log in time: 250 ms for a
 write that already runs, and 1 s with the last record.
 
+If the host refuses `debug.log` only, `CellGov.log` goes on, and it can have the
+last record. It has one `WARN` with the error of the host:
+
+```text
+    9.400127 WARN  boot log: debug.log: <the error>; the boot goes on without it
+```
+
 If you close the console window on Windows, the last record is `Ctrl-C` or is
 missing, because Windows does not wait for the write. If you close the terminal
 on Unix, the run is killed.
+
+## What a boot lacked
+
+Two forms of text say that a boot could not go on, or went on without something:
+
+| Text | Meaning |
+| --- | --- |
+| `not modelled: <the thing>` | CellGov does not have this part of the console yet. |
+| `not provided: <the thing>` | The run needs a file or an option, which stands in parentheses. |
+
+A boot that goes on has the text in a `WARN`, and a boot that stops there has it
+in an `ERROR` after `Stopped:`. The first letter can be a capital, so a search
+ignores the case:
+
+```text
+   88.144583 WARN  storage: Not modelled: the files of /dev_flash2 (the volume is empty)
+   88.144847 ERROR storage: Stopped: not provided: an image of region 3 of storage device 4 (--empty-dev-flash2)
+```
+
+The records of `debug.log` after a stop have its details, one for each: the
+hypercall or the access, and the state of each hardware thread.
 
 ## The levels
 
@@ -188,12 +225,12 @@ on Unix, the run is killed.
 | `ERROR` | The boot or the command failed, or a thread panicked. | `outcome: FAULT at step 6`, or the error that ends the command |
 | `WARN` | Something is not right, and the boot goes on. | `warning: base declares system version 03.4000, and the selected firmware 1.00 is older` |
 | `INFO` | What each boot reports. | `steps: 1000000` |
-| `DEBUG` | What a debug flag asked for, and where the guest's text is. | the bytes of `--dump-mem-boot`, the block of `--profile` |
+| `DEBUG` | The details, what a debug flag asked for, and where the guest's text is. | the state of a thread at a stop, the block of `--profile` |
 | `TRACE` | The steps of the guest, from `--trace`. A step with a system call or a hypercall has a second record. | `[   6] u0 PC=0x00010234  raw=<bytes 4: 0x90030000>  yr=Fault` |
 
 A run that ends at the step cap of `--max-steps` has its outcome at `INFO`,
-because the cap is a planned end. The end line of a census is at `INFO` for
-each kind of stop.
+because the cap is a planned end. The stop of a census at its cap is at `INFO`
+too. The error after it says that such a census gives no rows.
 
 The level says what a message means, and not on which stream the terminal shows
 it. Some messages on stderr are no warnings:
@@ -201,7 +238,7 @@ it. Some messages on stderr are no warnings:
 - the output of `--prescan`, `CELLGOV_RUNGAME_PROFILE` and
   `CELLGOV_BOOT_TRACE_MEM`, at `DEBUG`. But `prescan: skipped` is a `WARN`,
   because the report is then missing;
-- the `BENCH_` lines with the counters of a module's start, at `INFO`. But a
+- the `BENCH_` lines with the counters of a module's start, at `DEBUG`. But a
   `BENCH_` line that names the modules whose start failed is a `WARN`.
 
 In a boot with firmware, a title that imports from a library that no firmware
@@ -210,7 +247,7 @@ no function. A boot without firmware has no such `WARN`. In both boots, an
 `INFO` has the number of all the imports that reach no function.
 
 Two firmware modules can export the same library name. A boot that loads both
-keeps the library of the first module, and has an `INFO` for it. That choice is
+keeps the library of the first module, and has a `DEBUG` for it. That choice is
 CellGov's own: no test on a console shows which of the two an import gets.
 
 A watch that does not record the calls to a NID of `CELLGOV_HLE_RETURN_WATCH` is
@@ -238,30 +275,31 @@ says that the watch records no call in it.
 
 ## A log that was cut
 
-`CellGov.log` and `TTY.log` each take 64 MiB. Then the log goes on in end files
-of 8 MiB, such as `CellGov.end-000067108957.log`. Only the two newest end files of
+`CellGov.log`, `debug.log` and `TTY.log` each take 64 MiB. Then the log goes on in end files
+of 8 MiB, such as `debug.end-000067108957.log`. Only the two newest end files of
 a log stay, so what a log loses is between its first file and the older of them.
 
 The number in the name of an end file is its offset: the number of bytes of the
 log before the file, with at least 12 digits. The missing bytes also count. So
-these rules hold for both logs, also after a killed boot:
+these rules hold for each log, also after a killed boot:
 
 - The end file with the higher number follows the other one with no gap.
 - The number of missing bytes is the lower number minus the size of the first
   file. Nothing is missing if the two are equal.
 
-These records say the same in `CellGov.log` and its end files:
+These records say the same in `debug.log` and its end files. `CellGov.log` has
+such records of its own:
 
 ```text
   812.550031 WARN  boot log: cut: this file has a limit of 67108864 bytes, and the end files have the next records
-  979.120442 WARN  boot log: cut: 8388571 bytes are missing between CellGov.log and CellGov.end-000075497528.log
+  979.120442 WARN  boot log: cut: 8388571 bytes are missing between debug.log and debug.end-000075497528.log
   980.004518 WARN  boot log: TTY.log is cut: it holds the first 67108864 bytes of the guest's text, and the end files hold the last ones
   991.730026 WARN  boot log: cut: 8388608 bytes are missing between TTY.log and TTY.end-000075497472.log
 ```
 
-- The first one is the last record of a full `CellGov.log`. The file is longer
+- The first one is the last record of a full `debug.log`. The file is longer
   than its limit by at most this record.
-- The second one is the first record of an end file of `CellGov.log`, if bytes
+- The second one is the first record of an end file of `debug.log`, if bytes
   are missing.
 - The other two are messages like any other. A new record gives the count each
   time that CellGov removes an end file of `TTY.log`.
@@ -273,8 +311,7 @@ it can start in the middle of a line.
 ## The copy for another person
 
 [`cellgov log share`](../cli/log.md) makes one text file of a run, with
-`CellGov.log` and then the guest's text. It takes only a log of format 2,
-because an older log does not mark the bytes of guest memory.
+`debug.log` and then the guest's text. It takes only a log of format 3.
 
 ```text
 CellGov shared copy of a boot log, format 1
@@ -283,8 +320,8 @@ run       20261225T203718.454Z-TEST00000-fw1.00-p4242
 masked    <mac> (1), a MAC address
 left out  dumps of guest memory (3), 24 bytes
 ---
-== CellGov.log
-CellGov log, format 2
+== debug.log
+CellGov log, format 3
 ...
 == TTY.log: the offset of each line, and the guest's text
          0 | network: <mac>
@@ -326,7 +363,7 @@ These numbers can be an identifier, also with `0x` before them:
   or more;
 - in the guest's text, a MAC address in the form `0211.2233.4455` or
   `021122-334455`, also with one of the marks `.`, `-` and `:` for the other;
-- in `CellGov.log`, a number of 32 hexadecimal digits. A longer one is the hash
+- in `debug.log`, a number of 32 hexadecimal digits. A longer one is the hash
   of a file.
 
 Numbers are in a row if at most three spaces, tabs, commas, colons, semicolons

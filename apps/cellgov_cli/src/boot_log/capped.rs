@@ -1,13 +1,15 @@
 //! Logs with a size cap. Past the cap, a log continues in end files, and only
 //! the newest of these stay.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::folder::{end_file, remove_if_there, REPORT_FILE, TTY_FILE};
+use super::folder::{end_file, remove_if_there, DEBUG_FILE, REPORT_FILE, TTY_FILE};
+use super::lines::refusal;
 use super::record::{one_line, record, Level};
 
 /// The most bytes that the files of one log hold, so that a guest that prints
@@ -219,10 +221,14 @@ impl LogFile {
     }
 }
 
-/// The command's own messages, after a head. A record is never in two files.
+/// The command's own messages, after a head, in two logs. A record is never in
+/// two files of one log.
 #[derive(Debug)]
 pub(super) struct Report {
+    /// Each message.
     pub(super) file: LogFile,
+    /// The first line of each message at [`Level::Info`] and above.
+    pub(super) brief: LogFile,
     /// The guest's text since the last record.
     printed: Option<Printed>,
 }
@@ -252,14 +258,16 @@ pub(super) fn counted_end(message: &str) -> Option<u64> {
 }
 
 impl Report {
-    /// Creates the first file in the folder `run`, which has no such file.
+    /// Creates the first file of both logs in the folder `run`, which has no
+    /// such file.
     ///
     /// # Errors
     ///
-    /// Returns the host's error if it refuses the file.
+    /// Returns the host's error if it refuses a file.
     pub(super) fn create(run: &Path, limits: Limits) -> io::Result<Self> {
         Ok(Self {
-            file: LogFile::create(run, REPORT_FILE, limits)?,
+            file: LogFile::create(run, DEBUG_FILE, limits)?,
+            brief: LogFile::create(run, REPORT_FILE, limits)?,
             printed: None,
         })
     }
@@ -268,20 +276,42 @@ impl Report {
     ///
     /// # Errors
     ///
-    /// Returns the host's error one time, if it refuses the line.
+    /// Returns the host's error one time for each log, if it refuses the line.
+    /// The error names the log.
     pub(super) fn head(&mut self, text: &str) -> io::Result<()> {
-        self.take(Duration::ZERO, &format!("{}\n", one_line(text)))
+        let line = format!("{}\n", one_line(text));
+        let full = take(&mut self.file, Duration::ZERO, &line);
+        both(full, take(&mut self.brief, Duration::ZERO, &line))
     }
 
     /// Adds the record of the message `text`, written `at` this time after the
     /// start of the run. The guest's text before it gets its record first.
     ///
+    /// The lines of [`REPORT_FILE`] can point to [`DEBUG_FILE`], so it gets a
+    /// warning if the host refuses that log.
+    ///
     /// # Errors
     ///
-    /// Returns the host's error one time, if it refuses a record.
+    /// Returns the host's error one time for each log, if it refuses a record.
+    /// The error names the log.
     pub(super) fn message(&mut self, at: Duration, level: Level, text: &str) -> io::Result<()> {
         let printed = self.record_printed();
-        printed.and(self.take(at, &record(at, level, text)))
+        let text = record(at, level, text);
+        let full = both(printed, take(&mut self.file, at, &text));
+        let warned = match &full {
+            Err(error) => {
+                let warning = record(at, Level::Warn, &refusal(error));
+                take(&mut self.brief, at, &warning)
+            }
+            Ok(()) => Ok(()),
+        };
+        let brief = match level {
+            Level::Error | Level::Warn | Level::Info => {
+                take(&mut self.brief, at, &first_line(&text))
+            }
+            Level::Debug | Level::Trace => Ok(()),
+        };
+        both(full, both(warned, brief))
     }
 
     /// Notes that the log of the guest took `bytes` of its text at `offset`,
@@ -304,30 +334,63 @@ impl Report {
             return Ok(());
         };
         let text = count_message(bytes, offset);
-        self.take(at, &record(at, Level::Debug, &text))
+        take(&mut self.file, at, &record(at, Level::Debug, &text))
     }
+}
 
-    /// Writes `text` to the first file or to an end file that has room for all
-    /// of it. A text longer than an end file makes its file longer.
-    fn take(&mut self, at: Duration, text: &str) -> io::Result<()> {
-        if text.len() as u64 > self.file.left() {
-            if !self.file.is_cut() {
-                let notice = format!(
-                    "boot log: cut: this file has a limit of {} bytes, and the end files have the \
-                     next records",
-                    self.file.limits.start
-                );
-                let notice = record(at, Level::Warn, &notice);
-                self.file.write_here(notice.as_bytes())?;
-            }
-            self.file.next_part()?;
-            if let Some(gap) = self.file.gap() {
-                let notice = record(at, Level::Warn, &gap.text(REPORT_FILE));
-                self.file.write_here(notice.as_bytes())?;
-            }
-        }
-        self.file.write_here(text.as_bytes())
+/// The first line of `record`, with the number of the lines that only
+/// [`DEBUG_FILE`] has.
+fn first_line(record: &str) -> Cow<'_, str> {
+    let mut lines = record.lines();
+    let first = lines.next().unwrap_or_default();
+    match lines.count() {
+        0 => record.into(),
+        1 => format!("{first} (1 more line in {DEBUG_FILE})\n").into(),
+        more => format!("{first} ({more} more lines in {DEBUG_FILE})\n").into(),
     }
+}
+
+/// The errors of two writes as one, so that no refusal of a log is lost.
+pub(super) fn both(first: io::Result<()>, second: io::Result<()>) -> io::Result<()> {
+    match (first, second) {
+        (Err(first), Err(second)) => {
+            let kind = first.kind();
+            Err(io::Error::new(kind, format!("{first}; {second}")))
+        }
+        (first, second) => first.and(second),
+    }
+}
+
+/// Writes `text` to the first file of `log` or to an end file that has room for
+/// all of it. A text longer than an end file makes its file longer.
+///
+/// # Errors
+///
+/// Returns the host's error one time, with the name of the log.
+fn take(log: &mut LogFile, at: Duration, text: &str) -> io::Result<()> {
+    let name = log.name;
+    take_whole(log, at, text)
+        .map_err(|error| io::Error::new(error.kind(), format!("{name}: {error}")))
+}
+
+fn take_whole(log: &mut LogFile, at: Duration, text: &str) -> io::Result<()> {
+    if text.len() as u64 > log.left() {
+        if !log.is_cut() {
+            let notice = format!(
+                "boot log: cut: this file has a limit of {} bytes, and the end files have the \
+                 next records",
+                log.limits.start
+            );
+            let notice = record(at, Level::Warn, &notice);
+            log.write_here(notice.as_bytes())?;
+        }
+        log.next_part()?;
+        if let Some(gap) = log.gap() {
+            let notice = record(at, Level::Warn, &gap.text(log.name));
+            log.write_here(notice.as_bytes())?;
+        }
+    }
+    log.write_here(text.as_bytes())
 }
 
 #[cfg(test)]

@@ -56,8 +56,7 @@ const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
 
 /// The call for an open device whose region slots no source gives.
 const UNREAD_REGIONS: UnmodelledError = UnmodelledError::new(
-    "an unmap_device_mmio_region for an open device of bus 1 whose MMIO region slots no capture \
-     reads",
+    "an unmap_device_mmio_region for an open device of bus 1 with unknown MMIO region slots",
 );
 
 /// The call at an address inside a mapping, past its first byte.

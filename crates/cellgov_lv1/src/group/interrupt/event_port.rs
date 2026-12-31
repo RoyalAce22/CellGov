@@ -350,7 +350,7 @@ pub(crate) fn construct_port(
     if ids.peek().is_none() {
         return refuse(
             request,
-            "an event receive port call whose port id no source gives for its thread and address",
+            "an event receive port call with an unknown port id for its thread and address",
         );
     }
     let held = "an event receive port call whose port id the hypervisor already holds";
@@ -362,7 +362,7 @@ pub(crate) fn construct_port(
         Err(CapturedIdRefusal::NoHeldIdSource) => {
             return refuse(
                 request,
-                "an event receive port call at a firmware whose held object ids no source gives",
+                "an event receive port call at a firmware with unknown held object ids",
             )
         }
         Err(CapturedIdRefusal::Held) => return refuse(request, held),

@@ -168,7 +168,7 @@ pub(crate) fn clear_status(
 }
 
 const NO_REGISTERS: UnmodelledError = UnmodelledError::new(
-    "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold",
+    "an SPE interrupt status clear on an enabled SPE with unmodelled physical SPU registers",
 );
 
 /// Adds to `answer` lv1's stores of the bits of r6 that

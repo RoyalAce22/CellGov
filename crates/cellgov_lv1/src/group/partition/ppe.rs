@@ -50,7 +50,7 @@ pub(crate) fn logical_ppe_id(
     let Some(id) = game_os_logical_ppe_id(firmware) else {
         return refuse(
             request,
-            "a logical PPE id call at a firmware whose logical PPE id no source gives",
+            "a logical PPE id call at a firmware with an unknown logical PPE id",
         );
     };
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(

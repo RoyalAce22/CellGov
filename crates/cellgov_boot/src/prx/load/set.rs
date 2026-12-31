@@ -204,7 +204,7 @@ fn select_and_report(
         candidates.modules.len(),
     ));
     for (path, reason) in &selection.pruned {
-        sink.note(&format!("prx: pruned {path}: {reason}"));
+        sink.debug(&format!("prx: pruned {path}: {reason}"));
     }
     for ns in &selection.unprovided_roots {
         // A call to one of these imports reaches no function.
@@ -271,6 +271,13 @@ fn read_selected(
 /// export namespace two libraries published.
 fn report_load(sink: &dyn BootSink, image: &FirmwareImage, stats: &GotPatchStats, tramp_base: u64) {
     sink.note(&format!(
+        "prx: {} firmware modules loaded, {} of {} function imports bound, {} reach no function",
+        image.loaded.len(),
+        stats.resolved,
+        stats.total,
+        stats.trampolined,
+    ));
+    sink.debug(&format!(
         "prx: firmware-set loaded {} module(s), {} (namespace, NID) pairs in export table, \
          {}/{} game imports resolved to firmware OPDs, \
          {} routed to unresolved-import trampoline (region 0x{tramp_base:08x}..0x{:08x})",
@@ -291,7 +298,7 @@ fn report_load(sink: &dyn BootSink, image: &FirmwareImage, stats: &GotPatchStats
     // The losing module's callers resolve to the winner's
     // implementation.
     for (namespace, first, second) in &image.shadowed_export_libraries {
-        sink.note(&format!(
+        sink.debug(&format!(
             "prx: export namespace {namespace:?} published by {first:?} and {second:?}; \
              kept {first:?}, dropped the later library"
         ));

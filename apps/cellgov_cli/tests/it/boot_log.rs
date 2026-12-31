@@ -17,6 +17,9 @@ use super::boot_firmware_floor_warning::{Store, FIRMWARE, TITLE_ID};
 mod boot_log_messages;
 use boot_log_messages::{head, messages, run_folders, take_end, take_guest_prints};
 
+/// The most records of a `CellGov.log`, so that a person can read all of it.
+const MOST_RECORDS: usize = 40;
+
 /// The executable of the title, below the store.
 const EBOOT: &str = "dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN";
 
@@ -173,9 +176,9 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
         log.join(name.strip_suffix('\n').expect("one line"))
     };
     let first = named();
-    let files = [first.join("CellGov.log"), first.join("TTY.log")];
+    let files = ["CellGov.log", "TTY.log", "debug.log"].map(|name| first.join(name));
     assert_eq!(entries(&first), files);
-    let report = std::fs::read_to_string(&files[0]).expect("read the report");
+    let report = std::fs::read_to_string(&files[2]).expect("read the report");
     let messages = messages(&report);
     for line in stderr.lines().chain(stdout.lines()) {
         let line = masked(line, &store.root, "<vfs>");
@@ -191,7 +194,7 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
     let second = named();
     assert!(second > first, "{second:?}");
     assert_eq!(entries(&log), [first, second, log.join("latest.txt")]);
-    let kept = std::fs::read_to_string(&files[0]).expect("read the first report again");
+    let kept = std::fs::read_to_string(&files[2]).expect("read the first report again");
     assert_eq!(kept, report);
 }
 
@@ -301,7 +304,7 @@ fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is
         let mut runs = run_folders(&store.root.join("log"));
         assert_eq!(runs.len(), index + 1, "{row}: {stderr}");
         let run = runs.pop().expect("the run of the boot");
-        let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+        let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
         let [build, started, host, command, title, logged_firmware] = head(&report);
 
         let build_start = concat!(env!("CARGO_PKG_VERSION"), ", commit ");
@@ -384,9 +387,9 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             "error",
             &[
                 ("INFO", "title    floor-fixture  TEST00000  "),
-                ("INFO", "BENCH_BOOT_INPUTS_RESOLVED: "),
+                ("DEBUG", "BENCH_BOOT_INPUTS_RESOLVED: "),
                 ("WARN", "warning: base declares system version "),
-                ("INFO", "boot run: title = "),
+                ("DEBUG", "boot run: title = "),
                 ("ERROR", "boot run: failed to parse ELF"),
             ],
         ),
@@ -507,7 +510,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
         }
 
         let run = run_folders(&store.root.join("log")).pop().expect("a run");
-        let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+        let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
         let mut messages = messages(&report);
         let end = take_end(&mut messages);
         assert_eq!(end, format!("exit {code}, {outcome}"), "{row}:\n{report}");
@@ -522,6 +525,15 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
         let errors = messages.iter().filter(|(level, _)| level == "ERROR");
         let expected = expected.iter().filter(|(level, _)| *level == "ERROR");
         assert_eq!(errors.count(), expected.count(), "{row}:\n{report}");
+        let brief = std::fs::read_to_string(run.join("CellGov.log")).expect("read the brief log");
+        let brief = boot_log_messages::messages(&brief);
+        assert!(brief.len() <= MOST_RECORDS, "{row}:\n{brief:?}");
+        assert!(
+            brief
+                .iter()
+                .all(|(level, text)| level != "DEBUG" && level != "TRACE" && !text.contains('\n')),
+            "{row}: {brief:?}"
+        );
     }
 }
 
@@ -544,7 +556,7 @@ fn a_panic_of_the_command_is_in_the_log_before_the_last_record() {
     assert_eq!(out.status.code(), Some(101), "{stderr}");
 
     let run = run_folders(&store.root.join("log")).pop().expect("a run");
-    let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+    let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
     let mut messages = messages(&report);
     assert_eq!(take_end(&mut messages), "exit 101, panic", "{report}");
     let (level, text) = messages.pop().expect("the panic");
@@ -611,7 +623,7 @@ fn interrupt_a_boot(
     let start = Instant::now();
     let report = || -> String {
         let run = log.is_dir().then(|| run_folders(&log).pop()).flatten();
-        run.and_then(|run| std::fs::read_to_string(run.join("CellGov.log")).ok())
+        run.and_then(|run| std::fs::read_to_string(run.join("debug.log")).ok())
             .unwrap_or_default()
     };
     while start.elapsed() < START_LIMIT && !report().contains(" budget: ") {
@@ -674,7 +686,7 @@ fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are()
     assert_eq!(tty, PRINTED.concat());
     assert_eq!(std::fs::read(&raw).expect("read the raw file"), tty);
 
-    let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+    let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
     let mut messages = messages(&report);
     let refused = "  tty_oob: sys_tty_write buf=0x7fff0000";
     let levels: Vec<&str> = messages
@@ -949,7 +961,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
         }
 
         let run = run_folders(&log).pop().expect("the run of the boot");
-        let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+        let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
         let lower = report.to_lowercase();
         for hidden in [USER, ACCOUNT, MAC, "132,8", "0x84,0x8", " a=b"] {
             assert!(!lower.contains(&hidden.to_lowercase()), "{row}: {report}");
@@ -1024,7 +1036,7 @@ fn a_shared_copy_has_no_identifier_and_no_dump_of_the_guest_and_the_run_stays_th
         assert_eq!(boot_code, code, "{row}: {stderr}");
         let run = run_folders(&store.root.join("log")).pop().expect("a run");
         let before = files(&run);
-        let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+        let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
         // The word of a system call, the first bytes of the text, and a word of
         // the text that the prescan refuses as an instruction.
         let marked = [

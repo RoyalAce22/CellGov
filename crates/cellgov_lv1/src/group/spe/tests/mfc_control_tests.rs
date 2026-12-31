@@ -31,7 +31,8 @@ fn refused(what: &'static str) -> HypercallDisposition {
 
 #[test]
 fn a_read_that_no_source_answers_is_refused() {
-    const NO_REQUEST: &str = "an SPE register read on an id that names no SPE with a program segment request, whose r4 lv1 leaves as a stack value or no source gives";
+    const NO_REQUEST: &str =
+        "an SPE register read on an id that names no SPE with a program segment request";
     let mut running = World::started(Inverts::default());
     running.step().expect("the start");
     let rows = [

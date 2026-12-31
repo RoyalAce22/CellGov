@@ -77,7 +77,7 @@ fn an_end_of_interrupt_gives_the_outlet_an_event_while_the_status_holds_a_bit_of
 
 #[test]
 fn an_end_of_interrupt_needs_the_status_register_only_for_a_mask_of_an_enabled_spe() {
-    let what = "an end of interrupt on an irq outlet of an enabled SPE whose physical SPU's status register CellGov does not hold";
+    let what = "an end of interrupt on an irq outlet of an enabled SPE with an unmodelled physical SPU status register";
     for (hv, mask, is_refused) in [
         (enabled(), 0x7, true),
         (enabled(), 0, false),

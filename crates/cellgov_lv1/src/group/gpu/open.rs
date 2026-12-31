@@ -61,7 +61,7 @@ const FIRST_OPEN_DISABLED: UnmodelledError = UnmodelledError::new(
 
 /// The call at a firmware whose region counter no source gives.
 const NO_COUNTER: UnmodelledError =
-    UnmodelledError::new("a gpu_open at a firmware whose region counter no source gives");
+    UnmodelledError::new("a gpu_open at a firmware with an unknown region counter");
 
 /// The logical partition addresses of the regions that lv1 mapped in the
 /// partition when it opened the GPU.

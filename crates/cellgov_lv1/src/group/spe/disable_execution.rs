@@ -82,7 +82,7 @@ fn disable_execution(
             Some(LOGICAL_SPE_TYPE_1_STATE) if requests.runs(spe.id) => {
                 return refuse(
                     request,
-                    "an SPE execution disable on an SPE that runs a request, whose SPU_Status word lv1 copies to the shadow page and no source gives",
+                    "an SPE execution disable on an SPE that runs a request",
                 )
             }
             Some(LOGICAL_SPE_TYPE_1_STATE) => return status(DISABLE_SPE_EXECUTION_WRONG_STATE_R3),

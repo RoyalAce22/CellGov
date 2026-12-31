@@ -72,8 +72,8 @@ fn a_real_mode_indicator_is_refused_when_no_source_gives_the_real_mode_size() {
             number: NET_SET_INTERRUPT_STATUS_INDICATOR,
             unit: r.unit,
             pc: r.pc,
-            what: "a net_set_interrupt_status_indicator at a firmware whose real mode size no \
-                   source gives",
+            what:
+                "a net_set_interrupt_status_indicator at a firmware with an unknown real mode size",
         })
     );
 }

@@ -132,7 +132,7 @@ fn an_spe_whose_outlet_ids_no_source_gives_is_refused() {
         irq_outlet(&r, Some("4.93"), &spes(20)),
         refused(
             &r,
-            "an SPE irq outlet call on an SPE whose outlet ids no source gives"
+            "an SPE irq outlet call on an SPE with unknown outlet ids"
         )
     );
 }

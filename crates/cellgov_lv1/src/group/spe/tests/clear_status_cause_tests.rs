@@ -83,7 +83,8 @@ fn a_clear_of_the_data_storage_bit_first_stores_r6_as_the_cause_that_can_hold_th
     }
     let r = request(spe(), 1, 0x2);
     let no_page = "an SPE interrupt status copy to a shadow page that CellGov holds no storage for";
-    let no_registers = "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold";
+    let no_registers =
+        "an SPE interrupt status clear on an enabled SPE with unmodelled physical SPU registers";
     let mut no_cause = registers(1, 0x2, 4);
     no_cause.retain(|region| region.base() != PRIVILEGE_1 + 0x610);
     let refusals = [

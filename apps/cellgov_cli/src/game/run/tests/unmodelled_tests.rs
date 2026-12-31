@@ -10,7 +10,7 @@ fn the_committed_archives_the_report_reads_all_parse() {
 }
 
 #[test]
-fn caller_evidence_carries_every_site_of_the_module() {
+fn the_report_carries_every_site_of_a_caller_and_the_warning_only_the_calls() {
     let caller = CallerRow {
         pup_sha256: "ab".repeat(32),
         module: "sys/a.sprx".to_string(),
@@ -28,5 +28,27 @@ fn caller_evidence_carries_every_site_of_the_module() {
     assert_eq!(
         serde_json::to_string(&row).unwrap(),
         r#"{"ordinal":9,"hits":2,"names":[],"census":"not_extracted","gate":null,"caller_evidence":[{"module":"sys/a.sprx","sites":[16,32,48]}]}"#
+    );
+    let unnamed = |ordinal| {
+        ReportRow::from(UnmodelledSyscall {
+            ordinal,
+            hits: 1,
+            names: Vec::new(),
+            census: PupCensusClass::NotExtracted,
+            gate: None,
+            callers: Vec::new(),
+        })
+    };
+    let named = ReportRow {
+        names: vec![Name {
+            name: "sys_a",
+            source: "a",
+            reference: None,
+        }],
+        ..unnamed(12)
+    };
+    assert_eq!(
+        summary_line(&[row, named]),
+        "lv2: Not modelled: system call 9, 12 sys_a"
     );
 }

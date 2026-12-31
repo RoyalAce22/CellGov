@@ -227,7 +227,7 @@ fn a_close_that_would_leave_the_requests_of_a_storage_device_is_a_refusal() {
             number: CLOSE_DEVICE,
             unit: UnitId::new(1),
             pc: KERNEL_READ_SC,
-            what: "a close of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or of devices 0 to 6 of bus 4, which lv1 finds through state that CellGov does not model",
+            what: "a close of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or of devices 0 to 6 of bus 4, which lv1 finds through unmodelled state",
         };
         assert_eq!(
             answer,

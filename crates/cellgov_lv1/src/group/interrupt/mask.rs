@@ -82,7 +82,7 @@ pub(crate) fn update_mask(
     let Some(logical_ppe_id) = game_os_logical_ppe_id(firmware) else {
         return refuse(
             request,
-            "an interrupt mask update at a firmware whose logical PPE id no source gives",
+            "an interrupt mask update at a firmware with an unknown logical PPE id",
         );
     };
     if request.r(3) != logical_ppe_id {

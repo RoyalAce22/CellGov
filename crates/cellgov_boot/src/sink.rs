@@ -30,15 +30,16 @@ pub enum LineLevel {
     Warn,
     /// What a boot reports with no diagnostic option.
     Info,
-    /// What a diagnostic option asked for.
+    /// A detail for a person who looks for a cause.
     Debug,
 }
 
 /// Where a boot writes its narration.
 ///
 /// Cross-module contract:
-/// - Each method except [`Self::guest_text`] receives a line with no
-///   terminator, and the implementation supplies one.
+/// - Each method except [`Self::guest_text`] receives a message with
+///   no terminator, and the implementation supplies one. A message can have
+///   more than one line.
 /// - [`Self::guest_text`] receives the guest's bytes unchanged. They can
 ///   end mid-line, and they can hold control bytes of a terminal.
 pub trait BootSink {
@@ -48,7 +49,7 @@ pub trait BootSink {
     /// An anomaly the boot survived.
     fn warn(&self, line: &str);
 
-    /// What a diagnostic option asked for. By default, a note.
+    /// A detail for a person who looks for a cause. By default, a note.
     fn debug(&self, line: &str) {
         self.note(line);
     }
@@ -72,6 +73,19 @@ pub trait BootSink {
 
     /// The next bytes that the guest sent to `stream`.
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]);
+}
+
+impl dyn BootSink + '_ {
+    /// Writes `rows` below `header` as one message of [`BootSink::debug`], so
+    /// that a log keeps them in one record.
+    pub(crate) fn debug_block(&self, header: &str, rows: impl Iterator<Item = String>) {
+        let mut text = header.to_string();
+        for row in rows {
+            text.push('\n');
+            text.push_str(&row);
+        }
+        self.debug(&text);
+    }
 }
 
 /// The bytes that LV2 took from `sys_tty_write` buffers since its log held

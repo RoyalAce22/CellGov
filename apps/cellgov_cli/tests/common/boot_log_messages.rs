@@ -1,4 +1,4 @@
-//! Finds the runs of a log folder, and reads the records of a `CellGov.log`
+//! Finds the runs of a log folder, and reads the records of a `debug.log`
 //! back into the printed messages.
 
 use std::path::{Path, PathBuf};
@@ -83,7 +83,7 @@ pub fn head(report: &str) -> [&str; 6] {
     let head = report.split_once("\n---\n");
     let (head, _) = head.unwrap_or_else(|| panic!("no end of the head:\n{report}"));
     let mut lines = head.split('\n');
-    assert_eq!(lines.next(), Some("CellGov log, format 2"));
+    assert_eq!(lines.next(), Some("CellGov log, format 3"));
     let fields: Vec<(&str, &str)> = lines
         .map(|line| line.split_at_checked(10).expect("a name and a value"))
         .collect();

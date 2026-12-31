@@ -304,17 +304,17 @@ fn a_refusal_says_what_the_method_writes() {
     let refusals = [
         (
             Refusal::Unmodelled(GpuObjectClass::ThreeD, Some("a report")),
-            "CellGov does not model the method of class 0x4097, which writes a report",
+            "not modelled: the method of class 0x4097, which writes a report",
         ),
         (
             Refusal::Unmodelled(GpuObjectClass::Lv1, None),
-            "CellGov does not model the method of lv1's own object",
+            "not modelled: the method of lv1's own object",
         ),
         (
             Refusal::Lv1(GpuSoftwareMethodError {
                 what: "a flip of head 9",
             }),
-            "CellGov does not model lv1's answer: a flip of head 9",
+            "not modelled: a flip of head 9",
         ),
     ];
     for (refusal, text) in refusals {

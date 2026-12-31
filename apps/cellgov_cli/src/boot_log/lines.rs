@@ -6,11 +6,11 @@ use std::time::{Duration, Instant, SystemTime};
 
 use cellgov_boot::{without_marks, GuestStream};
 
-use super::capped::{LogFile, Report, LIMITS};
+use super::capped::{both, LogFile, Report, LIMITS};
 use super::compress::compress_old_runs;
 use super::ending::{watch, End, Stop};
 use super::folder::{
-    point_to_newest, remove_old_runs, RunFolder, LATEST_FILE, REPORT_FILE, RUNS_KEPT, TTY_FILE,
+    point_to_newest, remove_old_runs, RunFolder, LATEST_FILE, RUNS_KEPT, TTY_FILE,
 };
 use super::head::{self, Subject};
 use super::mask::Mask;
@@ -97,12 +97,17 @@ fn copy_block(level: Level, lines: &[String]) {
 /// Ends the warning that the host refused a byte or a file of a log.
 const GOES_ON: &str = "the boot goes on without it";
 
+/// The warning about `error`, which names the log that the host refused.
+pub(super) fn refusal(error: &std::io::Error) -> String {
+    format!("boot log: {error}; {GOES_ON}")
+}
+
 /// The start of the warning that the host refused a part of the guest's text.
 fn tty_refusal_start() -> String {
     format!("boot log: {TTY_FILE}: ")
 }
 
-/// Whether `line` of the report has the warning that the host refused a part of
+/// Whether `line` of a log has the warning that the host refused a part of
 /// the guest's text.
 pub(super) fn is_tty_refusal(line: &str) -> bool {
     line.contains(&tty_refusal_start()) && line.ends_with(GOES_ON)
@@ -176,7 +181,7 @@ struct OpenReport {
     mask: Mask,
     stop: Option<Stop>,
     /// Drops after `report`, so that the run counts as ended only after the
-    /// report file closes.
+    /// report files close.
     _folder: RunFolder,
 }
 
@@ -195,7 +200,7 @@ impl OpenReport {
         let texts = std::mem::take(&mut *left());
         let mut first = Ok(());
         for text in texts {
-            first = first.and(self.message(Level::Error, &text));
+            first = both(first, self.message(Level::Error, &text));
         }
         first
     }
@@ -214,12 +219,13 @@ pub(super) fn inside_a_write(work: impl FnOnce()) {
     work();
 }
 
-/// Gives both logs of the open run these `limits`.
+/// Gives each log of the open run these `limits`.
 #[cfg(test)]
 pub(super) fn limit(tty: &mut TtyLog, limits: super::capped::Limits) {
     tty.file.limits = limits;
     if let Lines::Open(open) = &mut *lines() {
         open.report.file.limits = limits;
+        open.report.brief.limits = limits;
     }
 }
 
@@ -234,10 +240,13 @@ pub(crate) fn hold() {
 }
 
 /// Copies `text` to the log as one record, or does nothing in a command with
-/// no log. The record hides host paths, the name of the user and console
-/// identifiers.
+/// no log or for an empty `text`. The record hides host paths, the name of the
+/// user and console identifiers.
 pub(crate) fn copy(level: Level, text: &str) {
-    copy_to(lines(), level, text);
+    // An empty line sets parts of the output apart on a terminal.
+    if !text.trim().is_empty() {
+        copy_to(lines(), level, text);
+    }
 }
 
 /// Copies the panic `text` as [`copy`] does, but never waits for the lock of
@@ -271,13 +280,13 @@ fn copy_to(mut state: MutexGuard<'static, Lines>, level: Level, text: &str) {
         }
         Lines::Open(open) => {
             let left = open.take_left();
-            left.and(open.message(level, text))
+            both(left, open.message(level, text))
         }
     };
     drop(state);
     if let Err(error) = refused {
-        // The report took its last line, so the warning goes only to stderr.
-        show_warning(&format!("boot log: {REPORT_FILE}: {error}; {GOES_ON}"));
+        // `Report::message` puts the refusal of one log in the other one.
+        show_warning(&refusal(&error));
     }
 }
 
@@ -340,7 +349,7 @@ fn compress_aside(log_dir: &Path) {
 
 type Started = (Lines, TtyLog, Vec<String>);
 
-/// The two files of a run that started at `start`, and the warnings about the
+/// The files of a run that started at `start`, and the warnings about the
 /// other runs of the log folder.
 fn start_run(
     log_dir: &Path,
@@ -365,7 +374,7 @@ fn start_run(
     Ok((open, tty, warnings))
 }
 
-/// Starts both files in `folder`, or removes it if the host refuses one.
+/// Starts each file in `folder`, or removes it if the host refuses one.
 fn fill(
     folder: RunFolder,
     mask: Mask,
@@ -454,7 +463,7 @@ pub(super) fn finish(end: End) {
         let left = open.take_left();
         let text = end.text(open.stop, open.start.clock.elapsed());
         let last = open.message(Level::Info, &text);
-        written = left.and(last);
+        written = both(left, last);
     }
     if end == End::Interrupt {
         // The other threads still run until Ctrl-C ends the process. Each one
@@ -465,7 +474,7 @@ pub(super) fn finish(end: End) {
         drop(state);
     }
     if let Err(error) = written {
-        show_warning(&format!("boot log: {REPORT_FILE}: {error}"));
+        show_warning(&format!("boot log: {error}"));
     }
 }
 

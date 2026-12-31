@@ -65,7 +65,7 @@ pub(super) fn execute_area_command(
         match MfcCmd::new(cmd).opcode() {
             // [CBEA p:64 s:7.7.4] R and C need no update for the command.
             spu::MFC_SDCRST | spu::MFC_SDCRF => {
-                refuse("no source says which translation faults a cache store or flush raises")
+                refuse("the translation faults of a cache store or flush are unknown")
             }
             spu::MFC_GETLLAR | spu::MFC_PUTLLC | spu::MFC_PUTLLUC | spu::MFC_PUTQLLUC => {
                 issue_lock_line(cmd, ea, state, unit_id, mfc)

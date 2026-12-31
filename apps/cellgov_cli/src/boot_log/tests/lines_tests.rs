@@ -4,6 +4,7 @@ use cellgov_testkit::scratch::scratch_labeled;
 
 use super::super::capped::Limits;
 use super::super::ending::close;
+use super::super::folder::{DEBUG_FILE, REPORT_FILE};
 use super::*;
 use crate::cli::parse::{try_parse, BootCommand, Command, DevCommand};
 use crate::guest_output::GuestOutput;
@@ -102,6 +103,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     out_block(Level::Debug, &block);
     err_block(Level::Error, &block[..2]);
     err_block(Level::Error, &block[..1]);
+    err_line(Level::Error, "");
     let sink = crate::game::console_sink(std::rc::Rc::new(GuestOutput::muted()));
     sink.note_at(cellgov_boot::LineLevel::Warn, "log test: at a level");
     guest.write(GuestStream::LogicalConsole, b"lv2(2): \x1b\r\n");
@@ -112,14 +114,14 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     let (_, label) = name.split_once("Z-").expect("a label");
     let pid = std::process::id();
     assert_eq!(label, format!("in_vfs_log-fw4.93_vfs_log-p{pid}"));
-    // Both files have the text before the boot ends.
+    // The files have the text before the boot ends.
     assert_eq!(
         std::fs::read(run.join(TTY_FILE)).unwrap(),
         b"lv2(2): \x1b\r\npart"
     );
-    let report = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
+    let report = std::fs::read_to_string(run.join(DEBUG_FILE)).unwrap();
     let lines: Vec<&str> = report.lines().collect();
-    assert_eq!(lines[0], "CellGov log, format 2");
+    assert_eq!(lines[0], "CellGov log, format 3");
     assert_eq!(
         lines[5..8],
         ["title     unknown", "firmware  4.93 <vfs>/log", "---"]
@@ -138,7 +140,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
         "WARN  log test: refused\n",
     ];
     assert_eq!(own(&report), printed);
-    // A block of only empty lines writes no record.
+    // An empty line and a block of only empty lines write no record.
     assert!(
         !lines.iter().any(|line| line.ends_with(" ERROR")),
         "{report}"
@@ -178,13 +180,18 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     assert_eq!(entries(&old[1]), [old[1].join(TTY_FILE)]);
     close(0, false);
     err_line(Level::Error, "log test: after");
-    let after = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
+    let after = std::fs::read_to_string(run.join(DEBUG_FILE)).unwrap();
     assert_eq!(own(&after), printed);
+    let brief = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
+    // The report has the first line of each message, and no `DEBUG`.
+    printed.retain(|line| !line.starts_with("DEBUG") && !line.starts_with('|'));
+    assert_eq!(own(&brief), printed);
     let files = [
-        (REPORT_FILE, after.as_str()),
+        (REPORT_FILE, brief.as_str()),
         ("TTY.end-000000000028.log", "ore text o"),
         ("TTY.end-000000000038.log", "f it"),
         (TTY_FILE, "lv2(2): \x1b\r\npartpas"),
+        (DEBUG_FILE, after.as_str()),
     ];
     assert_eq!(entries(&run), files.map(|(name, _)| run.join(name)));
     for (name, text) in files {
@@ -196,7 +203,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
 fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
     let scratch = scratch_labeled("boot_log_no_file");
     let now = Start::now();
-    // The second file exists, so the host refuses to create it.
+    // One of the files exists, so the host refuses to create it.
     let folder = RunFolder::create(&scratch, now.date, "t-fw1.00", 1).expect("create the run");
     std::fs::write(folder.path.join(REPORT_FILE), "").expect("write a file");
     let mask = Mask::of_process(&scratch, &[]);

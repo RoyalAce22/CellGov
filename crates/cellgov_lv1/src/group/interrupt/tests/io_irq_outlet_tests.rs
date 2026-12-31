@@ -17,7 +17,7 @@ use cellgov_ps3_abi::lv1::uart::GAME_OS_VIRTUAL_UART_IRQ_CALLS;
 use cellgov_time::GuestTicks;
 
 const NO_ID: &str =
-    "an io irq outlet call whose outlet id no source gives for its address and interrupt id";
+    "an io irq outlet call with an unknown outlet id for its address and interrupt id";
 
 const HELD: &str = "an io irq outlet call whose outlet id the hypervisor already holds";
 

@@ -48,14 +48,14 @@ pub enum PpuFault {
     Checkstop,
     /// A state the PPE runs that CellGov does not model. The payload
     /// names it.
-    #[error("PPU state CellGov does not model: {0}")]
+    #[error("not modelled: the PPU state: {0}")]
     Unmodelled(&'static str),
     /// An access reaches a real address whose storage the machine has
     /// and CellGov does not model, such as a device's MMIO registers.
     /// The memory declares that storage
     /// ([`cellgov_mem::GuestMemory::is_unmodelled`]). The PPE performs the
     /// access, so it takes neither the checkstop nor the machine check.
-    #[error("PPU access to storage CellGov does not model: EA 0x{ea:016x}, real 0x{ra:x}")]
+    #[error("not modelled: a PPU access to the storage at EA 0x{ea:016x}, real 0x{ra:x}")]
     UnmodelledStorage {
         /// The effective address of the first byte that the access
         /// reaches in that storage.
@@ -123,7 +123,7 @@ pub enum PpuFault {
     /// An access or a fetch reaches a byte of guest memory whose value no
     /// source gives ([`cellgov_mem::GuestMemory::mark_unsourced`]). The PPE
     /// performs the access, so it takes no interrupt.
-    #[error("PPU access to a byte whose value no source gives: EA 0x{ea:016x}, real 0x{ra:x}")]
+    #[error("not modelled: the value of the byte that a PPU access reaches: EA 0x{ea:016x}, real 0x{ra:x}")]
     UnsourcedStorage {
         /// The effective address of the first unsourced byte of the access.
         ea: u64,

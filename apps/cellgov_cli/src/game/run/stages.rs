@@ -160,10 +160,14 @@ fn prepare_boot(
     sink: &Rc<dyn BootSink>,
     census: Option<&Rc<StateHashCensus>>,
 ) -> Result<PreparedBoot, RunError> {
-    eprintln!(
-        "boot run: title = {} ({})",
-        execution.title.manifest.name(),
-        execution.title.manifest.display_name()
+    let title = execution.title.manifest;
+    err_line(
+        Level::Debug,
+        &format!(
+            "boot run: title = {} ({})",
+            title.name(),
+            title.display_name()
+        ),
     );
     let mut taps = crate::game::debug_taps_from_env()
         .map_err(|error| RunError::DebugTaps(error.to_string()))?;

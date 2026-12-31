@@ -4,7 +4,7 @@
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, DmaWindowChange};
-use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
+use cellgov_ps3_abi::lv1::call::{self as lv1_call, LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
 use cellgov_ps3_abi::lv1::repository::RepositoryKey;
 use cellgov_ps3_abi::lv1::service_reply::{output_source, OutputSource};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
@@ -270,10 +270,9 @@ impl HypercallAnswer {
 /// not step past `sc`. A take refusal stops the run after the thread
 /// entered the vector. A partition shutdown is a call that lv1 accepts,
 /// and CellGov stops the run at it as at a refusal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HypercallRefusal {
     /// No handler answers the number: the null backend.
-    #[error("hypercall {number} from {unit:?} at pc 0x{pc:016x} has no handler")]
     Unmodelled {
         /// The hypercall number.
         number: u64,
@@ -285,10 +284,6 @@ pub enum HypercallRefusal {
     /// A problem-state call at a firmware whose live hypercall table no
     /// console capture gives, so whether its entry is problem-state
     /// callable is not known.
-    #[error(
-        "problem-state hypercall {number} from {unit:?} at pc 0x{pc:016x}: no capture gives \
-         lv1's hypercall table at this firmware"
-    )]
     ProblemState {
         /// The hypercall number.
         number: u64,
@@ -298,7 +293,6 @@ pub enum HypercallRefusal {
         pc: u64,
     },
     /// A handler exists, and the model does not cover these inputs.
-    #[error("hypercall {number} from {unit:?} at pc 0x{pc:016x}: CellGov does not model {what}")]
     UnmodelledInput {
         /// The hypercall number.
         number: u64,
@@ -311,11 +305,6 @@ pub enum HypercallRefusal {
     },
     /// A handler must read a byte that a device owns, so CellGov does not
     /// know the byte's value. The storage of the byte exists.
-    #[error(
-        "hypercall {number} from {unit:?} at pc 0x{pc:016x}: {what} reaches the byte at real \
-         0x{addr:016x}, which the device of the register file at real 0x{owner:016x} owns \
-         (owners: {owners})"
-    )]
     DeviceOwnedByte {
         /// The hypercall number.
         number: u64,
@@ -335,11 +324,6 @@ pub enum HypercallRefusal {
         owners: u32,
     },
     /// A repository read named a node that no source gives values for.
-    #[error(
-        "repository read from {unit:?} at pc 0x{pc:016x}: no source gives the node \
-         lpar {} key 0x{:016x} 0x{:016x} 0x{:016x} 0x{:016x}",
-        key.lpar, key.n1, key.n2, key.n3, key.n4
-    )]
     RepositoryNode {
         /// The partition and the raw key words of the read.
         key: RepositoryKey,
@@ -350,12 +334,6 @@ pub enum HypercallRefusal {
     },
     /// A repository read named a node whose source does not observe the
     /// second value, from a site that no analysis shows discards it.
-    #[error(
-        "repository read from {unit:?} at pc 0x{pc:016x}, lr 0x{lr:016x}: the source of the node \
-         lpar {} key 0x{:016x} 0x{:016x} 0x{:016x} 0x{:016x} does not observe its second value, \
-         and no analysis shows that this read site discards it",
-        key.lpar, key.n1, key.n2, key.n3, key.n4
-    )]
     RepositorySecondValueUnobserved {
         /// The partition and the raw key words of the read.
         key: RepositoryKey,
@@ -368,11 +346,6 @@ pub enum HypercallRefusal {
     },
     /// A `write_virtual_uart` call completes a request on the system
     /// manager's port, and CellGov does not hold every input of the reply.
-    #[error(
-        "hypercall {} from {unit:?} at pc 0x{pc:016x}: CellGov does not hold the inputs of the \
-         system manager's reply to a request of service id 0x{service:04x}",
-        cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART
-    )]
     SystemManagerRequest {
         /// The unit that made the call.
         unit: UnitId,
@@ -383,12 +356,6 @@ pub enum HypercallRefusal {
     },
     /// A `write_virtual_uart` call completes a request on the dispatcher
     /// manager's port, and no source gives a part of the reply.
-    #[error(
-        "hypercall {} from {unit:?} at pc 0x{pc:016x}: CellGov does not model the reply to {} of \
-         service 0x{service:x} on the dispatcher manager's port: no source gives {part}",
-        cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART,
-        RequestId { request: *request, authority: *authority, eeprom_offset: *eeprom_offset }
-    )]
     DispatcherRequest {
         /// The unit that made the call.
         unit: UnitId,
@@ -411,11 +378,6 @@ pub enum HypercallRefusal {
     ///
     /// The completion of a flush that such a call requests can also give
     /// this refusal.
-    #[error(
-        "hypercall {} from {unit:?} at pc 0x{pc:016x}, with command 0x{command:x} to storage \
-         device 0x{device:x}: CellGov does not model {what}",
-        cellgov_ps3_abi::lv1::call::STORAGE_SEND_DEVICE_COMMAND
-    )]
     StorageCommand {
         /// The unit that made the call.
         unit: UnitId,
@@ -433,11 +395,6 @@ pub enum HypercallRefusal {
     /// lv1 returns `LV1_SUCCESS` to the caller, and the partition ends
     /// after the return, at a time that CellGov does not model. So
     /// CellGov ends the run at the call.
-    #[error(
-        "hypercall {} from {unit:?} at pc 0x{pc:016x}: the partition ends, with command \
-         0x{command:x}",
-        cellgov_ps3_abi::lv1::call::SHUTDOWN_LOGICAL_PARTITION
-    )]
     PartitionShutdown {
         /// The unit that made the call.
         unit: UnitId,
@@ -448,10 +405,6 @@ pub enum HypercallRefusal {
     },
     /// A thread took a mediated external interrupt in a case that the
     /// model of lv1's handler does not cover.
-    #[error(
-        "the mediated external interrupt that {unit:?} took at pc 0x{pc:016x}: CellGov does not \
-         model {what}"
-    )]
     MediatedExternal {
         /// The unit that took the interrupt.
         unit: UnitId,
@@ -462,7 +415,6 @@ pub enum HypercallRefusal {
     },
     /// lv1's event for a device interrupt is a case that the model does
     /// not cover.
-    #[error("the device interrupt {interrupt}: CellGov does not model {what}")]
     DeviceInterrupt {
         /// The device interrupt id.
         interrupt: u64,
@@ -471,7 +423,6 @@ pub enum HypercallRefusal {
     },
     /// lv1's event for a display head is a case that the model does not
     /// cover.
-    #[error("the display event with the irq outlet {outlet}: CellGov does not model {what}")]
     DisplayEvent {
         /// The irq outlet at which the model stops, or 0 when it stops
         /// before it signals an outlet.
@@ -481,7 +432,6 @@ pub enum HypercallRefusal {
     },
     /// lv1's answer to an interrupt of a physical SPU is a case that the
     /// model does not cover.
-    #[error("the class {class} interrupt of physical SPU {spu}: CellGov does not model {what}")]
     SpuInterrupt {
         /// The physical SPU, by the index that `enable_logical_spe` takes.
         spu: u64,
@@ -492,7 +442,132 @@ pub enum HypercallRefusal {
     },
 }
 
+impl std::error::Error for HypercallRefusal {}
+
+/// Where the run stopped and the problem, as [`HypercallRefusal::place`] and
+/// [`HypercallRefusal::problem`] give them.
+impl std::fmt::Display for HypercallRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.place(), self.problem())
+    }
+}
+
 impl HypercallRefusal {
+    /// The call or the interrupt at which the run stopped.
+    pub fn place(&self) -> String {
+        let call = |number: u64, unit: &UnitId, pc: &u64| {
+            format!("hypercall {number} from {unit:?} at pc 0x{pc:016x}")
+        };
+        match self {
+            Self::Unmodelled { number, unit, pc }
+            | Self::UnmodelledInput {
+                number, unit, pc, ..
+            }
+            | Self::DeviceOwnedByte {
+                number, unit, pc, ..
+            } => call(*number, unit, pc),
+            Self::ProblemState { number, unit, pc } => {
+                format!("problem-state {}", call(*number, unit, pc))
+            }
+            Self::RepositoryNode { unit, pc, .. } => {
+                format!("repository read from {unit:?} at pc 0x{pc:016x}")
+            }
+            Self::RepositorySecondValueUnobserved { unit, pc, lr, .. } => {
+                format!("repository read from {unit:?} at pc 0x{pc:016x}, lr 0x{lr:016x}")
+            }
+            Self::SystemManagerRequest { unit, pc, .. }
+            | Self::DispatcherRequest { unit, pc, .. } => {
+                call(lv1_call::WRITE_VIRTUAL_UART, unit, pc)
+            }
+            Self::StorageCommand { unit, pc, .. } => {
+                call(lv1_call::STORAGE_SEND_DEVICE_COMMAND, unit, pc)
+            }
+            Self::PartitionShutdown { unit, pc, .. } => {
+                call(lv1_call::SHUTDOWN_LOGICAL_PARTITION, unit, pc)
+            }
+            Self::MediatedExternal { unit, pc, .. } => {
+                format!("the mediated external interrupt that {unit:?} took at pc 0x{pc:016x}")
+            }
+            Self::DeviceInterrupt { interrupt, .. } => {
+                format!("the device interrupt {interrupt}")
+            }
+            Self::DisplayEvent { outlet, .. } => {
+                format!("the display event with the irq outlet {outlet}")
+            }
+            Self::SpuInterrupt { spu, class, .. } => {
+                format!("the class {class} interrupt of physical SPU {spu}")
+            }
+        }
+    }
+
+    /// Why the run stopped. A case that the model does not cover starts with
+    /// `not modelled:`.
+    pub fn problem(&self) -> String {
+        let node = |key: &RepositoryKey| format!("repository node {key}");
+        match self {
+            Self::Unmodelled { number, .. } => {
+                let name = lv1_call::lookup(*number).map_or("", |row| row.name);
+                let space = if name.is_empty() { "" } else { " " };
+                format!("not modelled: hypercall {number}{space}{name}")
+            }
+            Self::ProblemState { number, .. } => {
+                format!("not modelled: hypercall {number} from problem state at this firmware")
+            }
+            Self::UnmodelledInput { what, .. }
+            | Self::MediatedExternal { what, .. }
+            | Self::DeviceInterrupt { what, .. }
+            | Self::DisplayEvent { what, .. }
+            | Self::SpuInterrupt { what, .. } => format!("not modelled: {what}"),
+            Self::DeviceOwnedByte {
+                what,
+                addr,
+                owner,
+                owners,
+                ..
+            } => format!(
+                "not modelled: {what} at real 0x{addr:016x}, a byte that the device of the register \
+                 file at real 0x{owner:016x} owns (owners: {owners})"
+            ),
+            Self::RepositoryNode { key, .. } => format!("not modelled: {}", node(key)),
+            Self::RepositorySecondValueUnobserved { key, .. } => {
+                format!("not modelled: the second value of {}", node(key))
+            }
+            Self::SystemManagerRequest { service, .. } => format!(
+                "not modelled: the system manager's reply to a request of service id \
+                 0x{service:04x}"
+            ),
+            Self::DispatcherRequest {
+                service,
+                request,
+                authority,
+                eeprom_offset,
+                part,
+                ..
+            } => {
+                let request = RequestId {
+                    request: *request,
+                    authority: *authority,
+                    eeprom_offset: *eeprom_offset,
+                };
+                format!(
+                    "not modelled: the reply to {request} of service 0x{service:x} on the dispatcher \
+                     manager's port ({part})"
+                )
+            }
+            Self::StorageCommand {
+                device,
+                command,
+                what,
+                ..
+            } => format!(
+                "not modelled: {what}, with command 0x{command:x} to storage device 0x{device:x}"
+            ),
+            Self::PartitionShutdown { command, .. } => {
+                format!("the partition ends, with command 0x{command:x}")
+            }
+        }
+    }
+
     /// The hypercall number the refusal names, or `None` for the take of
     /// a mediated external interrupt, a device interrupt, a display event or
     /// an interrupt of an SPU.
@@ -557,7 +632,7 @@ impl std::fmt::Display for RequestId {
 /// - for a display event, [`HypercallRefusal::DisplayEvent`];
 /// - for an interrupt of an SPU, [`HypercallRefusal::SpuInterrupt`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("the model does not cover {what}")]
+#[error("not modelled: {what}")]
 pub(crate) struct UnmodelledError {
     /// The case, as the refusal names it.
     pub(crate) what: &'static str,

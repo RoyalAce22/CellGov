@@ -141,7 +141,7 @@ fn physical_status(
     group: &SpeState,
 ) -> Result<HypercallAnswer, UnmodelledError> {
     const NO_REGISTERS: UnmodelledError = UnmodelledError::new(
-        "an SPE interrupt status call on an enabled SPE whose physical SPU's registers CellGov does not hold",
+        "an SPE interrupt status call on an enabled SPE with unmodelled physical SPU registers",
     );
     let enabled = group
         .enabled()

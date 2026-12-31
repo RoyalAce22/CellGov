@@ -7,7 +7,7 @@ use cellgov_time::GuestTicks;
 const BUFFER: u64 = 0x0001_0000;
 
 const REFUSED_WHAT: &str =
-    "a virtual UART read buffer at a firmware whose real mode size no source gives";
+    "a virtual UART read buffer at a firmware with an unknown real mode size";
 
 /// The first 4.93 service port, whose call passes each check before the
 /// region checks.

@@ -123,16 +123,16 @@ fn status_event(
         .and_then(|firmware| game_os_spe_by_id(firmware, spe.id))
         .and_then(|row| row.outlets.get(class).copied())
         .ok_or(UnmodelledError::new(
-            "an SPU interrupt on an irq outlet whose id no source gives",
+            "an SPU interrupt on an irq outlet with an unknown id",
         ))?;
     if class == INT_CLASS_TRANSLATION {
         return Err(UnmodelledError::new(
-            "an SPU interrupt of class 1, for which lv1 copies MFC_DSIPR, whose word no source gives",
+            "an SPU interrupt of class 1, for which lv1 copies MFC_DSIPR",
         ));
     }
     if class == 0 && status & INT_STAT_MFC_ERROR != 0 {
         return Err(UnmodelledError::new(
-            "an SPU interrupt of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives",
+            "an SPU interrupt of a class 0 MFC error, for which lv1 copies MFC_CER",
         ));
     }
     let copy = INT_STAT_OFFSETS

@@ -225,7 +225,7 @@ const MAILBOX_BUSY: UnmodelledError = UnmodelledError::new(
 );
 
 const NO_OUTLET: UnmodelledError =
-    UnmodelledError::new("a mailbox interrupt of a type 1 SPE whose irq outlets no source gives");
+    UnmodelledError::new("a mailbox interrupt of a type 1 SPE with unknown irq outlets");
 
 const NO_SHADOW_PAGE: UnmodelledError =
     UnmodelledError::new("a type 1 SPE whose shadow page CellGov holds no storage for");

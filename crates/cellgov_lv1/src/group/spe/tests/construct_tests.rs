@@ -229,7 +229,7 @@ fn the_kernels_type_2_call_is_refused_for_its_first_free_object_id() {
         ),
         refused(
             &r,
-            "a type 2 logical SPE construct, whose first free object id no source gives"
+            "a type 2 logical SPE construct with an unknown first free object id"
         )
     );
 }

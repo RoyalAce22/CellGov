@@ -112,7 +112,7 @@ pub enum StepError {
     ///
     /// Every later step refuses the same way.
     /// [`crate::Runtime::refused_spu_mfc`] names the SPU and the reason.
-    #[error("CellGov does not run an MFC command of a physical SPU")]
+    #[error("not modelled: an MFC command of a physical SPU")]
     SpuMfcRefused,
     /// CellGov cannot go on with the FIFO of a GPU context, which stops the
     /// run.

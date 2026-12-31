@@ -84,10 +84,7 @@ pub(crate) fn get_param(
         return lv1_answer(GET_VIRTUAL_UART_PARAM_NO_PORT_R3);
     }
     let Some(row) = game_os_virtual_uart_port(firmware, port) else {
-        return refuse(
-            request,
-            "a virtual UART port that no source shows lv1 holds or lacks",
-        );
+        return refuse(request, "a virtual UART port that lv1 may or may not hold");
     };
     if param > VIRTUAL_UART_PARAM_MAX {
         return lv1_answer(GET_VIRTUAL_UART_PARAM_NO_PARAM_R3);

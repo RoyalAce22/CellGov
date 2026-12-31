@@ -19,7 +19,7 @@ use crate::request::HypercallRequest;
 /// lookup can find.
 const OTHER_STORAGE_DEVICE: UnmodelledError = UnmodelledError::new(
     "an unmap_device_dma_region for the storage bus or for a storage device other than devices 2 \
-     to 4, whose lv1 unmap path is not modelled",
+     to 4 (the lv1 unmap path)",
 );
 
 /// A call for device 3 at a mapping of device 4, or the reverse.

@@ -46,7 +46,7 @@ pub struct GpuSoftwareMethod {
 /// lv1's answer to a [`GpuSoftwareMethod`] is a case that the model does not
 /// cover.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("CellGov does not model lv1's answer: {what}")]
+#[error("not modelled: {what}")]
 pub struct GpuSoftwareMethodError {
     /// The case that the model does not cover.
     pub what: &'static str,

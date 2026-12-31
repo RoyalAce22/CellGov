@@ -21,7 +21,7 @@ use crate::request::HypercallRequest;
 /// lookup can find.
 const OTHER_STORAGE_DEVICE: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region for the storage bus or for a storage device other than devices \
-     2 to 4, whose lv1 region path is not modelled",
+     2 to 4 (the lv1 region path)",
 );
 
 /// A call at a firmware for which no lv1 read gives the allocator of the

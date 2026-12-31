@@ -6,11 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cellgov_boot::kernel::{
-    program_paths, run_kernel_narrated, CacheVolume, DeviceMmioAccess, DeviceMmioCause,
-    DeviceOwnedAccess, DeviceOwnedCause, DiskVolume, DiskVolumeError, FlashVolume,
-    FlashVolumeError, GpuAccess, GpuWindow, KernelPosition, KernelRun, KernelRunError,
-    KernelRunStop, KernelServices, KernelStorageRequest, KernelWork, SegmentServiceUnavailable,
-    SelfSegmentService, SpeAreaAccess, SpeAreaCause,
+    program_paths, run_kernel_narrated, CacheVolume, DiskVolume, DiskVolumeError, FlashVolume,
+    FlashVolumeError, KernelRun, KernelRunError, KernelRunStop, KernelServices,
+    SegmentServiceUnavailable, SelfSegmentService,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
@@ -21,9 +19,8 @@ use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_REA
 use cellgov_lv2_archive::{self as archive, ExtractionError};
 use cellgov_ps3_abi::format::dev_flash::DEV_FLASH3_MOUNT;
 use cellgov_ps3_abi::lv1::call as lv1_call;
-use cellgov_ps3_abi::lv1::spe::{LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET};
-use cellgov_ps3_abi::lv2::syscall as lv2_syscall;
 
+use crate::boot_log::Level;
 use crate::cli::exit::CommandError;
 use crate::cli::keys::ProcessKeyVault;
 use crate::cli::parse::RepositoryCensusArgs;
@@ -31,6 +28,10 @@ use crate::cli::self_load::{decrypt_ppu_self, load_file};
 use crate::game::StderrSink;
 use crate::guest_output::{GuestOutput, GuestOutputError};
 use crate::lv2_tables::{check_committed_kernel, CommittedKernelError};
+
+use super::report::{
+    progress_records, source_records, stop_records, storage_request_record, thread_records, Record,
+};
 
 #[derive(Debug, thiserror::Error)]
 enum RepositoryCensusError {
@@ -96,17 +97,13 @@ enum RepositoryCensusError {
         unavailable: SegmentServiceUnavailable,
     },
     #[error(
-        "the boot reached the step cap of {max_steps} after {steps} steps and {reads} repository \
-         reads, before CellGov's hypervisor stopped it; {}; {}; raise --max-steps",
-        render_position(0, threads[0].as_ref()),
-        render_position(1, threads[1].as_ref())
+        "a boot that ends at its step cap gives no rows: {steps} steps, {reads} repository reads; \
+         raise --max-steps above {max_steps}"
     )]
     StepCap {
         max_steps: usize,
         steps: usize,
         reads: usize,
-        /// Where hardware threads 0 and 1 are, boxed to keep the error small.
-        threads: Box<[Option<KernelPosition>; 2]>,
     },
     #[error("write stdout: {source}")]
     Stdout {
@@ -175,25 +172,15 @@ pub(crate) fn run(
         outcome: "boot stopped",
         steps: boot.steps,
     });
+    let nodes: BTreeSet<_> = boot.repository_reads.iter().map(|read| read.key).collect();
     let end = format!(
-        "firmware {} PUP {} -> {} reads of {} nodes in {} steps; stopped at {}; \
-         {}; {} ({} under {})",
-        args.fw,
-        args.pup_sha256,
+        "{} reads of {} nodes, in {} under {}",
         boot.repository_reads.len(),
-        boot.repository_reads
-            .iter()
-            .map(|read| read.key)
-            .collect::<BTreeSet<_>>()
-            .len(),
-        boot.steps,
-        end_text(&boot),
-        render_position(0, boot.thread0.as_ref()),
-        render_position(1, boot.thread1.as_ref()),
+        nodes.len(),
         REPOSITORY_READ.file(),
         args.output_dir.display()
     );
-    write_line(out, &end).map_err(failed)
+    write_record(out, &Record::new(Level::Info, "repository-census", end)).map_err(failed)
 }
 
 /// Opens the guest output of `args`. An emptied table would lose the rows of
@@ -214,334 +201,28 @@ pub(crate) fn open_guest_output(
     GuestOutput::open(&args.guest_output, quiet, &others)
 }
 
-fn device_mmio_text(access: &DeviceMmioAccess) -> String {
-    let region = &access.region;
-    let at = match access.pc {
-        Some(pc) => format!(" at pc 0x{pc:016x}"),
-        None => String::new(),
-    };
-    let cause = mmio_cause_text(access.cause);
-    format!(
-        "an access to the MMIO of bus {} device {} region 0x{:x} (slot {}) at bus address \
-         0x{:x}, real address 0x{:x} and EA 0x{:016x} by hardware thread {}{at}, {cause}",
-        region.bus,
-        region.device,
-        region.address,
-        region.slot,
-        access.bus_address,
-        access.real,
-        access.ea,
-        access.thread
-    )
-}
-
-fn device_owned_text(access: &DeviceOwnedAccess) -> String {
-    let owners = access
-        .owners
-        .iter()
-        .map(|owner| {
-            let region = &owner.region;
-            format!(
-                "bus {} device {} owns through its register file at bus address 0x{:x} in region \
-                 0x{:x} (slot {})",
-                region.bus, region.device, owner.bus_address, region.address, region.slot
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(", and ");
-    let at = match access.pc {
-        Some(pc) => format!(" at pc 0x{pc:016x}"),
-        None => String::new(),
-    };
-    let real = access.real;
-    let reach = match access.cause {
-        DeviceOwnedCause::Storage { ea } => {
-            format!("an access to real address 0x{real:x} and EA 0x{ea:016x}")
-        }
-        DeviceOwnedCause::Table => format!("a page table search at real address 0x{real:x}"),
-    };
-    format!(
-        "{reach} by hardware thread {}{at}, a byte that {owners}, so CellGov does not know its \
-         value",
-        access.thread
-    )
-}
-
-fn gpu_text(access: &GpuAccess) -> String {
-    let window = match access.window {
-        GpuWindow::Registers => "registers",
-        GpuWindow::LocalMemory => "local memory",
-    };
-    let at = match access.pc {
-        Some(pc) => format!(" at pc 0x{pc:016x}"),
-        None => String::new(),
-    };
-    format!(
-        "an access to offset 0x{:x} of the GPU's {window}, real address 0x{:x} and EA 0x{:016x}, \
-         by hardware thread {}{at}, {}",
-        access.offset,
-        access.real,
-        access.ea,
-        access.thread,
-        mmio_cause_text(access.cause)
-    )
-}
-
-fn mmio_cause_text(cause: DeviceMmioCause) -> &'static str {
-    match cause {
-        DeviceMmioCause::Unmodelled => "which CellGov does not model",
-        DeviceMmioCause::Refused => "which the model of a register word refuses",
-    }
-}
-
-fn spe_area_text(access: &SpeAreaAccess) -> String {
-    let (part, base) = match access.offset {
-        offset if offset >= LOGICAL_SPE_PRIV2_OFFSET => ("priv2 area", LOGICAL_SPE_PRIV2_OFFSET),
-        offset if offset >= LOGICAL_SPE_PROBLEM_OFFSET => {
-            ("problem state area", LOGICAL_SPE_PROBLEM_OFFSET)
-        }
-        _ => ("local store", 0),
-    };
-    let at = match access.pc {
-        Some(pc) => format!(" at pc 0x{pc:016x}"),
-        None => String::new(),
-    };
-    let ea = match access.ea {
-        Some(ea) => format!(" and EA 0x{ea:016x}"),
-        None => String::new(),
-    };
-    let why = match access.cause {
-        SpeAreaCause::Unmodelled => "no register there is modelled".to_owned(),
-        SpeAreaCause::Refused(refusal) => refusal.to_string(),
-    };
-    format!(
-        "an access to offset 0x{:x} of the {part} of physical SPU {}, real address 0x{:x}{ea}, \
-         by hardware thread {}{at}: {why}",
-        access.offset - base,
-        access.spu,
-        access.real,
-        access.thread
-    )
-}
-
-/// The source of each storage region that `boot` could read, by its identity.
-fn sources_text(boot: &KernelRun) -> String {
-    if boot.sector_identities.is_empty() {
-        return "no storage region has a sector source".to_string();
-    }
-    boot.sector_identities
-        .iter()
-        .map(|(device, region, identity)| {
-            let identity = Sha256(*identity).to_hex();
-            format!("region {region} of storage device {device} has the sector source {identity}")
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-/// Where `boot` entered its first process, and its work up to there and up to its stop.
-fn progress_text(boot: &KernelRun) -> String {
-    let work = |work: &KernelWork| {
-        format!(
-            "{} instructions and {} guest ticks",
-            work.instructions,
-            work.ticks.raw()
-        )
-    };
-    let first = match &boot.progress.first_process {
-        Some(first) => {
-            let from = match first.from {
-                Some(pc) => format!(" from pc 0x{pc:016x}"),
-                None => String::new(),
-            };
-            format!(
-                "hardware thread {} entered the first process at 0x{:x}{from} in step {}, after {}",
-                first.thread,
-                first.entry,
-                first.step,
-                work(&first.work)
-            )
-        }
-        None => "the kernel entered no process".to_string(),
-    };
-    format!(
-        "{first}; the boot ran {} in {} steps",
-        work(&boot.progress.at_stop),
-        boot.steps
-    )
-}
-
-/// Writes the report line `text` to `out`, the command's stdout, and copies it
+/// Writes the line of `record` to `out`, the command's stdout, and copies it
 /// to the boot log.
 ///
 /// # Errors
 ///
 /// Returns [`RepositoryCensusError::Stdout`] if `out` does not take the line, for example because
 /// its reader closed the pipe.
-fn write_line(mut out: impl std::io::Write, text: &str) -> Result<(), RepositoryCensusError> {
-    let line = format!("repository-census: {text}");
-    crate::boot_log::copy(crate::boot_log::Level::Info, &line);
-    writeln!(out, "{line}").map_err(|source| RepositoryCensusError::Stdout { source })
+fn write_record(
+    mut out: impl std::io::Write,
+    record: &Record,
+) -> Result<(), RepositoryCensusError> {
+    crate::boot_log::copy(record.level, &record.line);
+    writeln!(out, "{}", record.line).map_err(|source| RepositoryCensusError::Stdout { source })
 }
 
-/// Where `boot` stopped, with the storage region of a refused storage read or write.
-fn end_text(boot: &KernelRun) -> String {
-    let stop = stop_text(&boot.stop);
-    match &boot.missing_sectors {
-        Some(missing) => format!("{stop}: {missing}"),
-        None => stop,
-    }
-}
-
-fn stop_text(stop: &KernelRunStop) -> String {
-    match stop {
-        KernelRunStop::Refused(HypercallRefusal::RepositoryNode { key, pc, .. }) => {
-            format!("a refused repository read of {key} at pc 0x{pc:016x}")
-        }
-        KernelRunStop::Refused(refusal) => format!("a refused hypercall: {refusal}"),
-        KernelRunStop::HostWriteUnsettled(stop) => format!("a refused host write: {stop}"),
-        KernelRunStop::SpuMfc(stop) => format!("a refused MFC command: {stop}"),
-        KernelRunStop::GpuCommand(stop) => format!("a refused GPU FIFO: {stop}"),
-        KernelRunStop::Fault {
-            thread,
-            fault,
-            pc: Some(pc),
-        } => {
-            format!("a fault {fault:?} of hardware thread {thread} at pc 0x{pc:016x}")
-        }
-        KernelRunStop::Fault {
-            thread,
-            fault,
-            pc: None,
-        } => format!("a fault {fault:?} of hardware thread {thread}"),
-        KernelRunStop::UnitFault { unit, fault, pc } => {
-            let at = match pc {
-                Some(pc) => format!(" at pc 0x{pc:016x}"),
-                None => String::new(),
-            };
-            format!(
-                "a fault {fault:?} of unit {}{at}, which is no hardware thread",
-                unit.raw()
-            )
-        }
-        KernelRunStop::DeviceMmio(access) => device_mmio_text(access),
-        KernelRunStop::DeviceOwned(access) => device_owned_text(access),
-        KernelRunStop::Gpu(access) => gpu_text(access),
-        KernelRunStop::SpeArea(access) => spe_area_text(access),
-        KernelRunStop::Unsourced {
-            thread,
-            pc,
-            ea,
-            real,
-            origin,
-        } => {
-            let at = match pc {
-                Some(pc) => format!(" at pc 0x{pc:016x}"),
-                None => String::new(),
-            };
-            format!(
-                "an access to real address 0x{real:x} and EA 0x{ea:016x} by hardware thread \
-                 {thread}{at}, a byte whose value no source gives: {origin}"
-            )
-        }
-        KernelRunStop::NoWake { paused } => {
-            let threads = paused
-                .iter()
-                .map(|p| {
-                    let wake = if p.decrementer_wakes {
-                        "its decrementer wakes it"
-                    } else {
-                        "no decrementer wake"
-                    };
-                    format!("thread {} ({wake})", p.thread)
-                })
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!(
-                "a pause of every hardware thread that no wake CellGov delivers ends: {threads}"
-            )
-        }
-        KernelRunStop::StepCap => "the step cap".to_string(),
-        KernelRunStop::Step(error) => format!("a step refusal: {error}"),
-        KernelRunStop::Commit(error) => format!("a commit refusal: {error}"),
-    }
-}
-
-fn render_position(thread: u8, kernel: Option<&KernelPosition>) -> String {
-    let Some(kernel) = kernel else {
-        return format!("the run gives no state for hardware thread {thread}");
-    };
-    let status = match kernel.status {
-        Some(status) => format!("{status:?}"),
-        None => "none".to_string(),
-    };
-    let call = match kernel.last_hypercall {
-        Some(call) => format!(
-            "its last hypercall was {}{} at pc 0x{:016x} in step {} with r3 to r10 {}",
-            call.number,
-            lv1_call::lookup(call.number).map_or(String::new(), |row| format!(" {}", row.name)),
-            call.pc,
-            call.step,
-            call.args.map(|arg| format!("0x{arg:x}")).join(" ")
-        ),
-        None => "it made no hypercall".to_string(),
-    };
-    format!(
-        "hardware thread {thread} is at pc 0x{:016x} with MSR 0x{:016x} and status {status}; \
-         {call}; {}; {}",
-        kernel.pc,
-        kernel.msr,
-        problem_state_text(kernel),
-        recent_text(&kernel.recent_pcs)
-    )
-}
-
-/// The last system call of the thread at `kernel`, and where it was last in problem state.
-fn problem_state_text(kernel: &KernelPosition) -> String {
-    let call = match kernel.last_system_call {
-        Some(call) => format!(
-            "its last system call was {}{} at pc 0x{:016x} in step {}",
-            call.number,
-            lv2_syscall::lookup(call.number)
-                .and_then(|row| row.name)
-                .map_or(String::new(), |name| format!(" {name}")),
-            call.pc,
-            call.step
-        ),
-        None => "it made no system call".to_string(),
-    };
-    match kernel.last_problem_pc {
-        Some(pc) => format!("{call}; it was last in problem state at pc 0x{pc:016x}"),
-        None => format!("{call}; it was never in problem state"),
-    }
-}
-
-/// If the cap stops the boot before the thread takes a step, it has no recent PCs.
-fn recent_text(recent: &[u64]) -> String {
-    let pcs = recent
-        .iter()
-        .map(|pc| format!("0x{pc:016x}"))
-        .collect::<Vec<_>>()
-        .join(" ");
-    match recent.len() {
-        0 => "it took no step".to_string(),
-        1 => format!("its last step ended at pc {pcs}"),
-        n => format!("its last {n} steps ended at pc {pcs}"),
-    }
-}
-
-/// The report line of a run with the empty `/dev_flash2` volume.
-const EMPTY_DEV_FLASH2_TEXT: &str =
-    "the volume of region 3 is empty, and CellGov declares it: no source gives the console's";
-
-/// Boots `elf`, replaces the PUP's rows in the table, and writes these lines to `out`:
-/// - the sector sources of the run;
-/// - the identity of its program segment service, or why it has none;
-/// - each program segment request in [`KernelRun::refused_segments`];
+/// Boots `elf`, replaces the PUP's rows in the table, and writes one line to `out` for each of these:
+/// - the inputs of the run;
 /// - where the run entered its first process, and how far it ran;
 /// - the last program and the last PRX module that the run opened;
 /// - each storage request of the run, if `args` asks for them;
-/// - that the `/dev_flash2` volume is empty and declared, if the run has it.
+/// - what the run had no model or no input for;
+/// - why the run stopped, and the state of both hardware threads.
 fn emit(
     sink: &StderrSink,
     args: &RepositoryCensusArgs,
@@ -566,8 +247,10 @@ fn emit(
     sink.guest.start_log();
     let boot = run_kernel_narrated(elf, &args.fw, args.max_steps, &services, sink)?;
     let guest_output = sink.guest.finish();
-    // A run that gives no rows also names its inputs.
-    write_report(&mut out, args, &boot, no_segments.as_ref())?;
+    // A run that gives no rows also gets its report.
+    for record in report(args, &boot, no_segments.as_ref()) {
+        write_record(&mut out, &record)?;
+    }
     check_segments(&boot, no_segments.as_ref())?;
     let fresh = census_rows(&args.pup_sha256, args.max_steps, &boot)?;
     let path = args.output_dir.join(REPOSITORY_READ.file());
@@ -617,58 +300,45 @@ fn dev_flash3_beside(tree: &Path) -> PathBuf {
     }
 }
 
-/// Writes the lines of [`emit`] for `boot` to `out`. `no_segments` says why the boot has no
+/// The records of [`emit`] for `boot`. `no_segments` says why the boot has no
 /// program segment service.
-///
-/// # Errors
-///
-/// Returns the error of [`write_line`].
-fn write_report(
-    mut out: impl std::io::Write,
+fn report(
     args: &RepositoryCensusArgs,
     boot: &KernelRun,
     no_segments: Option<&SegmentServiceUnavailable>,
-) -> Result<(), RepositoryCensusError> {
-    write_inputs(&mut out, boot, no_segments)?;
-    write_guest_work(&mut out, args, boot)?;
-    if args.empty_dev_flash2 {
-        write_line(&mut out, EMPTY_DEV_FLASH2_TEXT)?;
+) -> Vec<Record> {
+    let pup = format!("{} of PUP {}", args.fw, args.pup_sha256);
+    let mut records = vec![Record::new(Level::Debug, "firmware", pup)];
+    records.extend(source_records(boot));
+    if let Some(identity) = boot.segment_service {
+        let text = format!("program segment service {}", Sha256(identity).to_hex());
+        records.push(Record::new(Level::Debug, "lv1", text));
     }
-    Ok(())
-}
-
-/// Writes the lines of [`emit`] about the programs and the storage requests of `boot` to `out`.
-///
-/// # Errors
-///
-/// Returns the error of [`write_line`].
-fn write_guest_work(
-    mut out: impl std::io::Write,
-    args: &RepositoryCensusArgs,
-    boot: &KernelRun,
-) -> Result<(), RepositoryCensusError> {
-    for (kind, last) in [
-        ("program", &boot.last_opened_program),
-        ("module", &boot.last_opened_module),
-    ] {
-        write_line(&mut out, &opened_text(args, kind, last.as_ref()))?;
-    }
+    records.extend(no_segments.map(|reason| Record::new(Level::Warn, "lv1", reason)));
+    let refused = boot.refused_segments.iter();
+    records.extend(refused.map(|refused| Record::new(Level::Warn, "lv1", refused)));
+    records.extend(progress_records(boot));
+    records.extend(opened_records(
+        args,
+        "program",
+        boot.last_opened_program.as_ref(),
+    ));
+    records.extend(opened_records(
+        args,
+        "module",
+        boot.last_opened_module.as_ref(),
+    ));
     if args.list_storage_requests {
-        for request in &boot.storage_requests {
-            write_line(&mut out, &storage_request_text(request))?;
-        }
+        records.extend(boot.storage_requests.iter().map(storage_request_record));
     }
-    Ok(())
-}
-
-fn storage_request_text(request: &KernelStorageRequest) -> String {
-    let access = if request.write { "write" } else { "read" };
-    // The id of the notification device is -1.
-    let device = request.device.cast_signed();
-    format!(
-        "a storage {access} in step {}: device {device}, region {}, first sector 0x{:x}, {} sectors",
-        request.step, request.region, request.sector, request.count
-    )
+    if args.empty_dev_flash2 {
+        let thing = "the files of /dev_flash2 (the volume is empty)";
+        records.push(Record::not_modelled("storage", thing));
+    }
+    records.extend(stop_records(boot, args.max_steps));
+    records.extend(thread_records(0, boot.thread0.as_ref()));
+    records.extend(thread_records(1, boot.thread1.as_ref()));
+    records
 }
 
 /// The last `kind` that a boot opened, by its path in the guest. `last` is the request for one of
@@ -676,10 +346,18 @@ fn storage_request_text(request: &KernelStorageRequest) -> String {
 /// segment.
 ///
 /// The kernel gives the hypervisor the header of the file and no path. So the text names each
-/// file with that header in the trees that `args` serves, and each tree whose search failed.
-fn opened_text(args: &RepositoryCensusArgs, kind: &str, last: Option<&SegmentRequest>) -> String {
+/// file with that header in the trees that `args` serves. A tree whose search failed gets a warning.
+fn opened_records(
+    args: &RepositoryCensusArgs,
+    kind: &str,
+    last: Option<&SegmentRequest>,
+) -> Vec<Record> {
     let Some(request) = last else {
-        return format!("the boot opened no {kind}");
+        return vec![Record::new(
+            Level::Info,
+            "boot",
+            format!("no {kind} opened"),
+        )];
     };
     let flash = args.dev_flash.as_deref();
     let flash3 = flash.filter(|_| args.dev_flash3).map(dev_flash3_beside);
@@ -689,50 +367,32 @@ fn opened_text(args: &RepositoryCensusArgs, kind: &str, last: Option<&SegmentReq
         ("dev_hdd0", args.dev_hdd0.as_deref()),
     ];
     let mut paths = Vec::new();
-    let mut failures = String::new();
+    let mut failures = Vec::new();
     for (mount, tree) in trees {
         let Some(tree) = tree else { continue };
         match program_paths(tree, request.header()) {
             Ok(found) => paths.extend(found.iter().map(|path| format!("/{mount}/{path}"))),
-            Err(error) => failures += &format!("; the search of /{mount} failed: {error}"),
+            Err(error) => failures.push(Record::new(
+                Level::Warn,
+                "boot",
+                format!("the search of /{mount} for the last {kind} failed: {error}"),
+            )),
         }
     }
-    if !paths.is_empty() {
-        return format!("the last {kind} opened is {}{failures}", paths.join(" or "));
-    }
-    if failures.is_empty() {
+    let path = match (paths.is_empty(), failures.is_empty()) {
+        (false, _) => paths.join(" or "),
         // The guest can also open a file that it wrote to a volume in this run.
-        failures += ": no file of the trees that the run serves has its header";
-    }
-    format!("the run does not know the path of the last {kind} opened{failures}")
-}
-
-/// Writes the lines of [`emit`] for `boot` to `out`, without the line about the `/dev_flash2`
-/// volume. `no_segments` says why the boot has no program segment service.
-///
-/// # Errors
-///
-/// Returns the error of [`write_line`].
-fn write_inputs(
-    mut out: impl std::io::Write,
-    boot: &KernelRun,
-    no_segments: Option<&SegmentServiceUnavailable>,
-) -> Result<(), RepositoryCensusError> {
-    write_line(&mut out, &sources_text(boot))?;
-    if let Some(identity) = boot.segment_service {
-        let identity = Sha256(identity).to_hex();
-        write_line(
-            &mut out,
-            &format!("the program segment service is {identity}"),
-        )?;
-    }
-    if let Some(unavailable) = no_segments {
-        write_line(&mut out, &unavailable.to_string())?;
-    }
-    for refused in &boot.refused_segments {
-        write_line(&mut out, &refused.to_string())?;
-    }
-    write_line(&mut out, &progress_text(boot))
+        (true, true) => "not in the trees of this run".to_string(),
+        // The file can be in a tree whose search failed.
+        (true, false) => "at a path that the run does not know".to_string(),
+    };
+    let mut records = vec![Record::new(
+        Level::Info,
+        "boot",
+        format!("last {kind} {path}"),
+    )];
+    records.append(&mut failures);
+    records
 }
 
 /// Checks that the reads of `boot` do not depend on the keys or the memory of this host.
@@ -833,7 +493,6 @@ fn census_rows(
             max_steps,
             steps: boot.steps,
             reads: boot.repository_reads.len(),
-            threads: Box::new([boot.thread0.clone(), boot.thread1.clone()]),
         });
     }
     match &boot.missing_sectors {
@@ -886,37 +545,37 @@ fn write(path: &Path, text: &str) -> Result<(), RepositoryCensusError> {
 }
 
 #[cfg(test)]
-#[path = "tests/repository_census_tests.rs"]
+#[path = "tests/command_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/repository_census_position_tests.rs"]
+#[path = "tests/position_tests.rs"]
 mod position_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_census_segment_tests.rs"]
+#[path = "tests/segment_tests.rs"]
 mod segment_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_census_stop_tests.rs"]
+#[path = "tests/stop_tests.rs"]
 mod stop_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_census_device_stop_tests.rs"]
+#[path = "tests/device_stop_tests.rs"]
 mod device_stop_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_census_owned_stop_tests.rs"]
+#[path = "tests/owned_stop_tests.rs"]
 mod owned_stop_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_census_owned_overlap_tests.rs"]
+#[path = "tests/owned_overlap_tests.rs"]
 mod owned_overlap_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_census_gpu_stop_tests.rs"]
+#[path = "tests/gpu_stop_tests.rs"]
 mod gpu_stop_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_census_spe_stop_tests.rs"]
+#[path = "tests/spe_stop_tests.rs"]
 mod spe_stop_tests;

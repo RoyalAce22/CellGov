@@ -123,13 +123,14 @@ const _: () = {
 /// The refusal of an operation that lv1 has and the model does not answer,
 /// or `None` for each other number.
 ///
-/// The operations are [`GPU_ATTRIBUTE_OTHER_OPERATIONS`].
+/// The operations are [`GPU_ATTRIBUTE_OTHER_OPERATIONS`]. No source gives the
+/// GPU registers that lv1 stores for the operation 0x202, such as 0x2100,
+/// 0x3204 and 0x400100.
 fn unmodelled(operation: u32) -> Option<UnmodelledError> {
     let what = match operation {
         0x202 => {
-            "a gpu_context_attribute operation 0x202, for which lv1 stores GPU registers that no \
-             source gives, such as 0x2100, 0x3204 and 0x400100, in the driver info block of each \
-             context"
+            "a gpu_context_attribute operation 0x202, for which lv1 stores GPU registers in the \
+             driver info block of each context"
         }
         _ => return None,
     };

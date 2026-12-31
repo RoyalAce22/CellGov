@@ -253,7 +253,7 @@ fn a_bitmap_past_the_real_mode_region_s_end_gets_lv1_s_region_r3() {
 #[test]
 fn a_bitmap_across_a_4_kb_page_is_a_refusal_not_lv1_s_page_r3() {
     let rm_size = rm_size();
-    let what = "a virtual UART bitmap across a 4 KB page, whose region page size no source gives";
+    let what = "a virtual UART bitmap across a 4 KB page with an unknown region page size";
     for address in [rm_size - 32, 0x0037_dfe0, 0x0037_dff8] {
         let r = request(address);
         let answer = fresh(&r);
@@ -282,7 +282,7 @@ fn a_call_at_another_address_is_a_refusal() {
         fresh(&r),
         refused(
             &r,
-            "a virtual UART interrupt call whose outlet id no source gives for its address"
+            "a virtual UART interrupt call with an unknown outlet id for its address"
         )
     );
 }

@@ -53,7 +53,7 @@ fn get_mfc_control(
     let spe = request.r(3);
     let Some(load) = group.segments().loads().get(&spe) else {
         return refuse(
-            "an SPE register read on an id that names no SPE with a program segment request, whose r4 lv1 leaves as a stack value or no source gives",
+            "an SPE register read on an id that names no SPE with a program segment request",
         );
     };
     if request.r(4) != SPU_OUT_INTR_MBOX_OFFSET {

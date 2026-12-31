@@ -272,7 +272,7 @@ pub fn pre_init_tls(
             source,
         })?;
 
-    sink.note(&format!(
+    sink.debug(&format!(
         "tls: pre-initialized from PT_TLS at 0x{:x} (filesz=0x{:x}, memsz=0x{:x}) -> 0x{:x}, \
          header 0x{:x}..0x{:x} zeroed",
         p_vaddr, p_filesz, p_memsz, tls_data_start, tls_base, tls_data_start

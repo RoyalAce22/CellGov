@@ -117,7 +117,7 @@ pub enum SpuFault {
     /// byte.
     ///
     /// The address is the first such byte.
-    #[error("no store wrote the SPU local store at 0x{0:05x}, and no source gives it")]
+    #[error("not modelled: a read of the SPU local store at 0x{0:05x}, which no store wrote")]
     UnwrittenLocalStore(u32),
     /// An MFC command of an SPU behind the area of a physical SPU that
     /// CellGov does not run. The command had no effect.
@@ -126,7 +126,7 @@ pub enum SpuFault {
     /// An instruction or an interrupt check of an SPU behind the area of a
     /// physical SPU depends on this half of a channel, and no source gives
     /// its word.
-    #[error("no source gives the word of SPU channel port {0:?}")]
+    #[error("not modelled: the word of SPU channel port {0:?}")]
     UnsourcedChannel(ChannelPort),
     /// A write of this count to `SPU_WrDec` while `MFC_CNTL[Dh]` halts the
     /// decrementer. No source says whether the count loads.

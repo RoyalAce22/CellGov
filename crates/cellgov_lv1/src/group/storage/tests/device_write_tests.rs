@@ -209,7 +209,7 @@ fn a_write_whose_sectors_the_disk_cannot_take_is_a_refusal_and_waits() {
             [device, 2, 0, 1, 8, BUFFER_ADDRESS],
             memory(),
             Some(MissingSectors::FlagClear { device, region: 2 }),
-            "the completion of a storage_write with flag bit 2 clear, whose bytes no evidence shows",
+            "the bytes of a storage_write with flag bit 2 clear",
         ),
         (
             [DISK_DEVICE_ID, 1, 0, 1, 0xC, BUFFER_ADDRESS],
@@ -218,9 +218,14 @@ fn a_write_whose_sectors_the_disk_cannot_take_is_a_refusal_and_waits() {
                 device: DISK_DEVICE_ID,
                 region: 1,
             }),
-            "the completion of a storage_write with flag bit 2 set, whose bytes no evidence shows",
+            "the bytes of a storage_write with flag bit 2 set",
         ),
-        (KERNEL_WRITE, owned_buffer(), None, WRITE.refusals.buffer.what),
+        (
+            KERNEL_WRITE,
+            owned_buffer(),
+            None,
+            WRITE.refusals.buffer.what,
+        ),
     ];
     for (args, memory, missing, what) in rows {
         let mut hv = opened();

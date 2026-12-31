@@ -8,6 +8,8 @@ use cellgov_lv2_archive::{
 };
 use serde::Serialize;
 
+use crate::boot_log::{out_line, Level};
+
 const NAME_TSV: &str = include_str!("../../../../../docs/reference/lv2/tables/name.tsv");
 const GATE_TSV: &str = include_str!("../../../../../docs/reference/lv2/tables/gate.tsv");
 const CALLER_TSV: &str = include_str!("../../../../../docs/reference/lv2/tables/caller.tsv");
@@ -74,6 +76,19 @@ impl<'a> From<UnmodelledSyscall<'a>> for ReportRow<'a> {
     }
 }
 
+/// The warning that names each system call of `rows`, by its number if no
+/// source names it.
+fn summary_line(rows: &[ReportRow<'_>]) -> String {
+    let calls: Vec<String> = rows
+        .iter()
+        .map(|row| match row.names.first() {
+            Some(name) => format!("{} {}", row.ordinal, name.name),
+            None => row.ordinal.to_string(),
+        })
+        .collect();
+    format!("lv2: Not modelled: system call {}", calls.join(", "))
+}
+
 pub(super) fn print(rt: &Runtime) {
     let unsupported = &rt.lv2_host().observability().unsupported_syscalls;
     // The gate table spans several megabytes.
@@ -109,7 +124,10 @@ pub(super) fn print(rt: &Runtime) {
         .collect();
     if !rows.is_empty() {
         match serde_json::to_string(&rows) {
-            Ok(json) => println!("unmodelled_syscall_report: {json}"),
+            Ok(json) => {
+                out_line(Level::Debug, &format!("unmodelled_syscall_report: {json}"));
+                out_line(Level::Warn, &summary_line(&rows));
+            }
             Err(error) => {
                 debug_assert!(
                     false,

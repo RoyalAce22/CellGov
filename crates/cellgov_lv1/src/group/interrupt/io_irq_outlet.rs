@@ -236,7 +236,7 @@ pub(crate) fn construct_outlet(
         ));
     }
     let no_source =
-        "an io irq outlet call whose outlet id no source gives for its address and interrupt id";
+        "an io irq outlet call with an unknown outlet id for its address and interrupt id";
     let Some(id) = game_os_io_irq_outlet_id(firmware, request.pc, interrupt) else {
         return refuse(request, no_source);
     };

@@ -177,7 +177,7 @@ fn a_call_at_an_address_the_capture_does_not_read_is_refused() {
         hv.dispatch(&r),
         refused(
             &r,
-            "an event receive port call whose port id no source gives for its thread and address"
+            "an event receive port call with an unknown port id for its thread and address"
         )
     );
 }
@@ -193,7 +193,7 @@ fn a_call_from_a_unit_that_names_no_hardware_thread_is_refused() {
         ),
         refused(
             &r,
-            "an event receive port call whose port id no source gives for its thread and address"
+            "an event receive port call with an unknown port id for its thread and address"
         )
     );
 }

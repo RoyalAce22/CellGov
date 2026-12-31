@@ -34,15 +34,15 @@ fn a_call_that_needs_the_physical_spu_of_a_running_spe_is_refused() {
     let rows = [
         (
             DISABLE_SPE_EXECUTION_LOCKED,
-            "an SPE execution disable on an SPE that runs a request, whose SPU_Status word lv1 copies to the shadow page and no source gives",
+            "an SPE execution disable on an SPE that runs a request",
         ),
         (
             DESTRUCT_LOGICAL_SPE,
-            "an SPE destruct call on an SPE that runs a request, whose teardown CellGov does not model",
+            "an SPE destruct call on an SPE that runs a request with an unmodelled teardown",
         ),
         (
             SET_SPE_INTERRUPT_MASK,
-            "an SPE interrupt mask call on an SPE that runs a request, whose physical SPU CellGov does not hold",
+            "an SPE interrupt mask call on an SPE that runs a request with an unmodelled physical SPU",
         ),
     ];
     for (number, what) in rows {
@@ -88,8 +88,8 @@ fn a_page_in_the_area_of_a_running_spe_is_refused() {
     assert_eq!(
         region_page("4.93", group, spe.area + 0x4_0000, 12, 0),
         Some(SpeRegionPage::Refused(
-            "a valid entry whose page lies in the area of an SPE that runs a request, \
-             whose physical SPU CellGov does not hold"
+            "a valid entry whose page lies in the area of an SPE that runs a request \
+             with an unmodelled physical SPU"
         ))
     );
 }

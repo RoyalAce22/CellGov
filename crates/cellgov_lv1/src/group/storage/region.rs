@@ -34,9 +34,8 @@ const UNREAD_FIRMWARE: UnmodelledError =
 
 /// The call at a firmware whose storage bus table or region managers no
 /// source gives.
-const UNSOURCED_STATE: UnmodelledError = UnmodelledError::new(
-    "a storage_create_region at a firmware whose region managers no source gives",
-);
+const UNSOURCED_STATE: UnmodelledError =
+    UnmodelledError::new("a storage_create_region at a firmware with unknown region managers");
 
 /// The call for device -1, from a partition that opened the storage
 /// bus.

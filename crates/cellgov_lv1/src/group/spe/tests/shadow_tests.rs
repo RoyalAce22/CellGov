@@ -78,7 +78,7 @@ fn a_page_in_an_spes_area_maps_the_enabled_spes_physical_spu_or_gets_lv1s_r3_or_
     let area = |real| SpeRegionPage::Area(real);
     let unsourced = SpeRegionPage::Refused(
         "a valid entry whose page lies in the area of a physical SPU \
-         whose real address no source gives",
+         with an unknown real address",
     );
     // The console's lv1 gives the SPUs 0 and 3 the SPEs 6 and 1 of the chip,
     // whose areas start at n * 0x80000 [CBE-Handbook p:122 s:5.1].

@@ -7,8 +7,9 @@ use super::folder::{run_label, utc_text};
 use super::mask::Mask;
 
 /// The number of the format that `docs/reference/boot_log.md` describes.
-/// Format 1 had no mark on the bytes of guest memory.
-pub(super) const FORMAT: u32 = 2;
+/// Format 1 had no mark on the bytes of guest memory, and format 2 had no
+/// `debug.log`.
+pub(super) const FORMAT: u32 = 3;
 /// The first line of a log, up to the number of its format.
 const FIRST: &str = "CellGov log, format ";
 /// The last line of the head.

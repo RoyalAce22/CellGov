@@ -24,7 +24,7 @@ use crate::request::HypercallRequest;
 /// [OFW-4.93 lv1 a:0x2364F8-0x236530], and no source gives that object.
 const STORAGE_DEVICE: UnmodelledError = UnmodelledError::new(
     "a connect_interrupt_event_receive_port for a device of bus 4 from 0 to 6 that the \
-     firmware's storage bus table holds no entry for, whose device object CellGov does not model",
+     firmware's storage bus table holds no entry for",
 );
 
 /// Hypercall 197 for bus 4: connects the port r5 to the partition's slot

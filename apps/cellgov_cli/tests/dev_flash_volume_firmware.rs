@@ -190,27 +190,26 @@ fn the_kernel_gets_its_flash_sectors_only_with_the_options() {
         assert!(result.status.success(), "{}", text(&result.stderr));
         text(&result.stdout) + &text(&result.stderr)
     };
-    let missing = "no source gives the sectors of region 2 of storage device 4";
+    let missing =
+        "storage: Stopped: not provided: an image of region 2 of storage device 4 (--dev-flash)";
     let without = census(false);
     assert!(without.contains(missing), "{without}");
-    let first = without.lines().next();
-    assert_eq!(
-        first,
-        Some("repository-census: no storage region has a sector source")
-    );
+    assert!(!without.contains(": image "), "{without}");
     let with = census(true);
     let volume = FlashVolume::of_tree(&tree).unwrap_or_else(|e| panic!("the volume: {e}"));
-    let sources = format!(
-        "repository-census: region 2 of storage device 4 has the sector source {}; \
-         region 3 of storage device 4 has the sector source {}",
-        Sha256(volume.identity()).to_hex(),
-        Sha256(FlashVolume::empty_dev_flash2().identity()).to_hex()
-    );
-    assert_eq!(with.lines().next(), Some(sources.as_str()));
-    let declared = "repository-census: the volume of region 3 is empty, and CellGov declares it: \
-                    no source gives the console's";
+    let empty = FlashVolume::empty_dev_flash2();
+    let sources = [(2, volume.identity()), (3, empty.identity())].map(|(region, identity)| {
+        let identity = Sha256(identity).to_hex();
+        format!("storage: region {region} of device 4: image {identity}")
+    });
+    let found: Vec<&str> = with
+        .lines()
+        .filter(|line| line.contains(": image "))
+        .collect();
+    assert_eq!(found, sources);
+    let declared = "storage: Not modelled: the files of /dev_flash2 (the volume is empty)";
     assert!(with.lines().any(|line| line == declared), "{with}");
     assert!(!without.contains(declared), "{without}");
-    assert!(with.contains("stopped at"), "{with}");
+    assert!(with.contains(": Stopped: "), "{with}");
     assert!(!with.contains(missing), "{with}");
 }

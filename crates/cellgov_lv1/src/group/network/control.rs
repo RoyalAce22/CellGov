@@ -91,9 +91,8 @@ const _: () = assert!(transceiver_has_port_object(TRANSCEIVER_IDENTIFIER));
 
 /// A request that lv1 passes to network hardware that the model does not
 /// have.
-const OTHER_HARDWARE: UnmodelledError = UnmodelledError::new(
-    "a net_control request for a wireless adapter or a port switch, which CellGov does not model",
-);
+const OTHER_HARDWARE: UnmodelledError =
+    UnmodelledError::new("a net_control request for a wireless adapter or a port switch");
 
 /// lv1's own r3 with r4 to r10 cleared.
 fn lv1_answer(r3: u64) -> HypercallDisposition {

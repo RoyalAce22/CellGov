@@ -202,7 +202,7 @@ fn a_mask_call_copies_the_status_and_gives_an_event_only_for_a_set_status_bit() 
 #[test]
 fn a_mask_call_is_refused_when_its_interrupt_needs_what_cellgov_lacks() {
     let r = request(SET_SPE_INTERRUPT_MASK, spe(), 2, 0x7);
-    let what = "an SPE interrupt mask call on an enabled SPE whose physical SPU's status register CellGov does not hold";
+    let what = "an SPE interrupt mask call on an enabled SPE with an unmodelled physical SPU status register";
     let d = enabled().dispatch_with(&r, &memory(vec![]));
     assert_eq!(d, refused(&r, what));
     // A mask of 0 reads no status register.
@@ -345,7 +345,8 @@ fn an_enable_clears_each_status_and_sends_only_for_a_kept_mask_with_a_bit_that_c
             "class {class} mask {mask:#x} free {free}"
         );
     }
-    let no_registers = "an SPE enable call with an interrupt mask for a physical SPU whose registers CellGov does not hold";
+    let no_registers =
+        "an SPE enable call with an interrupt mask for a physical SPU with unmodelled registers";
     // The status registers without `MFC_DSISR`, which gives the bit of
     // class 1 that comes back.
     let status_only = Region::new(PRIVILEGE_1 + 0x140, 24, "registers", PageSize::Page4K);

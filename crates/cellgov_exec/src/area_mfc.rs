@@ -83,7 +83,7 @@ pub enum MfcRefusal {
     #[error("it reads the local store at 0x{0:05x}, which nothing wrote")]
     UnwrittenLocalStore(u32),
     /// CellGov does not run the command for this reason.
-    #[error("CellGov does not run it, because {0}")]
+    #[error("not modelled: this command, because {0}")]
     Unmodelled(&'static str),
 }
 

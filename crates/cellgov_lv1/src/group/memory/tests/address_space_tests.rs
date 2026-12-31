@@ -87,7 +87,7 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 const HTAB_SIZE_REFUSAL: &str = "a page table size that no kernel call is shown to pass";
 const PAGE_SIZES_REFUSAL: &str = "page sizes that no kernel call is shown to pass";
 const SECOND_CONSTRUCTION_REFUSAL: &str =
-    "a second address space construction, whose vas id no source gives";
+    "a second address space construction with an unknown vas id";
 const CONSTRUCT_FIRMWARE_REFUSAL: &str =
     "an address space construction at a firmware whose lv1 handler is not read";
 const UNCONSTRUCTED_SELECTION_REFUSAL: &str =

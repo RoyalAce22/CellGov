@@ -101,7 +101,7 @@ pub enum MfcTranslationError {
         ea: u64,
     },
     /// The model gives no answer for this reason.
-    #[error("CellGov does not translate 0x{ea:016x} for the MFC: {what}")]
+    #[error("not modelled: the MFC translation of 0x{ea:016x}: {what}")]
     Unmodelled {
         /// The effective address.
         ea: u64,

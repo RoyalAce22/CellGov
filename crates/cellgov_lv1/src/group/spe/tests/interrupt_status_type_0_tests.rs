@@ -84,7 +84,7 @@ fn a_status_whose_copy_or_register_cellgov_lacks_is_refused() {
         (
             2,
             vec![shadow_storage()],
-            "an SPE interrupt status call on an enabled SPE whose physical SPU's registers CellGov does not hold",
+            "an SPE interrupt status call on an enabled SPE with unmodelled physical SPU registers",
         ),
     ];
     for (class, regions, what) in rows {

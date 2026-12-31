@@ -97,13 +97,12 @@ const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
 
 /// The call for an open device whose regions no source gives.
 const UNREAD_REGIONS: UnmodelledError = UnmodelledError::new(
-    "a map_device_mmio_region for an open device of bus 1 whose MMIO regions no capture reads",
+    "a map_device_mmio_region for an open device of bus 1 with unknown MMIO regions",
 );
 
 /// The call at a firmware whose region counter no source gives.
-const NO_COUNTER: UnmodelledError = UnmodelledError::new(
-    "a map_device_mmio_region at a firmware whose region counter no source gives",
-);
+const NO_COUNTER: UnmodelledError =
+    UnmodelledError::new("a map_device_mmio_region at a firmware with an unknown region counter");
 
 /// lv1's own r3 with r4 to r10 cleared.
 fn lv1_answer(r3: u64) -> HypercallDisposition {

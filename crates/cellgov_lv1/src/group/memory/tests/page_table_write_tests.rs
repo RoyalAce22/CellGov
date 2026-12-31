@@ -235,7 +235,7 @@ fn a_valid_entry_whose_page_cellgov_does_not_hold_refuses_unless_it_duplicates_i
     assert!(rm_size > REAL_MODE_HELD);
     let outside = "a valid entry whose page lies outside the partition's real mode region";
     let no_storage = "a valid entry whose page CellGov holds no storage for";
-    let unsourced = "a valid entry at a firmware whose real mode size no source gives";
+    let unsourced = "a valid entry at a firmware with an unknown real mode size";
     let duplicate = || with_entry(storage(), 1, D0);
     let held = 0x12_3000;
     assert_eq!(write(D0, held, 9, &storage()), written(9, D0, held | PTE_M));
@@ -312,7 +312,7 @@ fn a_valid_entry_whose_page_cellgov_does_not_hold_refuses_unless_it_duplicates_i
     };
     assert_eq!(
         refusal_what(&in_area(&storage())),
-        Some("a valid entry whose page lies in the area of a physical SPU whose real address no source gives")
+        Some("a valid entry whose page lies in the area of a physical SPU with an unknown real address")
     );
     assert_eq!(in_area(&duplicate()), lv1_answer(WRITE_HTAB_DUPLICATE_R3));
 }

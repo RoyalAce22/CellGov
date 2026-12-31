@@ -106,7 +106,7 @@ impl LaneValue for StorageDeviceOpen {
 const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
     "an open of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or of a device 0 \
      to 6 of bus 4 that the firmware's storage bus table holds no entry for, which lv1 finds \
-     through state that CellGov does not model",
+     through unmodelled state",
 );
 
 /// The open at a firmware whose handler no lv1 image read shows.

@@ -139,13 +139,13 @@ pub(crate) fn destruct(
     if group.enabled().requests().runs(id) {
         return refuse(
             request,
-            "an SPE destruct call on an SPE that runs a request, whose teardown CellGov does not model",
+            "an SPE destruct call on an SPE that runs a request with an unmodelled teardown",
         );
     }
     let Some(call) = game_os_spe_by_id(firmware, id) else {
         return refuse(
             request,
-            "an SPE destruct call on an SPE whose irq outlets no source gives",
+            "an SPE destruct call on an SPE with unknown irq outlets",
         );
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);

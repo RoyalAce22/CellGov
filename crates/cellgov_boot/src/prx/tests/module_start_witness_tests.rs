@@ -1,5 +1,5 @@
 //! The system IPC counters that a module_start gives the bench parser stay on
-//! the stream of the warnings, at the level `Info`.
+//! the stream of the warnings, at the level `Debug`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -76,9 +76,9 @@ fn the_ipc_counters_of_a_module_start_are_reports_on_the_stream_of_the_warnings(
     assert_eq!(
         names,
         [
-            (LineLevel::Info, "BENCH_SYSTEM_IPC_WITNESS_AT_MODULE_START"),
-            (LineLevel::Info, "BENCH_SYSTEM_IPC_KEYS_AT_MODULE_START"),
-            (LineLevel::Info, "BENCH_CELLSYSUTIL_SEED_WITNESS"),
+            (LineLevel::Debug, "BENCH_SYSTEM_IPC_WITNESS_AT_MODULE_START"),
+            (LineLevel::Debug, "BENCH_SYSTEM_IPC_KEYS_AT_MODULE_START"),
+            (LineLevel::Debug, "BENCH_CELLSYSUTIL_SEED_WITNESS"),
         ],
         "{lines:?}"
     );

@@ -11,8 +11,13 @@ use runner_ps3::provenance::rfc3339;
 
 /// The guest's bytes, unchanged.
 pub(crate) const TTY_FILE: &str = "TTY.log";
-/// The command line and each line that the command prints.
+/// The command line, and what a reader needs first: the messages at `INFO` and
+/// above, one line each.
 pub(crate) const REPORT_FILE: &str = "CellGov.log";
+/// The command line and each line that the command prints.
+pub(crate) const DEBUG_FILE: &str = "debug.log";
+/// The first file of each log of a run.
+const FIRST_FILES: [&str; 3] = [TTY_FILE, REPORT_FILE, DEBUG_FILE];
 /// A boot holds a lock on this file while it runs, and removes it at its end.
 /// The host drops the lock of a killed boot.
 const LOCK_FILE: &str = "running.lock";
@@ -39,7 +44,7 @@ pub(super) const LATEST_FILE: &str = "latest.txt";
 /// Whether a run has a plain log with the name `name`: a first file or an end
 /// file.
 pub(super) fn is_log_file(name: &str) -> bool {
-    [TTY_FILE, REPORT_FILE].contains(&name) || is_end_file(name)
+    FIRST_FILES.contains(&name) || is_end_file(name)
 }
 
 /// The end of the name of the file in which the process `pid` compresses a log,
@@ -70,7 +75,7 @@ fn is_run_file(name: &str) -> bool {
 
 /// Whether [`end_file`] gives `name` to an end file of a run.
 fn is_end_file(name: &str) -> bool {
-    let mut logs = [TTY_FILE, REPORT_FILE].into_iter();
+    let mut logs = FIRST_FILES.into_iter();
     end_offset(name).is_some_and(|offset| logs.any(|log| end_file(log, offset) == name))
 }
 
@@ -360,7 +365,7 @@ pub(super) fn point_to_newest(log_dir: &Path, own: &Path) -> io::Result<()> {
 /// Whether the run in the folder `path` has the first file of a log, plain or
 /// compressed.
 fn has_log(path: &Path) -> io::Result<bool> {
-    for name in [TTY_FILE, REPORT_FILE] {
+    for name in FIRST_FILES {
         // The plain file goes only after the compressed one is there.
         for end in ["", GZIP] {
             if path.join(format!("{name}{end}")).try_exists()? {
@@ -478,7 +483,7 @@ fn remove_run(run: &Path) -> io::Result<()> {
     let mut names = run_files(run)?;
     let shows_log = |name: &String| {
         let log = name.strip_suffix(GZIP).unwrap_or(name);
-        [TTY_FILE, REPORT_FILE].contains(&log)
+        FIRST_FILES.contains(&log)
     };
     names.sort_by_key(shows_log);
     for name in names {

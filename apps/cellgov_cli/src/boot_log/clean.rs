@@ -86,7 +86,7 @@ impl Cleaner {
         }
     }
 
-    /// A line of `CellGov.log` for the copy.
+    /// A line of `debug.log` for the copy.
     pub(super) fn report_line(&mut self, line: &[u8]) -> String {
         let text = self.checked(line);
         let Some((out, memory)) = text.and_then(|text| self.without_dumps(&text)) else {

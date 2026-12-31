@@ -79,26 +79,26 @@ pub(super) fn report_boot_banner(
     params: &BootParams,
     prx_modules: &[PrxLoadInfo],
 ) {
-    sink.note(&format!("title: {}", title.manifest.display_name()));
+    sink.debug(&format!("title: {}", title.manifest.display_name()));
     sink.note(&format!("elf: {}", title.elf_path));
-    sink.note(&format!("memory: {} MB", image.mem_size / (1024 * 1024)));
-    sink.note(&format!(
+    sink.debug(&format!("memory: {} MB", image.mem_size / (1024 * 1024)));
+    sink.debug(&format!(
         "entry: 0x{:x} (OPD) -> pc=0x{:x} toc=0x{:x}",
         image.entry, image.state.pc, image.state.gpr[2]
     ));
     if let Some(p) = params.proc_param {
-        sink.note(&format!(
+        sink.debug(&format!(
             "sys_proc_param: sdk=0x{:x} prio={} stack=0x{:x} malloc_pagesize=0x{:x}",
             p.sdk_version, p.primary_prio, p.primary_stacksize, p.malloc_pagesize,
         ));
     } else {
-        sink.note(&format!(
+        sink.debug(&format!(
             "sys_proc_param: not found, using malloc_pagesize=0x{:x}",
             params.malloc_pagesize
         ));
     }
     for info in prx_modules {
-        sink.note(&format!(
+        sink.debug(&format!(
             "prx: {} at 0x{:x} (toc=0x{:x}, {} relocs)",
             info.name, info.base, info.toc, info.relocs_applied,
         ));
@@ -109,7 +109,7 @@ pub(super) fn report_boot_banner(
     } else {
         "mode-default"
     };
-    sink.note(&format!("budget: {} ({budget_source})", params.step_budget));
+    sink.debug(&format!("budget: {} ({budget_source})", params.step_budget));
     sink.note("");
 }
 
@@ -247,7 +247,7 @@ pub(super) fn build_runtime(
             AuthorityIdSource::Fallback,
         )
     };
-    sink.note(&format!(
+    sink.debug(&format!(
         "program_authority_id: 0x{:016x} ({})",
         rt.lv2_host().program_authority_id(),
         authid_label,
@@ -263,7 +263,7 @@ pub(super) fn build_runtime(
         .set_unresolved_import_requesters(host_link.unresolved_requesters);
     {
         let h = rt.lv2_host();
-        sink.note(&format!(
+        sink.debug(&format!(
             "ctrl_flags1: 0x{:08x} (root={} debug_or_root={} debug={} coreos={})",
             h.control_flags1(),
             h.boot_privilege().root(),
@@ -272,7 +272,7 @@ pub(super) fn build_runtime(
             h.is_coreos(),
         ));
     }
-    sink.note(&format!(
+    sink.debug(&format!(
         "process_param: sdk_version=0x{:08x} ({})",
         params
             .proc_param

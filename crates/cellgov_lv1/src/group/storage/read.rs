@@ -78,22 +78,20 @@ const BUFFER: UnmodelledError = UnmodelledError::new(
 /// lv1 reports a type-0 event while the record's index at +56 is below
 /// the bus's count at +3784 [OFW-4.93 lv1 a:0x25946C-0x259520]. CellGov
 /// models neither word.
-const TYPE0_EVENTS: UnmodelledError = UnmodelledError::new(
-    "a notification storage_read with event mask bit 0, whose type-0 events CellGov does not model",
-);
+const TYPE0_EVENTS: UnmodelledError =
+    UnmodelledError::new("a notification storage_read with event mask bit 0, for type-0 events");
 
 /// The notification read with the queued event bit set in the event
 /// mask, and no device left to report.
 ///
 /// lv1 reports an event from the record's queue at +1392
 /// [OFW-4.93 lv1 a:0x2595EC-0x2596E4]. CellGov models no queue.
-const QUEUED_EVENTS: UnmodelledError = UnmodelledError::new(
-    "a notification storage_read with event mask bit 2, whose queued events CellGov does not model",
-);
+const QUEUED_EVENTS: UnmodelledError =
+    UnmodelledError::new("a notification storage_read with event mask bit 2, for queued events");
 
 /// The device report at a firmware whose bus table no source gives.
 const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
-    "a notification storage_read of device reports at a firmware whose bus table no source gives",
+    "a notification storage_read of device reports at a firmware with an unknown bus table",
 );
 
 /// Hypercall 245: a read of the storage device r3.

@@ -210,7 +210,7 @@ fn object_id_refusal(
         Ok(()) => {}
         Err(CapturedIdRefusal::NoHeldIdSource) => {
             return Some(
-                "a logical SPE construct at a firmware whose held object ids no source gives",
+                "a logical SPE construct at a firmware with unknown held object ids",
             )
         }
         Err(CapturedIdRefusal::Held) => return Some(held),
@@ -270,12 +270,10 @@ fn next_call(firmware: &str, sc: u64, spes: &LogicalSpeState) -> Option<&'static
 fn uncaptured_call(firmware: &str, spe_type: u64) -> &'static str {
     match construct_logical_spe_worker(firmware, spe_type).map(|worker| worker.spe_type) {
         Some(LOGICAL_SPE_TYPE_2) => {
-            "a type 2 logical SPE construct, whose first free object id no source gives"
+            "a type 2 logical SPE construct with an unknown first free object id"
         }
-        Some(_) => "a logical SPE construct whose spe id no source gives for its address",
-        None => {
-            "a logical SPE construct of a type with no lv1 worker, whose r4 to r6, r8 and r9 no source gives"
-        }
+        Some(_) => "a logical SPE construct with an unknown spe id for its address",
+        None => "a logical SPE construct of a type with no lv1 worker",
     }
 }
 
@@ -366,7 +364,7 @@ pub(crate) fn construct(
     let Some(mut draw) = CounterDraw::of(memory.regions(), firmware) else {
         return refuse(
             request,
-            "a logical SPE construct at a firmware whose region counter no source gives",
+            "a logical SPE construct at a firmware with an unknown region counter",
         );
     };
     let area = match draw.place(LOGICAL_SPE_AREA_SIZE, held) {

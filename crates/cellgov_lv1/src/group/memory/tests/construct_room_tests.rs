@@ -10,7 +10,7 @@ const TABLES_IN_STORAGE: u64 = page_table::PAGE_TABLE_STORAGE_BYTES / TABLE_BYTE
 const NO_ROOM_REFUSAL: &str =
     "an address space construction whose page table the page table storage has no room for";
 const SECOND_CONSTRUCTION_REFUSAL: &str =
-    "a second address space construction, whose vas id no source gives";
+    "a second address space construction with an unknown vas id";
 
 /// The call the 4.93 kernel makes
 /// [OFW-4.93 lv2_kernel a:0x800000000005dcc0-0x800000000005dcf4]: r3 = 0,

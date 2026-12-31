@@ -107,6 +107,13 @@ fn start_boot_modules(
         return Ok((0, 0));
     }
     let (completed, faulted) = run_module_start_batch(rt, prx_modules, env)?;
+    // `completed` counts a stubbed module_start too, so the line does not say
+    // that each one ran.
+    sink.note(&format!(
+        "module_start: {} modules have a module_start, {} faulted",
+        completed + faulted.len(),
+        faulted.len()
+    ));
     if !faulted.is_empty() {
         sink.warn(&format!(
             "BENCH_MODULE_START_FAULTS: count={} modules={}",

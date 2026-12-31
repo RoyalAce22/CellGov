@@ -145,10 +145,10 @@ pub enum GpuMethodRefusal {
     NoObject,
     /// The class of the object gives the method no effect that CellGov
     /// models.
-    #[error("CellGov does not model the method of {}{}", class_name(*.0), touches(*.1))]
+    #[error("not modelled: the method of {}{}", class_name(*.0), touches(*.1))]
     Unmodelled(GpuObjectClass, Option<&'static str>),
     /// A method below 0x100 that CellGov does not model.
-    #[error("CellGov does not model the channel method")]
+    #[error("not modelled: the channel method")]
     UnmodelledChannelMethod,
     /// The method cannot use the semaphore object, for one of these reasons:
     /// - no method selected an object;

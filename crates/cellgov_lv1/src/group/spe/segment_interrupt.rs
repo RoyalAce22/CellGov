@@ -20,9 +20,8 @@ use super::{LogicalSpe, SpeState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::request::HypercallRequest;
 
-const OTHER_CLASS: UnmodelledError = UnmodelledError::new(
-    "an interrupt status call of class 0 or 1 on an SPE that runs a request, whose program CellGov does not run",
-);
+const OTHER_CLASS: UnmodelledError =
+    UnmodelledError::new("an interrupt status call of class 0 or 1 on an SPE that runs a request");
 
 const FULL_MAILBOX: UnmodelledError = UnmodelledError::new(
     "an SPE interrupt status clear of the mailbox bit before the partition reads the mailbox word, which sets the bit again",

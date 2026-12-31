@@ -136,10 +136,7 @@ pub(crate) fn set_param(
         return lv1_answer(SET_VIRTUAL_UART_PARAM_NO_PORT_R3);
     }
     if game_os_virtual_uart_port(firmware, port).is_none() {
-        return refuse(
-            request,
-            "a virtual UART port that no source shows lv1 holds or lacks",
-        );
+        return refuse(request, "a virtual UART port that lv1 may or may not hold");
     }
     let mut params = uart.port_params(port);
     match param {

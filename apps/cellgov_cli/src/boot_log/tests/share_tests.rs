@@ -8,7 +8,7 @@ use super::super::folder::end_file;
 use super::*;
 
 const RUN: &str = "20261225T120626.345Z-t-fw1.00-p1";
-const HEAD: &str = "CellGov log, format 2\ncommand   cellgov boot run\n---\n";
+const HEAD: &str = "CellGov log, format 3\ncommand   cellgov boot run\n---\n";
 const END: &str = "    0.500000 INFO  run: ended, exit 0, 0.5 s\n";
 
 fn gzip(bytes: &[u8]) -> Vec<u8> {
@@ -47,7 +47,7 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
     let report = |rest: &str| format!("{HEAD}{rest}");
     let (whole, killed) = (report(END), report("    0.1 INFO  a: <bytes 4: 0x6"));
     let tty_head = "TTY.log: the offset of each line, and the guest's text\n";
-    let report_end = end_file(REPORT_FILE, whole.len() as u64 + 7);
+    let report_end = end_file(DEBUG_FILE, whole.len() as u64 + 7);
     let guest: [&[u8]; 3] = [
         b"one\nPSID 7A6B5C",
         b"1A2B3C\nfour\nMAC 02:1",
@@ -76,21 +76,21 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
     let rows: [(&str, Files<'_>, String, bool); 11] = [
         (
             "a whole run",
-            vec![(REPORT_FILE, whole.as_bytes()), (TTY_FILE, b"a\n\nb")],
-            format!("{REPORT_FILE}\n{whole}\n== {tty_head}         0 | a\n         2 | \n         3 | b\n"),
+            vec![(DEBUG_FILE, whole.as_bytes()), (TTY_FILE, b"a\n\nb")],
+            format!("{DEBUG_FILE}\n{whole}\n== {tty_head}         0 | a\n         2 | \n         3 | b\n"),
             true,
         ),
         (
             "a cut run",
             vec![
-                (REPORT_FILE, whole.as_bytes()),
+                (DEBUG_FILE, whole.as_bytes()),
                 (&report_end, END.as_bytes()),
                 (TTY_FILE, guest[0]),
                 (&ends[0], guest[1]),
                 (&ends[1], guest[2]),
             ],
             format!(
-                "{REPORT_FILE}\n{whole}<7 bytes of the log are missing here, because it was cut>\n\
+                "{DEBUG_FILE}\n{whole}<7 bytes of the log are missing here, because it was cut>\n\
                  {END}\n== {cut_text}"
             ),
             true,
@@ -98,30 +98,30 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
         (
             "a compressed cut run",
             vec![
-                ("CellGov.log.gz", &zipped[0]),
+                ("debug.log.gz", &zipped[0]),
                 ("TTY.log.gz", &zipped[1]),
                 (&packed[0], &zipped[2]),
                 (&ends[1], guest[2]),
                 ("TTY.log.p1.gz.part", b"half"),
                 ("notes.txt", b"mine"),
             ],
-            format!("{REPORT_FILE}\n{whole}\n== {cut_text}"),
+            format!("{DEBUG_FILE}\n{whole}\n== {cut_text}"),
             true,
         ),
         (
             "a killed run with no text",
-            vec![(REPORT_FILE, killed.as_bytes()), (TTY_FILE, b"")],
+            vec![(DEBUG_FILE, killed.as_bytes()), (TTY_FILE, b"")],
             format!(
-                "{REPORT_FILE}\n{HEAD}    0.1 INFO  a: <bytes 4: left out>\n\n== {tty_head}\
+                "{DEBUG_FILE}\n{HEAD}    0.1 INFO  a: <bytes 4: left out>\n\n== {tty_head}\
                  The guest printed no text.\n"
             ),
             false,
         ),
         (
             "a run with no end whose last record quotes the guest",
-            vec![(REPORT_FILE, quoted.as_bytes()), (TTY_FILE, b"one\n7A6B5C")],
+            vec![(DEBUG_FILE, quoted.as_bytes()), (TTY_FILE, b"one\n7A6B5C")],
             format!(
-                "{REPORT_FILE}\n{HEAD}    0.1 TRACE trace: -> tty: <bytes 26: left out>\n\n\
+                "{DEBUG_FILE}\n{HEAD}    0.1 TRACE trace: -> tty: <bytes 26: left out>\n\n\
                  == {tty_head}         0 | one\n         4 | <line of 6 bytes: left out>\n"
             ),
             false,
@@ -129,26 +129,26 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
         (
             "a run whose text the host refused",
             vec![
-                (REPORT_FILE, refused.as_bytes()),
+                (DEBUG_FILE, refused.as_bytes()),
                 (TTY_FILE, b"one\n7A6B5C"),
             ],
             format!(
-                "{REPORT_FILE}\n{refused}\n== {tty_head}         0 | one\n         \
+                "{DEBUG_FILE}\n{refused}\n== {tty_head}         0 | one\n         \
                  4 | <line of 6 bytes: left out>\n"
             ),
             true,
         ),
         (
             "a run whose host refused another file",
-            vec![(REPORT_FILE, other.as_bytes()), (TTY_FILE, b"one\nb")],
-            format!("{REPORT_FILE}\n{other}\n== {tty_head}         0 | one\n         4 | b\n"),
+            vec![(DEBUG_FILE, other.as_bytes()), (TTY_FILE, b"one\nb")],
+            format!("{DEBUG_FILE}\n{other}\n== {tty_head}         0 | one\n         4 | b\n"),
             true,
         ),
         (
             "a run that lost its end files",
-            vec![(REPORT_FILE, lost.as_bytes()), (TTY_FILE, b"one\n7A6B5C")],
+            vec![(DEBUG_FILE, lost.as_bytes()), (TTY_FILE, b"one\n7A6B5C")],
             format!(
-                "{REPORT_FILE}\n{lost}\n== {tty_head}         0 | one\n         \
+                "{DEBUG_FILE}\n{lost}\n== {tty_head}         0 | one\n         \
                  4 | <line of 6 bytes: left out>\n\
                  <20 bytes of the log are missing here, because a file is gone>\n"
             ),
@@ -157,13 +157,13 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
         (
             "a run with files that someone changed",
             vec![
-                (REPORT_FILE, whole.as_bytes()),
+                (DEBUG_FILE, whole.as_bytes()),
                 (TTY_FILE, b"one\n"),
                 (&changed[0], b"x\ntwo\n"),
                 (&changed[1], b"y\n"),
             ],
             format!(
-                "{REPORT_FILE}\n{whole}\n== {tty_head}         0 | one\n\
+                "{DEBUG_FILE}\n{whole}\n== {tty_head}         0 | one\n\
                  <the file before this place is too long, so it was changed>\n         \
                  2 | <line of 1 bytes: left out>\n         4 | two\n\
                  <{} bytes of the log are missing here, because it was cut>\n\
@@ -175,18 +175,18 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
         ),
         (
             "a run with no file for the text",
-            vec![(REPORT_FILE, whole.as_bytes())],
-            format!("{REPORT_FILE}\n{whole}\n== {tty_head}The run has no such file.\n"),
+            vec![(DEBUG_FILE, whole.as_bytes())],
+            format!("{DEBUG_FILE}\n{whole}\n== {tty_head}The run has no such file.\n"),
             true,
         ),
         (
             "a log that stopped half way in its compression",
             vec![
-                (REPORT_FILE, whole.as_bytes()),
-                ("CellGov.log.gz", &zipped[0]),
+                (DEBUG_FILE, whole.as_bytes()),
+                ("debug.log.gz", &zipped[0]),
                 (TTY_FILE, b"a"),
             ],
-            format!("{REPORT_FILE}\n{whole}\n== {tty_head}         0 | a\n"),
+            format!("{DEBUG_FILE}\n{whole}\n== {tty_head}         0 | a\n"),
             true,
         ),
     ];
@@ -215,7 +215,7 @@ fn a_copy_hides_the_users_of_the_console() {
     let report = format!("{HEAD}{END}");
     // No word here is a likely account name, because the copy hides such a name.
     let text = b"slot Example Player\nslot example_two\nslot three\n";
-    write_run(&log, &[(REPORT_FILE, report.as_bytes()), (TTY_FILE, text)]);
+    write_run(&log, &[(DEBUG_FILE, report.as_bytes()), (TTY_FILE, text)]);
     let vfs = scratch.join("dev_hdd0");
     let home = vfs.join("home");
     for (user, name) in [
@@ -240,51 +240,59 @@ fn a_copy_hides_the_users_of_the_console() {
 fn a_run_that_the_command_cannot_check_gives_no_copy() {
     let scratch = scratch_labeled("boot_log_share_refused");
     let format = |first: &str| format!("{first}\n---\n");
-    let (old, new) = (
+    let (old, brief, new) = (
         format("CellGov log, format 1"),
-        format("CellGov log, format 3"),
+        format("CellGov log, format 2"),
+        format("CellGov log, format 4"),
     );
     let oldest = format("command: cellgov boot run");
     let zipped = gzip(HEAD.as_bytes());
-    let end = end_file(REPORT_FILE, 100);
+    let end = end_file(DEBUG_FILE, 100);
     type Files<'a> = &'a [(&'a str, &'a [u8])];
     let older = "a log of an older format does not mark the bytes of guest memory";
-    let rows: [(&str, Option<&str>, Files<'_>, &str); 7] = [
+    let rows: [(&str, Option<&str>, Files<'_>, &str); 8] = [
         (
             "format 1",
             None,
-            &[(REPORT_FILE, old.as_bytes())],
+            &[(DEBUG_FILE, old.as_bytes())],
             "has format 1, and",
+        ),
+        (
+            "format 2, which has no debug log",
+            None,
+            &[("CellGov.log", brief.as_bytes()), (TTY_FILE, b"a")],
+            "has no debug.log, so nothing says what its files hold. An older CellGov writes none. \
+             Boot again, and copy the new run",
         ),
         (
             "a later format",
             None,
-            &[(REPORT_FILE, new.as_bytes())],
-            "has format 3, and",
+            &[(DEBUG_FILE, new.as_bytes())],
+            "has format 4, and",
         ),
         (
             "no format",
             None,
-            &[(REPORT_FILE, oldest.as_bytes())],
+            &[(DEBUG_FILE, oldest.as_bytes())],
             "has no format number, and",
         ),
-        ("no report", None, &[(TTY_FILE, b"a")], "has no CellGov.log"),
+        ("no report", None, &[(TTY_FILE, b"a")], "has no debug.log"),
         (
             "a report with no first file",
             None,
             &[(TTY_FILE, b"a"), (&end, HEAD.as_bytes())],
-            "has no CellGov.log",
+            "has no debug.log",
         ),
         (
             "a damaged gzip file",
             None,
-            &[("CellGov.log.gz", &zipped[..zipped.len() - 9])],
-            "CellGov.log: ",
+            &[("debug.log.gz", &zipped[..zipped.len() - 9])],
+            "debug.log: ",
         ),
         (
             "another run",
             Some("../boot"),
-            &[(REPORT_FILE, HEAD.as_bytes())],
+            &[(DEBUG_FILE, HEAD.as_bytes())],
             "no run has the name ../boot",
         ),
     ];

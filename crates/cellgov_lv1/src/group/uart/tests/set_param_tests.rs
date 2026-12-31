@@ -246,7 +246,7 @@ fn a_port_that_no_source_gives_is_a_refusal_whatever_the_parameter() {
     // lv1 looks the port up before it checks the parameter
     // [OFW-4.93 lv1 a:0x2F3C34-0x2F3D08].
     let uart = UartState::default();
-    let what = "a virtual UART port that no source shows lv1 holds or lacks";
+    let what = "a virtual UART port that lv1 may or may not hold";
     for port in [1, 3, 11, 255] {
         for (param, value) in [(0, 1), (2, 8), (3, 0)] {
             let r = request(port, param, value);

@@ -202,9 +202,7 @@ fn an_allocation_with_no_firmware_or_a_floor_firmware_is_refused() {
         hv.set_firmware(fw);
         assert_eq!(
             hv.dispatch(&request([first, 20, 0, 0])),
-            refused(
-                "an allocation at a firmware whose region counter or partition memory no source gives"
-            ),
+            refused("an allocation at a firmware with unknown region counter or partition memory"),
             "{fw}"
         );
         assert!(hv.memory().regions().is_empty(), "{fw}");

@@ -7,7 +7,7 @@ use cellgov_boot::GuestStream;
 use cellgov_testkit::scratch::scratch_labeled;
 
 use super::super::capped::Limits;
-use super::super::folder::{LATEST_FILE, REPORT_FILE, TTY_FILE};
+use super::super::folder::{DEBUG_FILE, LATEST_FILE, TTY_FILE};
 use super::super::head::Subject;
 use super::super::lines::{copy, hold, inside_a_write, limit, open};
 use super::super::record::Level;
@@ -230,20 +230,20 @@ fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() 
         [(2700, &printed[2700..3300]), (3300, &printed[3300..])]
     );
 
-    let report = &files[REPORT_FILE];
+    let report = &files[DEBUG_FILE];
     let cut = "WARN  boot log: cut: this file has a limit of 1500 bytes, and the end files have \
                the next records\n";
-    assert!(report.starts_with("CellGov log, format 2\n"), "{report}");
+    assert!(report.starts_with("CellGov log, format 3\n"), "{report}");
     assert!(report.ends_with(cut), "{report}");
-    let [(oldest, first), (newest, last)] = ends("CellGov")[..] else {
+    let [(oldest, first), (newest, last)] = ends("debug")[..] else {
         panic!("two end files: {:?}", files.keys());
     };
     assert_eq!(newest, oldest + first.len() as u64);
     assert!(last.ends_with(" INFO  test: message 99\n"), "{last}");
     let missing = oldest - report.len() as u64;
     let gap = format!(
-        "WARN  boot log: cut: {missing} bytes are missing between CellGov.log and \
-         CellGov.end-{oldest:012}.log"
+        "WARN  boot log: cut: {missing} bytes are missing between debug.log and \
+         debug.end-{oldest:012}.log"
     );
     let notice = last.lines().next().expect("a record");
     assert_eq!(notice.get("    0.000000 ".len()..), Some(gap.as_str()));
@@ -313,7 +313,7 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
             by_interrupt,
             "{way}: {status}"
         );
-        let report = files(&run_of(&dir)).remove(REPORT_FILE);
+        let report = files(&run_of(&dir)).remove(DEBUG_FILE);
         let report = report.expect("the report");
         let mut found = records(&report);
         for record in &mut found {

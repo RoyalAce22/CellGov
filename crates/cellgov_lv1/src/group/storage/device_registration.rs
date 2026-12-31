@@ -10,7 +10,7 @@ use crate::answer::UnmodelledError;
 
 /// The registration at a firmware whose registration no source gives.
 const UNSOURCED_FIRMWARE: UnmodelledError = UnmodelledError::new(
-    "a storage device registration at a firmware whose registration values no source gives",
+    "a storage device registration at a firmware with unknown registration values",
 );
 
 /// The registration of a device that the captured bus table does not

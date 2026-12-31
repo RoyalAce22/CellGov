@@ -1,5 +1,6 @@
+use super::tests::stop_text;
 use super::*;
-use cellgov_boot::kernel::DeviceOwner;
+use cellgov_boot::kernel::{DeviceOwnedAccess, DeviceOwnedCause, DeviceOwner};
 use cellgov_ps3_abi::hw::ohci::HC_CONTROL;
 use cellgov_ps3_abi::lv1::device_bus::mmio_region;
 
@@ -24,9 +25,12 @@ fn an_owned_byte_stop_with_two_owners_names_both_devices_in_order() {
     };
     assert_eq!(
         stop_text(&KernelRunStop::DeviceOwned(access)),
-        "a page table search at real address 0x84 by hardware thread 1, a byte that bus 1 \
-         device 1 owns through its register file at bus address 0x3010004 in region 0x3010000 \
-         (slot 1), and bus 1 device 2 owns through its register file at bus address 0x3020004 \
-         in region 0x3020000 (slot 1), so CellGov does not know its value"
+        "Error memory: Stopped: not modelled: the value of a byte that a device owns, at real \
+         address 0x84\n\
+         Debug memory: a page table search by hardware thread 1\n\
+         Debug memory: the owner is bus 1 device 1, bus address 0x3010004 in region 0x3010000 \
+         (slot 1)\n\
+         Debug memory: the owner is bus 1 device 2, bus address 0x3020004 in region 0x3020000 \
+         (slot 1)"
     );
 }

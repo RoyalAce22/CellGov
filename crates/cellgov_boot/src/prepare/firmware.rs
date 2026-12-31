@@ -46,16 +46,16 @@ pub(super) fn load_firmware_set(
     let modules = cellgov_ppu::prx::parse_imports(elf_data)
         .map_err(|source| FirmwareLoadError::ImportParse { source })?;
     if diagnostics.print_banner {
-        sink.note(&format!("imports: {} modules", modules.len()));
-        for m in &modules {
+        let rows = modules.iter().map(|m| {
             let first_stub = m.functions.first().map(|f| f.stub_addr).unwrap_or(0);
-            sink.note(&format!(
+            format!(
                 "  {}: {} functions, first stub at 0x{:x}",
                 m.name,
                 m.functions.len(),
                 first_stub
-            ));
-        }
+            )
+        });
+        sink.debug_block(&format!("imports: {} modules", modules.len()), rows);
     }
     let t_hle_bind = t_start.elapsed();
 

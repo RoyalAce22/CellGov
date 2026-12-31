@@ -309,7 +309,7 @@ pub(crate) fn allocate(
     else {
         return refuse(
             request,
-            "an allocation at a firmware whose region counter or partition memory no source gives",
+            "an allocation at a firmware with unknown region counter or partition memory",
         );
     };
     if memory.allocated().saturating_add(size) > pool {

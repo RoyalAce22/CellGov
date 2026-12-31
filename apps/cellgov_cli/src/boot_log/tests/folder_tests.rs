@@ -17,10 +17,10 @@ fn names(dir: &Path) -> Vec<String> {
 
 const LABEL: &str = "TEST00000-fw1.00";
 
-/// An ended run that started at `seconds` and has both files.
+/// An ended run that started at `seconds` and has each log.
 fn ended_run(log_dir: &Path, seconds: u64) -> PathBuf {
     let run = RunFolder::create(log_dir, at(seconds), LABEL, 1).expect("create the run");
-    for name in [TTY_FILE, REPORT_FILE] {
+    for name in FIRST_FILES {
         std::fs::write(run.path.join(name), name).expect("write a log");
     }
     run.path.clone()
@@ -150,7 +150,7 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
     }
     // Every third run has only compressed logs.
     for run in runs.iter().skip(2).step_by(3) {
-        for name in [TTY_FILE, REPORT_FILE] {
+        for name in FIRST_FILES {
             let gzip = run.join(format!("{name}.gz"));
             std::fs::rename(run.join(name), gzip).expect("rename a log");
         }
@@ -187,8 +187,11 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
     kept.sort();
     assert_eq!(names(&dir), kept);
     assert_eq!(names(&runs[1]), own);
-    assert_eq!(names(&runs[3]), [REPORT_FILE, TTY_FILE]);
-    assert_eq!(names(&runs[5]), ["CellGov.log.gz", "TTY.log.gz"]);
+    assert_eq!(names(&runs[3]), [REPORT_FILE, TTY_FILE, DEBUG_FILE]);
+    assert_eq!(
+        names(&runs[5]),
+        ["CellGov.log.gz", "TTY.log.gz", "debug.log.gz"]
+    );
 }
 
 #[test]
@@ -285,7 +288,10 @@ fn a_run_whose_lock_the_host_does_not_open_stays_and_the_next_one_goes() {
 
     assert!(has_ended(&unread, true).is_err());
     assert!(remove_old_runs(&scratch, 0, at(3)).is_err());
-    assert_eq!(names(&unread), [REPORT_FILE, TTY_FILE, LOCK_FILE]);
+    assert_eq!(
+        names(&unread),
+        [REPORT_FILE, TTY_FILE, DEBUG_FILE, LOCK_FILE]
+    );
     assert!(!ended.exists());
 }
 

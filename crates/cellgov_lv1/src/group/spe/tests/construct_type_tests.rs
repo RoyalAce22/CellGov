@@ -34,7 +34,7 @@ fn a_type_with_no_lv1_worker_is_refused_for_its_stack_outputs() {
     for spe_type in [3, u64::MAX] {
         assert_eq!(
             what(&refusal_of(spe_type)),
-            "a logical SPE construct of a type with no lv1 worker, whose r4 to r6, r8 and r9 no source gives",
+            "a logical SPE construct of a type with no lv1 worker",
             "{spe_type}"
         );
     }
@@ -45,7 +45,7 @@ fn a_type_0_or_type_1_call_at_an_uncaptured_address_is_refused_for_its_spe_id() 
     for spe_type in [LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1] {
         assert_eq!(
             what(&refusal_of(spe_type)),
-            "a logical SPE construct whose spe id no source gives for its address",
+            "a logical SPE construct with an unknown spe id for its address",
             "{spe_type}"
         );
     }

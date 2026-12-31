@@ -497,9 +497,8 @@ impl Runtime {
             ReturnCtr::Unknown => self.lv2_host.log_invariant_break(
                 "dispatch.hypervisor_return_ctr_unknown",
                 format_args!(
-                    "hypercall {:#x} from {unit:?} returns with a CTR that no capture of the \
-                     firmware's live table gives; the caller keeps its CTR, and keeps a \
-                     negative decrementer that lv1 may set to 0",
+                    "not modelled: the CTR that hypercall {:#x} from {unit:?} returns; the \
+                     caller keeps its CTR, and keeps a negative decrementer that lv1 may set to 0",
                     request.number
                 ),
             ),

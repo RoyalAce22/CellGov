@@ -564,7 +564,7 @@ fn a_completion_without_the_requests_sectors_is_a_refusal_and_the_request_waits(
             [device, region, 0, 1, 0, BUFFER_ADDRESS],
             None,
             MissingSectors::FlagClear { device, region },
-            "the completion of a storage_read with flag bit 2 clear, whose bytes no evidence shows",
+            "the bytes of a storage_read with flag bit 2 clear",
         ),
         (
             [DISK_DEVICE_ID, 1, 0, 1, 4, BUFFER_ADDRESS],
@@ -573,7 +573,7 @@ fn a_completion_without_the_requests_sectors_is_a_refusal_and_the_request_waits(
                 device: DISK_DEVICE_ID,
                 region: 1,
             },
-            "the completion of a storage_read with flag bit 2 set, whose bytes no evidence shows",
+            "the bytes of a storage_read with flag bit 2 set",
         ),
         (
             [device, region, 7, 2, 4, BUFFER_ADDRESS],

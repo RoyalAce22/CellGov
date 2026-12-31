@@ -144,8 +144,7 @@ const RECEIVE_BUFFER_REFUSAL: &str =
 
 /// The refusal of a command whose reply needs the value of `sys.hw.config`
 /// at a firmware for which no source gives it.
-const HW_CONFIG_REFUSAL: &str =
-    "an AV manager command at a firmware whose sys.hw.config no source gives";
+const HW_CONFIG_REFUSAL: &str = "an AV manager command at a firmware with an unknown sys.hw.config";
 
 /// The refusal of a `SET_ACP_PACKET` for a port that is not the declared HDMI
 /// output. No source gives the controller's answer.

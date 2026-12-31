@@ -264,7 +264,7 @@ pub fn run_module_start(
     let ms = match prx_info.module_start {
         Some(opd) => opd,
         None => {
-            sink.note(&format!(
+            sink.debug(&format!(
                 "module_start: {} has no module_start, skipping",
                 prx_info.name
             ));
@@ -274,22 +274,25 @@ pub fn run_module_start(
 
     if HLE_STUBBED_MODULE_STARTS.contains(&prx_info.name.as_str()) {
         if env.run_hle_stubbed {
-            sink.note(&format!(
+            sink.debug(&format!(
                 "module_start: {} HLE-stub DISABLED by boot override; running the honest \
                  LLE path (expected to stall at the producer-fed wait)",
                 prx_info.name,
             ));
         } else {
-            sink.note(&format!(
-                "module_start: {} HLE-stubbed to CELL_OK (declared LLE divergence: \
-                 init waits on a producer-fed ring with no producer in CellGov)",
-                prx_info.name,
-            ));
+            sink.note_at(
+                LineLevel::Warn,
+                &format!(
+                    "module_start: Not modelled: the producer that {} waits for (its module_start \
+                     returns CELL_OK and does not run)",
+                    prx_info.name,
+                ),
+            );
             return Ok(ModuleStartOutcome::HleStubbed);
         }
     }
 
-    sink.note(&format!(
+    sink.debug(&format!(
         "module_start: {} at pc=0x{:x} toc=0x{:x}",
         prx_info.name, ms.code, ms.toc,
     ));
@@ -314,12 +317,12 @@ pub fn run_module_start(
         };
         stats.record_step(env.space, &step.result);
         if stats.steps.is_multiple_of(10_000) {
-            sink.note(&stats.progress_line());
+            sink.debug(&stats.progress_line());
         }
         let logged = rt.lv2_host().observability().tty_log.len();
         if let Err(e) = rt.commit_step(&mut step) {
             sink.warn(&format!(
-                "  module_start commit_step FAILED at step {}: {e:?}",
+                "module_start: commit_step FAILED at step {}: {e:?}",
                 stats.steps
             ));
             break Err(ModuleStartError::Commit {
@@ -352,19 +355,19 @@ pub fn run_module_start(
         Ok(n) => format!("RETURNED after {n} steps"),
         Err(e) => format!("FAILED: {e}"),
     };
-    sink.note(&format!(
+    sink.debug(&format!(
         "module_start: {} -- {} steps, {} distinct PCs, {:.1?}",
         outcome_label,
         stats.steps,
         stats.distinct_pcs.len(),
         elapsed,
     ));
-    report_top10(sink, "  module_start HLE calls:", &stats.hle_calls, |idx| {
+    report_top10(sink, "module_start: HLE calls:", &stats.hle_calls, |idx| {
         format!("hle_{idx}")
     });
     report_top10(
         sink,
-        "  module_start LV2 syscalls:",
+        "module_start: LV2 syscalls:",
         &stats.lv2_calls,
         |num| format!("syscall {num}"),
     );
@@ -703,10 +706,11 @@ fn report_top10<K: Ord>(
     if counts.is_empty() {
         return;
     }
-    sink.note(header);
-    for (key, count) in ranked(counts).into_iter().take(10) {
-        sink.note(&format!("    {count:>8}x  {}", label(key)));
-    }
+    let rows = ranked(counts).into_iter().take(10);
+    sink.debug_block(
+        header,
+        rows.map(|(key, count)| format!("  {count:>8}x  {}", label(key))),
+    );
 }
 
 /// Report the system IPC namespace witness, as well as at bench close
@@ -722,12 +726,12 @@ fn report_ipc_witness(rt: &Runtime, sink: &dyn BootSink, module: &str) {
         "BENCH_SYSTEM_IPC_WITNESS_AT_MODULE_START: module={module} {}",
         system_ipc_fields(ipc)
     );
-    sink.warn_at(LineLevel::Info, &counters);
+    sink.warn_at(LineLevel::Debug, &counters);
     let keys = format!(
         "BENCH_SYSTEM_IPC_KEYS_AT_MODULE_START: {}",
         system_ipc_keys(ipc).join(" ")
     );
-    sink.warn_at(LineLevel::Info, &keys);
+    sink.warn_at(LineLevel::Debug, &keys);
 }
 
 /// Report the seeded-ring stall witnesses once the cellSysutil ring is
@@ -744,8 +748,8 @@ fn report_sysutil_seed_witness(
     if !host.system_seed_applied(cellgov_ps3_abi::lv2::ipc::CELLSYSUTIL_SHM_IPC_KEY) {
         return;
     }
-    sink.note(&format!(
-        "  module_start seed witnesses: ring_wakes={} cond0_producer_waits={} cond_signals={}",
+    sink.debug(&format!(
+        "module_start: seed witnesses: ring_wakes={} cond0_producer_waits={} cond_signals={}",
         host.observability().cond_ring_wakes,
         host.observability().cond0_producer_waits(),
         host.observability().cond_signal_dispatches,
@@ -757,8 +761,8 @@ fn report_sysutil_seed_witness(
         .map(|(slot, n)| format!("slot{slot}={n}"))
         .collect();
     if !by_slot.is_empty() {
-        sink.note(&format!(
-            "  module_start cond0 producer waits by slot: {}",
+        sink.debug(&format!(
+            "module_start: cond0 producer waits by slot: {}",
             by_slot.join(" "),
         ));
     }
@@ -769,8 +773,8 @@ fn report_sysutil_seed_witness(
         .map(|(key, n)| format!("{key:#018x}={n}"))
         .collect();
     if !keyed.is_empty() {
-        sink.note(&format!(
-            "  module_start keyed cond signals: {}",
+        sink.debug(&format!(
+            "module_start: keyed cond signals: {}",
             keyed.join(" ")
         ));
     }
@@ -800,7 +804,7 @@ fn report_sysutil_seed_witness(
         host.observability().cond_signal_dispatches,
         cond0_slot0_signals,
     );
-    sink.warn_at(LineLevel::Info, &counters);
+    sink.warn_at(LineLevel::Debug, &counters);
 }
 
 /// Note the twenty most-hit PCs with their instruction words.
@@ -816,18 +820,18 @@ fn report_top_pcs(rt: &Runtime, env: &ModuleStartEnv, module: &str, pc_hits: &BT
         Ok(mem) => mem,
         Err(e) => {
             return sink.warn(&format!(
-                "  module_start top-PC disassembly unavailable for {module}: {e}",
+                "module_start: top-PC disassembly unavailable for {module}: {e}",
             ));
         }
     };
-    sink.note("  module_start top PCs by hit count:");
-    for (pc, count) in ranked(pc_hits).into_iter().take(20) {
-        let (raw, disasm) = raw_and_mnemonic(mem, *pc);
-        sink.note(&format!(
-            "    {count:>10}x  PC=0x{:08x}  raw={raw}  {disasm}",
-            *pc
-        ));
-    }
+    let rows = ranked(pc_hits).into_iter().take(20);
+    sink.debug_block(
+        "module_start: top PCs by hit count:",
+        rows.map(|(pc, count)| {
+            let (raw, disasm) = raw_and_mnemonic(mem, *pc);
+            format!("  {count:>10}x  PC=0x{:08x}  raw={raw}  {disasm}", *pc)
+        }),
+    );
 }
 
 /// Drop the transient unit's thread alias, and check in debug builds
@@ -875,7 +879,7 @@ fn handle_module_start_tty(
         }
         TtyCaptureDecision::Oob { buf, len, reason } => {
             sink.warn(&format!(
-                "  module_start TTY dropped: buf=0x{buf:x}+0x{len:x}: {reason}"
+                "module_start: TTY dropped: buf=0x{buf:x}+0x{len:x}: {reason}"
             ));
         }
     }

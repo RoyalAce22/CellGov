@@ -146,13 +146,14 @@ fn boot_inputs(
     image: LoadedPpuImage,
 ) -> BootInputs {
     // `elf_bytes` counts the loaded ELF, which can differ in size from the source file.
-    eprintln!(
+    let announcement = format!(
         "{} title={} eboot={} elf_bytes={}",
         cellgov_compare::witnesses::BOOT_STARTED_SENTINEL,
         title.name(),
         elf_path,
         image.elf_data.len(),
     );
+    crate::boot_log::err_line(crate::boot_log::Level::Debug, &announcement);
     BootInputs {
         title,
         composition,

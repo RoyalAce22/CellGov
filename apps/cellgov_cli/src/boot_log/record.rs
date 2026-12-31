@@ -1,4 +1,4 @@
-//! The form of a line in `CellGov.log`. `docs/reference/boot_log.md`
+//! The form of a line in `CellGov.log` and `debug.log`. `docs/reference/boot_log.md`
 //! describes it for a reader of a log.
 
 use std::fmt::Write as _;
