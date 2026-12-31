@@ -35,8 +35,7 @@ use cellgov_mem::{ByteRange, GuestAddr, MemError};
 use cellgov_ps3_abi::hw::spu::{
     MFC_MSSYNC_OFFSET, SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_MBOX_STAT_OFFSET,
     SPU_NPC_OFFSET, SPU_OUT_MBOX_OFFSET, SPU_RUN_CNTL_OFFSET, SPU_RUN_CNTL_RUN_REQUEST,
-    SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_OFFSET, SPU_STATUS_P,
-    SPU_STATUS_R, SPU_STATUS_STOP_CODE_SHIFT,
+    SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_OFFSET, SPU_STATUS_R,
 };
 use cellgov_ps3_abi::hw::spu_area::{
     kept_bits, MFC_CNTL_DH, MFC_CNTL_OFFSET, MFC_CNTL_PC, MFC_CNTL_PS, MFC_CNTL_Q, MFC_CNTL_R,
@@ -80,11 +79,6 @@ const LS_SIZE: u64 = SPU_LS_SIZE as u64;
 ///
 /// [CBEA p:96 s:8.5.3] bits 0:29 hold the local storage address, and bit 31 is IE.
 const NPC_BITS: u64 = (LS_SIZE - 1) & !0b10;
-
-/// The bits of `SPU_Status` below the stop code.
-///
-/// [CBEA p:94 s:8.5.2] A stop-and-signal instruction copies its 14 low bits to bits 2 to 15.
-const STATUS_FLAGS: u64 = (1 << SPU_STATUS_STOP_CODE_SHIFT) - 1;
 
 /// The bits of `MFC_CNTL` that a store can set.
 const MFC_CNTL_STORE_BITS: u64 = MFC_CNTL_SC | MFC_CNTL_SM | MFC_CNTL_PC | MFC_CNTL_R | MFC_CNTL_DH;
@@ -911,14 +905,18 @@ impl Runtime {
         Some(match register {
             Register::InMbox | Register::RunCntl | Register::Signal(_) => return None,
             // lv1's reset waits for R = 0, and no source gives the other bits
-            // after it. The first start gives them. No source gives the stop
-            // code of an SPU that no stop-and-signal instruction stopped.
+            // after it. The first start gives them.
+            // [CBEA p:93 s:8.5.2] The stop code is not valid while P is 0.
+            // The console gives 0 there while the SPU runs, and after a stop
+            // request, a halt or an invalid instruction. The captures are
+            // `spu_raw_status_restart` and, for the halt, `spu_raw_status_halt`.
+            // Facts: `hw.spu.stop.code_while_running`,
+            // `hw.spu.stop.code_without_p`.
             Register::Status => {
                 let status = self.unit_spu_status(unit)?;
-                let known = match (area.started, status & SPU_STATUS_P) {
-                    (false, _) => u64::from(SPU_STATUS_R),
-                    (true, 0) => STATUS_FLAGS,
-                    (true, _) => u64::MAX,
+                let known = match area.started {
+                    false => u64::from(SPU_STATUS_R),
+                    true => u64::MAX,
                 };
                 (u64::from(status) & known, known)
             }

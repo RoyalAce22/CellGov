@@ -2532,6 +2532,9 @@ hw.spu.area_readers.stop_bounded	unit:spu
 hw.spu.area_readers.stop_code	image:lv2_kernel
 hw.spu.area_readers.stop_code	topic:hw.spu.area_readers
 hw.spu.area_readers.stop_code	unit:spu
+hw.spu.area_readers.stop_code_order	image:lv2_kernel
+hw.spu.area_readers.stop_code_order	topic:hw.spu.area_readers
+hw.spu.area_readers.stop_code_order	unit:spu
 hw.spu.area_readers.suspend	image:lv2_kernel
 hw.spu.area_readers.suspend	topic:hw.spu.area_readers
 hw.spu.area_readers.suspend	unit:spu
@@ -2994,6 +2997,10 @@ hw.spu.spu_opcode_map.3	topic:hw.spu.spu_opcode_map
 hw.spu.spu_opcode_map.3	unit:spu
 hw.spu.spu_opcode_map.4	topic:hw.spu.spu_opcode_map
 hw.spu.spu_opcode_map.4	unit:spu
+hw.spu.stop.code_while_running	topic:hw.spu.area_registers
+hw.spu.stop.code_while_running	unit:spu
+hw.spu.stop.code_without_p	topic:hw.spu.area_registers
+hw.spu.stop.code_without_p	unit:spu
 hw.spu.stop.invalid_npc_plus_eight	unit:spu
 hw.spu.stop.invalid_npc_plus_four	unit:spu
 hw.spu.storage.local_store_alias	unit:spu

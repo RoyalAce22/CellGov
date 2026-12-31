@@ -1,0 +1,20 @@
+[test]
+name = "spu_raw_status_halt"
+
+# A hardware probe of the stop code field of SPU_Status after a met halt.
+# A raw SPU stops with 0x3FFF, which sets each bit of the field, and then
+# runs to a halt with nops behind it. The probe spu_raw_status_restart
+# has a stop right behind its halt, and the console runs that stop too.
+# The PPU program's header comment has the payload layout.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 32 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]

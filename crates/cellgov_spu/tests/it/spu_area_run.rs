@@ -122,14 +122,6 @@ fn a_load_after_the_spu_ran_is_refused_when_the_model_lacks_a_word_of_it() {
             STATUS,
             None,
         ),
-        // A stop with no code leaves the code of the status unknown.
-        // `heqi r0, r1, 0` halts [SPU-ISA p:151 s:7].
-        (
-            vec![0x7F << 24 | 1 << 7],
-            vec![],
-            STATUS,
-            Some(SpuAreaRefusal::UnknownBits(0xFFFF_0000)),
-        ),
     ];
     for (row, (program, before, at, refusal)) in cases.into_iter().enumerate() {
         let (mut rt, _) = started(&program, before, vec![load(at)]);

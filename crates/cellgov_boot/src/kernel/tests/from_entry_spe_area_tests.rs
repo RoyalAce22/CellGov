@@ -259,6 +259,9 @@ mod reset;
 #[path = "from_entry_spe_area_run_tests.rs"]
 mod run;
 
+#[path = "from_entry_spe_area_status_tests.rs"]
+mod status;
+
 /// The stop at `offset` of the area, by the instruction at `pc`.
 fn stop(cause: SpeAreaCause, pc: u64, offset: u64, ea: Option<u64>) -> KernelRunStop {
     KernelRunStop::SpeArea(SpeAreaAccess {

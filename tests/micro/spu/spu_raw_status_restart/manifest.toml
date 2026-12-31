@@ -1,0 +1,20 @@
+[test]
+name = "spu_raw_status_restart"
+
+# A hardware probe of the stop code field of SPU_Status while P is 0. A
+# raw SPU stops with 0x3FFF, which sets each bit of the field. The PPU
+# then starts it again and reads SPU_Status while it runs or waits on a
+# channel, after a stop request, after a halt and after an invalid
+# instruction. The PPU program's header comment has the payload layout.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 144 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]

@@ -24,7 +24,7 @@ pub(super) const OUT_INTR_MBOX: u32 = 0;
 const OUT_MBOX: u32 = 0x4;
 pub(super) const IN_MBOX: u32 = 0xC;
 pub(super) const MBOX_STAT: u32 = 0x14;
-const RUN_CNTL: u32 = 0x1C;
+pub(super) const RUN_CNTL: u32 = 0x1C;
 pub(super) const STATUS: u32 = 0x24;
 pub(super) const NPC: u32 = SPU_NPC_OFFSET & 0xFFF;
 
@@ -61,7 +61,7 @@ pub(super) const SPU_STOP: u32 = 0x2A;
 pub(super) const STOPPED: u64 = 0x2A << 16 | 0b10;
 
 /// `heq r0, r0`, whose condition always holds [SPU-ISA p:150 s:7].
-const SPU_HALT: u32 = 0x3D8 << 21;
+pub(super) const SPU_HALT: u32 = 0x3D8 << 21;
 
 impl Program {
     /// Stores `code` from [`START`] in the local store, and starts it as
@@ -73,7 +73,7 @@ impl Program {
     }
 
     /// Stores `code` from [`START`] in the local store.
-    fn store_spu_code(&mut self, code: &[u32]) {
+    pub(super) fn store_spu_code(&mut self, code: &[u32]) {
         for (at, word) in (START..).step_by(4).zip(code) {
             self.push([lis(10, word >> 16), ori(10, 10, word & 0xFFFF)]);
             self.push([stw(10, LS, at)]);

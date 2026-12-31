@@ -1324,6 +1324,7 @@ hw.spu.area_readers.stop	[OFW-4.93 lv2_kernel a:0x8000000000036718-0x80000000000
 hw.spu.area_readers.stop_and_purge	[OFW-4.93 lv2_kernel a:0x80000000000444B0-0x80000000000445A4]
 hw.spu.area_readers.stop_bounded	[OFW-4.93 lv2_kernel a:0x8000000000037418-0x8000000000037494]
 hw.spu.area_readers.stop_code	[OFW-4.93 lv2_kernel a:0x80000000000361E8-0x8000000000036234]
+hw.spu.area_readers.stop_code_order	[OFW-4.93 lv2_kernel a:0x8000000000036204-0x8000000000036224]
 hw.spu.area_readers.suspend	[OFW-4.93 lv2_kernel a:0x80000000000378F8-0x800000000003793C]
 hw.spu.area_readers.suspend_and_purge	[OFW-4.93 lv2_kernel a:0x80000000000365FC-0x80000000000366AC]
 hw.spu.area_readers.suspend_restart	[OFW-4.93 lv2_kernel a:0x8000000000037E5C-0x8000000000037E7C]
@@ -1559,6 +1560,9 @@ hw.spu.spu_opcode_map.1	`spu_double_compares`
 hw.spu.spu_opcode_map.2	`spu_opcode_sweep`
 hw.spu.spu_opcode_map.3	`spu_opcode_sweep`
 hw.spu.spu_opcode_map.4	`spu_opcode_sweep`
+hw.spu.stop.code_while_running	`spu_raw_status_restart`
+hw.spu.stop.code_without_p	`spu_raw_status_halt`
+hw.spu.stop.code_without_p	`spu_raw_status_restart`
 hw.spu.stop.invalid_npc_plus_eight	`spu_invalid_npc`
 hw.spu.stop.invalid_npc_plus_four	`spu_invalid_npc`
 hw.spu.storage.local_store_alias	[CBEA p:37 s:3.2]

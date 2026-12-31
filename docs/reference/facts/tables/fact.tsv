@@ -1198,6 +1198,7 @@ hw.spu.area_readers.stop	4.93	lv2_kernel	0x8000000000036718-0x8000000000036790	d
 hw.spu.area_readers.stop_and_purge	4.93	lv2_kernel	0x80000000000444b0-0x80000000000445a4	disasm	current	none	The function at 0x80000000000444B0 keeps only R of each `SPU_Status` load, and only Ss or only Ps of each `MFC_CNTL` load.
 hw.spu.area_readers.stop_bounded	4.93	lv2_kernel	0x8000000000037418-0x8000000000037494	disasm	current	none	The function at 0x8000000000037418 keeps only R of each `SPU_Status` load.
 hw.spu.area_readers.stop_code	4.93	lv2_kernel	0x80000000000361e8-0x8000000000036234	disasm	current	none	The function at 0x80000000000361C4 keeps only P and bit 3 of each `SPU_Status` load.
+hw.spu.area_readers.stop_code_order	4.93	lv2_kernel	0x8000000000036204-0x8000000000036224	disasm	current	none	The function at 0x80000000000361C4 loads `SPU_Status` again while P is 0, before it tests bit 3.
 hw.spu.area_readers.suspend	4.93	lv2_kernel	0x80000000000378bc-0x800000000003793c	disasm	current	none	The function at 0x80000000000378BC suspends the MFC command queues, and keeps only Ss of each `MFC_CNTL` load.
 hw.spu.area_readers.suspend_and_purge	4.93	lv2_kernel	0x80000000000365fc-0x80000000000366ac	disasm	current	none	The function at 0x80000000000365FC suspends and purges the MFC command queues, and keeps only Ss or only Ps of each `MFC_CNTL` load.
 hw.spu.area_readers.suspend_restart	4.93	lv2_kernel	0x8000000000037e5c-0x8000000000037e7c	disasm	current	none	After its store of R and Sc to `MFC_CNTL` at 0x8000000000037E68, the kernel keeps only Ss of the register.
@@ -1413,6 +1414,8 @@ hw.spu.spu_opcode_map.1	none	none	none	capture	current	none	Each of dfceq, dfcme
 hw.spu.spu_opcode_map.2	none	none	none	capture	current	none	Each 11-bit prefix of a row whose `on_cbe` is true, with every other field zero, runs without the invalid-instruction stop.
 hw.spu.spu_opcode_map.3	none	none	none	capture	current	none	Each 11-bit prefix of the five optional compares stops with the invalid-instruction stop.
 hw.spu.spu_opcode_map.4	none	none	none	capture	current	none	Most 11-bit prefixes that match no row stop with the invalid-instruction stop. 65 of them do not, and the `console_opcode_sweep` test of `cellgov_spu` names them.
+hw.spu.stop.code_while_running	4.93	none	none	capture	current	none	After a stop with the code 0x3FFF, the stop code field of `SPU_Status` reads 0 while the started Raw SPU runs or waits on a channel.
+hw.spu.stop.code_without_p	4.93	none	none	capture	current	none	After a stop with the code 0x3FFF, the stop code field of `SPU_Status` reads 0 when the next run of the Raw SPU ends at a stop request, a halt or an invalid instruction.
 hw.spu.stop.invalid_npc_plus_eight	none	none	none	capture	current	none	Nine cases in the raw SPU probe after two loads report a next PC eight bytes past the invalid word.
 hw.spu.stop.invalid_npc_plus_four	none	none	none	capture	current	none	Sixty-one invalid-instruction cases in the raw SPU probe report a next PC four bytes past the invalid word.
 hw.spu.storage.local_store_alias	none	none	none	document	current	none	Main storage can include an alias of an SPU local store.
