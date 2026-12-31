@@ -193,12 +193,16 @@ pub const SRR1_EXTERNAL: u64 = doubleword_bit(33);
 /// SRR1 bits 33 and 42 of a mediated external interrupt, as the PPE
 /// saves them in HSRR1.
 ///
-/// Bit 42 needs HID0\[extr_hsrr\] = 1 and LPCR\[RMI\] = 0. lv1 saves the
-/// interrupted state from HSRR0 and HSRR1, which shows extr_hsrr = 1.
-/// CellGov takes RMI = 0: no image read gives lv1's LPCR value.
+/// lv1 runs the kernel with LPCR\[LPES\] = 0b01 and LPCR\[RMI\] = 1. The
+/// first two citations below disagree on bit 42 for that value: the first
+/// sets it, and the second needs RMI = 0. The console sets both bits.
 ///
-/// [CBE-Handbook p:277 s:9.8] Table 9-27: HSRR1 bit 42 is 1 for an external interrupt that LPCR\[MER\] caused, and HSRR1 bit 33 is 1 for every external interrupt.
 /// [CBE-Handbook p:276 s:9.7] HSRR1 bit 42 is 1 for a mediated external interrupt when LPCR\[LPES\] bit 0 is 0.
+/// [CBE-Handbook p:277 s:9.8] Table 9-27: HSRR1 bit 42 is 1 for an external interrupt that LPCR\[MER\] caused when RMI is 0, and HSRR1 bit 33 is 1 for every external interrupt.
+/// [CBE-Handbook p:306 s:10.4.3] LPCR bits 60 and 61 are LPES, and LPCR bit 62 is RMI.
+///
+/// Facts: `lv1.interrupt.external_srr1.bits_33_and_42`,
+/// `lv1.interrupt.interprocessor_interrupt_take.7`.
 pub const SRR1_MEDIATED_EXTERNAL: u64 = SRR1_EXTERNAL | doubleword_bit(42);
 
 /// DSISR bit 1: the access found no translation.

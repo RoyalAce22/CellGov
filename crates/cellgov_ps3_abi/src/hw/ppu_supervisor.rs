@@ -101,9 +101,10 @@ pub const MSR_LE: u64 = doubleword_bit(63);
 /// [CBE-Handbook p:739 s:A.2.5] The PPE supports only big-endian mode, and a write to MSR\[LE\] or MSR\[ILE\] has no effect.
 pub const PPE_MSR_IGNORED: u64 = MSR_ILE | MSR_LE;
 
-/// The MSR bits that every interrupt clears.
+/// The MSR bits that an interrupt clears when it saves its state in SRR0
+/// and SRR1.
 ///
-/// [CBE-Handbook p:292 s:9.12] Table 9-40: an interrupt clears BE, EE, FE0, FE1, FP, PR, SE, DR, IR and RI, sets SF, keeps ME, and keeps HV when LPCR\[LPES\] bits 0 and 1 are 1.
+/// [CBE-Handbook p:292 s:9.12] Table 9-40: every interrupt clears BE, EE, FE0, FE1, FP, PR, SE, DR and IR, and an interrupt that does not use HSRR0 and HSRR1 also clears RI.
 /// [PPC-Book3 p:65 s:5.5] Figure 35: every interrupt also sets PMM to 0, which Table 9-40 does not list.
 pub const MSR_INTERRUPT_CLEARED: u64 = MSR_BE
     | MSR_EE

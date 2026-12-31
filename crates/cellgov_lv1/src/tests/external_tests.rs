@@ -122,19 +122,33 @@ fn a_raise_on_the_caller_s_unmasked_plug_delivers_its_external_interrupt() {
     // The return of a call that raises an unmasked bit of its caller enters
     // the vector, with the vector in r11 and the new MSR in r12
     // [OFW-4.93 lv1 a:0x1038-0x103C].
-    let storage = storage(PLUG_BIT);
-    let mut hv = booted(&storage);
-    let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
-    let answer = answered(hv.dispatch_returning(&send, &storage, &msrs(None, Some(KERNEL_MSR))));
-    assert_eq!(answer.external, Some(DELIVERY));
-    assert_eq!(answer.resumed, Vec::<ThreadResume>::new());
-    assert_eq!(
-        answer.return_registers(&send, Some("4.93")).r11_r12,
-        ReturnPair::Values {
-            r11: 0x500,
-            r12: 0x8000_0000_0000_0000,
-        }
-    );
+    //
+    // The second row holds ME, bit 51, in the saved MSR. lv1 clears it for the
+    // vector [OFW-4.93 lv1 a:0x1904].
+    let rows = [KERNEL_MSR, KERNEL_MSR | 0x1000];
+    for msr in rows {
+        let storage = storage(PLUG_BIT);
+        let mut hv = booted(&storage);
+        let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
+        let answer = match hv.dispatch_returning(&send, &storage, &msrs(None, Some(msr))) {
+            HypercallDisposition::Answered(answer) => answer,
+            refused => panic!("saved MSR {msr:#x}: {refused:?}"),
+        };
+        assert_eq!(answer.external, Some(DELIVERY), "saved MSR {msr:#x}");
+        assert_eq!(
+            answer.resumed,
+            Vec::<ThreadResume>::new(),
+            "saved MSR {msr:#x}"
+        );
+        assert_eq!(
+            answer.return_registers(&send, Some("4.93")).r11_r12,
+            ReturnPair::Values {
+                r11: 0x500,
+                r12: 0x8000_0000_0000_0000,
+            },
+            "saved MSR {msr:#x}"
+        );
+    }
 }
 
 #[test]
@@ -185,23 +199,6 @@ fn a_raise_that_wakes_a_paused_thread_with_ee_clear_gives_it_the_mediated_reques
             external: Some(ExternalRaise::Mediated),
             clears_decrementer: false,
         }]
-    );
-}
-
-/// lv1 clears ME, bit 51 [OFW-4.93 lv1 a:0x1904], and the PPU's entry
-/// keeps it [CBE-Handbook p:292 s:9.12].
-#[test]
-fn a_delivery_to_a_caller_with_me_set_is_a_refusal() {
-    let storage = storage(PLUG_BIT);
-    let mut hv = booted(&storage);
-    let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
-    assert_eq!(
-        hv.dispatch_returning(&send, &storage, &msrs(None, Some(KERNEL_MSR | 0x1000))),
-        refused(
-            &send,
-            "an external interrupt on the return to a thread whose saved MSR holds a bit of 48 to \
-             63 that lv1 clears and the PPU's interrupt entry keeps"
-        )
     );
 }
 

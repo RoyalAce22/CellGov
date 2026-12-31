@@ -125,14 +125,20 @@ fn refusal(pc: u64, what: &'static str) -> HypercallRefusal {
 fn a_take_whose_shadow_and_mask_share_a_bit_is_answered() {
     // lv1's handler finds the bit again and enters the vector
     // [OFW-4.93 lv1 a:0x1A84-0x1AD4] [OFW-4.93 lv1 a:0x188C-0x18C0].
-    let mut hv = requested();
-    assert_eq!(
-        hv.take_mediated_external(&take(TAKE_PC, TAKE_MSR), &storage(PLUG_BIT)),
-        Ok(MediatedEntry::Vector {
-            clears_decrementer: false
-        })
-    );
-    assert_eq!(hv.refusal(), None);
+    // The second row holds MSR bit 56, which lv1 clears in the vector's MSR
+    // [OFW-4.93 lv1 a:0x1898].
+    let rows = [TAKE_MSR, TAKE_MSR | 0x80];
+    for msr in rows {
+        let mut hv = requested();
+        assert_eq!(
+            hv.take_mediated_external(&take(TAKE_PC, msr), &storage(PLUG_BIT)),
+            Ok(MediatedEntry::Vector {
+                clears_decrementer: false
+            }),
+            "MSR {msr:#x}"
+        );
+        assert_eq!(hv.refusal(), None, "MSR {msr:#x}");
+    }
 }
 
 #[test]
@@ -149,11 +155,10 @@ fn a_take_refusal_is_kept_and_a_later_one_does_not_replace_it() {
     assert_eq!(hv.refusal(), Some(expected));
     let second = refusal(
         TAKE_PC,
-        "a take whose MSR holds a bit of 48 to 63 that lv1 clears and the PPU's interrupt \
-         entry keeps",
+        "a take in hypervisor state, which lv1 treats as an interrupt of its own",
     );
     assert_eq!(
-        hv.take_mediated_external(&take(TAKE_PC, TAKE_MSR | 0x80), &storage(PLUG_BIT)),
+        hv.take_mediated_external(&take(TAKE_PC, TAKE_MSR | MSR_HV), &storage(PLUG_BIT)),
         Err(second)
     );
     assert_eq!(hv.refusal(), Some(expected));
@@ -207,21 +212,6 @@ fn a_take_at_lv1_s_trampoline_slot_is_a_refusal() {
         Err(refusal(
             0x28B8,
             "a take at lv1's trampoline slot 0x28B8, for which lv1's handler enters no vector",
-        ))
-    );
-}
-
-/// lv1 clears bit 56 in the vector's MSR [OFW-4.93 lv1 a:0x1898], and the
-/// PPU's interrupt entry keeps it [CBE-Handbook p:292 s:9.12].
-#[test]
-fn a_take_whose_msr_holds_a_bit_that_lv1_clears_is_a_refusal() {
-    let mut hv = requested();
-    assert_eq!(
-        hv.take_mediated_external(&take(TAKE_PC, TAKE_MSR | 0x80), &storage(PLUG_BIT)),
-        Err(refusal(
-            TAKE_PC,
-            "a take whose MSR holds a bit of 48 to 63 that lv1 clears and the PPU's interrupt \
-             entry keeps",
         ))
     );
 }

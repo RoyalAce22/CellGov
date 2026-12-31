@@ -8,7 +8,7 @@ use crate::PpuExecutionUnit;
 use cellgov_exec::{ExternalRaiser, InterruptRecord, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_interrupt as irq;
-use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_HV, MSR_ME, MSR_PR, MSR_RI, MSR_SF};
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_HV, MSR_PR, MSR_RI, MSR_SF};
 
 /// Words of `nop` at [`CODE`]: more than any run here retires.
 const NOPS: usize = 64;
@@ -45,7 +45,7 @@ fn external_record(pc: u64, msr: u64, cause: u64) -> InterruptRecord {
     }
 }
 
-/// [CBE-Handbook p:276 s:9.7] A mediated external interrupt needs MSR\[EE\] = 1; [CBE-Handbook p:277 s:9.8] Table 9-27: its HSRR1 holds bits 33 and 42, which lv1 passes to the kernel's SRR1.
+/// [CBE-Handbook p:276 s:9.7] A mediated external interrupt needs MSR\[EE\] = 1; [CBE-Handbook p:277 s:9.8] Table 9-27: its HSRR1 holds bits 33 and 42, which lv1 passes to the kernel's SRR1. lv1 clears MSR bits 48 to 63, with ME, for the vector [OFW-4.93 lv1 a:0x1890-0x18B0].
 #[test]
 fn a_mediated_exception_waits_while_ee_is_0_and_enters_0x500_with_bits_33_and_42() {
     // nop; nop; mtmsrd r7,1 with r7 = EE | RI; nop.
@@ -83,7 +83,7 @@ fn a_mediated_exception_waits_while_ee_is_0_and_enters_0x500_with_bits_33_and_42
     );
     assert!(unit.enter_mediated_external_vector());
     assert_eq!(unit.state().pc, irq::VECTOR_EXTERNAL);
-    assert_eq!(sup(&unit).msr, MSR_SF | MSR_ME);
+    assert_eq!(sup(&unit).msr, MSR_SF);
     assert!(
         sup(&unit).mediated,
         "taking the interrupt keeps the request"

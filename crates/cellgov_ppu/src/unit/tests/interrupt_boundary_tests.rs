@@ -7,7 +7,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionUnit, ExternalRaiser, InterruptRecord, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_interrupt as irq;
-use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_ME, MSR_RI, MSR_SF};
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_ME, MSR_RI, MSR_SF, MSR_VXU};
 use cellgov_time::GuestTicks;
 
 /// Words of `nop` at [`CODE`]: more than any run here retires.
@@ -142,7 +142,7 @@ fn a_decrementer_exception_waits_while_ee_is_0_and_is_taken_after_the_move_that_
     assert_eq!(unit.retired_instructions(), 3);
 }
 
-/// [PPC-Book3 p:69 s:5.5.7] An external interrupt needs MSR\[EE\] = 1, and taking it does not end the external exception.
+/// [PPC-Book3 p:69 s:5.5.7] An external interrupt needs MSR\[EE\] = 1, and taking it does not end the external exception. lv1 clears MSR bits 48 to 63, with ME, for the vector [OFW-4.93 lv1 a:0x18FC-0x1914].
 #[test]
 fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
     let mut mem = nops();
@@ -156,7 +156,7 @@ fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
     assert_eq!(r.yield_reason, YieldReason::InterruptBoundary);
     assert_eq!(r.local_diagnostics.interrupt, Some(want));
     assert_eq!(unit.state().pc, irq::VECTOR_EXTERNAL);
-    assert_eq!(sup(&unit).msr, MSR_SF | MSR_ME);
+    assert_eq!(sup(&unit).msr, MSR_SF);
     assert!(
         sup(&unit).external.is_some(),
         "taking the interrupt keeps the exception"
@@ -164,12 +164,14 @@ fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
     assert!(unit.holds_external_exception());
 
     // The handler's rfid returns with EE = 1, and the exception is taken
-    // again before the instruction it returned to.
+    // again before the instruction it returned to. Outside hypervisor state,
+    // rfid does not set ME [PPC-Book3 p:13 s:2.3].
     let (r, _) = run(&mut unit, &mem, 8);
     assert_eq!(r.yield_reason, YieldReason::BudgetExhausted, "the rfid");
     assert_eq!(unit.state().pc, CODE);
     let (r, _) = run(&mut unit, &mem, 8);
-    assert_eq!(r.local_diagnostics.interrupt, Some(want));
+    let again = boundary_record(irq::VECTOR_EXTERNAL, CODE, msr & !MSR_ME);
+    assert_eq!(r.local_diagnostics.interrupt, Some(again));
 
     // After the clear, the exception is gone at the next return.
     assert!(unit.clear_external_exception());
@@ -185,7 +187,7 @@ fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
 #[test]
 fn an_external_exception_sets_srr1_bit_33_only_when_the_handler_raised_it() {
     let mem = nops();
-    let msr = KERNEL_MSR | MSR_EE;
+    let msr = KERNEL_MSR | MSR_EE | MSR_VXU;
     for (raiser, cause) in [
         (ExternalRaiser::Return, 0),
         (ExternalRaiser::Handler, 1 << (63 - 33)),
@@ -199,6 +201,9 @@ fn an_external_exception_sets_srr1_bit_33_only_when_the_handler_raised_it() {
             "{raiser:?}"
         );
         assert_eq!(sup(&unit).srr1, msr | cause, "{raiser:?}");
+        // Both of lv1's entries clear MSR bits 48 to 63, with ME, and keep
+        // VXU, bit 38 [OFW-4.93 lv1 a:0x1898] [OFW-4.93 lv1 a:0x1904].
+        assert_eq!(sup(&unit).msr, MSR_SF | MSR_VXU, "{raiser:?}");
     }
 }
 

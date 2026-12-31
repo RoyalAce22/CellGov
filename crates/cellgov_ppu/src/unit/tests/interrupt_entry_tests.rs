@@ -7,7 +7,7 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{
     MSR_RI, MSR_SE, MSR_SF,
 };
 
-/// [CBE-Handbook p:292 s:9.12] Table 9-40 note 1: BE, EE, FE0, FE1, FP, PR, SE, DR and IR clear and SF sets; RI clears; ME stays; HV stays under LPCR\[LPES\] = 0b11.
+/// [CBE-Handbook p:292 s:9.12] Table 9-40 note 1: BE, EE, FE0, FE1, FP, PR, SE, DR and IR clear and SF sets; for an interrupt that enters the kernel without lv1, RI clears, ME stays, and HV stays under LPCR\[LPES\] = 0b01.
 #[test]
 fn interrupt_entry_clears_the_table_9_40_bits_sets_sf_and_keeps_me_and_hv() {
     let cleared = [

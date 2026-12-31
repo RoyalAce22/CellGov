@@ -26,11 +26,8 @@
 
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::hw::ppu_interrupt::SRR1_INTERRUPT_INFO;
-use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_HV, MSR_INTERRUPT_CLEARED};
-use cellgov_ps3_abi::lv1::interrupt_mask::{
-    EXTERNAL_INTERRUPT_MSR_CLEARED, MEDIATED_UNDELIVERED_PC,
-};
+use cellgov_ps3_abi::hw::ppu_supervisor::MSR_HV;
+use cellgov_ps3_abi::lv1::interrupt_mask::MEDIATED_UNDELIVERED_PC;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 
 use crate::answer::{HypercallRefusal, UnmodelledError};
@@ -113,7 +110,7 @@ pub(crate) fn take_entry(
 ///
 /// The decrementer steps come before the shadow test. Only a take whose
 /// shadow test finds a bit reaches the vector entry, so only such a take
-/// gets the checks of the trampoline slot and of MSR bits 48 to 63.
+/// gets the check of the trampoline slot.
 ///
 /// # Errors
 ///
@@ -122,10 +119,9 @@ pub(crate) fn take_entry(
 /// - The take's unit runs no PPE hardware thread.
 /// - The MSR holds HV. CellGov's partition never enters hypervisor state.
 /// - The take's unit gives no decrementer.
+/// - The shadow test refuses. See [`unmasked`].
 /// - The shadow test finds a bit, and SRR0 is [`MEDIATED_UNDELIVERED_PC`].
 ///   The handler enters no vector.
-/// - The shadow test finds a bit, and the MSR holds a bit of 48 to 63 that
-///   the PPU's interrupt entry keeps. lv1 clears it in the vector's MSR.
 ///
 /// Facts: `topic:lv1.dispatch.external_interrupt_handler`.
 fn check(
@@ -142,8 +138,7 @@ fn check(
     let thread = take.thread.ok_or(UnmodelledError::new(
         "a take on a unit that runs no PPE hardware thread",
     ))?;
-    let msr = take.srr1 & !SRR1_INTERRUPT_INFO;
-    if msr & MSR_HV != 0 {
+    if take.srr1 & MSR_HV != 0 {
         return Err(UnmodelledError::new(
             "a take in hypervisor state, which lv1 treats as an interrupt of its own",
         ));
@@ -159,12 +154,6 @@ fn check(
     if take.srr0 == MEDIATED_UNDELIVERED_PC {
         return Err(UnmodelledError::new(
             "a take at lv1's trampoline slot 0x28B8, for which lv1's handler enters no vector",
-        ));
-    }
-    if msr & EXTERNAL_INTERRUPT_MSR_CLEARED & !MSR_INTERRUPT_CLEARED != 0 {
-        return Err(UnmodelledError::new(
-            "a take whose MSR holds a bit of 48 to 63 that lv1 clears and the PPU's interrupt \
-             entry keeps",
         ));
     }
     Ok(MediatedEntry::Vector { clears_decrementer })

@@ -278,16 +278,27 @@ fn an_ee_off_return_requests_an_interrupt_that_the_thread_takes_once_it_sets_ee(
     // SRR0 names the word after the move. SRR1 holds bits 33 and 42.
     // [OFW-4.93 lv1 a:0x188C-0x18C0] [CBE-Handbook p:277 s:9.8]
     // lv1 reloads LPCR to clear MER before the guest handler runs [OFW-4.93 lv1 a:0x1A5C].
-    let (kernel, _) = requesting_kernel(After::SetEe(0));
-    let run = run_kernel_from_entry(&kernel, FW_MEDIATED, 2_000).unwrap();
-    assert_eq!(fault_pc(&run), HANDLER_PASS);
-    let thread0 = run.thread0.expect("thread 0's position");
-    let entries = thread0
-        .recent_pcs
-        .iter()
-        .filter(|&&pc| pc == EXTERNAL_INTERRUPT_VECTOR)
-        .count();
-    assert_eq!(entries, 1, "recent pcs {:x?}", thread0.recent_pcs);
+    // Each row gives the bits that the move sets beside EE. `mtmsrd` copies MSR
+    // bit 56 [PPC-Book3 p:22 s:3.4]. lv1 clears it in the vector's MSR
+    // [OFW-4.93 lv1 a:0x1898], where the handler sets only EE.
+    let rows = [0, 0x80];
+    for bits in rows {
+        let (kernel, _) = requesting_kernel(After::SetEe(bits));
+        let run = run_kernel_from_entry(&kernel, FW_MEDIATED, 2_000).unwrap();
+        assert_eq!(fault_pc(&run), HANDLER_PASS, "bits {bits:#x}");
+        let thread0 = run.thread0.expect("thread 0's position");
+        let entries = thread0
+            .recent_pcs
+            .iter()
+            .filter(|&&pc| pc == EXTERNAL_INTERRUPT_VECTOR)
+            .count();
+        assert_eq!(
+            entries, 1,
+            "bits {bits:#x}: recent pcs {:x?}",
+            thread0.recent_pcs
+        );
+        assert_eq!(thread0.msr, 0x8000_0000_0000_8000, "bits {bits:#x}");
+    }
 }
 
 #[test]
@@ -317,22 +328,6 @@ fn a_take_after_the_mask_lost_its_bit_resumes_at_the_interrupted_word() {
         !thread0.recent_pcs.contains(&EXTERNAL_INTERRUPT_VECTOR),
         "recent pcs {:x?}",
         thread0.recent_pcs
-    );
-}
-
-/// `mtmsrd` copies MSR bit 56 [PPC-Book3 p:22 s:3.4]. lv1 clears it in the
-/// vector's MSR [OFW-4.93 lv1 a:0x1898], and the PPU's entry keeps it.
-#[test]
-fn a_take_with_msr_bit_56_stops_the_run() {
-    let (kernel, after_move) = requesting_kernel(After::SetEe(0x80));
-    let run = run_kernel_from_entry(&kernel, FW_MEDIATED, 2_000).unwrap();
-    assert_eq!(
-        take_refusal(&run),
-        (
-            after_move,
-            "a take whose MSR holds a bit of 48 to 63 that lv1 clears and the PPU's interrupt \
-             entry keeps"
-        )
     );
 }
 

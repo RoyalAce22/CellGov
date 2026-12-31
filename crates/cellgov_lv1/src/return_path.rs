@@ -11,14 +11,12 @@
 //! `topic:lv1.dispatch.external_interrupt_raise`.
 
 use cellgov_ps3_abi::hw::ppu_interrupt::SRR1_INTERRUPT_INFO;
-use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_INTERRUPT_CLEARED};
+use cellgov_ps3_abi::hw::ppu_supervisor::MSR_EE;
 use cellgov_ps3_abi::lv1::dispatch::{
     CALLER_TSRL, HRFID_EARLY_LR, HRFID_EARLY_LR_FIRMWARE, HRFID_KEEPS_CR7_FIRMWARE, HRFID_LR,
 };
 use cellgov_ps3_abi::lv1::interrupt::THREADS_PER_LOGICAL_PPE;
-use cellgov_ps3_abi::lv1::interrupt_mask::{
-    external_interrupt_msr, EXTERNAL_INTERRUPT_MSR_CLEARED, EXTERNAL_INTERRUPT_VECTOR,
-};
+use cellgov_ps3_abi::lv1::interrupt_mask::{external_interrupt_msr, EXTERNAL_INTERRUPT_VECTOR};
 use cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_ENTRIES;
 
 use crate::answer::{ThreadResume, UnmodelledError};
@@ -76,20 +74,12 @@ impl ExternalRaise {
 ///
 /// # Errors
 ///
-/// For a saved `MSR[EE]` of 1, returns the refusal text in these cases:
-/// - The MSR holds one of bits 48 to 63 that the PPU's interrupt entry
-///   keeps, such as ME. lv1 clears each of these bits.
-/// - The MSR holds one of bits 33 to 36 or 42 to 47. lv1 gives SRR1 the
-///   whole MSR, and the PPU's interrupt entry clears these bits.
+/// For a saved `MSR[EE]` of 1, returns the refusal text when the MSR holds
+/// one of bits 33 to 36 or 42 to 47. lv1 gives SRR1 the whole MSR, and the
+/// PPU's interrupt entry clears these bits.
 pub(crate) fn external_raise(msr: u64) -> Result<ExternalRaise, UnmodelledError> {
     if msr & MSR_EE == 0 {
         return Ok(ExternalRaise::Mediated);
-    }
-    if msr & EXTERNAL_INTERRUPT_MSR_CLEARED & !MSR_INTERRUPT_CLEARED != 0 {
-        return Err(UnmodelledError::new(
-            "an external interrupt on the return to a thread whose saved MSR holds a bit of 48 to \
-             63 that lv1 clears and the PPU's interrupt entry keeps",
-        ));
     }
     if msr & SRR1_INTERRUPT_INFO != 0 {
         return Err(UnmodelledError::new(

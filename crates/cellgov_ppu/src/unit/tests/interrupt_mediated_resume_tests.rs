@@ -81,12 +81,13 @@ fn a_resumed_thread_runs_the_interrupted_instruction_next() {
     assert_eq!(unit.state().pc, CODE + 12);
 }
 
+/// lv1 clears MSR bits 48 to 63, with ME, for the vector [OFW-4.93 lv1 a:0x1890-0x18B0].
 #[test]
 fn an_entered_take_sets_srr0_srr1_and_the_vector_msr() {
     let mut unit = taken();
     assert!(unit.enter_mediated_external_vector());
     assert_eq!(unit.state().pc, irq::VECTOR_EXTERNAL);
-    assert_eq!(sup(&unit).msr, MSR_SF | MSR_ME);
+    assert_eq!(sup(&unit).msr, MSR_SF);
     assert_eq!(
         (sup(&unit).srr0, sup(&unit).srr1),
         (CODE + 4, KERNEL_MSR | MSR_EE | irq::SRR1_MEDIATED_EXTERNAL)

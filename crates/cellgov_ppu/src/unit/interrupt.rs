@@ -27,21 +27,26 @@ use cellgov_ps3_abi::hw::ppu_interrupt::{
 use cellgov_ps3_abi::hw::ppu_supervisor::{
     MSR_BE, MSR_BIT1, MSR_DR, MSR_EE, MSR_HV, MSR_INTERRUPT_CLEARED, MSR_IR, MSR_PR, MSR_SE, MSR_SF,
 };
+use cellgov_ps3_abi::lv1::interrupt_mask::external_interrupt_msr;
 
 use super::batch::BatchEntry;
 use super::ppu_unit::PpuExecutionUnit;
 use crate::exec::{PpuFault, PpuInterrupt};
 use crate::instruction::PpuInstruction;
 
-/// The MSR at the vector of an interrupt taken with MSR `msr`.
+/// The MSR at the vector of an interrupt that goes to the kernel without
+/// lv1, taken with MSR `msr`.
 ///
-/// CellGov declares LPCR\[LPES\] = 0b11 for the interrupts that the
-/// kernel takes at its own vectors, so such an interrupt keeps MSR\[HV\].
-/// A machine check does not enter here, so each of these interrupts
-/// keeps ME. A mediated external interrupt enters lv1 on the console.
-/// CellGov models only lv1's pass of it to the kernel's external vector.
+/// lv1 runs the kernel with LPCR\[LPES\] = 0b01, so such an interrupt keeps
+/// MSR\[HV\]. No machine check enters here, so it also keeps ME.
 ///
-/// [CBE-Handbook p:292 s:9.12] Table 9-40: an interrupt clears BE, EE, FE0, FE1, FP, PR, SE, DR, IR and RI, sets SF, keeps ME, and keeps HV when LPCR\[LPES\] bits 0 and 1 are 1.
+/// With that LPES, an external interrupt enters lv1. lv1 then gives the
+/// kernel's external vector the MSR of [`external_interrupt_msr`].
+///
+/// [CBE-Handbook p:292 s:9.12] Table 9-40: a storage, segment, alignment, program, facility, decrementer or trace interrupt, and an `sc` with LEV = 0, clear BE, EE, FE0, FE1, FP, PR, SE, DR, IR and RI, set SF, keep ME, and keep HV unless both LPCR\[LPES\] bits are 0; an external interrupt sets HV when LPES bit 0 is 0.
+///
+/// Facts: `lv1.interrupt.interprocessor_interrupt_take.7`,
+/// `lv1.interrupt.interprocessor_interrupt_take.8`.
 fn entry_msr(msr: u64) -> u64 {
     (msr & !MSR_INTERRUPT_CLEARED) | MSR_SF
 }
@@ -426,7 +431,11 @@ impl PpuExecutionUnit {
             if let Some(dsisr) = record.dsisr {
                 s.dsisr = dsisr;
             }
-            s.msr = entry_msr(msr);
+            s.msr = if record.vector == VECTOR_EXTERNAL {
+                external_interrupt_msr(msr)
+            } else {
+                entry_msr(msr)
+            };
         });
         // With IR = 0 the fetch at the vector goes through the real mode
         // offset.
