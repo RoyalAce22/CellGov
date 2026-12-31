@@ -6,8 +6,9 @@ use cellgov_lv2::PpuThreadState;
 
 use crate::step_loop::{block_reason_label, PcRing, SyscallRing};
 
-use super::ascii_safe_preview;
 use super::rings::{append_pc_ring_terse, append_syscall_ring};
+use super::{ascii_safe_preview, hex_row};
+use crate::guest_bytes;
 
 /// The last guest TTY write a run captured.
 #[derive(Debug, Clone)]
@@ -50,25 +51,18 @@ pub fn format_process_exit(
             tty.call_pc,
         ));
         for chunk in tty.raw_bytes.chunks(16) {
-            out.push_str("\n    ");
-            for (i, b) in chunk.iter().enumerate() {
-                if i == 8 {
-                    out.push(' ');
-                }
-                out.push_str(&format!("{b:02x} "));
-            }
+            let halves: Vec<String> = chunk.chunks(8).map(hex_row).collect();
+            let shown = guest_bytes(chunk.len() as u64, &halves.join("  "));
+            out.push_str(&format!("\n    {shown} "));
         }
         // Tag all-non-printable so a dots-only line is not mistaken for stripped ASCII.
         let preview = ascii_safe_preview(&tty.raw_bytes);
         let all_nonprintable =
             !tty.raw_bytes.is_empty() && tty.raw_bytes.iter().all(|&b| !(0x20..=0x7E).contains(&b));
+        let preview = guest_bytes(tty.raw_bytes.len() as u64, preview.trim_end());
+        out.push_str(&format!("\n  decoded: \"{preview}\""));
         if all_nonprintable {
-            out.push_str(&format!(
-                "\n  decoded: \"{}\" (all non-printable)",
-                preview.trim_end()
-            ));
-        } else {
-            out.push_str(&format!("\n  decoded: \"{}\"", preview.trim_end()));
+            out.push_str(" (all non-printable)");
         }
     }
 

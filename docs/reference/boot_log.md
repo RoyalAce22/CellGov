@@ -6,7 +6,7 @@ the file is and how to turn it off. This page describes its lines, for a
 person who reads a log and for a script that takes one apart.
 
 ```text
-CellGov log, format 1
+CellGov log, format 2
 version   0.0.0, commit 3f2a91c7e, changed files, release, decrypt
 started   2026-12-25T20:37:18.454Z
 host      windows x86_64, 16 threads
@@ -24,8 +24,9 @@ firmware  1.00
 ## The head
 
 The first lines are the head, and the line `---` ends it. The first line has the
-number of the log format, which is 1. The number changes when a script that
-reads the old format can no longer read the new one.
+number of the log format, which is 2. The number changes when a script that
+reads the old format can no longer read the new one. Format 1 did not mark the
+[bytes of guest memory](#bytes-of-guest-memory).
 
 Each other line of the head is a field: a name, spaces up to column 10, and a
 value. Both commands write the same fields in this order:
@@ -83,6 +84,33 @@ after the head that does not start like this is a new record. A block that the c
 profile of a run, is one record without the empty lines around it. Some
 reports print each of their lines as a message of its own, for example the
 instruction coverage.
+
+## Bytes of guest memory
+
+Some messages show bytes of the guest's memory, for example a dump at a fault or
+the word of an instruction. The log marks each such part, and the terminal
+shows it with no mark:
+
+```text
+   12.004410 ERROR outcome: FAULT at step 6: PROGRAM_INTERRUPT illegal at SRR0=0x00010234 (raw=<bytes 4: 0x7e800400>)
+             |   register pointers:
+             |     [r3=0x0000000000010234 (main)]: <bytes 16: 7e 80 04 00 38 60 00 00 60 00 00 00 60 00 00 00>
+             |   last 1 PCs:
+             |     0x00010234  raw=<bytes 4: 0x7e800400>  Mcrxr
+```
+
+The number is the count of guest bytes that the part shows, and the first `>`
+ends the part. A `>` in the shown text is `\x3e`. If another text of a message
+has the form of a mark, its `<` is `\x3c`. A mark is always in one line.
+
+Registers, addresses, the names of instructions and the return addresses of a
+stack walk have no mark. A stack walk also reads words that are no return
+address. Each one that is not zero has a mark.
+
+The warning of the first LV2 host invariant break can have a string from guest
+memory at an unknown place in it. The mark goes around all the text after the
+name of the site, and its number is the length of that text. Each row of
+`--state-hash-census` also has a mark, because it shows whole vector registers.
 
 ## When the guest printed
 
@@ -161,7 +189,7 @@ on Unix, the run is killed.
 | `WARN` | Something is not right, and the boot goes on. | `warning: base declares system version 03.4000, and the selected firmware 1.00 is older` |
 | `INFO` | What each boot reports. | `steps: 1000000` |
 | `DEBUG` | What a debug flag asked for, and where the guest's text is. | the bytes of `--dump-mem-boot`, the block of `--profile` |
-| `TRACE` | The steps of the guest, from `--trace`. A step with a system call or a hypercall has a second record. | `[   6] u0 PC=0x00010234  raw=0x90030000  yr=Fault` |
+| `TRACE` | The steps of the guest, from `--trace`. A step with a system call or a hypercall has a second record. | `[   6] u0 PC=0x00010234  raw=<bytes 4: 0x90030000>  yr=Fault` |
 
 A run that ends at the step cap of `--max-steps` has its outcome at `INFO`,
 because the cap is a planned end. The end line of a census is at `INFO` for
@@ -204,8 +232,9 @@ process that this one starts.
 - **The guest's text as the guest prints it.** `TTY.log` has it. Two messages
   quote a short part of it: the outcome of a guest that ended its process has
   the last text that the guest wrote, and `--trace` has the readable part of a
-  text that is not whole in guest memory. The log masks no console identity
-  that is written as bytes in such a part.
+  text that is not whole in guest memory. Both parts have
+  [the mark of guest memory](#bytes-of-guest-memory). The log masks no console
+  identity that is written as bytes in such a part.
 
 ## A log that was cut
 
@@ -240,3 +269,78 @@ These records say the same in `CellGov.log` and its end files:
 A record is always whole in one file. A record longer than 8 MiB makes its end
 file longer. The text of the guest in `TTY.log` has no records, so an end file of
 it can start in the middle of a line.
+
+## The copy for another person
+
+[`cellgov log share`](../cli/log.md) makes one text file of a run, with
+`CellGov.log` and then the guest's text. It takes only a log of format 2,
+because an older log does not mark the bytes of guest memory.
+
+```text
+CellGov shared copy of a boot log, format 1
+It is for another person, and it does not have all of the log.
+run       20261225T203718.454Z-TEST00000-fw1.00-p4242
+masked    <mac> (1), a MAC address
+left out  dumps of guest memory (3), 24 bytes
+---
+== CellGov.log
+CellGov log, format 2
+...
+== TTY.log: the offset of each line, and the guest's text
+         0 | network: <mac>
+```
+
+The head has a line for each kind of text that the copy does not have, with its
+count in parentheses. A text such as `<mac>` that the guest printed itself also
+counts. The head also says if the log has no last record.
+
+| In the log | In the copy |
+| --- | --- |
+| Bytes of guest memory | `<bytes 16: left out>` |
+| A user name of your computer, or of a user below `home` in the PS3 VFS root | `<user>` |
+| An identifier after `IDPS` or `PSID` | `<id>` |
+| A MAC address | `<mac>` |
+| An IPv4 address in the guest's text | `<host>` |
+| The rest of a line of the guest after `IDPS`, `PSID` or `MAC`, if it has a digit | `<id>` |
+| A number or a row of numbers that can be an identifier, in the forms below | `<hex>` |
+| A color or another control sequence of a terminal | a space |
+| A line with other control characters, or with bytes that are no UTF-8 text | `<line of 20 bytes: left out>` |
+| A line of the guest with more than 8 KiB | the same |
+| A half line of the guest beside missing text | the same |
+| A last line of the guest with no line end, if the log has no last record, the host refused a part of the text, or a file with a later part is gone | the same |
+| A line in which a user name is a part of an identifier or of the word for one, or has one of them in it | the same |
+
+These numbers can be an identifier, also with `0x` before them:
+
+- six or more numbers of two hexadecimal digits in a row, such as
+  `02 11 22 33 44 55`;
+- six or more numbers of one or two hexadecimal digits with colons between
+  them, such as `2:11:22:33:4:55`;
+- twelve or more numbers of one or two hexadecimal digits in a row;
+- twelve or more numbers from 0 to 255 in a list with commas;
+- in the guest's text, one number of 12 hexadecimal digits;
+- in the guest's text, 32 hexadecimal digits or more, in one number or in a row
+  of numbers with the same length;
+- in the guest's text, 20 hexadecimal digits or more, in one number or in a row
+  of numbers that do not all have the same length, if one of them has 8 digits
+  or more;
+- in the guest's text, a MAC address in the form `0211.2233.4455` or
+  `021122-334455`, also with one of the marks `.`, `-` and `:` for the other;
+- in `CellGov.log`, a number of 32 hexadecimal digits. A longer one is the hash
+  of a file.
+
+Numbers are in a row if at most three spaces, tabs, commas, colons, semicolons
+or hyphens stand between them. They are also in a row if the same mark of at
+most four bytes stands between each two of them, such as the dot in
+`02.11.22.33.44.55`.
+
+A dump that the guest prints can show the same bytes as letters after the
+numbers. So the `<hex>` for numbers with 16 digits or more also stands for the
+rest of the guest's line, if two spaces, a tab or a `|` follow the numbers.
+
+Registers and addresses stay, so a register can still show a part of an
+identifier that the guest had in it.
+
+Each other byte of the guest's text that is no printable ASCII stands as `\x`
+and two digits, as on the terminal. The number before a line is its offset in
+the guest's text, so the `guest:` records still lead to it.

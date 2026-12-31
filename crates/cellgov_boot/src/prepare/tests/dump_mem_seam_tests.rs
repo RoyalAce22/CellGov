@@ -29,11 +29,12 @@ fn byte_at(addr: u64) -> u8 {
     addr.to_le_bytes()[0]
 }
 
-/// The dump's hex text for the 32 bytes at `addr`.
+/// The dump's marked hex text for the 32 bytes at `addr`.
 fn hex_from(addr: u64) -> String {
-    (addr..addr + 32)
-        .map(|a| format!(" {:02x}", byte_at(a)))
-        .collect()
+    let numbers: Vec<String> = (addr..addr + 32)
+        .map(|a| format!("{:02x}", byte_at(a)))
+        .collect();
+    crate::guest_bytes(32, &numbers.join(" "))
 }
 
 fn dump(addr: u64) -> String {
@@ -58,7 +59,7 @@ fn dump(addr: u64) -> String {
 fn a_dump_across_the_seam_names_both_regions_and_every_byte() {
     assert_eq!(
         dump(EDGE - 16),
-        format!("mem[0x{:x}] (low+high):{}", EDGE - 16, hex_from(EDGE - 16))
+        format!("mem[0x{:x}] (low+high): {}", EDGE - 16, hex_from(EDGE - 16))
     );
 }
 
@@ -66,6 +67,6 @@ fn a_dump_across_the_seam_names_both_regions_and_every_byte() {
 fn a_dump_in_one_region_names_that_region_alone() {
     assert_eq!(
         dump(EDGE),
-        format!("mem[0x{EDGE:x}] (high):{}", hex_from(EDGE))
+        format!("mem[0x{EDGE:x}] (high): {}", hex_from(EDGE))
     );
 }

@@ -4,8 +4,9 @@ use cellgov_core::Runtime;
 
 use super::{
     ascii_safe_preview, fetch_raw_at, format_hle_idx, is_hypercall, longest_readable_prefix,
+    raw_word_text,
 };
-use crate::BootSink;
+use crate::{guest_bytes, BootSink};
 
 /// Report the step `unit` just retired: its PC, the raw word there, and
 /// the syscall or hypercall it dispatched.
@@ -20,7 +21,7 @@ pub(crate) fn report_trace_line(
     if let Some(pc) = result.local_diagnostics.pc {
         // Zero decodes as a valid PPC instruction; distinguish unmapped from a real zero word.
         let raw = fetch_raw_at(mem, pc)
-            .map(|w| format!("0x{w:08x}"))
+            .map(raw_word_text)
             .unwrap_or_else(|| "<unmapped>".to_string());
         sink.trace(&format!(
             "[{steps:>4}] u{} PC=0x{pc:08x}  raw={raw}  yr={:?}",
@@ -59,7 +60,7 @@ fn report_trace_tty(mem: &cellgov_mem::GuestMemory, args: &[u64; 9], sink: &dyn 
     }
     match longest_readable_prefix(mem, buf, len) {
         Some((n, bytes)) => {
-            let text = ascii_safe_preview(&bytes);
+            let text = guest_bytes(n, &ascii_safe_preview(&bytes));
             sink.trace(&format!("       -> tty (partial {n}/{len}): {text}"));
         }
         None => sink.trace(&format!("       -> LV2 tty_write (oob, 0/{len} readable)")),

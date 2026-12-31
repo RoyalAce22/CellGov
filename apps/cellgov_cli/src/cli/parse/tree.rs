@@ -5,6 +5,7 @@ use clap::{Parser, Subcommand};
 use super::boot::{BenchArgs, BenchGateArgs, BootRunArgs};
 use super::dev::DevCommand;
 use super::diff::{DiffCommand, ExploreArgs, OutputFormat, ScenarioCommand};
+use super::log::LogCommand;
 use super::ps3::Ps3Command;
 use super::store::{FirmwareCommand, KeysCommand, SelfCommand, TitleCommand};
 
@@ -101,6 +102,9 @@ pub(crate) enum Command {
     /// Boot a title through the deterministic runtime.
     #[command(subcommand, after_help = FIRMWARE_SELECTION)]
     Boot(BootCommand),
+    /// The logs of the last boots.
+    #[command(subcommand)]
+    Log(LogCommand),
     /// Compare two runs.
     #[command(subcommand)]
     Diff(DiffCommand),

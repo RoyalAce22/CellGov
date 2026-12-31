@@ -9,6 +9,7 @@
 //! shows the message as it is.
 
 mod capped;
+mod clean;
 mod compress;
 mod ending;
 mod folder;
@@ -17,11 +18,14 @@ mod head;
 mod lines;
 mod mask;
 mod record;
+mod share;
 
 pub(crate) use ending::{close, CloseOnPanic, Stop};
+pub(crate) use folder::GZIP;
 pub(crate) use head::Subject;
 pub(crate) use lines::{
     copy, err_block, err_line, err_line_as, hold, open, out_block, out_line, stopped, warn_line,
     TtyLog,
 };
 pub(crate) use record::Level;
+pub(crate) use share::share;

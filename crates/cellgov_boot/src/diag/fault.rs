@@ -10,7 +10,11 @@ use crate::stack_walk::append_stack_walk;
 use crate::step_loop::{block_reason_label, PcRing};
 
 use super::rings::{append_pc_ring_terse, append_pc_ring_with_decode};
-use super::{fetch_raw_at, longest_readable_prefix, region_label_at};
+use super::{
+    ascii_safe_preview, fetch_raw_at, hex_row, longest_readable_prefix, raw_word_text,
+    region_label_at,
+};
+use crate::guest_bytes;
 
 /// The report line for a PPU fault of `class`: the PPE interrupt with
 /// its SRR0, SRR1 cause bits, DSISR and DAR, or the CellGov stop.
@@ -117,7 +121,7 @@ pub(crate) fn format_fault(
     let raw_str = match pc {
         None => "<no-pc>".to_string(),
         Some(a) => match fetch_raw_at(mem, a) {
-            Some(w) => format!("0x{w:08x}"),
+            Some(w) => raw_word_text(w),
             None => "<unmapped>".to_string(),
         },
     };
@@ -241,15 +245,15 @@ fn append_register_pointer_line(out: &mut String, mem: &GuestMemory, label: &str
         .count();
     if printable >= 4 {
         let text: String = slice[..printable].iter().map(|&b| b as char).collect();
-        out.push_str(&format!("{text:?}"));
+        out.push_str(&guest_bytes(printable as u64, &format!("{text:?}")));
         let hidden = slice.len() - printable;
         if hidden > 0 {
             out.push_str(&format!(" (+{hidden} non-printable bytes)"));
         }
     } else {
-        for b in &slice[..16.min(slice.len())] {
-            out.push_str(&format!("{b:02x} "));
-        }
+        let first = &slice[..16.min(slice.len())];
+        out.push_str(&guest_bytes(first.len() as u64, &hex_row(first)));
+        out.push(' ');
     }
 }
 
@@ -295,22 +299,12 @@ pub(crate) fn append_explicit_mem_dump(out: &mut String, mem: &GuestMemory, rang
 fn append_hex_ascii_block(out: &mut String, base_addr: u64, bytes: &[u8]) {
     for (row, chunk) in bytes.chunks(16).enumerate() {
         let row_addr = base_addr + (row as u64) * 16;
-        out.push_str(&format!("\n      +0x{:03x} (0x{row_addr:016x}):", row * 16));
-        for b in chunk {
-            out.push_str(&format!(" {b:02x}"));
-        }
-        for _ in chunk.len()..16 {
-            out.push_str("   ");
-        }
-        out.push_str("  |");
-        for &b in chunk {
-            out.push(if (0x20..0x7f).contains(&b) {
-                b as char
-            } else {
-                '.'
-            });
-        }
-        out.push('|');
+        out.push_str(&format!(
+            "\n      +0x{:03x} (0x{row_addr:016x}): ",
+            row * 16
+        ));
+        let shown = format!("{:<47}  |{}|", hex_row(chunk), ascii_safe_preview(chunk));
+        out.push_str(&guest_bytes(chunk.len() as u64, &shown));
     }
 }
 

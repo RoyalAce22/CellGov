@@ -8,6 +8,8 @@
 use cellgov_ppu::instruction::PpuDecodeError;
 use cellgov_ppu::prescan::{CoverageMode, ElfTextCoverage, PrescanGap, PrescanReport};
 
+use crate::guest_bytes;
+
 /// True for raw words whose primary opcode is reserved/illegal in
 /// the PowerPC PPU ISA. Primary 0 only.
 pub fn is_reserved_primary(raw: u32) -> bool {
@@ -91,7 +93,11 @@ pub fn format_prescan_report(
         ));
     }
     for gap in verbatim {
-        out.push(format!("  {}x  {}", gap.occurrences, gap.error));
+        // The text of an error can have the instruction word in it.
+        let word = format!("0x{:08x}", gap.error.raw());
+        let error = gap.error.to_string();
+        let error = error.replace(&word, &guest_bytes(4, &word));
+        out.push(format!("  {}x  {error}", gap.occurrences));
     }
     out.push(
         "prescan: runtime DecoderArmUnimplemented / EncodingNotRecognized is \

@@ -25,6 +25,7 @@ mod host_path;
 mod keys;
 mod mounts;
 mod prescan_format;
+mod shown_bytes;
 mod sink;
 mod stack_walk;
 
@@ -46,5 +47,6 @@ pub use error::{BootError, NarrowError};
 pub use guest_args::GuestArgsError;
 pub use keys::KeyVaultSource;
 pub use mounts::{ComposedMount, MountRegisterError};
+pub use shown_bytes::{guest_bytes, message_parts, without_marks, MessagePart};
 pub use sink::{BootSink, GuestStream, LineLevel, NullSink};
 pub use taps::{DebugTaps, NoTaps};

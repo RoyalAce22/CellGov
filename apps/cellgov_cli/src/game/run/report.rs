@@ -142,6 +142,9 @@ pub(super) const FREQUENCY_ROWS: usize = 40;
 
 /// The `--state-hash-census` block: the counts, then one row of lanes
 /// per sample.
+///
+/// A row is marked as guest memory. Two lanes in it are the halves of one
+/// vector register, so a row can show 16 bytes that the guest copies.
 pub(super) fn census_lines(r: &CensusReport) -> Vec<String> {
     let mut out = vec![
         String::new(),
@@ -154,7 +157,9 @@ pub(super) fn census_lines(r: &CensusReport) -> Vec<String> {
     ];
     for (index, lanes) in &r.samples {
         let row: Vec<String> = lanes.iter().map(|l| format!("0x{l:x}")).collect();
-        out.push(format!("  sample {index}: [{}]", row.join(", ")));
+        let bytes = std::mem::size_of_val(lanes) as u64;
+        let row = cellgov_boot::guest_bytes(bytes, &row.join(", "));
+        out.push(format!("  sample {index}: [{row}]"));
     }
     out
 }

@@ -262,7 +262,7 @@ impl<W: Write> GuestReceiver for ShownText<W> {
 /// Adds `byte` to `line`: printable ASCII and a tab as they are, and any
 /// other byte as `\x` and two hex digits. A guest byte then cannot drive
 /// the terminal.
-fn push_rendered(line: &mut String, byte: u8) {
+pub(crate) fn push_rendered(line: &mut String, byte: u8) {
     match byte {
         b'\t' | b' '..=b'~' => line.push(char::from(byte)),
         _ => line.push_str(&format!("\\x{byte:02x}")),

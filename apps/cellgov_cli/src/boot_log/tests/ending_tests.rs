@@ -233,7 +233,7 @@ fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() 
     let report = &files[REPORT_FILE];
     let cut = "WARN  boot log: cut: this file has a limit of 1500 bytes, and the end files have \
                the next records\n";
-    assert!(report.starts_with("CellGov log, format 1\n"), "{report}");
+    assert!(report.starts_with("CellGov log, format 2\n"), "{report}");
     assert!(report.ends_with(cut), "{report}");
     let [(oldest, first), (newest, last)] = ends("CellGov")[..] else {
         panic!("two end files: {:?}", files.keys());

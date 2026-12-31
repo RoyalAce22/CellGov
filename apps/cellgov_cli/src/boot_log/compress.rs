@@ -124,6 +124,23 @@ fn write_gzip(log: &Path, gzip: &Path) -> io::Result<()> {
     encoder.finish()?.sync_all()
 }
 
+/// The bytes of `log`, also if a boot put a gzip file in its place.
+///
+/// # Errors
+///
+/// Returns the host's error if it reads neither file, or an error if the gzip
+/// file is damaged.
+pub(super) fn read_log(log: &Path) -> io::Result<Vec<u8>> {
+    match std::fs::read(log) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        bytes => return bytes,
+    }
+    let gzip = BufReader::new(File::open(with_end(log, GZIP))?);
+    let mut bytes = Vec::new();
+    GzDecoder::new(gzip).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 /// Reads `gzip` back.
 ///
 /// # Errors

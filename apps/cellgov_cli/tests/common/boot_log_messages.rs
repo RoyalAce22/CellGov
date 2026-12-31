@@ -83,7 +83,7 @@ pub fn head(report: &str) -> [&str; 6] {
     let head = report.split_once("\n---\n");
     let (head, _) = head.unwrap_or_else(|| panic!("no end of the head:\n{report}"));
     let mut lines = head.split('\n');
-    assert_eq!(lines.next(), Some("CellGov log, format 1"));
+    assert_eq!(lines.next(), Some("CellGov log, format 2"));
     let fields: Vec<(&str, &str)> = lines
         .map(|line| line.split_at_checked(10).expect("a name and a value"))
         .collect();
@@ -92,10 +92,29 @@ pub fn head(report: &str) -> [&str; 6] {
     std::array::from_fn(|index| fields[index].1)
 }
 
+/// `line` with only the shown text of each part that marks bytes of guest
+/// memory.
+///
+/// # Panics
+///
+/// Panics on a mark with no number or no end.
+fn as_printed(line: &str) -> String {
+    let mut texts = line.split("<bytes ");
+    let mut out = texts.next().unwrap_or_default().to_string();
+    for text in texts {
+        let (count, text) = text.split_once(": ").expect("a number of bytes");
+        let _: u64 = count.parse().expect("a number");
+        let (shown, after) = text.split_once('>').expect("the end of a mark");
+        out.push_str(&shown.replace("\\x3e", ">"));
+        out.push_str(after);
+    }
+    out
+}
+
 /// The level and the text of each record of `report` after its head.
 ///
 /// The text has no time and no level. It also has no source that the log
-/// adds to a message that names none.
+/// adds to a message that names none, and no mark of guest memory.
 ///
 /// # Panics
 ///
@@ -109,6 +128,7 @@ pub fn messages(report: &str) -> Vec<(String, String)> {
     let head_lines = 2 + head(report).len();
     for line in report.split_terminator('\n').skip(head_lines) {
         assert!(!line.contains(char::is_control), "{line:?}");
+        let line = as_printed(line);
         if let Some(further) = line.strip_prefix("             |") {
             assert!(further.is_empty() || further.starts_with(' '), "{line:?}");
             let (_, text) = messages.last_mut().expect("a record before its lines");

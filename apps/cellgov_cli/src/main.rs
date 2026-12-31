@@ -68,7 +68,7 @@ use cli::confirm::Answers;
 use cli::exit::{CommandError, CommandExitCode};
 use cli::parse::{
     self, BootCommand, Cli, Command, DevCommand, DiffCommand, FirmwareCommand, Globals,
-    KeysCommand, ScenarioCommand, SelfCommand, TitleCommand,
+    KeysCommand, LogCommand, ScenarioCommand, SelfCommand, TitleCommand,
 };
 use cli::scenarios::{report, run_scenario, SCENARIOS};
 use cli::store::read;
@@ -167,6 +167,9 @@ fn dispatch(command: &Command, globals: &Globals) -> Result<CommandExitCode, Com
         }
         Command::Boot(BootCommand::BenchOnce(args)) => {
             cli::boot_cmd::bench_boot_once(args, vfs_flag, globals.render())
+        }
+        Command::Log(LogCommand::Share(args)) => {
+            cli::log_cmd::share(args, &cli::title::resolve_ps3_vfs_root(vfs_flag)?)
         }
         Command::Diff(DiffCommand::Compare(args)) => {
             cli::compare::run(args, globals.format, SCENARIOS)

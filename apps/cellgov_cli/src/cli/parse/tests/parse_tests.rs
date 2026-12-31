@@ -46,6 +46,7 @@ const EVERY_LEAF: &[&[&str]] = &[
     &["boot", "run", "--title", "synthetic"],
     &["boot", "bench", "--title", "synthetic"],
     &["boot", "bench-once", "--title", "synthetic"],
+    &["log", "share", "--output", "boot.txt"],
     &["diff", "compare", "fairness"],
     &["diff", "observations", "a.json", "b.json"],
     &["diff", "diverge", "a.state", "b.state"],
@@ -848,6 +849,7 @@ fn a_vfs_root_is_refused_where_nothing_reads_one() {
 fn a_vfs_root_reaches_every_command_that_opens_a_guest_image() {
     for argv in [
         vec!["boot", "run", "--title", "synthetic"],
+        vec!["log", "share", "--output", "boot.txt"],
         vec!["dev", "disasm", "e.elf", "--vaddr", "0x1000"],
         vec!["dev", "prx-imports", "m.sprx"],
         vec!["dev", "funcs", "e.elf"],

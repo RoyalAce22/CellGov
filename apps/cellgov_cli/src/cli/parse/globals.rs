@@ -63,6 +63,7 @@ fn names_its_own_store_root(command: &Command) -> bool {
         Command::Status
         | Command::SelfCmd(_)
         | Command::Boot(_)
+        | Command::Log(_)
         | Command::Diff(_)
         | Command::Explore(_)
         | Command::Scenario(_)
@@ -74,11 +75,11 @@ fn names_its_own_store_root(command: &Command) -> bool {
 /// The commands [`reads_vfs_root`] answers for, as help text.
 const VFS_ROOT_READERS: &str = if cfg!(feature = "decrypt") {
     "the commands that read or write the store, or open a guest image: status, firmware, title, \
-     keys, self, boot, explore title, and dev disasm / prx-imports / funcs / lv2-discover / lv2-census / \
+     keys, self, boot, log, explore title, and dev disasm / prx-imports / funcs / lv2-discover / lv2-census / \
      hypercall-census / repository-census / lv2-extract / caller-census / fixture-gen / gen-manifest"
 } else {
     "the commands that read or write the store, or open a guest image: status, firmware, title, \
-     keys, self, boot, explore title, and dev disasm / prx-imports / funcs / lv2-discover / lv2-census / \
+     keys, self, boot, log, explore title, and dev disasm / prx-imports / funcs / lv2-discover / lv2-census / \
      hypercall-census / repository-census / fixture-gen / gen-manifest"
 };
 
@@ -138,6 +139,7 @@ pub(super) fn renders_progress(command: &Command) -> bool {
         Command::Status
         | Command::Keys(_)
         | Command::SelfCmd(_)
+        | Command::Log(_)
         | Command::Diff(_)
         | Command::Explore(_)
         | Command::Scenario(_)
@@ -158,7 +160,8 @@ pub(super) fn reads_vfs_root(command: &Command) -> bool {
         | Command::Title(_)
         | Command::Keys(_)
         | Command::SelfCmd(_)
-        | Command::Boot(_) => true,
+        | Command::Boot(_)
+        | Command::Log(_) => true,
         Command::Dev(dev) => match dev {
             DevCommand::Disasm(_)
             | DevCommand::SpuDisasm(_)
@@ -216,6 +219,10 @@ pub(super) fn reads_format(command: &Command) -> bool {
         },
         // `ps3 convert` always prints the observation as JSON.
         Command::Ps3(ps3) => !matches!(ps3, Ps3Command::Convert(_)),
-        Command::Keys(_) | Command::SelfCmd(_) | Command::Boot(_) | Command::Scenario(_) => false,
+        Command::Keys(_)
+        | Command::SelfCmd(_)
+        | Command::Boot(_)
+        | Command::Log(_)
+        | Command::Scenario(_) => false,
     }
 }

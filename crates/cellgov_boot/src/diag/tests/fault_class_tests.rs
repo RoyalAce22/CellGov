@@ -119,7 +119,8 @@ fn render(fault: &PpuFault) -> String {
         fault: Some(kind),
         syscall_args: None,
     };
-    format_fault(&rt, UnitId::new(0), &result, &kind, 7, &PcRing::new(), &[])
+    let out = format_fault(&rt, UnitId::new(0), &result, &kind, 7, &PcRing::new(), &[]);
+    crate::without_marks(&out).into_owned()
 }
 
 #[test]

@@ -52,6 +52,7 @@ const DISPATCHED: &[&str] = &[
     "boot run",
     "boot bench",
     "boot bench-once",
+    "log share",
     "diff compare",
     "diff observations",
     "diff diverge",

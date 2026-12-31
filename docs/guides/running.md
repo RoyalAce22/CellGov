@@ -130,8 +130,33 @@ title's manifest gave to CellGov, and in a path to a file of the same
 directory.
 
 `TTY.log` is not masked, and neither is a file that you ask for, such as an
-observation or a state trace. The guest's text can name the console. Do not
-commit a log.
+observation or a state trace. The guest's text can name the console, and
+`CellGov.log` can hold bytes of the title or of the firmware. Do not commit a log
+or send it to anyone.
+
+To send a log to another person, make a copy of it:
+
+```console
+$ cellgov log share --output boot.txt
+```
+
+This copies the newest run. To copy another one, give its folder name before
+`--output`. With `--log-dir`, the command looks for runs in that directory. The
+log itself does not change.
+
+The copy is one text file with the messages and then the guest's text. It masks
+user names and what can be an identifier or an address of a console. It leaves
+out each dump of guest memory and each line that CellGov cannot check. Its head
+lists what was taken out.
+[The format page](../reference/boot_log.md#the-copy-for-another-person) has all
+of the rules.
+
+No filter finds everything. For example, the guest can print a name that CellGov
+does not know, or an identifier in several lines. Read the copy before you send
+it.
+
+A run of an older CellGov cannot be copied, because its log does not mark the
+bytes of guest memory. Boot again, and copy the new run.
 
 CellGov writes both files while the boot runs, so a killed boot leaves its
 text so far. The last line of the messages, such as

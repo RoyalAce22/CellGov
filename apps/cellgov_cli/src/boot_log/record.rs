@@ -4,6 +4,8 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
+use cellgov_boot::{message_parts, MessagePart};
+
 /// How serious a message is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Level {
@@ -50,6 +52,7 @@ pub(super) fn record(at: Duration, level: Level, text: &str) -> String {
         at.subsec_micros(),
         level.name()
     );
+    let text = in_log(text);
     let mut lines = text.split('\n');
     let first = lines.next().unwrap_or_default();
     if !text.is_empty() && !names_source(first) {
@@ -62,6 +65,64 @@ pub(super) fn record(at: Duration, level: Level, text: &str) -> String {
     }
     out.push('\n');
     out
+}
+
+/// `text` with `<bytes 4: 0x60000000>` for a part that [`guest_bytes`] marks.
+///
+/// Such a form in the other text gets an escape, and the end of the form in the
+/// marked part gets one also. These let a reader find each part and its end.
+///
+/// [`guest_bytes`]: cellgov_boot::guest_bytes
+fn in_log(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for part in message_parts(text) {
+        match part {
+            MessagePart::Text(text) => push_escaped(&mut out, text),
+            MessagePart::GuestBytes { count, shown } => {
+                let shown = one_line(shown).replace('>', "\\x3e");
+                let _ = write!(out, "{BYTES}{count}: {shown}>");
+            }
+        }
+    }
+    out
+}
+
+/// Adds `text` to `out`, with an escape for each [`BYTES`] form in it.
+fn push_escaped(out: &mut String, mut text: &str) {
+    while let Some(found) = find_bytes(text) {
+        out.push_str(found.before);
+        out.push_str("\\x3c");
+        text = &text[found.before.len() + 1..];
+    }
+    out.push_str(text);
+}
+
+/// The start of the form of a marked part in a log.
+const BYTES: &str = "<bytes ";
+
+/// The first marked part in a line of a log.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct FoundBytes<'a> {
+    pub(super) before: &'a str,
+    /// How many bytes of guest memory the part shows.
+    pub(super) count: u64,
+    /// `None` if the line ends inside the part.
+    pub(super) after: Option<&'a str>,
+}
+
+pub(super) fn find_bytes(line: &str) -> Option<FoundBytes<'_>> {
+    line.match_indices(BYTES).find_map(|(at, form)| {
+        // A search for the colon in the whole line, one for each start of the
+        // form, would take a time with the square of the line's length.
+        let form = &line[at + form.len()..];
+        let (count, shown) = form.split_at(form.find(|c: char| !c.is_ascii_digit())?);
+        let shown = shown.strip_prefix(": ")?;
+        Some(FoundBytes {
+            before: &line[..at],
+            count: count.parse().ok()?,
+            after: shown.split_once('>').map(|(_, after)| after),
+        })
+    })
 }
 
 /// `text` on one line, with an escape for each control character.

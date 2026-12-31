@@ -6,6 +6,7 @@ mod diff;
 mod entry;
 mod fuzz;
 mod globals;
+mod log;
 mod ps3;
 pub(crate) mod ref_db;
 pub(crate) mod ref_facts;
@@ -14,8 +15,8 @@ mod tree;
 mod value;
 
 pub(crate) use boot::{
-    override_flags, BenchArgs, BenchGateArgs, BootRunArgs, BootSelection, GuestOutputArgs,
-    TitleSelector,
+    override_flags, BenchArgs, BenchGateArgs, BootLogArgs, BootRunArgs, BootSelection,
+    GuestOutputArgs, TitleSelector,
 };
 #[cfg(feature = "decrypt")]
 pub(crate) use dev::{CallerCensusArgs, Lv2ExtractArgs};
@@ -49,6 +50,7 @@ pub(crate) use fuzz::{
 };
 #[cfg(test)]
 pub(crate) use globals::global_refusal;
+pub(crate) use log::{LogCommand, LogShareArgs};
 #[cfg(test)]
 pub(crate) use ps3::PS3_EXIT_CODES;
 pub(crate) use ps3::{Ps3Command, Ps3Debugger, Ps3Identity, Ps3ManifestArgs};

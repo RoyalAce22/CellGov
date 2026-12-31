@@ -92,11 +92,28 @@ impl BootSink for StderrSink {
 /// The bench witness reader skips this warning because it has no `BENCH_` prefix.
 pub(crate) fn warn_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dyn BootSink) {
     if let Some(line) = rt.lv2_host().observability().first_invariant_break_line() {
-        sink.warn(&line);
+        sink.warn(&with_detail_marked(&line));
     }
+}
+
+/// `line`, the text of an invariant break, with all after the name of its site
+/// marked as guest memory.
+///
+/// The detail can hold a string of the guest, such as a path or an argument of
+/// a program, and it does not say where the string starts and ends. The count
+/// of the mark is the length of the detail.
+fn with_detail_marked(line: &str) -> String {
+    let (site, detail) = line.split_once(": ").unwrap_or(("", line));
+    let separator = if site.is_empty() { "" } else { ": " };
+    let marked = cellgov_boot::guest_bytes(detail.len() as u64, detail);
+    format!("{site}{separator}{marked}")
 }
 
 /// The sink of `boot run` and `boot bench`.
 pub(crate) fn console_sink(guest: Rc<GuestOutput>) -> Rc<dyn BootSink> {
     Rc::new(ConsoleSink { guest })
 }
+
+#[cfg(test)]
+#[path = "tests/sink_tests.rs"]
+mod tests;

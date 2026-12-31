@@ -7,7 +7,10 @@ use super::folder::{run_label, utc_text};
 use super::mask::Mask;
 
 /// The number of the format that `docs/reference/boot_log.md` describes.
-const FORMAT: u32 = 1;
+/// Format 1 had no mark on the bytes of guest memory.
+pub(super) const FORMAT: u32 = 2;
+/// The first line of a log, up to the number of its format.
+const FIRST: &str = "CellGov log, format ";
 /// The last line of the head.
 const END: &str = "---";
 /// Stands for a value that CellGov does not know when the log starts.
@@ -83,6 +86,13 @@ fn host_text(threads: Option<usize>) -> String {
     format!("{system} {processor}, {threads} threads")
 }
 
+/// The format of the log that starts with `line`, or `None` if the line names
+/// none. The oldest logs have no such line.
+pub(super) fn format_of(line: &[u8]) -> Option<u32> {
+    let line = std::str::from_utf8(line).ok()?;
+    line.strip_prefix(FIRST)?.parse().ok()
+}
+
 /// The lines of the head of a run that started at `date` with the command line
 /// `args`.
 pub(super) fn lines(
@@ -100,7 +110,7 @@ pub(super) fn lines(
         ("title", shown(mask, &subject.title)),
         ("firmware", shown(mask, &subject.firmware)),
     ];
-    let mut lines = vec![format!("CellGov log, format {FORMAT}")];
+    let mut lines = vec![format!("{FIRST}{FORMAT}")];
     lines.extend(fields.map(|(name, value)| format!("{name:<9} {value}")));
     lines.push(END.to_string());
     lines

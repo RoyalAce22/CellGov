@@ -915,6 +915,128 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
     }
 }
 
+/// The bytes of each file in `run`.
+fn files(run: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let read = |path: PathBuf| {
+        let bytes = std::fs::read(&path).expect("read a file");
+        (path, bytes)
+    };
+    entries(run).into_iter().map(read).collect()
+}
+
+/// Runs `log share` on the store with `arguments`.
+fn share(store: &Store, arguments: &[&std::ffi::OsStr]) -> (i32, String, String) {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_cellgov"))
+        .args(["log", "share"])
+        .args(arguments)
+        .arg("--vfs-root")
+        .arg(store.root.join("dev_hdd0"))
+        .env_remove("CELLGOV_PS3_VFS_ROOT")
+        .envs(["USERNAME", "USER", "LOGNAME"].map(|name| (name, "no-such-user")))
+        .envs(["HOME", "USERPROFILE"].map(|name| (name, store.root.join("no-such-user"))))
+        .output()
+        .expect("spawn cellgov log share");
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).replace("\r\n", "\n");
+    let code = out.status.code().expect("an exit code");
+    (code, text(&out.stdout), text(&out.stderr))
+}
+
+#[test]
+fn a_shared_copy_has_no_identifier_and_no_dump_of_the_guest_and_the_run_stays_the_same() {
+    // Invented identifiers.
+    const PSID: &str = "7A6B5C4D3E2F1A0B9C8D7E6F5A4B3C2D";
+    const MAC: &str = "02:11:22:33:44:AB";
+    let printed = format!("{PSID}\n\x1b[31mPSID {PSID}\x1b[0m\nat {MAC}, ready\n");
+    let data = [printed.as_bytes(), &[0; 4]].concat();
+    let ends = [
+        ("a fault", vec![0], 10),
+        ("an exit", system_call(syscall::PROCESS_EXIT, &[0]), 0),
+    ];
+    let store = Store::new("boot_log_share", None);
+    for (row, end, code) in ends {
+        let program_at = |data_at: u32| {
+            let length = printed.len() as u32;
+            let arguments = [0, data_at, length, data_at + length];
+            [system_call(syscall::TTY_WRITE, &arguments), end.clone()].concat()
+        };
+        let data_at = TEXT + 4 * program_at(TEXT).len() as u32;
+        let eboot = program(&program_at(data_at), &data);
+        std::fs::write(store.root.join(EBOOT), eboot).expect("write the executable");
+        let address = format!("0x{data_at:x}");
+        let range = format!("{address}:20");
+        let flags = [
+            "--trace",
+            "--prescan",
+            "--max-steps",
+            "4096",
+            "--dump-mem-boot",
+            &address,
+            "--dump-mem-fault",
+            &range,
+        ];
+        let (boot_code, _, stderr) =
+            store.boot_in(&flags, &[("CELLGOV_NO_FIRMWARE_DIR", Path::new("1"))]);
+        assert_eq!(boot_code, code, "{row}: {stderr}");
+        let run = run_folders(&store.root.join("log")).pop().expect("a run");
+        let before = files(&run);
+        let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
+        // The word of a system call, and the first bytes of the text.
+        for text in ["raw=<bytes 4: 0x44000002>", "37 41 36 42"] {
+            assert!(report.contains(text), "{row}: no {text:?}:\n{report}");
+        }
+
+        let output = store.root.join(format!("{code}.txt"));
+        let arguments = ["--output".as_ref(), output.as_os_str()];
+        let (share_code, stdout, stderr) = share(&store, &arguments);
+        assert_eq!(share_code, 0, "{row}: {stderr}");
+        assert_eq!(files(&run), before, "{row}");
+        let copy = std::fs::read_to_string(&output).expect("read the copy");
+        for hidden in [&PSID[..8], MAC, "37 41 36 42", "44000002", "45324631"] {
+            assert!(!copy.contains(hidden), "{row}: {hidden:?}:\n{copy}");
+        }
+        assert!(
+            !copy.contains(|c: char| c.is_control() && c != '\n'),
+            "{row}: {copy}"
+        );
+        let dumps = copy.matches("<bytes ").count();
+        assert_eq!(copy.matches(": left out>").count(), dumps, "{row}:\n{copy}");
+        let (_, guest) = copy.split_once("guest's text\n").expect("the guest's text");
+        let expected =
+            "         0 | <hex>\n        33 |  PSID <id> \n        80 | at <mac>, ready\n";
+        assert_eq!(guest, expected, "{row}");
+        for kept in ["masked    <mac> (1)", "left out  dumps of guest memory ("] {
+            assert!(
+                copy.contains(kept) && stdout.contains(kept),
+                "{row}: {stdout}"
+            );
+        }
+        // The store has no home directory.
+        for told in ["no filter finds everything", "the name of a user of the"] {
+            assert!(stderr.contains(told), "{row}: {stderr}");
+        }
+        if code == 10 {
+            assert!(copy.contains(&format!("r4 =0x{data_at:016x}")), "{copy}");
+        }
+    }
+
+    // A file that is there stays, a log too.
+    let run = run_folders(&store.root.join("log")).pop().expect("a run");
+    let before = files(&run);
+    let (name, log) = (run.file_name().expect("a name"), run.join("TTY.log"));
+    let (code, _, stderr) = share(&store, &[name, "--output".as_ref(), log.as_os_str()]);
+    assert_eq!(code, 1, "{stderr}");
+    assert!(stderr.contains("TTY.log exists already"), "{stderr}");
+    assert_eq!(files(&run), before);
+
+    // A copy does not take the place of a compressed log.
+    let packed = store.root.join("packed.log");
+    std::fs::write(store.root.join("packed.log.gz"), "a log").expect("write a file");
+    let (code, _, stderr) = share(&store, &["--output".as_ref(), packed.as_os_str()]);
+    assert_eq!(code, 1, "{stderr}");
+    assert!(stderr.contains("packed.log.gz exists already"), "{stderr}");
+    assert!(!packed.exists());
+}
+
 #[test]
 fn a_log_folder_that_the_host_refuses_gives_a_warning_and_the_same_outcome() {
     let store = store("boot_log_refused_folder");

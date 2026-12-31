@@ -15,6 +15,9 @@ use cellgov_ppu::instruction::PpuInstruction;
 use cellgov_ps3_abi::hw::address_space::PS3_USER_TEXT_FLOOR;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_BIT2;
 
+use crate::diag::hex_row;
+use crate::guest_bytes;
+
 const MAX_BACK_CHAIN_FRAMES: usize = 32;
 
 /// Empty output means r1 sits below the user-text floor (NULL or trampoline-scratch).
@@ -43,10 +46,17 @@ pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &Faul
         walk.terminated.as_str(),
     ));
     for (idx, f) in walk.frames.iter().enumerate() {
-        let kind = f.call_kind.map(CallKind::as_str).unwrap_or("not-a-call");
+        let saved_lr = format!("0x{:016x}", f.saved_lr);
+        let (saved_lr, kind) = match f.call_kind {
+            Some(kind) => (saved_lr, kind.as_str()),
+            // The first frame of a stack has no word to read.
+            None if f.saved_lr == 0 => (saved_lr, "not-a-call"),
+            // The word is no return address, so it can be any bytes.
+            None => (guest_bytes(8, &saved_lr), "not-a-call"),
+        };
         out.push_str(&format!(
-            "\n    #{idx:>2} sp=0x{:016x}  saved_lr=0x{:016x}  via {kind}",
-            f.sp, f.saved_lr,
+            "\n    #{idx:>2} sp=0x{:016x}  saved_lr={saved_lr}  via {kind}",
+            f.sp,
         ));
     }
     if walk.terminated == Termination::InvalidBackChain {
@@ -69,10 +79,8 @@ fn append_back_chain_byte_dump(out: &mut String, mem: &GuestMemory, sp: u64) {
         "\n    bytes at sp=0x{sp:016x} (back-chain at +0):"
     ));
     for (row, chunk) in slice.chunks(16).enumerate() {
-        out.push_str(&format!("\n      +0x{:03x}:", row * 16));
-        for b in chunk {
-            out.push_str(&format!(" {b:02x}"));
-        }
+        let shown = guest_bytes(chunk.len() as u64, &hex_row(chunk));
+        out.push_str(&format!("\n      +0x{:03x}: {shown}", row * 16));
     }
 }
 

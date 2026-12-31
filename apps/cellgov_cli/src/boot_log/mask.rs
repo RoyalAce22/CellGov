@@ -11,18 +11,21 @@
 
 use std::path::{Path, PathBuf};
 
+use cellgov_boot::{guest_bytes, message_parts, MessagePart};
 use cellgov_compare::ConsoleIdentityOverride;
-use runner_ps3::transcript::{redact_identifiers, MASKED_ID, MASKED_MAC};
+use runner_ps3::transcript::{redact_identifiers, MASKED_HOST, MASKED_ID, MASKED_MAC};
 
 /// What stands for the program's own path.
 const PROGRAM: &str = "cellgov";
 /// What stands for the directories of a path below no known directory.
-const OTHER: &str = "<path>";
-const HOME: &str = "<home>";
+pub(super) const OTHER: &str = "<path>";
+pub(super) const HOME: &str = "<home>";
 /// What stands for the name of the user outside of a known directory.
-const USER: &str = "<user>";
+pub(super) const USER: &str = "<user>";
 /// What stands for a console identity from the command line.
-const IDENTITY: &str = "<console-identity>";
+pub(super) const IDENTITY: &str = "<console-identity>";
+/// Stands for a number, or a row of numbers, that can be an identifier.
+pub(super) const HEX: &str = "<hex>";
 const IDENTITY_FLAG: &str = "--console-identity";
 /// The marks that can stand directly before a path.
 const OPENS_WORD: &str = "\"'`=([{<,;:|";
@@ -169,13 +172,7 @@ impl Mask {
         users: &[String],
         windows: bool,
     ) -> Self {
-        let mut users: Vec<Vec<char>> = users
-            .iter()
-            .map(|name| name.trim().chars().collect())
-            .filter(|name: &Vec<char>| !name.is_empty())
-            .collect();
-        users.sort_by_key(|name| std::cmp::Reverse(name.len()));
-        Self {
+        let mut mask = Self {
             roots: roots
                 .iter()
                 .filter_map(|(label, path)| Root::parse(label, path))
@@ -196,14 +193,40 @@ impl Mask {
                 .flatten()
                 .collect(),
             identities: identities(args),
-            users,
+            users: Vec::new(),
             windows,
-        }
+        };
+        mask.also_hide(users);
+        mask
     }
 
-    /// `text` as the log holds it.
+    /// Masks each of `names` too, as the name of the user.
+    pub(super) fn also_hide(&mut self, names: &[String]) {
+        let names = names.iter().map(|name| name.trim().chars().collect());
+        self.users
+            .extend(names.filter(|name: &Vec<char>| !name.is_empty()));
+        self.users.sort_by_key(|name| std::cmp::Reverse(name.len()));
+    }
+
+    /// `text` as the log holds it. It keeps the marks of
+    /// [`cellgov_boot::guest_bytes`].
     pub(super) fn line(&self, text: &str) -> String {
+        let parts = message_parts(text).into_iter().map(|part| match part {
+            MessagePart::Text(text) => self.unmarked(text),
+            MessagePart::GuestBytes { count, shown } => guest_bytes(count, &self.unmarked(shown)),
+        });
+        parts.collect()
+    }
+
+    /// `text`, which has no marks, as the log holds it.
+    fn unmarked(&self, text: &str) -> String {
         self.mask(text, false)
+    }
+
+    /// `text` with only its host paths and the identities of the command line
+    /// masked. It can still have a name of the user outside of a path.
+    pub(super) fn directories(&self, text: &str) -> String {
+        self.paths_and_identities(text, false)
     }
 
     /// The command line `args` as the log holds it.
@@ -218,20 +241,33 @@ impl Mask {
     /// With `argument`, a path at the start of `text` or after a `=` goes to
     /// the end of `text`.
     fn mask(&self, text: &str, argument: bool) -> String {
+        let masked = self.paths_and_identities(text, argument);
+        self.user_names(&redact_identifiers(&masked))
+    }
+
+    fn paths_and_identities(&self, text: &str, argument: bool) -> String {
         let mut masked = self.paths(text, argument);
         for identity in &self.identities {
             masked = masked.replace(identity, IDENTITY);
         }
-        self.user_names(&redact_identifiers(&masked))
+        masked
     }
 
     /// `text` with [`USER`] in place of each name of the user, except in the
-    /// marks that the mask itself puts.
-    fn user_names(&self, text: &str) -> String {
+    /// marks that stand for another text.
+    pub(super) fn user_names(&self, text: &str) -> String {
         let roots = self.roots.iter().map(|root| root.label);
         let marks: Vec<&str> = roots
             .filter(|label| label.starts_with('<'))
-            .chain([OTHER, HOME, IDENTITY, MASKED_ID, MASKED_MAC])
+            .chain([
+                OTHER,
+                HOME,
+                IDENTITY,
+                MASKED_ID,
+                MASKED_MAC,
+                MASKED_HOST,
+                HEX,
+            ])
             .collect();
         let chars: Vec<char> = text.chars().collect();
         let mut out = String::with_capacity(text.len());

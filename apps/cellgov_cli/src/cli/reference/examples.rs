@@ -145,6 +145,13 @@ pub(crate) const EXAMPLES: &[Examples] = &[
         lines: &["cellgov boot bench-once --title flow --fw 4.93 --max-steps 50000"],
     },
     Examples {
+        path: "log share",
+        lines: &[
+            "cellgov log share --output boot.txt",
+            "cellgov log share 20261225T120626.345Z-TEST00000-fw4.93-p4242 --output boot.txt",
+        ],
+    },
+    Examples {
         path: "diff compare",
         lines: &[
             "cellgov diff compare fairness",

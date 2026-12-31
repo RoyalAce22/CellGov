@@ -75,11 +75,8 @@ pub(super) fn dump_boot_memory(rt: &Runtime, addrs: &[u64], sink: &dyn crate::Bo
             Some(r) => match rt.memory().read(r) {
                 Some(slice) => {
                     let label = crate::diag::region_label_at(rt.memory(), addr, 32);
-                    let mut line = format!("mem[0x{addr:x}] ({label}):");
-                    for b in slice.iter() {
-                        line.push_str(&format!(" {b:02x}"));
-                    }
-                    sink.debug(&line);
+                    let shown = crate::guest_bytes(32, &crate::diag::hex_row(&slice));
+                    sink.debug(&format!("mem[0x{addr:x}] ({label}): {shown}"));
                 }
                 None => sink.debug(&format!("mem[0x{addr:x}]: unmapped")),
             },

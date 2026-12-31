@@ -249,7 +249,11 @@ fn a_line_of_a_unix_host_keeps_only_the_part_below_a_known_directory() {
 fn a_line_masks_the_console_identity_a_mac_and_a_labeled_identifier() {
     let psid = "0123456789abcdef".repeat(2);
     let labeled = format!("PSID {psid}");
+    let marked = |mac| format!("{mac} {} adaex", guest_bytes(17, mac));
+    let (dumped, masked) = (marked("02:11:22:33:44:55"), marked("<mac>"));
+    let masked = masked.replace("adaex", USER);
     let rows = [
+        (dumped.as_str(), masked.as_str()),
         (
             "override console_identity=0x84,0x8,02:00:00:00:00:ab",
             "override console_identity=<console-identity>",

@@ -1,5 +1,6 @@
 //! The folder of each run, and the removal of old ones.
 
+use std::collections::BTreeMap;
 use std::fs::{File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -25,7 +26,7 @@ pub(super) fn end_file(name: &str, offset: u64) -> String {
 }
 
 /// The end of the name of a compressed log.
-pub(super) const GZIP: &str = ".gz";
+pub(crate) const GZIP: &str = ".gz";
 /// The end of the name of a file that a boot has not finished yet.
 const PART: &str = ".part";
 
@@ -66,12 +67,14 @@ fn is_run_file(name: &str) -> bool {
 
 /// Whether [`end_file`] gives `name` to an end file of a run.
 fn is_end_file(name: &str) -> bool {
-    let offset = name
-        .strip_suffix(".log")
-        .and_then(|name| name.split_once(".end-"))
-        .and_then(|(_, offset)| offset.parse().ok());
     let mut logs = [TTY_FILE, REPORT_FILE].into_iter();
-    offset.is_some_and(|offset| logs.any(|log| end_file(log, offset) == name))
+    end_offset(name).is_some_and(|offset| logs.any(|log| end_file(log, offset) == name))
+}
+
+/// The number in `name`, if `name` can be the name of an end file.
+fn end_offset(name: &str) -> Option<u64> {
+    let (_, offset) = name.strip_suffix(".log")?.split_once(".end-")?;
+    offset.parse().ok()
 }
 
 /// The most characters of the label in the name of a run folder.
@@ -309,6 +312,51 @@ pub(super) fn ended_runs(log_dir: &Path) -> io::Result<(Vec<PathBuf>, io::Result
     Ok((ended, first))
 }
 
+/// The run of `log_dir` that has a log and started last.
+///
+/// # Errors
+///
+/// Returns the host's error if it does not list the runs.
+pub(super) fn newest_run(log_dir: &Path) -> io::Result<Option<PathBuf>> {
+    for (_, run) in runs(log_dir)?.into_iter().rev() {
+        if has_log(&run)? {
+            return Ok(Some(run));
+        }
+    }
+    Ok(None)
+}
+
+/// The run of `log_dir` whose folder has the name `name`.
+///
+/// # Errors
+///
+/// Returns the host's error if it does not list the runs.
+pub(super) fn run_with_name(log_dir: &Path, name: &str) -> io::Result<Option<PathBuf>> {
+    let mut runs = runs(log_dir)?.into_iter().map(|(_, run)| run);
+    Ok(runs.find(|run| run.file_name().is_some_and(|found| found == name)))
+}
+
+/// The files of the log `log` in the folder `run`, in order. Each one has the
+/// offset of its first byte in the log, and its name without [`GZIP`].
+///
+/// # Errors
+///
+/// Returns the host's error if it does not list `run`.
+pub(super) fn files_of_log(run: &Path, log: &str) -> io::Result<BTreeMap<u64, PathBuf>> {
+    let mut files = BTreeMap::new();
+    for name in run_files(run)? {
+        let name = name.strip_suffix(GZIP).unwrap_or(&name);
+        let offset = match name == log {
+            true => Some(0),
+            false => end_offset(name).filter(|offset| end_file(log, *offset) == name),
+        };
+        if let Some(offset) = offset {
+            files.insert(offset, run.join(name));
+        }
+    }
+    Ok(files)
+}
+
 /// Writes the folder name of the newest run of `log_dir` that has a log to
 /// [`LATEST_FILE`]. `own` is the folder of this process's run.
 ///
@@ -322,13 +370,8 @@ pub(super) fn point_to_newest(log_dir: &Path, own: &Path) -> io::Result<()> {
     // and the write here. So this ends only when a list after the write gives
     // the same run.
     loop {
-        let mut newest = None;
-        for (_, run) in runs(log_dir)?.into_iter().rev() {
-            if has_log(&run)? {
-                newest = run.file_name().map(|name| name.to_os_string());
-                break;
-            }
-        }
+        let newest = newest_run(log_dir)?;
+        let newest = newest.and_then(|run| run.file_name().map(|name| name.to_os_string()));
         let Some(name) = newest.filter(|name| named.as_ref() != Some(name)) else {
             return Ok(());
         };

@@ -60,7 +60,7 @@ fn a_head_has_each_field_in_its_order_and_says_unknown_for_a_missing_value() {
         assert_eq!(
             lines(&mask, date, args.into_iter(), &subject),
             [
-                "CellGov log, format 1",
+                "CellGov log, format 2",
                 &version,
                 "started   2026-12-25T12:06:26.007Z",
                 &host,

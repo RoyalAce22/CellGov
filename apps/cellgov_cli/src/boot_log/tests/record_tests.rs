@@ -1,3 +1,5 @@
+use cellgov_boot::guest_bytes;
+
 use super::*;
 
 #[test]
@@ -94,6 +96,19 @@ fn a_record_has_a_time_a_level_and_a_source_and_marks_its_further_lines() {
             Level::Info,
             "a: b\n    0.000002 ERROR outcome: FAULT",
             "    0.000001 INFO  a: b\n             |     0.000002 ERROR outcome: FAULT\n",
+        ),
+        // Bytes of guest memory, a text with the form of their mark, and
+        // bytes with the end of it.
+        (
+            micros(1),
+            Level::Error,
+            &format!(
+                "a: <bytes 4: b> {}\n  {}",
+                guest_bytes(4, "0x60000000"),
+                guest_bytes(3, "<b>\n")
+            ),
+            "    0.000001 ERROR a: \\x3cbytes 4: b> <bytes 4: 0x60000000>\n\
+             \x20            |   <bytes 3: <b\\x3e\\n>\n",
         ),
         // Runs longer than 9999 s, and longer than the column.
         (

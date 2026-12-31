@@ -15,7 +15,7 @@ use cellgov_ppu::PpuExecutionUnit;
 
 use crate::diag::{
     append_pc_ring_with_decode, append_syscall_ring, fetch_raw_at, format_fault, is_hypercall,
-    ranked, raw_and_mnemonic,
+    ranked, raw_and_mnemonic, raw_word_text,
 };
 use crate::sink::{tty_taken_since, tty_text};
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
@@ -687,7 +687,7 @@ fn fault_word_text(rt: &Runtime, space: AddressSpaceId, fault_pc: u64) -> String
         Err(e) => return format!("<{e}>"),
     };
     match fetch_raw_at(mem, fault_pc) {
-        Some(w) => format!("0x{w:08x}"),
+        Some(w) => raw_word_text(w),
         None => "<unmapped>".to_string(),
     }
 }

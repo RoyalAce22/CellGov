@@ -3,6 +3,8 @@
 
 use cellgov_mem::GuestMemory;
 
+use crate::guest_bytes;
+
 pub(crate) fn ascii_safe_preview(bytes: &[u8]) -> String {
     bytes
         .iter()
@@ -23,7 +25,18 @@ pub(crate) fn fetch_raw_at(mem: &GuestMemory, pc: u64) -> Option<u32> {
     Some(u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
 }
 
-/// The instruction word at `pc` as `0x%08x` and its mnemonic.
+/// The instruction word `raw` as `0x%08x`, marked as guest memory.
+pub(crate) fn raw_word_text(raw: u32) -> String {
+    guest_bytes(4, &format!("0x{raw:08x}"))
+}
+
+/// `bytes` as two-digit hexadecimal numbers with a space between them.
+pub(crate) fn hex_row(bytes: &[u8]) -> String {
+    let numbers: Vec<String> = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    numbers.join(" ")
+}
+
+/// The [`raw_word_text`] of the instruction at `pc`, and its mnemonic.
 ///
 /// A word that does not decode has the mnemonic `<baddec>`. An
 /// unmapped `pc` gives `<unmapped>` for both. `mem` must be the space
@@ -31,7 +44,7 @@ pub(crate) fn fetch_raw_at(mem: &GuestMemory, pc: u64) -> Option<u32> {
 pub(crate) fn raw_and_mnemonic(mem: &GuestMemory, pc: u64) -> (String, String) {
     match fetch_raw_at(mem, pc) {
         Some(w) => (
-            format!("0x{w:08x}"),
+            raw_word_text(w),
             cellgov_ppu::decode::decode(w)
                 .ok()
                 .map(|insn| <&'static str>::from(&insn).to_string())

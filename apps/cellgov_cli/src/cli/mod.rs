@@ -16,6 +16,7 @@ pub(crate) mod fixture_gen;
 pub(crate) mod fuzz;
 pub(crate) mod gen_manifest;
 pub(crate) mod keys;
+pub(crate) mod log_cmd;
 pub(crate) mod parse;
 pub(crate) mod ppu_coverage_gen;
 pub(crate) mod ppu_trace_replay;

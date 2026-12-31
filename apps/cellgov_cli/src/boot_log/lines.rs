@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant, SystemTime};
 
-use cellgov_boot::GuestStream;
+use cellgov_boot::{without_marks, GuestStream};
 
 use super::capped::{LogFile, Report, LIMITS};
 use super::compress::compress_old_runs;
@@ -45,9 +45,10 @@ macro_rules! eprintln {
     };
 }
 
-/// Prints `line` on stdout and copies it.
+/// Prints `line` on stdout and copies it. The copy keeps the marks of
+/// [`cellgov_boot::guest_bytes`], and the terminal does not show them.
 pub(crate) fn out_line(level: Level, line: &str) {
-    std::println!("{line}");
+    std::println!("{}", without_marks(line));
     copy(level, line);
 }
 
@@ -56,9 +57,9 @@ pub(crate) fn err_line(level: Level, line: &str) {
     err_line_as(level, line, line);
 }
 
-/// Prints `line` on stderr and copies `logged` in its place.
+/// Prints `line` on stderr, without marks, and copies `logged` in its place.
 pub(crate) fn err_line_as(level: Level, line: &str, logged: &str) {
-    std::eprintln!("{line}");
+    std::eprintln!("{}", without_marks(line));
     copy(level, logged);
 }
 
@@ -70,7 +71,7 @@ pub(crate) fn warn_line(line: &str) {
 /// Prints `lines` on stdout and copies them as one message.
 pub(crate) fn out_block(level: Level, lines: &[String]) {
     for line in lines {
-        std::println!("{line}");
+        std::println!("{}", without_marks(line));
     }
     copy_block(level, lines);
 }
@@ -78,7 +79,7 @@ pub(crate) fn out_block(level: Level, lines: &[String]) {
 /// Prints `lines` on stderr and copies them as one message.
 pub(crate) fn err_block(level: Level, lines: &[String]) {
     for line in lines {
-        std::eprintln!("{line}");
+        std::eprintln!("{}", without_marks(line));
     }
     copy_block(level, lines);
 }
@@ -92,6 +93,10 @@ fn copy_block(level: Level, lines: &[String]) {
         copy(level, text);
     }
 }
+
+/// Ends the warning that the host refused a byte or a file of a log. The copy
+/// for another person looks for it in the report.
+pub(super) const GOES_ON: &str = "the boot goes on without it";
 
 /// Prints a warning about the log on stderr.
 ///
@@ -262,9 +267,7 @@ fn copy_to(mut state: MutexGuard<'static, Lines>, level: Level, text: &str) {
     drop(state);
     if let Err(error) = refused {
         // The report took its last line, so the warning goes only to stderr.
-        show_warning(&format!(
-            "boot log: {REPORT_FILE}: {error}; the boot goes on without it"
-        ));
+        show_warning(&format!("boot log: {REPORT_FILE}: {error}; {GOES_ON}"));
     }
 }
 
@@ -488,9 +491,7 @@ impl GuestReceiver for TtyLog {
             copy(Level::Warn, &gap.text(TTY_FILE));
         }
         if let Err(error) = wrote {
-            warn(&format!(
-                "boot log: {TTY_FILE}: {error}; the boot goes on without it"
-            ));
+            warn(&format!("boot log: {TTY_FILE}: {error}; {GOES_ON}"));
         }
     }
 

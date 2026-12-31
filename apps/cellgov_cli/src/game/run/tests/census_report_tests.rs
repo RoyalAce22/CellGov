@@ -1,5 +1,7 @@
 use super::*;
 
+use cellgov_boot::MessagePart;
+
 #[test]
 fn the_census_block_names_each_count_and_each_sample() {
     let mut lanes = [0u64; cellgov_ppu::multilinear::LANE_COUNT];
@@ -26,10 +28,13 @@ fn the_census_block_names_each_count_and_each_sample() {
         ]
     );
     assert_eq!(lines.len(), 8);
-    assert!(
-        lines[7].starts_with("  sample 4: [0x10, 0x0, "),
-        "{}",
-        lines[7]
-    );
-    assert!(lines[7].ends_with(", 0x0, 0x80]"), "{}", lines[7]);
+    let parts = cellgov_boot::message_parts(&lines[7]);
+    let [MessagePart::Text("  sample 4: ["), MessagePart::GuestBytes { count, shown }, MessagePart::Text("]")] =
+        parts[..]
+    else {
+        panic!("{parts:?}");
+    };
+    assert_eq!(count, 8 * cellgov_ppu::multilinear::LANE_COUNT as u64);
+    assert!(shown.starts_with("0x10, 0x0, "), "{shown}");
+    assert!(shown.ends_with(", 0x0, 0x80"), "{shown}");
 }
