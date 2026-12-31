@@ -10,6 +10,26 @@ field names are stable and each document carries `format_version`,
 bumped only for a change a reader of the previous version could not
 survive -- a new field is additive and leaves it alone.
 
+You can paste one of these documents into a report. It does not show the
+directories of your computer or your user name. `store`, `vault`,
+`pup_directory` and the texts that give a reason use these marks:
+
+| Mark | Stands for |
+| --- | --- |
+| `<vfs>` | the store, when its root is a full path |
+| `<cwd>` | the working directory |
+| `<home>` | your home directory |
+| `<tmp>` | the directory for temporary files |
+| `<path>` | the directories of any other full path, or of a path that leaves the working directory |
+| `<user>` | your user name |
+
+`store_moved` is `true` when `--vfs-root` or `CELLGOV_PS3_VFS_ROOT` puts
+the store in another directory than the default `vfs`. The other paths in a
+document start at the store, at the entry or at the PUP directory. They
+have no mark, so a folder below these keeps its name. The report on a
+terminal shows full paths. In `format_version` 2, the documents had full
+paths too.
+
 `diff compare`, `diff observations` and `explore` also accept
 `--format json`. Those documents are the runtime's own observation and
 comparison records rather than a published API: they carry no
@@ -29,8 +49,9 @@ numbers use the strings `inf` and `-inf`.
 
 ```json
 {
-  "format_version": 2,
+  "format_version": 3,
   "store": "vfs",
+  "store_moved": false,
   "store_bytes": 21474836480,
   "unreadable_paths": 0,
   "firmware": [
@@ -113,8 +134,9 @@ numbers use the strings `inf` and `-inf`.
 
 ```json
 {
-  "format_version": 2,
+  "format_version": 3,
   "store": "vfs",
+  "store_moved": false,
   "firmware": [
     {
       "version": "4.93",
@@ -148,8 +170,9 @@ numbers use the strings `inf` and `-inf`.
 
 ```json
 {
-  "format_version": 2,
+  "format_version": 3,
   "store": "vfs",
+  "store_moved": false,
   "titles": [
     {
       "title_id": "NPUA80001",
@@ -204,8 +227,9 @@ numbers use the strings `inf` and `-inf`.
 
 ```json
 {
-  "format_version": 2,
+  "format_version": 3,
   "store": "vfs",
+  "store_moved": false,
   "subject": "NPUA80001",
   "entries": [
     {
@@ -229,7 +253,7 @@ numbers use the strings `inf` and `-inf`.
 
 ```json
 {
-  "format_version": 2,
+  "format_version": 3,
   "pup_directory": "dumps/firmware",
   "present": [
     {
@@ -281,8 +305,9 @@ numbers use the strings `inf` and `-inf`.
 
 ```json
 {
-  "format_version": 2,
+  "format_version": 3,
   "store": "vfs",
+  "store_moved": false,
   "vault": "vfs/.cellgov/keys/keys.toml",
   "entries": [
     {
