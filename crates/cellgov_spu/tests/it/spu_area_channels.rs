@@ -459,6 +459,69 @@ fn an_access_that_frees_a_channel_wakes_the_waiting_unit_and_raises_the_event() 
     }
 }
 
+/// [CBEA p:161 s:9.12.6] the event occurs when the count changes from 0 to a nonzero value.
+#[test]
+fn an_empty_interrupt_mailbox_gives_the_last_taken_message_until_a_store_drops_another() {
+    const MESSAGES: [u32; 2] = [0x11, 0x22];
+    let free = || doubleword(COUNT, 1);
+    let take = || load_message(SPU_WR_OUT_INTR_MBOX);
+    let take_other = || load_message(SPU_WR_OUT_MBOX);
+    let empty = Err(SpuAreaRefusal::EmptyMailbox);
+    let again = Ok((0x22, 0));
+    // The channel that the SPU writes twice, the accesses of the accessor
+    // with a run of the SPU before each, and the result of one more load:
+    // its word and the pending events, or its refusal.
+    let cases = [
+        (SPU_WR_OUT_MBOX, vec![take_other(), take_other()], empty),
+        (SPU_WR_OUT_INTR_MBOX, vec![], Ok((0x11, event::ME))),
+        (SPU_WR_OUT_INTR_MBOX, vec![take()], Ok((0x22, event::ME))),
+        (SPU_WR_OUT_INTR_MBOX, vec![take(), take()], again),
+        (SPU_WR_OUT_INTR_MBOX, vec![take(), take(), take()], again),
+        // This store reaches an empty mailbox, so it drops no message.
+        (SPU_WR_OUT_INTR_MBOX, vec![take(), take(), free()], again),
+        (SPU_WR_OUT_INTR_MBOX, vec![take(), free()], empty),
+        (SPU_WR_OUT_INTR_MBOX, vec![free(), free()], empty),
+    ];
+    for (channel, accesses, expected) in cases {
+        let name = format!("{channel}, {accesses:?}");
+        let last = load_message(channel);
+        let Effect::SharedReadIntent { range: window, .. } = last else {
+            panic!("{name}: the last access is a load");
+        };
+        let mut effects = sourced_events();
+        effects.push(select(channel));
+        let setup = effects.len();
+        let count = accesses.len();
+        effects.extend(accesses);
+        effects.extend([select(0), doubleword(DATA, 0), last]);
+        let program = [wrch(channel, 3), wrch(channel, 4), 0];
+        let regs = [(3, MESSAGES[0]), (4, MESSAGES[1])];
+        let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &regs));
+        commit(&mut rt, setup);
+        run_spu(&mut rt, spu);
+        for _ in 0..count {
+            commit(&mut rt, 1);
+            step_alone(&mut rt, spu);
+        }
+        commit(&mut rt, 2);
+        let mut step = rt.step().unwrap();
+        let given = match rt.refused_spu_area_access(&step) {
+            Some(refused) => Err(refused.refusal),
+            None => {
+                let bytes = rt.memory().read(window).unwrap();
+                let word = bytes.iter().fold(0, |word, &b| word << 8 | u64::from(b));
+                rt.commit_step(&mut step).unwrap();
+                Ok((word, state(&rt, spu).channels.pending_events))
+            }
+        };
+        assert_eq!(given, expected, "{name}");
+        // A load that gets the last taken message again breaks no invariant.
+        let site = "runtime.spu_area_mailbox_load_refused";
+        let breaks = rt.lv2_host().invariant_break_site_count(site);
+        assert_eq!(breaks, 0, "{name}");
+    }
+}
+
 /// The word that the window of `SPU_ChnlCnt` or `SPU_ChnlData` shows at `at`.
 fn shown(rt: &Runtime, at: u64) -> u64 {
     let bytes = rt.memory().read(range(at, 8)).unwrap();

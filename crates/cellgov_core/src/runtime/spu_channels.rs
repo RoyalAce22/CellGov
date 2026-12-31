@@ -241,6 +241,11 @@ impl Runtime {
         } else if !target.write_channel_port(port, word)? {
             return Err(ProblemStateError::Refused);
         }
+        // The store dropped a message that no load took, and no source says
+        // which word the register gives then.
+        if channel == SPU_WR_OUT_INTR_MBOX && counted_0 {
+            area.taken_intr_message = None;
+        }
         // No event follows a data store, or a store to the count of the event
         // status.
         // [CBEA p:237 s:16.3.2] a data store does not change the count and causes no channel activity.
@@ -304,29 +309,66 @@ impl Runtime {
         }
     }
 
+    /// The word that a load of the register of `mailbox` gives, or `None`
+    /// when no source gives it.
+    ///
+    /// An empty `SPU_Out_Intr_Mbox` gives the last message that a load took.
+    /// No source gives the word after a store to the count of its channel
+    /// dropped a message that no load took.
+    ///
+    /// [CBEA p:238 s:16.3.3] a store to the count register changes the count of the channel.
+    ///
+    /// Facts: `hw.spu.area_readers.interrupt_mailbox`,
+    /// `hw.spu.area_start.channel_values`, `hw.spu.area_start.raw_create`,
+    /// `lv2.raw_spu.puint_empty_read`, `lv2.raw_spu.puint_handler_load`,
+    /// `lv2.raw_spu.puint_initial_capture`.
+    pub(super) fn spu_outbound_word(
+        &self,
+        area: &SpuArea,
+        mailbox: OutboundMailbox,
+    ) -> Option<u32> {
+        let taken = match mailbox {
+            OutboundMailbox::Message => None,
+            OutboundMailbox::Interrupt => area.taken_intr_message,
+        };
+        self.spu_outbound_message(area.unit, mailbox).or(taken)
+    }
+
     /// Takes the message that a committed load read from `mailbox` of `spu`.
     /// This raises the event of the freed channel, and wakes an SPU that
-    /// waits to write it.
+    /// waits to write it. A load that got the last taken message again
+    /// changes nothing.
     ///
     /// The caller checked the load with [`Self::refused_spu_area_access`].
-    /// The runtime logs a load of an empty mailbox as a broken invariant.
+    /// The runtime logs a load that has no word as a broken invariant.
     ///
     /// [CBEA p:98 s:8.6.1] [CBEA p:231 s:15.12] a read of the register sets the mailbox available event.
     pub(super) fn take_spu_outbound_message(&mut self, spu: u64, mailbox: OutboundMailbox) {
-        let Some(unit) = self.spu_areas.0.get(&spu).map(|area| area.unit) else {
+        let Some(area) = self.spu_areas.0.get(&spu) else {
             return;
         };
+        let unit = area.unit;
+        let has_word = self.spu_outbound_word(area, mailbox).is_some();
         self.note_problem_state_access(unit);
         let taken = match mailbox {
             OutboundMailbox::Message => self.read_unit_out_mbox(unit),
             OutboundMailbox::Interrupt => self.read_unit_out_intr_mbox(unit),
         };
-        if !matches!(taken, Ok(Some(_))) {
-            self.lv2_host.log_invariant_break(
-                "runtime.spu_area_mailbox_load_refused",
-                format_args!("physical SPU {spu} gave a load of {mailbox:?} {taken:?}"),
-            );
-            return;
+        let message = match taken {
+            Ok(Some(message)) => message,
+            // [CBEA p:161 s:9.12.6] the event occurs when the count changes from 0, and this load leaves the count.
+            Ok(None) if has_word => return,
+            _ => {
+                self.lv2_host.log_invariant_break(
+                    "runtime.spu_area_mailbox_load_refused",
+                    format_args!("physical SPU {spu} gave a load of {mailbox:?} {taken:?}"),
+                );
+                return;
+            }
+        };
+        if let (OutboundMailbox::Interrupt, Some(area)) = (mailbox, self.spu_areas.0.get_mut(&spu))
+        {
+            area.taken_intr_message = Some(message);
         }
         self.refresh_spu_channels(spu, self.time);
         self.project_spu_area(spu);

@@ -1265,6 +1265,7 @@ hw.spu.area_start.message_read	4.93	lv2_kernel	0x8000000000036ef8-0x800000000003
 hw.spu.area_start.program_clear	4.93	lv2_kernel	0x8000000000353788-0x80000000003537e8	disasm	current	none	The SPU program that the proxy command loads stores 0 to each byte of the local store from 0x300 to its end.
 hw.spu.area_start.program_message	4.93	lv2_kernel	0x8000000000353580-0x80000000003537f8	disasm	current	none	The SPU program that the proxy command loads writes channel 14 and then 0 to SPU_WrOutMbox, accesses no other channel, and then branches in place.
 hw.spu.area_start.proxy_command	4.93	lv2_kernel	0x8000000000036e90-0x8000000000036ee4	disasm	current	none	The function at 0x8000000000036B90 queues an MFC proxy command with the opcode 0x4A, the size 896 and the local store address 0, from an effective address of the kernel.
+hw.spu.area_start.raw_create	4.93	lv2_kernel	0x8000000000047850	disasm	current	none	The handler of `sys_raw_spu_create` calls the function at 0x800000000003763C, which calls the function at 0x8000000000036B90.
 hw.spu.area_start.segments	4.93	lv2_kernel	0x8000000000036e80-0x8000000000036e8c	disasm	current	none	Before its MFC proxy command, the function at 0x8000000000036B90 calls the function at 0x8000000000035CD0 with r4 = 0.
 hw.spu.area_start.tag_poll	4.93	lv2_kernel	0x80000000000365d0-0x80000000000365f8	disasm	current	none	The function at 0x80000000000365D0 stores the bit of one tag group in Prxy_QueryMask, and then loads Prxy_TagStatus until that bit is 1.
 hw.spu.area_start.wait	4.93	lv2_kernel	0x8000000000036ee8-0x8000000000036f28	disasm	current	none	After that proxy command, the function waits for the tag group, then for an outbound mailbox message, and then stops the SPU.
@@ -6707,6 +6708,7 @@ lv2.raw_spu.first_two_ids	none	none	none	capture	current	none	The Raw SPU lifecy
 lv2.raw_spu.interrupt_class_gate	none	none	none	capture	current	none	An interrupt tag or mask call with class 1 and an unknown Raw SPU id returns `CELL_EINVAL`.
 lv2.raw_spu.limit_below_live_count	none	none	none	capture	current	none	`sys_spu_initialize` returns `CELL_EBUSY` when it reduces the Raw SPU limit to one with two Raw SPUs live.
 lv2.raw_spu.puint_empty_read	none	none	none	capture	current	none	After a `sys_raw_spu_read_puint_mb` call takes the only queued word, the next call writes that same word to the output pointer.
+lv2.raw_spu.puint_handler_load	4.93	lv2_kernel	0x8000000000047d18	disasm	current	none	The handler of `sys_raw_spu_read_puint_mb` calls the function at 0x8000000000036834, which loads `SPU_Out_Intr_Mbox`.
 lv2.raw_spu.puint_initial_capture	none	none	none	capture	current	none	The first `sys_raw_spu_read_puint_mb` call in the Raw SPU lifecycle capture writes a nonzero word to the output pointer before the SPU runs.
 lv2.raw_spu.reused_id	none	none	none	capture	current	none	The Raw SPU lifecycle capture reuses ID 2 after destroying the second Raw SPU.
 lv2.rsx.attribute.flip_buffer_callers	none	none	none	image_search	stated	none	Firmware callers set bit 31 of the flip target and mask the buffer id to three bits.

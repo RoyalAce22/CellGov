@@ -115,7 +115,7 @@ fn the_outbound_mailboxes_give_the_raw_spus_counts_messages_and_interrupt() {
     let mut effects: Vec<_> = at.zip(program).map(|(at, insn)| word(at, insn)).collect();
     effects.extend([word(IN_MBOX, 0x41), word(NPC, 0), word(RUN_CNTL, 1)]);
     let count = effects.len();
-    let loads = [(OUT_MBOX, 4), (OUT_INTR_MBOX, 8)];
+    let loads = [(OUT_MBOX, 4), (OUT_INTR_MBOX, 8), (OUT_INTR_MBOX, 8)];
     let load = |(at, len)| Effect::SharedReadIntent {
         range: range(at, len),
         source: UnitId::new(0),
@@ -142,6 +142,11 @@ fn the_outbound_mailboxes_give_the_raw_spus_counts_messages_and_interrupt() {
     commit(&mut rt, 1);
     assert_eq!(read(&rt, MBOX_STAT), console[52]);
     assert_eq!(read(&rt, class_2), console[53]);
+    // The probe reads the empty interrupt mailbox again.
+    // Facts: `lv2.raw_spu.puint_empty_read`.
+    commit(&mut rt, 1);
+    assert_eq!(read(&rt, OUT_INTR_MBOX + 4), console[60]);
+    assert_eq!(read(&rt, MBOX_STAT), console[52]);
 }
 
 #[test]

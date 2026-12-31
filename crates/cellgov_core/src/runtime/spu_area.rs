@@ -278,8 +278,10 @@ pub enum SpuAreaRefusal {
     /// A load keeps these bits of a register, and no source gives them.
     #[error("no source gives the bits 0x{0:x} of the register")]
     UnknownBits(u64),
-    /// A load reaches an outbound mailbox that holds no message. The load
-    /// gives undefined data.
+    /// A load reaches an outbound mailbox that holds no message, and no
+    /// source gives the word of the load. The outbound interrupt mailbox
+    /// gives its last taken message again, so it has this refusal only when
+    /// the area keeps no such message.
     ///
     /// [CBEA p:98 s:8.6.1] A read of an empty SPU outbound mailbox returns undefined information.
     /// [CBEA p:231 s:15.12] So does a read of an empty outbound interrupt mailbox.
@@ -499,7 +501,11 @@ pub(super) struct SpuArea {
     /// The mode bits of `SPU_Cfg`.
     config: u64,
     pub(super) channels: ChannelAccess,
-    /// A logical SPE held the SPU at an earlier commit.
+    /// The last message that a load took from `SPU_Out_Intr_Mbox`. `None`
+    /// before the first one, and after a channel store dropped a later
+    /// message.
+    pub(super) taken_intr_message: Option<u32>,
+    /// A logical SPE held the SPU at the end of a commit.
     held: bool,
     /// lv1 took the SPU back after that.
     pub(super) released: bool,
@@ -563,6 +569,10 @@ impl LaneValue for SpuArea {
         if let Some(end) = self.control.sync {
             lanes.lane(18, 0, 1);
             lanes.lane(18, 1, end);
+        }
+        if let Some(message) = self.taken_intr_message {
+            lanes.lane(19, 0, 1);
+            lanes.lane(19, 1, u64::from(message));
         }
     }
 }
@@ -727,6 +737,7 @@ impl Runtime {
             control: ControlState::default(),
             config: 0,
             channels: ChannelAccess::default(),
+            taken_intr_message: None,
             held: false,
             released: false,
             started: false,
@@ -813,8 +824,7 @@ impl Runtime {
                 .map_err(|refusal| (offset, refusal))?;
         }
         if let Register::OutMbox(mailbox) = register {
-            let message = self.spu_outbound_message(area.unit, mailbox);
-            return match message {
+            return match self.spu_outbound_word(area, mailbox) {
                 Some(_) => Ok(()),
                 None => Err((offset, SpuAreaRefusal::EmptyMailbox)),
             };
@@ -930,8 +940,8 @@ impl Runtime {
             }
             // [CBEA p:95 s:8.5.3] The register is undefined while the SPU runs.
             Register::Npc => (u64::from(self.unit_stop_registers(unit)?.npc), u64::MAX),
-            Register::OutMbox(mailbox) => match self.spu_outbound_message(unit, mailbox) {
-                Some(message) => (u64::from(message), u64::MAX),
+            Register::OutMbox(mailbox) => match self.spu_outbound_word(area, mailbox) {
+                Some(word) => (u64::from(word), u64::MAX),
                 None => (0, 0),
             },
             Register::MboxStat => {

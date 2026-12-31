@@ -222,6 +222,16 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: Some(crate::lanes::source::SPU_CHANNEL_SOURCE),
         stamp: Stamp::Version(54),
     },
+    HashedSurface {
+        name: "the last message that a load took from the outbound interrupt mailbox of each physical SPU",
+        source: Some(crate::lanes::source::SPU_AREA),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
+        name: "the word of SPU_Out_Intr_Mbox after a load took its message in the area of each physical SPU",
+        source: None,
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

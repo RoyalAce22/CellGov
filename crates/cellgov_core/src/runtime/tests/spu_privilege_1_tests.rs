@@ -10,7 +10,7 @@ use cellgov_exec::{
 };
 use cellgov_lv1::{AddressSpace, AddressSpaceChange, EnabledSpe, LogicalSpe, SpeChange};
 use cellgov_mem::{GuestAddr, GuestMemory, PageSize, RegionAccess};
-use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET};
+use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_OUT_MBOX_OFFSET};
 use cellgov_ps3_abi::hw::spu_area::SPU_OUT_INTR_MBOX_OFFSET;
 use cellgov_ps3_abi::lv1::spe::{LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET};
 use cellgov_time::{Budget, GuestTicks};
@@ -68,6 +68,10 @@ impl ExecutionUnit for StoppedSpu {
 
     fn read_out_intr_mbox(&mut self) -> Result<Option<u32>, ProblemStateError> {
         Ok(self.message.take())
+    }
+
+    fn read_out_mbox(&mut self) -> Result<Option<u32>, ProblemStateError> {
+        Ok(None)
     }
 
     fn out_mailboxes(&self) -> Option<OutMailboxes> {
@@ -258,17 +262,24 @@ fn the_mailbox_bit_comes_back_after_a_clear_until_a_load_takes_the_message() {
     hypervisor_store(&mut rt, stat, &M.to_be_bytes());
     assert_eq!(load(&rt, stat), Some(B | M), "the message waits");
 
-    let mailbox = AT.area + LOGICAL_SPE_PRIV2_OFFSET + SPU_OUT_INTR_MBOX_OFFSET;
-    let take = Effect::SharedReadIntent {
-        range: ByteRange::new(GuestAddr::new(mailbox), 8).unwrap(),
-        source: UnitId::new(0),
-    };
-    // The second load finds no message, and a run stops before its commit.
-    for logged in [0, 1] {
-        rt.route_spu_area_stores(AddressSpaceId::BOOT, std::slice::from_ref(&take));
+    let interrupt = (LOGICAL_SPE_PRIV2_OFFSET + SPU_OUT_INTR_MBOX_OFFSET, 8);
+    let message = LOGICAL_SPE_PROBLEM_OFFSET + u64::from(SPU_OUT_MBOX_OFFSET);
+    // The second load gets the taken message again, so the window keeps it.
+    // The last load has no word, and a run stops before its commit.
+    //
+    // Facts: `lv2.raw_spu.puint_empty_read`.
+    let window = ByteRange::new(GuestAddr::new(AT.area + interrupt.0), interrupt.1).unwrap();
+    for ((offset, len), logged) in [(interrupt, 0), (interrupt, 0), ((message, 4), 1)] {
+        let take = Effect::SharedReadIntent {
+            range: ByteRange::new(GuestAddr::new(AT.area + offset), len).unwrap(),
+            source: UnitId::new(0),
+        };
+        rt.route_spu_area_stores(AddressSpaceId::BOOT, &[take]);
         assert_eq!(load(&rt, stat), Some(B | M), "a load clears no bit");
         let site = "runtime.spu_area_mailbox_load_refused";
         assert_eq!(rt.lv2_host.invariant_break_site_count(site), logged);
+        let shown = rt.memory.read(window).unwrap();
+        assert_eq!(shown[..], 7_u64.to_be_bytes(), "{offset:#x}");
     }
     hypervisor_store(&mut rt, stat, &M.to_be_bytes());
     assert_eq!(load(&rt, stat), Some(B));

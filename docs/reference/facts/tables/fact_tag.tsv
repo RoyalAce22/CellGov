@@ -2732,6 +2732,9 @@ hw.spu.area_start.program_message	unit:spu
 hw.spu.area_start.proxy_command	image:lv2_kernel
 hw.spu.area_start.proxy_command	topic:hw.spu.area_start
 hw.spu.area_start.proxy_command	unit:spu
+hw.spu.area_start.raw_create	image:lv2_kernel
+hw.spu.area_start.raw_create	topic:hw.spu.area_start
+hw.spu.area_start.raw_create	unit:spu
 hw.spu.area_start.segments	image:lv2_kernel
 hw.spu.area_start.segments	topic:hw.spu.area_start
 hw.spu.area_start.segments	unit:spu
@@ -16991,6 +16994,8 @@ lv2.raw_spu.first_two_ids	topic:lv2.raw_spu
 lv2.raw_spu.interrupt_class_gate	topic:lv2.raw_spu
 lv2.raw_spu.limit_below_live_count	topic:lv2.raw_spu
 lv2.raw_spu.puint_empty_read	topic:lv2.raw_spu
+lv2.raw_spu.puint_handler_load	image:lv2_kernel
+lv2.raw_spu.puint_handler_load	topic:lv2.raw_spu
 lv2.raw_spu.puint_initial_capture	topic:lv2.raw_spu
 lv2.raw_spu.reused_id	topic:lv2.raw_spu
 lv2.rsx.attribute_unknown_package	syscall:677

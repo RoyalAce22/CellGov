@@ -1398,6 +1398,8 @@ hw.spu.area_start.message_read	[OFW-4.93 lv2_kernel a:0x8000000000036EF8-0x80000
 hw.spu.area_start.program_clear	[OFW-4.93 lv2_kernel a:0x8000000000353788-0x80000000003537E8]
 hw.spu.area_start.program_message	[OFW-4.93 lv2_kernel a:0x8000000000353580-0x80000000003537F8]
 hw.spu.area_start.proxy_command	[OFW-4.93 lv2_kernel a:0x8000000000036E90-0x8000000000036EE4]
+hw.spu.area_start.raw_create	[OFW-4.93 lv2_kernel a:0x80000000000376CC]
+hw.spu.area_start.raw_create	[OFW-4.93 lv2_kernel a:0x8000000000047850]
 hw.spu.area_start.segments	[OFW-4.93 lv2_kernel a:0x8000000000036E80-0x8000000000036E8C]
 hw.spu.area_start.tag_poll	[OFW-4.93 lv2_kernel a:0x80000000000365D0-0x80000000000365F8]
 hw.spu.area_start.wait	[OFW-4.93 lv2_kernel a:0x8000000000036EE8-0x8000000000036F28]
@@ -9046,6 +9048,7 @@ lv2.raw_spu.first_two_ids	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/
 lv2.raw_spu.interrupt_class_gate	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
 lv2.raw_spu.limit_below_live_count	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
 lv2.raw_spu.puint_empty_read	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
+lv2.raw_spu.puint_handler_load	[OFW-4.93 lv2_kernel a:0x8000000000047D18]
 lv2.raw_spu.puint_initial_capture	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
 lv2.raw_spu.reused_id	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
 lv2.rsx.attribute_unknown_package	`lv2_rsx_attribute`
