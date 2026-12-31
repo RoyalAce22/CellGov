@@ -533,7 +533,7 @@ pub fn encode(insn: &PpuInstruction) -> Result<u32, EncodeError> {
         I::Stvxl { vs, ra: a, rb: b } => x(vs, a, b, 487, false),
 
         // XFX-form condition-register and special-purpose-register moves.
-        // [PPC-Book1 p:83 s:3.3.16] mfcr is XO 19 and mtcrf is XO 144, each with bit 11 clear.
+        // [PPC-Book1 p:83 s:3.3.13] mfcr is XO 19 and mtcrf is XO 144, each with bit 11 clear.
         // [PPC-Book1 p:163 s:B.9] mfocrf and mtocrf are the newer forms of the same mnemonics; the old forms carry bit 11 = 0.
         // [CBE-Handbook p:738 s:A.2.3.1] the PPE implements both one-field forms.
         I::Mfcr { rt: t } => x(t, 0, 0, 19, false),

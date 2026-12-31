@@ -620,7 +620,7 @@ pub(super) fn render(
                 Fp63Shape::CrfFraFrb => op(f, mn, format_args!("cr{}, f{fra}, f{frb}", frt >> 2)),
                 Fp63Shape::Frt => op(f, mn, format_args!("f{frt}")),
                 Fp63Shape::CrfCrf => op(f, mn, format_args!("cr{}, cr{}", frt >> 2, fra >> 2)),
-                // [PPC-Book1 p:122 s:4.6.9] mtfsfi: U at PPC bits
+                // [PPC-Book1 p:121 s:4.6.8] mtfsfi: U at PPC bits
                 // 16:19, the top 4 bits of the frb slot.
                 Fp63Shape::CrfImm => op(f, mn, format_args!("cr{}, {}", frt >> 2, frb >> 1)),
                 Fp63Shape::Crb => op(f, mn, format_args!("{frt}")),

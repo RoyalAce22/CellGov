@@ -193,7 +193,7 @@ fn fmt_branch_simplifications() {
 #[test]
 fn fmt_conditional_branch_mnemonics() {
     let bc = |bo: u32, bi: u32, bd: u32| (16u32 << 26) | (bo << 21) | (bi << 16) | bd;
-    // [PPC-Book1 p:153 s:B.2.3] bne target = bc 4,2,target.
+    // [PPC-Book1 p:154 s:B.2.3] bne target = bc 4,2,target.
     assert_eq!(fmt_at(bc(4, 2, 8), 0x100), "bne        0x108");
     // [PPC-Book1 p:154 s:B.2.3] bne cr3 = bc 4,14.
     assert_eq!(fmt_at(bc(4, 14, 8), 0x100), "bne        cr3, 0x108");

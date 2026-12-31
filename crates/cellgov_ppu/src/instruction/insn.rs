@@ -29,7 +29,7 @@ const _: () = assert!(core::mem::align_of::<FusedPair>() == 2);
 )]
 pub enum PpuInstruction {
     // -- Integer loads --
-    // [PPC-Book1 p:34 s:3.3 Fixed-Point Load Instructions] lbz/lhz; lwz at p:37; ld/ldu/lwa at p:38-39.
+    // [PPC-Book1 p:34 s:3.3 Fixed-Point Load Instructions] lbz; lhz at p:35; lwz at p:37; ld/ldu/lwa at p:38-39.
     Lwz {
         rt: u8,
         ra: u8,
@@ -185,7 +185,7 @@ pub enum PpuInstruction {
         ra: u8,
         imm: i16,
     },
-    /// [PPC-Book1 p:56 s:3.3.9 Fixed-Point Multiply Instructions] mulli D-form.
+    /// [PPC-Book1 p:56 s:3.3.8 Fixed-Point Arithmetic Instructions] mulli D-form.
     Mulli {
         rt: u8,
         ra: u8,
@@ -258,7 +258,7 @@ pub enum PpuInstruction {
         oe: bool,
         rc: bool,
     },
-    /// [PPC-Book1 p:56 s:3.3.9 Fixed-Point Multiply Instructions] mullw / mulld; mulhw* / mulhd* at p:57.
+    /// [PPC-Book1 p:56 s:3.3.8 Fixed-Point Arithmetic Instructions] mullw / mulld; mulhw* / mulhd* at p:57.
     Mullw {
         rt: u8,
         ra: u8,
@@ -316,7 +316,7 @@ pub enum PpuInstruction {
     },
     /// Subtract from minus one extended: `RT = ~RA + CA + (-1)`.
     ///
-    /// [PPC-Book1 p:55 s:3.3.8] subfme XO-form.
+    /// [PPC-Book1 p:54 s:3.3.8] subfme XO-form.
     Subfme {
         rt: u8,
         ra: u8,
@@ -325,7 +325,7 @@ pub enum PpuInstruction {
     },
     /// Add to minus one extended: `RT = RA + CA + (-1)`.
     ///
-    /// [PPC-Book1 p:55 s:3.3.8] addme XO-form.
+    /// [PPC-Book1 p:54 s:3.3.8] addme XO-form.
     Addme {
         rt: u8,
         ra: u8,
@@ -376,7 +376,7 @@ pub enum PpuInstruction {
         rs: u8,
         imm: u16,
     },
-    /// [PPC-Book1 p:58 s:3.3.10 Fixed-Point Divide Instructions] divw / divd; unsigned variants at p:59.
+    /// [PPC-Book1 p:58 s:3.3.8 Fixed-Point Arithmetic Instructions] divw / divd; unsigned variants at p:59.
     Divw {
         rt: u8,
         ra: u8,
@@ -461,28 +461,28 @@ pub enum PpuInstruction {
         rs: u8,
         imm: u16,
     },
-    /// [PPC-Book1 p:77 s:3.3.14 Fixed-Point Shift Instructions] slw / sld X-form (sld also p:77).
+    /// [PPC-Book1 p:77 s:3.3.12.2 Fixed-Point Shift Instructions] slw / sld X-form (sld also p:77).
     Slw {
         ra: u8,
         rs: u8,
         rb: u8,
         rc: bool,
     },
-    /// [PPC-Book1 p:78 s:3.3.14 Fixed-Point Shift Instructions] srw / srd X-form.
+    /// [PPC-Book1 p:78 s:3.3.12.2 Fixed-Point Shift Instructions] srw / srd X-form.
     Srw {
         ra: u8,
         rs: u8,
         rb: u8,
         rc: bool,
     },
-    /// [PPC-Book1 p:79 s:3.3.14 Fixed-Point Shift Instructions] srawi / sradi (immediate forms).
+    /// [PPC-Book1 p:79 s:3.3.12.2 Fixed-Point Shift Instructions] srawi / sradi (immediate forms).
     Srawi {
         ra: u8,
         rs: u8,
         sh: u8,
         rc: bool,
     },
-    /// [PPC-Book1 p:80 s:3.3.14 Fixed-Point Shift Instructions] sraw / srad X-form.
+    /// [PPC-Book1 p:80 s:3.3.12.2 Fixed-Point Shift Instructions] sraw / srad X-form.
     Sraw {
         ra: u8,
         rs: u8,
@@ -644,7 +644,7 @@ pub enum PpuInstruction {
     },
 
     // -- Compare --
-    // [PPC-Book1 p:60 s:3.3.11 Fixed-Point Compare Instructions] cmpi/cmpwi (D); cmplwi/cmpldi at p:61; cmp/cmpw/cmpd X-form at p:60-61.
+    // [PPC-Book1 p:60 s:3.3.9 Fixed-Point Compare Instructions] cmpi/cmpwi (D); cmplwi/cmpldi at p:61; cmp/cmpw/cmpd X-form at p:60-61.
     // `bf` is the CR field index (0..=7).
     Cmpwi {
         bf: u8,
@@ -820,7 +820,7 @@ pub enum PpuInstruction {
     },
 
     // -- Indexed loads with update (X-form) --
-    // [PPC-Book1 p:34 s:3.3.1 Fixed-Point Load Instructions]
+    // [PPC-Book1 p:34 s:3.3.2 Fixed-Point Load Instructions]
     // Update forms write EA back to RA; require RA != 0 and RA != RT.
     /// Load word zero indexed with update.
     Lwzux {
@@ -979,7 +979,7 @@ pub enum PpuInstruction {
     Mftbu {
         rt: u8,
     },
-    /// [PPC-Book1 p:83 s:3.3.16 Move To/From System Register Instructions] mfcr XFX-form; mtcrf at p:83.
+    /// [PPC-Book1 p:83 s:3.3.13 Move To/From System Register Instructions] mfcr XFX-form; mtcrf at p:83.
     Mfcr {
         rt: u8,
     },
@@ -1005,7 +1005,7 @@ pub enum PpuInstruction {
         rs: u8,
         crm: u8,
     },
-    /// [PPC-Book1 p:81 s:3.3.16 Move To/From System Register Instructions] mtspr (mtlr/mtctr extended); mfspr (mflr/mfctr) at p:82.
+    /// [PPC-Book1 p:81 s:3.3.13 Move To/From System Register Instructions] mtspr (mtlr/mtctr extended); mfspr (mflr/mfctr) at p:82.
     Mflr {
         rt: u8,
     },
@@ -1020,7 +1020,8 @@ pub enum PpuInstruction {
     },
     /// Move From XER (`mfspr rT, 1`).
     ///
-    /// [PPC-Book1 p:42 s:3.2.2 Fixed-Point Exception Register] XER is SPR 1, problem-state read/write via mfspr/mtspr.
+    /// [PPC-Book1 p:32 s:3.2.2 Fixed-Point Exception Register] XER holds SO, OV, CA and the string byte count.
+    /// [PPC-Book1 p:82 s:3.3.13 Move To/From System Register Instructions] XER is SPR 1, and mfxer is mfspr of SPR 1.
     Mfxer {
         rt: u8,
     },
@@ -1052,7 +1053,9 @@ pub enum PpuInstruction {
     },
 
     // -- Rotate/shift (subset) --
-    // [PPC-Book1 p:73 s:3.3.12.1 Fixed-Point Rotate Instructions] rlwinm / rlwnm M-form (32-bit rotate w/ mask); rlwimi at p:72.
+    // [PPC-Book1 p:73 s:3.3.12.1 Fixed-Point Rotate Instructions] rlwinm M-form (32-bit rotate w/ mask).
+    // [PPC-Book1 p:75 s:3.3.12.1 Fixed-Point Rotate Instructions] rlwnm M-form.
+    // [PPC-Book1 p:76 s:3.3.12.1 Fixed-Point Rotate Instructions] rlwimi M-form.
     Rlwinm {
         ra: u8,
         rs: u8,
@@ -1078,9 +1081,11 @@ pub enum PpuInstruction {
         me: u8,
         rc: bool,
     },
-    /// `sh` and `mb` are 6-bit MD-form fields; mask covers `mb..=63`.
+    /// `sh` and `mb` are 6-bit MD-form fields; the mask covers `mb..=63`.
     ///
-    /// [PPC-Book1 p:72 s:3.3.12.1 Fixed-Point Rotate Instructions] rldicl / rldicr / rldic / rldimi MD-form (64-bit rotate w/ mask).
+    /// [PPC-Book1 p:72 s:3.3.12.1 Fixed-Point Rotate Instructions] rldicl / rldicr MD-form (64-bit rotate w/ mask).
+    /// [PPC-Book1 p:73 s:3.3.12.1 Fixed-Point Rotate Instructions] rldic MD-form.
+    /// [PPC-Book1 p:76 s:3.3.12.1 Fixed-Point Rotate Instructions] rldimi MD-form.
     Rldicl {
         ra: u8,
         rs: u8,
@@ -1116,7 +1121,7 @@ pub enum PpuInstruction {
     /// Rotate left doubleword by RB (low 6 bits) then clear left of
     /// `mb`. MDS-form.
     ///
-    /// [PPC-Book1 p:75 s:3.3.12 Fixed-Point Rotate and Shift Instructions] rldcl MDS-form.
+    /// [PPC-Book1 p:74 s:3.3.12 Fixed-Point Rotate and Shift Instructions] rldcl MDS-form.
     Rldcl {
         ra: u8,
         rs: u8,
@@ -1493,7 +1498,12 @@ pub enum PpuInstruction {
     },
 
     // -- Quickened (specialized) forms --
-    // [PPC-Book1 p:51 s:3.3.8 Fixed-Point Arithmetic Instructions] li/mr/sl(w/d)i/sr(w/d)i/clrl(w/d)i/nop are extended mnemonics for addi/or/rlwinm/rldicl/ori. CmpwZero is a CmpwiZero quickening.
+    // [PPC-Book1 p:51 s:3.3.8 Fixed-Point Arithmetic Instructions] li is addi and lis is addis, each with RA = 0.
+    // [PPC-Book1 p:159 s:B.7.1 Operations on Doublewords] sldi is rldicr.
+    // [PPC-Book1 p:160 s:B.7.1 Operations on Doublewords] srdi and clrldi are rldicl.
+    // [PPC-Book1 p:160 s:B.7.2 Operations on Words] slwi, srwi and clrlwi are rlwinm.
+    // [PPC-Book1 p:162 s:B.9 Miscellaneous Mnemonics] nop is ori 0,0,0.
+    // [PPC-Book1 p:163 s:B.9 Miscellaneous Mnemonics] mr is or with RS = RB.
     Li {
         rt: u8,
         imm: i16,
@@ -1682,7 +1692,8 @@ pub enum PpuInstruction {
     // -- System --
     /// System call. `lev` is bit 26 of the word, so it is 0 or 1.
     ///
-    /// [PPC-Book1 p:26 s:2.4.2 System Linkage Instructions] sc SC-form; LEV field selects hypervisor (1) vs kernel (0).
+    /// [PPC-Book1 p:26 s:2.4.2 System Call Instruction] sc SC-form with a LEV field.
+    /// [PPC-Book3 p:12 s:2.3.1 System Linkage Instructions] LEV = 1 invokes the hypervisor, and a value above 1 is reserved.
     Sc {
         lev: u8,
     },

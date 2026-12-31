@@ -1,11 +1,11 @@
 //! How the floating-point and vector words move a copy of CTR into and
 //! out of the FPRs, the VRs, FPSCR and VSCR.
 //!
-//! The CTR flow keeps one mark for all of these registers. A copy gets
-//! out of them only through a store and a load, or through a CR field
-//! that [`cr_writes`] gives.
+//! The CTR flow keeps one mark for all of these registers. A copy leaves
+//! them only through a store and a load, or through a CR field that
+//! [`cr_writes`] gives.
 //!
-//! [PPC-Book1 p:86 s:4.2] The floating-point instructions move data between storage and the FPRs, and the computational ones place status information into FPSCR.
+//! [PPC-Book1 p:86 s:4.1] The floating-point instructions move data between storage and the FPRs, and the computational ones place status information into FPSCR.
 //! [AltiVec-PEM p:2-1 s:2.1] The VRs are separate from the GPRs and the FPRs, and only the vector loads and stores move data between storage and the VRs.
 
 use super::cells::Cells;

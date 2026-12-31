@@ -4,7 +4,7 @@ use crate::instruction::{AsmText, PpuInstruction};
 
 /// The facility that the instruction with mnemonic `mnemonic` needs.
 ///
-/// [PPC-Book1 p:86 s:4.2] The floating-point instructions do arithmetic, rounding, conversion and comparison, move data between storage and the FPRs, and move the FPSCR.
+/// [PPC-Book1 p:86 s:4.1] The floating-point instructions do arithmetic, rounding, conversion and comparison, move data between storage and the FPRs, and move the FPSCR.
 /// [CBE-Handbook p:740 s:A.3.2] Table A-8 lists the vector instructions, and `dst`, `dstst` and `dss` are no-ops.
 ///
 /// Each floating-point mnemonic starts with `f`, `lf` or `stf`, or names

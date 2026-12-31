@@ -557,7 +557,7 @@ fn decode_md(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
             // MDS-form rldcl (8) and rldcr (9) key on the 4-bit XO at bits 27:30,
             // and RB sits in the MD-form sh_lo slot.
             let mds_xo = ((raw >> 1) & 0xF) as u16;
-            // [PPC-Book1 p:75 s:3.3.12] rldcl: clear left from mb; ROTL64(RS, RB[58:63]).
+            // [PPC-Book1 p:74 s:3.3.12] rldcl: clear left from mb; ROTL64(RS, RB[58:63]).
             // [PPC-Book1 p:75 s:3.3.12] rldcr: clear right of me; ROTL64(RS, RB[58:63]).
             let rb = sh_lo;
             match mds_xo {
@@ -637,10 +637,10 @@ fn decode_xl(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
 ///
 /// XO-form uses a 9-bit extended opcode at bits 22..30; X-form uses
 /// a 10-bit extended opcode at bits 21..30. The 9-bit match runs
-/// first; on miss the 10-bit match takes over.
+/// first. If it fails, the 10-bit match runs.
 ///
 /// [PPC-Book1 p:9 s:1.7.11 XO-Form] OPCD RT RA RB OE(21) XO(22:30) Rc(31).
-/// [PPC-Book1 p:208 s:Appendix I Opcode Maps] Primary 31 extended opcodes at bits 21:30.
+/// [PPC-Book1 p:197 s:Appendix I Opcode Maps] Primary 31 extended opcodes at bits 21:30.
 fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
     let xo_10 = (raw >> 1) & 0x3FF;
     let xo_9 = (raw >> 1) & 0x1FF;
@@ -662,8 +662,9 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         75 => return Ok(PpuInstruction::Mulhw { rt, ra, rb, rc }),
         138 => return Ok(PpuInstruction::Adde { rt, ra, rb, oe, rc }),
         202 => return Ok(PpuInstruction::Addze { rt, ra, oe, rc }),
-        // [PPC-Book1 p:55 s:3.3.8] subfze (200), subfme (232), addme (234) XO-form arith.
+        // [PPC-Book1 p:55 s:3.3.8] subfze (200) XO-form arith.
         200 => return Ok(PpuInstruction::Subfze { rt, ra, oe, rc }),
+        // [PPC-Book1 p:54 s:3.3.8] subfme (232), addme (234) XO-form arith.
         232 => return Ok(PpuInstruction::Subfme { rt, ra, oe, rc }),
         234 => return Ok(PpuInstruction::Addme { rt, ra, oe, rc }),
         491 => return Ok(PpuInstruction::Divw { rt, ra, rb, oe, rc }),
@@ -731,14 +732,15 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         87 => return Ok(PpuInstruction::Lbzx { rt, ra, rb }),
         21 => return Ok(PpuInstruction::Ldx { rt, ra, rb }),
         279 => return Ok(PpuInstruction::Lhzx { rt, ra, rb }),
-        // [PPC-Book1 p:34 s:3.3.1] X-form indexed loads with update.
+        // [PPC-Book1 p:34 s:3.3.2] X-form indexed loads with update.
         55 => return Ok(PpuInstruction::Lwzux { rt, ra, rb }),
         119 => return Ok(PpuInstruction::Lbzux { rt, ra, rb }),
         311 => return Ok(PpuInstruction::Lhzux { rt, ra, rb }),
         53 => return Ok(PpuInstruction::Ldux { rt, ra, rb }),
-        // [PPC-Book1 p:36 s:3.3] lhax / lhaux: sign-extend halfword; lwax / lwaux: sign-extend word.
+        // [PPC-Book1 p:36 s:3.3] lhax / lhaux: sign-extend halfword.
         343 => return Ok(PpuInstruction::Lhax { rt, ra, rb }),
         375 => return Ok(PpuInstruction::Lhaux { rt, ra, rb }),
+        // [PPC-Book1 p:38 s:3.3] lwax / lwaux: sign-extend word.
         341 => return Ok(PpuInstruction::Lwax { rt, ra, rb }),
         373 => return Ok(PpuInstruction::Lwaux { rt, ra, rb }),
         // [PPC-Book1 p:41 s:3.3.3] X-form indexed stores; update forms require RA != 0.

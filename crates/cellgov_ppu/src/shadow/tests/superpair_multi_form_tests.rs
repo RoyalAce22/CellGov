@@ -632,7 +632,7 @@ fn each_pair_disassembles_as_its_halves() {
             },
             "mr r3, r4; or. r6, r3, r7",
         ),
-        // [PPC-Book1 p:153 s:B.2.3] bc 12,2 is beq on CR0. The bc half
+        // [PPC-Book1 p:154 s:B.2.3] bc 12,2 is beq on CR0. The bc half
         // sits at 4, so its target is 4 + 0x20.
         (
             FusedPair::OrBc {

@@ -120,11 +120,11 @@ impl<T, const N: usize> std::ops::Index<usize> for LaneBank<T, N> {
 pub struct PpuState {
     /// General-purpose registers r0..r31.
     ///
-    /// [PPC-Book1 p:41 s:3.2.1] 64-bit GPRs.
+    /// [PPC-Book1 p:31 s:3.2.1] 64-bit GPRs.
     pub gpr: LaneBank<u64, GPR_COUNT>,
     /// Floating-point registers f0..f31 as raw f64 bit patterns.
     ///
-    /// [PPC-Book1 p:97 s:4.2] FPRs hold floating-point values in double format.
+    /// [PPC-Book1 p:86 s:4.2.1] FPRs hold floating-point values in double format.
     pub fpr: LaneBank<u64, FPR_COUNT>,
     /// Vector registers v0..v31; big-endian (byte 0 is MSB).
     ///
@@ -134,19 +134,19 @@ pub struct PpuState {
     pub pc: u64,
     /// Condition register: 8 x 4-bit fields packed into the low 32 bits.
     ///
-    /// [PPC-Book1 p:28 s:2.3.1] CR is 32-bit, eight 4-bit fields CR0..CR7.
+    /// [PPC-Book1 p:18 s:2.3.1] CR is 32-bit, eight 4-bit fields CR0..CR7.
     cr: u32,
     /// Link register.
     ///
-    /// [PPC-Book1 p:28 s:2.3] Link Register (LR), branch processor register.
+    /// [PPC-Book1 p:19 s:2.3.2] Link Register (LR), branch processor register.
     lr: u64,
     /// Count register.
     ///
-    /// [PPC-Book1 p:28 s:2.3] Count Register (CTR), branch processor register.
+    /// [PPC-Book1 p:19 s:2.3.3] Count Register (CTR), branch processor register.
     ctr: u64,
     /// Fixed-point exception register.
     ///
-    /// [PPC-Book1 p:42 s:3.2.2] XER is a 64-bit register.
+    /// [PPC-Book1 p:32 s:3.2.2] XER is a 64-bit register.
     xer: u64,
     /// Floating-point status and control register.
     ///
@@ -636,7 +636,7 @@ impl PpuState {
 
     /// Read CR field `field` (0..=7) as a 4-bit LT/GT/EQ/SO nibble.
     ///
-    /// [PPC-Book1 p:29 s:2.3.1] CR0 bits: 0=LT, 1=GT, 2=EQ, 3=SO.
+    /// [PPC-Book1 p:18 s:2.3.1] CR0 bits: 0=LT, 1=GT, 2=EQ, 3=SO.
     pub fn cr_field(&self, field: u8) -> u8 {
         debug_assert!(field <= 7, "CR field index out of range: {field}");
         let shift = (7 - field) * 4;

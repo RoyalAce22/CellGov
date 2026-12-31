@@ -173,7 +173,7 @@ fn execute_pair(
             let ea = state.ea_d_form(ra_store, store_offset);
             buffer_store(store_buf, region_views, ea, 4, val)
         }
-        // [PPC-Book1 p:81 s:3.3.13 Move From Special Purpose Register] mfspr (mflr when SPR=8): RS <- LR.
+        // [PPC-Book1 p:82 s:3.3.13 Move From Special Purpose Register] mfspr (mflr when SPR=8): RS <- LR.
         // [PPC-Book1 p:42 s:3.3.3 Store Word] stw: MEM(EA,4) <- (RS)32:63; low 32 bits stored.
         FusedPair::MflrStw {
             rt,
@@ -205,7 +205,7 @@ fn execute_pair(
                 Err(v) => v,
             }
         }
-        // [PPC-Book1 p:81 s:3.3.13 Move From Special Purpose Register] mfspr (mflr when SPR=8): RS <- LR (full 64 bits).
+        // [PPC-Book1 p:82 s:3.3.13 Move From Special Purpose Register] mfspr (mflr when SPR=8): RS <- LR (full 64 bits).
         // [PPC-Book1 p:43 s:3.3.3 Store Doubleword] std: MEM(EA,8) <- (RS); EA = (RA|0)+EXTS(DS||0b00).
         FusedPair::MflrStd {
             rt,

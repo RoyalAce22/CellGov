@@ -208,13 +208,14 @@ impl StackRefs {
         }
     }
 
-    /// Where the word reaches the stack when it forms its EA from `ra`, or
-    /// from `ra` and `rb` for an indexed form, or `None` when it reaches
-    /// no address in the stack that the flow follows.
+    /// The stack place that the word reaches with an EA from `ra`.
+    ///
+    /// An indexed form passes `rb` too. Returns `None` when the word
+    /// reaches no address in the stack that the flow follows.
     ///
     /// RA = 0 stands for the value 0.
     ///
-    /// [PPC-Book1 p:33 s:3.3.2] A load computes EA as (RA|0) + D, or as (RA|0) + (RB) for an indexed form.
+    /// [PPC-Book1 p:34 s:3.3.2] A load computes EA as (RA|0) + D, or as (RA|0) + (RB) for an indexed form.
     pub(super) fn place(&self, ra: u8, rb: Option<u8>) -> Option<Place> {
         let (base, index) = match (ra, rb) {
             (0, None) => return None,

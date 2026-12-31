@@ -70,7 +70,7 @@ fn ldbrx_cases() -> Vec<InstructionCase> {
         mem3.clone(),
         expected3,
         mem3,
-        "[PPC-Book1 p:33 s:3.3.2] RA=0 means EA omits the RA term",
+        "[PPC-Book1 p:2 s:1.5.1] RA=0 means EA omits the RA term",
     ));
 
     cases

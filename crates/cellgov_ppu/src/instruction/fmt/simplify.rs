@@ -374,7 +374,7 @@ pub(super) fn simplify(insn: &PpuInstruction, addr: u64) -> Option<Simplified> {
             false,
         ),
         // [PPC-Book1 p:152 s:B.2.2] Table 3, bclr column: blr, bdnzlr,
-        // bdztlr, ... plus [p:153 s:B.2.3] b<cond>lr forms.
+        // bdztlr, ... plus [p:154 s:B.2.3] b<cond>lr forms.
         I::Bclr { bo, bi, link } => simplify_bclr(bo, bi, link),
         I::Blr { bo, bi } => simplify_bclr(bo, bi, false),
         // [PPC-Book1 p:152 s:B.2.2] Table 3, bcctr column: bctr and

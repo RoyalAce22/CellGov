@@ -10,7 +10,7 @@
 //! chapter of PPC Book I.
 // [AltiVec-PEM p:A-21 s:A.5] primary-4 opcode tables (VA 6-bit XO,
 // VX 11-bit XO, VXR 10-bit XO + Rc).
-// [PPC-Book1 p:84 s:4.6] floating-point instruction set, primary
+// [PPC-Book1 p:103 s:4.6] floating-point instruction set, primary
 // opcodes 59 and 63.
 
 /// VX-form (and VXR-form compare) extended opcodes under primary 4.

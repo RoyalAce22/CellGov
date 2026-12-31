@@ -48,7 +48,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             state.set_gpr(rt as usize, a.wrapping_mul(b) as u64);
             ExecuteVerdict::Continue
         }
-        // [PPC-Book1 p:51 s:3.3.8] addic: RT <- (RA) + EXTS(SI); always sets CA from carry-out.
+        // [PPC-Book1 p:52 s:3.3.8] addic: RT <- (RA) + EXTS(SI); always sets CA from carry-out.
         PpuInstruction::Addic { rt, ra, imm } => {
             let a = state.gpr[ra as usize];
             let b = imm as i64 as u64;
@@ -57,7 +57,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             state.set_xer_ca(carry);
             ExecuteVerdict::Continue
         }
-        // [PPC-Book1 p:51 s:3.3.8] addic.: addic with implicit Rc=1 updating CR0 from result.
+        // [PPC-Book1 p:52 s:3.3.8] addic.: addic with implicit Rc=1 updating CR0 from result.
         PpuInstruction::AddicDot { rt, ra, imm } => {
             let a = state.gpr[ra as usize];
             let b = imm as i64 as u64;
@@ -188,7 +188,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             let ov = oe.then_some(((a ^ sum) & (ca_in ^ sum)) as i64 >> 63 != 0);
             retire(state, rt, sum, ov, rc)
         }
-        // [PPC-Book1 p:55 s:3.3.8] subfme: ~(RA) + CA + (-1); -1 is u64::MAX in two's complement.
+        // [PPC-Book1 p:54 s:3.3.8] subfme: ~(RA) + CA + (-1); -1 is u64::MAX in two's complement.
         PpuInstruction::Subfme { rt, ra, oe, rc } => {
             let a = !state.gpr[ra as usize];
             let ca_in: u64 = state.xer_ca() as u64;
@@ -201,7 +201,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             let ov = oe.then_some(((a ^ sum2) & (u64::MAX ^ sum2)) as i64 >> 63 != 0);
             retire(state, rt, sum2, ov, rc)
         }
-        // [PPC-Book1 p:55 s:3.3.8] addme: (RA) + CA + (-1).
+        // [PPC-Book1 p:54 s:3.3.8] addme: (RA) + CA + (-1).
         PpuInstruction::Addme { rt, ra, oe, rc } => {
             let a = state.gpr[ra as usize];
             let ca_in: u64 = state.xer_ca() as u64;
@@ -348,7 +348,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             state.set_xer_ca(ca);
             retire(state, ra, result_u, None, rc)
         }
-        // [PPC-Book1 p:79 s:3.3.12.2] sraw: arithmetic right shift word; sign replicated, CA from lost 1s.
+        // [PPC-Book1 p:80 s:3.3.12.2] sraw: arithmetic right shift word; sign replicated, CA from lost 1s.
         PpuInstruction::Sraw { ra, rs, rb, rc } => {
             let shift = state.gpr[rb as usize] & 0x3F;
             let val = state.gpr[rs as usize] as i32;
@@ -637,7 +637,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             state.set_gpr(rt as usize, state.lr());
             ExecuteVerdict::Continue
         }
-        // [PPC-Book1 p:82 s:3.3.13] mtlr: extended mnemonic for mtspr LR,RS (SPR 8).
+        // [PPC-Book1 p:81 s:3.3.13] mtlr: extended mnemonic for mtspr LR,RS (SPR 8).
         PpuInstruction::Mtlr { rs } => {
             state.set_lr(state.gpr[rs as usize]);
             ExecuteVerdict::Continue
@@ -647,7 +647,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             state.set_gpr(rt as usize, state.ctr());
             ExecuteVerdict::Continue
         }
-        // [PPC-Book1 p:82 s:3.3.13] mtctr: extended mnemonic for mtspr CTR,RS (SPR 9).
+        // [PPC-Book1 p:81 s:3.3.13] mtctr: extended mnemonic for mtspr CTR,RS (SPR 9).
         PpuInstruction::Mtctr { rs } => {
             state.set_ctr(state.gpr[rs as usize]);
             ExecuteVerdict::Continue
@@ -768,7 +768,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             let result = (rotated & mask) | (prior & !mask);
             retire(state, ra, result, None, rc)
         }
-        // [PPC-Book1 p:75 s:3.3.12] rldcl: ROTL64(RS, RB[58:63]) & MASK(mb, 63).
+        // [PPC-Book1 p:74 s:3.3.12] rldcl: ROTL64(RS, RB[58:63]) & MASK(mb, 63).
         PpuInstruction::Rldcl { ra, rs, rb, mb, rc } => {
             let sh = (state.gpr[rb as usize] & 0x3F) as u32;
             let rotated = state.gpr[rs as usize].rotate_left(sh);

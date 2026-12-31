@@ -616,7 +616,7 @@ fn check_patch_bounds(
     write_size: u64,
     seg_size: u64,
 ) -> Result<(), PrxLoadError> {
-    // [PPC-Book1 p:11 s:1.7] PowerPC instructions are 4-byte
+    // [PPC-Book1 p:7 s:1.7] PowerPC instructions are 4-byte
     // aligned; ADDR16 halfwords and ADDR64 pointer-slots inherit
     // the natural alignment of their width. A misaligned patch
     // straddles two architectural slots.
