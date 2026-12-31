@@ -286,7 +286,7 @@ fn the_mailbox_bit_comes_back_after_a_clear_until_a_load_takes_the_message() {
 }
 
 #[test]
-fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_each_other_store_is_logged() {
+fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_partial_or_dar_stores_log() {
     /// Each bit that lv1's clear of class 1 can store
     /// [OFW-4.93 lv1 a:0x2FA328-0x2FA358].
     const ALL: u64 = 0x4E40_0000;
@@ -380,6 +380,10 @@ fn a_take_back_keeps_mfc_dar_and_clears_the_status_before_mfc_dsisr_and_an_enabl
             hypervisor_store(&mut rt, MFC_DSISR_OFFSET, &[0xFF; 8]);
             let area = rt.spu_areas.0.get_mut(&SPU).unwrap();
             area.mfc_dar = Some(EA);
+            // SE of class 0 [CBEA p:274 s:21.7.1] and S of class 2
+            // [CBEA p:276 s:21.7.3], which the take-back clears.
+            area.interrupts.0[0] |= 0x4;
+            area.interrupts.0[2] |= 0x2;
             for entry in &mut area.slb.entries[..2] {
                 entry.esid = EA | cellgov_ps3_abi::hw::ppu_supervisor::SLB_VALID;
             }

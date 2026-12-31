@@ -40,6 +40,7 @@ fn each_part_moves_the_next_bytes_of_the_local_store_to_or_from_its_own_range() 
         let whole = transfer(direction);
         let parts = whole.placed_in(&main).expect("the ranges add up");
         assert_eq!(parts.len(), 3);
+        assert_eq!(DmaRequest::whole_of(&parts), Some(whole));
         for (n, part) in parts.into_iter().enumerate() {
             let local = range(local[n].0, local[n].1);
             let ends = match direction {
@@ -50,6 +51,7 @@ fn each_part_moves_the_next_bytes_of_the_local_store_to_or_from_its_own_range() 
             let (ordering, last) = kept[n];
             assert_eq!(part.ordering(), ordering, "part {n}");
             assert_eq!((part.holds_slot(), part.stall_notify()), (last, last));
+            assert_eq!(part.part_follows(), !last, "part {n}");
             assert_eq!(
                 (part.issuer(), part.tag_id(), part.command_word()),
                 (whole.issuer(), whole.tag_id(), whole.command_word())

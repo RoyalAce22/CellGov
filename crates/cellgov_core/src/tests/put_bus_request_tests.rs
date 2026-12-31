@@ -2,8 +2,13 @@
 //! several ranges of main storage.
 
 use super::{queue_transfer, queue_transfer_parts};
-use cellgov_dma::{DmaDirection, DmaLatencyModel, DmaQueue, DmaRequest, FixedLatency, MfcOrdering};
+use crate::commit::tests::{step_with, CommitTestBed, DummyUnit};
+use cellgov_dma::{
+    DmaDirection, DmaLatencyModel, DmaQueue, DmaRequest, FixedLatency, MfcOrdering, TransferReach,
+};
+use cellgov_effects::Effect;
 use cellgov_event::UnitId;
+use cellgov_exec::YieldReason;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::spu::MfcTagId;
 use cellgov_time::GuestTicks;
@@ -150,6 +155,77 @@ fn a_split_tag_barrier_holds_later_commands_behind_the_commands_before_it() {
         Some(&0x10),
         "the later put waits only for the first"
     );
+}
+
+#[test]
+fn a_batch_queues_the_parts_of_a_transfer_in_the_time_of_the_whole_transfer() {
+    let slot_put = put(0x4000).with_tag_id(MfcTagId::new(1).expect("tag 1"));
+    let inline_put = DmaRequest::new(
+        DmaDirection::Put,
+        slot_put.source(),
+        slot_put.destination(),
+        UnitId::new(0),
+    )
+    .expect("equal lengths");
+    let get = DmaRequest::new(
+        DmaDirection::Get,
+        slot_put.destination(),
+        slot_put.source(),
+        UnitId::new(0),
+    )
+    .expect("equal lengths");
+    let bytes: Vec<u8> = (0..0x4000u32).map(|at| (at >> 8) as u8).collect();
+    // The time and the length of each queued part, and whether it holds the
+    // slot. A transfer takes one tick for each byte.
+    let ends: Vec<_> = (1..=128u64).map(|k| (128 * k, 128, k == 128)).collect();
+    let together = vec![(0x4000, 0x1000, false), (0x4000, 0x3000, true)];
+    let rows = [
+        (slot_put, None, ends),
+        (inline_put, Some(bytes), together.clone()),
+        (get, None, together),
+    ];
+    for (whole, bytes, expected) in rows {
+        let mut bed = CommitTestBed::new(8);
+        bed.latency = Box::new(ByLength);
+        bed.units.register_with(DummyUnit::runnable);
+        bed.units.register_with(DummyUnit::runnable);
+        let mut at = 0;
+        let mut effects = Vec::new();
+        for request in pages(whole) {
+            let len = request.length() as usize;
+            let payload = bytes.as_ref().map(|bytes| bytes[at..at + len].to_vec());
+            effects.push(Effect::DmaEnqueue { request, payload });
+            at += len;
+        }
+        // A command after the parts is no part of the transfer.
+        let next = DmaRequest::new(
+            get.direction(),
+            get.source(),
+            get.destination(),
+            whole.issuer(),
+        )
+        .expect("equal lengths");
+        effects.push(Effect::DmaEnqueue {
+            request: next,
+            payload: None,
+        });
+        let (result, effects) = step_with(YieldReason::BudgetExhausted, effects);
+        bed.process(&result, &effects).expect("the batch commits");
+
+        let mut entries = queued(&bed.dma_queue);
+        assert_eq!(entries.pop(), Some((0x4000, 0x4000, true)), "{whole:?}");
+        assert_eq!(entries, expected, "{whole:?}");
+        let mut landed = Vec::new();
+        let end = GuestTicks::new(u64::MAX);
+        let drained = bed
+            .dma_queue
+            .process_due_reaching(end, |_, _| TransferReach::Complete);
+        for (entry, payload) in drained.completions {
+            assert!(!entry.request().part_follows(), "{entry:?}");
+            landed.extend(payload.into_iter().flatten());
+        }
+        assert_eq!(landed, bytes.unwrap_or_default(), "{whole:?}");
+    }
 }
 
 #[test]

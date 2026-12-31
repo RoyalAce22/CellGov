@@ -80,7 +80,7 @@ impl Program {
 }
 
 #[test]
-fn the_status_after_a_stop_with_a_code_gives_the_consoles_words_for_the_next_run() {
+fn the_status_after_a_stop_with_a_code_gives_no_code_in_the_next_run_as_on_the_console() {
     let status = lwz(8, PROBLEM, STATUS);
     let entries = [SPU_LOOP, spu_rdch(3, SPU_RD_IN_MBOX), SPU_HALT, SPU_INVALID];
     let cases = console();

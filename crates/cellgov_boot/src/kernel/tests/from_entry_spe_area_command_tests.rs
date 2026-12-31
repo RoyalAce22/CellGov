@@ -14,6 +14,9 @@ use super::*;
 #[path = "from_entry_spe_area_ea_bound_console_tests.rs"]
 mod ea_bound_console;
 
+#[path = "from_entry_spe_area_page_end_tests.rs"]
+mod page_end;
+
 const SEGMENT: u32 = ESID_EA << 16;
 
 /// The page of main storage that the commands name, with the entry of
@@ -339,7 +342,6 @@ fn a_command_that_cellgov_does_not_run_stops_the_run_by_its_own_name() {
     let hole = SEGMENT | (KEYED_PAGE + 3) << 12;
     let shadow = SEGMENT | SHADOW_PAGE << 12;
     let area = "its main storage is in the area of an SPU";
-    let crosses = "its main storage crosses a page";
     let cache = "no source says which translation faults a cache store or flush raises";
     let end = "it runs past the end of the local store";
     let ahead = "it can read the local store before a queued get writes it";
@@ -353,14 +355,6 @@ fn a_command_that_cellgov_does_not_run_stops_the_run_by_its_own_name() {
     // whose last word writes MFC_Cmd. Last come the command word, the
     // effective address and the refusal.
     let rows = [
-        (
-            "get, across a page",
-            None,
-            command(MFC_GET, LINE, SOURCE + 0xFF0, 32, 0),
-            MFC_GET,
-            SOURCE + 0xFF0,
-            Unmodelled(crosses),
-        ),
         // The program's own page of the SPU's local store.
         (
             "get, from the area of an SPU",

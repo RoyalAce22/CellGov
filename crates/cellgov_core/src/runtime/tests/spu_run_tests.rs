@@ -152,8 +152,7 @@ fn a_masked_status_is_due_until_the_hypervisor_records_the_packet_of_its_class()
         (SpeChange::InterruptSent(error), &[]),
         (SpeChange::InterruptRearmed(application), &[(2, 0x12)]),
         (SpeChange::InterruptSent(application), &[]),
-        // lv1 took the SPU back, and its reset stores to each status register.
-        // Facts: `hw.spu.area_reset.take_back_interrupt_status`.
+        // lv1 took the SPU back, so no enabled SPE holds it.
         (SpeChange::Destructed(SPE), &[]),
     ];
     for (change, expected) in rows {

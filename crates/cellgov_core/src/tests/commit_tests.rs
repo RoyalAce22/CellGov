@@ -17,8 +17,8 @@ pub(super) struct CommitTestBed {
     pub(super) units: UnitRegistry,
     mailboxes: MailboxRegistry,
     signals: SignalRegistry,
-    dma_queue: DmaQueue,
-    latency: FixedLatency,
+    pub(super) dma_queue: DmaQueue,
+    pub(super) latency: Box<dyn DmaLatencyModel>,
     now: GuestTicks,
     reservations: ReservationTable,
     /// `CommitContext::rsx_label_base` for the next `process` call.
@@ -34,7 +34,7 @@ impl CommitTestBed {
             mailboxes: MailboxRegistry::new(),
             signals: SignalRegistry::new(),
             dma_queue: DmaQueue::new(),
-            latency: FixedLatency::new(10),
+            latency: Box::new(FixedLatency::new(10)),
             now: GuestTicks::ZERO,
             reservations: ReservationTable::new(),
             label_base: 0,
@@ -68,7 +68,7 @@ impl CommitTestBed {
             mailboxes: &mut self.mailboxes,
             signals: &mut self.signals,
             dma_queue: &mut self.dma_queue,
-            dma_latency: &self.latency,
+            dma_latency: self.latency.as_ref(),
             now: self.now,
             reservations: &mut self.reservations,
             rsx_label_base: self.label_base,
@@ -424,7 +424,7 @@ fn dma_enqueue_schedules_into_queue() {
 #[test]
 fn multiple_dma_enqueues_schedule_in_emission_order() {
     let mut bed = CommitTestBed::new(256);
-    bed.latency = FixedLatency::new(5);
+    bed.latency = Box::new(FixedLatency::new(5));
     bed.now = GuestTicks::new(50);
     let (r, e) = step_with(
         YieldReason::BudgetExhausted,

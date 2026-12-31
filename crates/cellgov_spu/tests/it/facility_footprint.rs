@@ -135,7 +135,8 @@ fn a_look_at_the_event_count_may_raise_the_event_of_a_zero_crossing() {
             "{instruction:?}"
         );
     }
-    // An instruction that looks at no count leaves the event for a later look.
+    // A nop is no channel instruction and no bisled, so it takes no sample of
+    // the decrementer.
     let nop = SpuInstruction::Nop { rt: 0 };
     let (after, _) = executed(&nop, &loaded);
     assert_eq!(

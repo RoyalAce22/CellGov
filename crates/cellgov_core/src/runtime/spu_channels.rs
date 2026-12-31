@@ -334,12 +334,12 @@ impl Runtime {
         self.spu_outbound_message(area.unit, mailbox).or(taken)
     }
 
-    /// Takes the message that a committed load read from `mailbox` of `spu`.
-    /// This raises the event of the freed channel, and wakes an SPU that
-    /// waits to write it. A load that got the last taken message again
-    /// changes nothing.
+    /// Takes the message of `mailbox` of `spu`, for a committed load or for
+    /// lv1's reset. This raises the event of the freed channel, and wakes an
+    /// SPU that waits to write it. A load that got the last taken message
+    /// again changes nothing.
     ///
-    /// The caller checked the load with [`Self::refused_spu_area_access`].
+    /// The caller checked a load with [`Self::refused_spu_area_access`].
     /// The runtime logs a load that has no word as a broken invariant.
     ///
     /// [CBEA p:98 s:8.6.1] [CBEA p:231 s:15.12] a read of the register sets the mailbox available event.

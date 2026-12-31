@@ -1,19 +1,26 @@
 //! The MFC commands that an SPU behind the area of a physical SPU issues.
 //!
 //! The MFC of a kernel run translates its addresses. A command of this
-//! module runs as any other command does, and then gets the real address of
-//! its main storage before it leaves the SPU. [`AreaMfc`] gives that
-//! address.
+//! module runs as any other command does, and gets the real address of its
+//! main storage before it leaves the SPU. [`AreaMfc`] gives that address.
 //!
 //! The MFC of the model translates a command when the SPU issues it. The
-//! console translates it when the MFC processes it. CellGov chose this
-//! time, as for an MFC proxy command, and no source gives it. A list that
-//! waits for an earlier command has no translation yet, and CellGov does
-//! not run it.
+//! console translates it when the MFC processes it. CellGov chose the time
+//! of the issue, as for an MFC proxy command, and no source gives that
+//! choice. A list that waits for an earlier command has no translation yet,
+//! and CellGov does not run it.
+//!
+//! The main storage of a transfer can reach several pages, and their real
+//! addresses need not be adjacent. The transfer then takes the time of its
+//! size, with no more time for the other pages. The `spu_dma_contention`
+//! capture shows no more time for a queue of gets with one get over a page
+//! end. CellGov chose the same time for a put, and no capture checks it. If
+//! one page refuses the transfer, the run stops before the transfer moves a
+//! byte.
 //!
 //! A putllc that stores nothing sets C as well as R of its page table entry.
-//! CellGov chose this form, and no source gives it either. The architecture
-//! accepts both forms.
+//! CellGov chose this form, and no source gives it. The architecture accepts
+//! both forms.
 //! [PPC-Book3 p:44 s:4.9] Figure 29: for a store that is not performed, it is acceptable to set R and C.
 //!
 //! A get, a put, a list element or an sdcrz that moves no byte translates no
@@ -153,9 +160,11 @@ fn issue_lock_line(
         _ => MfcAccess::Put,
     };
     let refuse = |refusal| refused(cmd, line, refusal);
-    let main = mfc
-        .main_storage(line, RESERVATION_LINE_BYTES, access)
+    let pages = mfc
+        .main_storage_pages(line, RESERVATION_LINE_BYTES, access)
         .map_err(refuse)?;
+    let what = "its line is not in one page";
+    let [main] = <[_; 1]>::try_from(pages).map_err(|_| refuse(MfcRefusal::Unmodelled(what)))?;
     // [CBE-Handbook p:116 s:4.3.7] Table 4-15: the access sets A of MFC_DSISR, raises the MFC data storage interrupt and suspends the DMA controller.
     if main.caching_inhibited {
         return Err(refuse(MfcRefusal::Unmodelled(
@@ -199,17 +208,15 @@ fn check_line_effect(
     }
 }
 
-/// Gives each transfer of `outcome` the real address of its main storage.
+/// Gives each transfer of `outcome` the real address of its main storage. A
+/// transfer whose main storage reaches several pages becomes one part for
+/// each page.
 fn place_transfers(
     outcome: SpuStepOutcome,
     state: &mut SpuState,
     mfc: &dyn AreaMfc,
 ) -> Result<SpuStepOutcome, RefusedMfcCommand> {
-    let SpuStepOutcome::Yield {
-        mut effects,
-        reason,
-    } = outcome
-    else {
+    let SpuStepOutcome::Yield { effects, reason } = outcome else {
         return Ok(outcome);
     };
     if let Some(list) = state.channels.lists.iter().find(|list| list.held) {
@@ -219,57 +226,73 @@ fn place_transfers(
         return Err(refused(list.word, ea, MfcRefusal::Unmodelled(what)));
     }
     let mut addresses = state.take_transfer_addresses().into_iter();
-    for effect in &mut effects {
+    let mut placed = Vec::with_capacity(effects.len());
+    for effect in effects {
         match effect {
             Effect::MfcInvalidCommand { command, .. } => {
                 let refusal = MfcRefusal::Invalid(command.error);
                 return Err(refused(command.word, command.params.ea(), refusal));
             }
             // A transfer of no byte has no address.
-            Effect::DmaEnqueue { request, .. } if request.length() > 0 => {
+            Effect::DmaEnqueue { request, payload } if request.length() > 0 => {
                 let word = request.command_word().unwrap_or_default();
                 let what = "its transfer has no effective address";
                 let ea = addresses.next();
                 debug_assert!(ea.is_some(), "{what}: {request:?}");
                 let ea = ea.ok_or(refused(word, 0, MfcRefusal::Unmodelled(what)))?;
-                *request = place(*request, ea, state, mfc)
-                    .map_err(|refusal| refused(word, ea, refusal))?;
+                let len = request.length();
+                debug_assert!(
+                    payload.as_ref().is_none_or(|b| b.len() as u64 == len),
+                    "the split over the pages needs {len} inline bytes: {request:?}"
+                );
+                let parts =
+                    place(request, ea, state, mfc).map_err(|refusal| refused(word, ea, refusal))?;
+                let mut bytes = payload.map(Vec::into_iter);
+                placed.extend(parts.into_iter().map(|request| {
+                    let len = request.length() as usize;
+                    let payload = bytes.as_mut().map(|bytes| bytes.take(len).collect());
+                    Effect::DmaEnqueue { request, payload }
+                }));
             }
-            _ => {}
+            other => placed.push(other),
         }
     }
     debug_assert!(
         addresses.as_slice().is_empty(),
         "addresses with no transfer: {addresses:?}"
     );
+    let effects = placed;
     Ok(SpuStepOutcome::Yield { effects, reason })
 }
 
-/// `request` with the real address of its main storage, which is at the
-/// effective address `ea`.
+/// The part of `request` in each page of its main storage, with the real
+/// address of that part. The main storage is at the effective address `ea`.
 ///
 /// # Errors
 ///
-/// Returns why CellGov does not run the transfer.
+/// Returns why CellGov does not run the transfer. A page that refuses it
+/// refuses the whole transfer.
 fn place(
     request: DmaRequest,
     ea: u64,
     state: &mut SpuState,
     mfc: &dyn AreaMfc,
-) -> Result<DmaRequest, MfcRefusal> {
+) -> Result<Vec<DmaRequest>, MfcRefusal> {
     let access = match request.main_storage_write() {
         Some(_) => MfcAccess::Put,
         None => MfcAccess::Get,
     };
     check_local_store(&request, state, mfc)?;
-    let main = mfc.main_storage(ea, request.length(), access)?;
-    let what = "its real address gives no transfer";
-    let placed = request
-        .with_main_storage(main.range)
+    let pages = mfc.main_storage_pages(ea, request.length(), access)?;
+    let main: Vec<_> = pages.iter().map(|page| page.range).collect();
+    let what = "its real addresses give no transfer";
+    let parts = request
+        .placed_in(&main)
         .ok_or(MfcRefusal::Unmodelled(what))?;
     let last = last_translated_address(ea, request.length());
-    state.note_mfc_translation(last, main.entry_writes);
-    Ok(placed)
+    let entry_writes = pages.into_iter().flat_map(|page| page.entry_writes);
+    state.note_mfc_translation(last, entry_writes.collect());
+    Ok(parts)
 }
 
 /// Checks the local-store range of `request`.

@@ -70,36 +70,25 @@ pub enum SpuMfcStop {
 
 impl SpuStorageView<'_> {
     /// The main storage that a command of the MFC of `spu` reaches with
-    /// `access` at the `len` bytes from the effective address `ea`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MfcRefusal::Translation`] when the address gets no page,
-    /// and [`MfcRefusal::Unmodelled`] when CellGov does not move the bytes.
-    pub(super) fn main_storage(
-        &self,
-        spu: u64,
-        ea: u64,
-        len: u64,
-        access: MfcAccess,
-    ) -> Result<AreaMainStorage, MfcRefusal> {
-        let main = self.main_storage_in_page(spu, ea, len, access)?;
-        if main.range.length() < len {
-            return Err(MfcRefusal::Unmodelled("its main storage crosses a page"));
-        }
-        Ok(main)
-    }
-
-    /// As [`Self::main_storage`], with one entry for each page that the
-    /// bytes reach, in the order of their addresses.
+    /// `access` at the `len` bytes from the effective address `ea`. The
+    /// result has one entry for each page that the bytes reach, in the order
+    /// of their addresses.
     ///
     /// [CBE-Handbook p:285 s:9.8.3.1] A 16 KB DMA transfer can cross a page boundary, and the DMA controller unrolls each transfer into transfers of one cache line.
     ///
     /// # Errors
     ///
-    /// Returns the refusal of the first page that has one. Returns
-    /// [`MfcRefusal::Unmodelled`] when the bytes run past the last effective
-    /// address.
+    /// Returns the refusal of the first page that has one:
+    ///
+    /// - [`MfcRefusal::Translation`] when an address gets no page;
+    /// - [`MfcRefusal::Unmodelled`] when CellGov does not move the bytes, or
+    ///   when they run past the last effective address.
+    ///
+    /// The command then moves no byte, also in front of that page. On the
+    /// console, a put lands the bytes in front of a read-only page
+    /// (`spu_mfc_put_crosses_rodata`, `spu_mfc_put_partial_rodata`).
+    ///
+    /// Facts: `hw.mfc.translation.put_into_read_only_page_dar`.
     pub(super) fn main_storage_pages(
         &self,
         spu: u64,
@@ -194,13 +183,13 @@ impl AreaMfc for SpuMfcView<'_> {
         area.is_some_and(|area| area.mfc.queues_run())
     }
 
-    fn main_storage(
+    fn main_storage_pages(
         &self,
         ea: u64,
         len: u64,
         access: MfcAccess,
-    ) -> Result<AreaMainStorage, MfcRefusal> {
-        self.storage.main_storage(self.spu, ea, len, access)
+    ) -> Result<Vec<AreaMainStorage>, MfcRefusal> {
+        self.storage.main_storage_pages(self.spu, ea, len, access)
     }
 
     fn queued_byte(&self, put: &DmaRequest, lsa: u32) -> Result<(), MfcRefusal> {
@@ -268,3 +257,7 @@ impl Runtime {
 #[cfg(test)]
 #[path = "tests/spu_commands_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/spu_commands_pages_tests.rs"]
+mod pages_tests;

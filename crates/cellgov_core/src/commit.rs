@@ -56,14 +56,16 @@ pub(crate) fn queue_transfer_parts(
     let len = request.length();
     if !request.local_store_source() || len <= MFC_BUS_REQUEST_BYTES {
         for part in parts {
-            queue.enqueue(DmaCompletion::new(*part, completion_time), None);
+            let part = part.as_queue_entry();
+            queue.enqueue(DmaCompletion::new(part, completion_time), None);
         }
         return;
     }
     let span = completion_time.raw().saturating_sub(now.raw());
     let mut before = 0;
     for part in parts {
-        for (end, line) in part.bus_requests(MFC_BUS_REQUEST_BYTES) {
+        let requests = part.as_queue_entry().bus_requests(MFC_BUS_REQUEST_BYTES);
+        for (end, line) in requests {
             let end = before + end;
             let at = if end == len {
                 completion_time
@@ -73,6 +75,53 @@ pub(crate) fn queue_transfer_parts(
             queue.enqueue(DmaCompletion::new(line, at), None);
         }
         before += part.length();
+    }
+}
+
+/// Queues the transfer whose first part is `request` with `payload`. Takes
+/// its other parts from the front of `rest`.
+///
+/// The parts together take the time of the whole transfer, as
+/// [`queue_transfer_parts`] gives it. Parts with inline bytes land together
+/// at the end of that time.
+fn queue_split_transfer(
+    ctx: &mut CommitContext<'_>,
+    request: &DmaRequest,
+    payload: &Option<Vec<u8>>,
+    rest: &mut core::slice::Iter<'_, Effect>,
+) {
+    let (mut parts, mut payloads) = (vec![*request], vec![payload.clone()]);
+    while parts.last().is_some_and(|part| part.part_follows()) {
+        let Some(Effect::DmaEnqueue { request, payload }) = rest.as_slice().first() else {
+            debug_assert!(false, "{request:?} has no next part");
+            break;
+        };
+        rest.next();
+        parts.push(*request);
+        payloads.push(payload.clone());
+    }
+    let whole = DmaRequest::whole_of(&parts);
+    debug_assert!(whole.is_some(), "the parts give no transfer: {parts:?}");
+    let whole = whole.unwrap_or(*request);
+    debug_assert!(
+        {
+            let main = parts.iter().map(|part| match part.direction() {
+                DmaDirection::Get => part.source(),
+                DmaDirection::Put => part.destination(),
+            });
+            whole.placed_in(&main.collect::<Vec<_>>()).as_ref() == Some(&parts)
+        },
+        "the parts are not one transfer, so their issuer put another between them: {parts:?}"
+    );
+    let (queue, latency, now) = (&mut *ctx.dma_queue, ctx.dma_latency, ctx.now);
+    if payload.is_none() {
+        queue_transfer_parts(queue, latency, now, &whole, &parts);
+        return;
+    }
+    let (_, completion_time) = transfer_times(queue, latency, now, &whole);
+    for (part, payload) in parts.into_iter().zip(payloads) {
+        let part = DmaCompletion::new(part.as_queue_entry(), completion_time);
+        queue.enqueue(part, payload);
     }
 }
 
@@ -638,7 +687,8 @@ fn validate_batch(
 /// The apply pass, after the drain: act on each effect of the batch in
 /// order and count the outcomes into `outcome`.
 fn apply_batch(effects: &[Effect], ctx: &mut CommitContext<'_>, outcome: &mut CommitOutcome) {
-    for effect in effects {
+    let mut rest = effects.iter();
+    while let Some(effect) = rest.next() {
         match effect {
             Effect::MailboxSend {
                 mailbox, message, ..
@@ -655,6 +705,9 @@ fn apply_batch(effects: &[Effect], ctx: &mut CommitContext<'_>, outcome: &mut Co
                     .get_mut(*signal)
                     .expect("pre-validated signal id")
                     .or_in(*value);
+            }
+            Effect::DmaEnqueue { request, payload } if request.part_follows() => {
+                queue_split_transfer(ctx, request, payload, &mut rest);
             }
             Effect::DmaEnqueue { request, payload } => {
                 queue_transfer(

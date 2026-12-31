@@ -106,7 +106,7 @@ fn a_wait_shows_in_the_status_until_the_decrementer_ends_it() {
 }
 
 #[test]
-fn a_load_after_the_spu_ran_is_refused_when_the_model_lacks_a_word_of_it() {
+fn a_load_of_the_status_after_a_run_is_refused_when_the_run_faulted_the_spu() {
     // The program, the stores before the start, the load and its refusal.
     let cases = [
         // The decrementer is halted, and then it is not.

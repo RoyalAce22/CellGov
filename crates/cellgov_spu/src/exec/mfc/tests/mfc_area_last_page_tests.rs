@@ -14,7 +14,18 @@ const LAST_PAGE_REAL: u64 = 0x1_0000_7000;
 const DATA: u32 = 0x400;
 const LIST: u32 = 0x800;
 
-/// An MFC that translates the addresses of the last page only.
+/// The page before the last one. Its real page does not touch the real page
+/// of the last one.
+const PAGE_BEFORE_EA: u64 = LAST_PAGE_EA - 0x1000;
+const PAGE_BEFORE_REAL: u64 = LAST_PAGE_REAL + 0x3000;
+
+/// The byte of the page table that an access to the real page at `real`
+/// changes. It stands for the entry of that page.
+fn entry_byte(real: u64) -> (ByteRange, u8) {
+    (ByteRange::new(GuestAddr::new(real), 1).unwrap(), 0x80)
+}
+
+/// An MFC that translates the addresses of the last two pages only.
 #[derive(Debug)]
 struct LastPage;
 
@@ -23,20 +34,31 @@ impl AreaMfc for LastPage {
         true
     }
 
-    fn main_storage(
+    fn main_storage_pages(
         &self,
         ea: u64,
         len: u64,
         _access: MfcAccess,
-    ) -> Result<AreaMainStorage, MfcRefusal> {
-        let offset = ea
-            .checked_sub(LAST_PAGE_EA)
-            .ok_or(MfcRefusal::Unmodelled("no page"))?;
-        Ok(AreaMainStorage {
-            range: ByteRange::new(GuestAddr::new(LAST_PAGE_REAL + offset), len).unwrap(),
-            caching_inhibited: false,
-            entry_writes: vec![],
-        })
+    ) -> Result<Vec<AreaMainStorage>, MfcRefusal> {
+        let (mut at, mut left) = (ea, len);
+        let mut pages = Vec::new();
+        while left > 0 {
+            let real = match at & !0xFFF {
+                PAGE_BEFORE_EA => PAGE_BEFORE_REAL,
+                LAST_PAGE_EA => LAST_PAGE_REAL,
+                _ => return Err(MfcRefusal::Unmodelled("no page")),
+            };
+            let offset = at & 0xFFF;
+            let part = left.min(0x1000 - offset);
+            pages.push(AreaMainStorage {
+                range: ByteRange::new(GuestAddr::new(real + offset), part).unwrap(),
+                caching_inhibited: false,
+                entry_writes: vec![entry_byte(real)],
+            });
+            at = at.wrapping_add(part);
+            left -= part;
+        }
+        Ok(pages)
     }
 
     fn queued_byte(&self, _put: &DmaRequest, lsa: u32) -> Result<(), MfcRefusal> {
@@ -74,6 +96,9 @@ fn moved(outcome: &SpuStepOutcome) -> Vec<(u64, u64)> {
             .main_storage_write()
             .or_else(|| request.main_storage_read(payload.is_some()))
             .unwrap();
+        if let Some(bytes) = payload {
+            assert_eq!(bytes.len() as u64, main.length(), "{request:?}");
+        }
         ranges.push((main.start().raw() - LAST_PAGE_REAL, main.length()));
     }
     ranges
@@ -82,17 +107,33 @@ fn moved(outcome: &SpuStepOutcome) -> Vec<(u64, u64)> {
 /// [CBEA p:120 s:9.1.7] the MFC translates the effective address of a command.
 #[test]
 fn a_transfer_that_ends_at_the_last_effective_address_moves_the_end_of_its_real_page() {
-    // The command, the low word of its address, its size, and the real ranges.
+    // The command, the low word of its address, its size, the real ranges,
+    // and the low 16 bits of the word in MFC_DAR, whose other bits are 1.
     let rows = [
-        (MFC_GET, 0xFFFF_FFF0, 16, vec![(0xFF0, 16)]),
-        (MFC_GETL, LIST, 16, vec![(0xFE0, 16), (0xFF0, 16)]),
-        (MFC_PUT, 0xFFFF_FFF0, 16, vec![(0xFF0, 16)]),
-        (MFC_PUT, 0xFFFF_FFFF, 1, vec![(0xFFF, 1)]),
-        (MFC_PUTL, LIST, 16, vec![(0xFE0, 16), (0xFF0, 16)]),
+        (
+            MFC_GET,
+            0xFFFF_EFC0,
+            0x1040,
+            vec![(0x3FC0, 0x40), (0, 0x1000)],
+            0xFF80,
+        ),
+        (MFC_GET, 0xFFFF_FFF0, 16, vec![(0xFF0, 16)], 0xFFF0),
+        (MFC_GETL, LIST, 16, vec![(0xFE0, 16), (0xFF0, 16)], 0xFFF0),
+        (MFC_PUT, 0xFFFF_FFF0, 16, vec![(0xFF0, 16)], 0xFFF0),
+        (MFC_PUT, 0xFFFF_FFFF, 1, vec![(0xFFF, 1)], 0xFFFF),
+        (MFC_PUTL, LIST, 16, vec![(0xFE0, 16), (0xFF0, 16)], 0xFFF0),
+        // The blocks start in the page before the last one.
+        (
+            MFC_SDCRZ,
+            0xFFFF_EF80,
+            0x1080,
+            vec![(0x3F80, 0x80), (0, 0x1000)],
+            0xFF80,
+        ),
         // The block that holds the address is the last one.
-        (MFC_SDCRZ, 0xFFFF_FFC0, 128, vec![(0xF80, 128)]),
+        (MFC_SDCRZ, 0xFFFF_FFC0, 128, vec![(0xF80, 128)], 0xFF80),
     ];
-    for (command, eal, size, real) in rows {
+    for (command, eal, size, real, dar) in rows {
         let mut state = SpuState::new();
         state.enter_area();
         state.write_ls_wrapped(DATA, &[7; 128]);
@@ -110,8 +151,17 @@ fn a_transfer_that_ends_at_the_last_effective_address_moves_the_end_of_its_real_
         channels.mfc_size = size;
         let outcome = execute_mfc_cmd(command, &mut state, UnitId::new(4), &LastPage);
         assert_eq!(moved(&outcome), real, "{command:#x} {eal:#x}");
-        let (offset, len) = *real.last().unwrap();
-        let last = last_translated_address(LAST_PAGE_EA + offset, len);
-        assert_eq!(state.take_mfc_address(), Some(last), "{command:#x}");
+        let last = 0xFFFF_FFFF_FFFF_0000 | dar;
+        assert_eq!(
+            state.take_mfc_address(),
+            Some(last),
+            "{command:#x} {eal:#x}"
+        );
+        // One access to the page of each part.
+        let entries: Vec<_> = real
+            .iter()
+            .map(|&(offset, _)| entry_byte(LAST_PAGE_REAL + (offset & !0xFFF)))
+            .collect();
+        assert_eq!(state.take_entry_writes(), entries, "{command:#x} {eal:#x}");
     }
 }

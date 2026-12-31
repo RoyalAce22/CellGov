@@ -112,8 +112,8 @@ pub fn take_pending_interrupt(state: &mut SpuState) -> bool {
 /// Executes `insn` against `state` as the execution unit's loop does.
 ///
 /// A channel access or a bisled samples the decrementer first. A channel
-/// read or write then updates the event sources. An MFC command reads the
-/// caching attribute of its line from `storage`.
+/// read or write then updates the event sources. An MFC command asks
+/// `storage` about the addresses that it names.
 pub fn execute_instruction(
     insn: &SpuInstruction,
     state: &mut SpuState,

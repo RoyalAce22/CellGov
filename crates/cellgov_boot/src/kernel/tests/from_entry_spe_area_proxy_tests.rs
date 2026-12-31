@@ -214,8 +214,8 @@ fn the_kernels_proxy_command_fills_the_local_store_and_mfc_dar_and_completes_its
 /// The pages of the two buffers of the save test, with their real addresses.
 /// The test loads from [`LOADED`] and saves to [`SAVED`]. The pages of a
 /// buffer are next to each other only in the segment.
-const LOADED: [(u32, u32); 3] = [(0x1A, 0x3_3000), (0x1B, 0x3_1000), (0x1C, 0x3_6000)];
-const SAVED: [(u32, u32); 3] = [(0x1D, 0x3_8000), (0x1E, 0x3_4000), (0x1F, 0x3_2000)];
+pub(super) const LOADED: [(u32, u32); 3] = [(0x1A, 0x3_3000), (0x1B, 0x3_1000), (0x1C, 0x3_6000)];
+pub(super) const SAVED: [(u32, u32); 3] = [(0x1D, 0x3_8000), (0x1E, 0x3_4000), (0x1F, 0x3_2000)];
 
 /// The offset of each buffer in its first page.
 const BUFFER_AT: u32 = 0x800;
@@ -230,7 +230,7 @@ const CODE_LSA: u32 = 1664;
 impl Program {
     /// Puts the effective address of byte `offset` of the page `page` in
     /// `register`.
-    fn set_address(&mut self, register: u32, page: u32, offset: u32) {
+    pub(super) fn set_address(&mut self, register: u32, page: u32, offset: u32) {
         let at = (page << 12) + offset;
         self.push([
             lis(register, at >> 16),
@@ -238,19 +238,25 @@ impl Program {
         ]);
         self.push([oris(register, register, ESID_EA)]);
     }
+
+    /// Maps the page `page` of the segment. `entry` holds its real address
+    /// and the low bits of its page table entry.
+    pub(super) fn map_page(&mut self, page: u32, entry: u32) {
+        self.push([
+            lis(5, VSID >> 4),
+            ori(5, 5, ((VSID & 0xF) << 12) | 1),
+            lis(6, entry >> 16),
+            ori(6, 6, entry & 0xFFFF),
+        ]);
+        self.write_entry(page);
+    }
 }
 
 #[test]
 fn the_kernels_save_put_and_the_get_after_it_reach_each_page_of_their_main_storage() {
     let mut program = Program::with_source();
     for (page, real) in LOADED.into_iter().chain(SAVED) {
-        program.push([
-            lis(5, VSID >> 4),
-            ori(5, 5, ((VSID & 0xF) << 12) | 1),
-            lis(6, real >> 16),
-            ori(6, 6, (real & 0xFFFF) | READ_WRITE),
-        ]);
-        program.write_entry(page);
+        program.map_page(page, real | READ_WRITE);
     }
     // A word at each side of the two page ends, and one that the kernel's
     // get replaces. The offsets are in the buffer.

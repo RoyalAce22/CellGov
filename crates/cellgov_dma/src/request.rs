@@ -95,6 +95,7 @@ pub struct DmaRequest {
     holds_slot: bool,
     local_store_source: bool,
     command_word: Option<u32>,
+    part_follows: bool,
 }
 
 impl DmaRequest {
@@ -126,6 +127,7 @@ impl DmaRequest {
             holds_slot: true,
             local_store_source: false,
             command_word: None,
+            part_follows: false,
         })
     }
 
@@ -364,14 +366,45 @@ impl DmaRequest {
     /// ranges do not add up to the transfer's length.
     ///
     /// The parts keep what the parts of [`Self::bus_requests`] keep.
+    /// [`Self::part_follows`] is true for each part except the last.
     pub fn placed_in(self, main: &[ByteRange]) -> Option<Vec<Self>> {
         let mut at = 0u64;
         let mut parts = Vec::with_capacity(main.len());
         for &range in main {
-            parts.push(self.part(at, range.length())?.with_main_storage(range)?);
+            let mut part = self.part(at, range.length())?.with_main_storage(range)?;
             at += range.length();
+            part.part_follows = at < self.length();
+            parts.push(part);
         }
         (at == self.length()).then_some(parts)
+    }
+
+    /// Whether the next request of the issuer is the next part of the same
+    /// transfer. The commit queues such requests as one command.
+    #[inline]
+    pub const fn part_follows(self) -> bool {
+        self.part_follows
+    }
+
+    /// The request as an entry of the queue, which holds each part by itself.
+    #[inline]
+    pub const fn as_queue_entry(mut self) -> Self {
+        self.part_follows = false;
+        self
+    }
+
+    /// The transfer whose `parts` [`Self::placed_in`] gave, as if the range of
+    /// the first part held all its main storage. `None` without a part, or
+    /// when a range ends past the last address.
+    pub fn whole_of(parts: &[Self]) -> Option<Self> {
+        let (first, last) = (parts.first()?, parts.last()?);
+        let len = parts.iter().map(|part| part.length()).sum();
+        let mut whole = first.as_queue_entry();
+        whole.source = ByteRange::new(first.source.start(), len)?;
+        whole.destination = ByteRange::new(first.destination.start(), len)?;
+        whole.holds_slot = last.holds_slot;
+        whole.stall_notify = last.stall_notify;
+        Some(whole)
     }
 
     /// The `len` bytes of the transfer from its byte `at`, or `None` when

@@ -151,8 +151,8 @@ impl Runtime {
 
     /// Follows the commit of a step of `source`: shows what the step of an
     /// SPU changed, and sends each interrupt that the commit made due.
-    /// `hypercall` says that the step made a hypercall, whose commit only
-    /// marks the interrupt as sent; see the module.
+    /// `hypercall` says that the step made a hypercall, whose answer sends
+    /// the interrupts that it made due; see the module.
     ///
     /// The interrupts come after the events due before the commit's tick. The
     /// call returns the events that it fired ahead of them. While a runnable
@@ -176,7 +176,7 @@ impl Runtime {
         }
         if hypercall {
             for interrupt in self.due_spu_interrupts(source) {
-                self.mark_spu_interrupt_sent(&interrupt);
+                self.log_interrupt_left_by_hypercall(&interrupt);
             }
             return fired;
         }
@@ -245,7 +245,7 @@ impl Runtime {
     ///
     /// The interrupt stays due, so the next commit that is no hypercall sends
     /// it.
-    fn mark_spu_interrupt_sent(&mut self, interrupt: &SpuInterrupt) {
+    fn log_interrupt_left_by_hypercall(&mut self, interrupt: &SpuInterrupt) {
         let SpuInterrupt { spu, class, .. } = interrupt;
         self.lv2_host.log_invariant_break(
             "runtime.spu_interrupt_left_by_hypercall",

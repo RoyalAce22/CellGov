@@ -215,8 +215,8 @@ impl Runtime {
         }
     }
 
-    /// Repeats the stores of lv1's take-back reset to the privilege 1
-    /// registers of `spu`.
+    /// Repeats the stores of lv1's take-back reset to the interrupt status
+    /// registers and `MFC_DSISR` of `spu`.
     ///
     /// The store to `MFC_DSISR` comes after the clear of class 1. So an old
     /// bit of `MFC_DSISR` sets MF of class 1 again, and MF stays set.

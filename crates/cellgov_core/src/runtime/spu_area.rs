@@ -1065,7 +1065,8 @@ impl Runtime {
         }
     }
 
-    /// Land the checked store of `bytes` at `offset` of the area of `spu`.
+    /// Land the store of `bytes` at `offset` of the area of `spu`: a checked
+    /// store of the kernel, or a store of lv1's reset.
     pub(super) fn land_spu_area_store(
         &mut self,
         spu: u64,

@@ -47,8 +47,8 @@ impl Program {
             self.push([li(5, 0), li(6, 0)]);
             self.write_entry(n);
         }
-        // The second SPE is there before the first goes, because no construct
-        // after a destruct gets an answer.
+        // The second SPE is there before the first goes, because no SPE
+        // construct after a destruct gets an answer.
         self.construct();
         self.push([mr(27, 6), mr(30, 8), mr(28, 9), mr(3, 26)]);
         self.push(hypercall(DESTRUCT_LOGICAL_SPE));
@@ -66,8 +66,9 @@ impl Program {
     }
 
     /// Runs an SPU program that writes channels, and then stores to the
-    /// registers of the area. It sends the first message of the interrupt
-    /// mailbox and an old SLB entry. The second message stays in the mailbox.
+    /// registers of the area. The supervisor program sends the console the
+    /// first message of the interrupt mailbox and an old SLB entry. The second
+    /// message stays in the mailbox.
     ///
     /// The signal sets the count of the event status, and the immediate tag
     /// update sets the count of the tag status. So the reset has to take

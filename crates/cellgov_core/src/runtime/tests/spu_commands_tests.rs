@@ -48,7 +48,7 @@ impl ExecutionUnit for Translated {
 }
 
 #[test]
-fn mfc_dar_keeps_the_address_of_the_last_command_of_either_queue() {
+fn mfc_dar_keeps_the_word_of_the_last_command_of_either_queue() {
     // MFC_DAR before the step, the address of the step, and MFC_DAR after.
     let rows = [
         (None, None, None),

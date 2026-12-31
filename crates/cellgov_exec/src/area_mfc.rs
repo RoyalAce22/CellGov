@@ -15,17 +15,19 @@ pub trait AreaMfc: core::fmt::Debug {
     fn queues_run(&self) -> bool;
 
     /// The main storage that a command reaches with `access` at the `len`
-    /// bytes from the effective address `ea`.
+    /// bytes from the effective address `ea`. The result has one entry for
+    /// each page that the bytes reach, in the order of their addresses.
     ///
     /// # Errors
     ///
-    /// Returns why CellGov does not run the command.
-    fn main_storage(
+    /// Returns why CellGov does not run the command, for the first page that
+    /// gives a reason.
+    fn main_storage_pages(
         &self,
         ea: u64,
         len: u64,
         access: MfcAccess,
-    ) -> Result<AreaMainStorage, MfcRefusal>;
+    ) -> Result<Vec<AreaMainStorage>, MfcRefusal>;
 
     /// Checks that a queued get of the MFC writes the local-store byte at
     /// `lsa` before the command `put` reads it.
@@ -37,7 +39,7 @@ pub trait AreaMfc: core::fmt::Debug {
     fn queued_byte(&self, put: &DmaRequest, lsa: u32) -> Result<(), MfcRefusal>;
 }
 
-/// The main storage of one MFC command.
+/// The main storage of one MFC command in one page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AreaMainStorage {
     /// The real addresses.

@@ -123,17 +123,18 @@ fn a_command_after_an_unsourced_write_gets_a_refusal_by_name_and_no_mfc_fault() 
     mark(&mut rt, caller);
     let refused = MfcRefusal::Unmodelled("the memory does not give the bytes at its real address");
     let rows = [
-        (MARKED - 8, 8, Ok(range(MARKED - 8, 8))),
+        (MARKED - 8, 8, Ok(vec![range(MARKED - 8, 8)])),
         (MARKED - 8, 0x10, Err(refused)),
         (MARKED, 8, Err(refused)),
         (MARKED + 7, 1, Err(refused)),
-        (MARKED + 8, 8, Ok(range(MARKED + 8, 8))),
+        (MARKED + 8, 8, Ok(vec![range(MARKED + 8, 8)])),
     ];
     for (ea, len, expected) in rows {
         let main = rt
             .spu_storage_view()
-            .main_storage(SPU, ea, len, MfcAccess::Get);
-        assert_eq!(main.map(|main| main.range), expected, "{ea:#x}+{len:#x}");
+            .main_storage_pages(SPU, ea, len, MfcAccess::Get)
+            .map(|pages| pages.into_iter().map(|page| page.range).collect());
+        assert_eq!(main, expected, "{ea:#x}+{len:#x}");
     }
     assert_eq!(rt.landed_refusal(), None);
 }

@@ -46,22 +46,22 @@ impl AreaMfc for Pages {
         true
     }
 
-    fn main_storage(
+    fn main_storage_pages(
         &self,
         ea: u64,
         len: u64,
         access: MfcAccess,
-    ) -> Result<AreaMainStorage, MfcRefusal> {
+    ) -> Result<Vec<AreaMainStorage>, MfcRefusal> {
         let page = ea & !0xFFF;
         if ![PAGE_EA, INHIBITED_EA, HIGH_EA].contains(&page) {
             return Err(MfcRefusal::Unmodelled("no page"));
         }
         let real = PAGE_REAL | (ea & 0xFFF);
-        Ok(AreaMainStorage {
+        Ok(vec![AreaMainStorage {
             range: ByteRange::new(GuestAddr::new(real), len).unwrap(),
             caching_inhibited: page == INHIBITED_EA,
             entry_writes: vec![entry_byte(access)],
-        })
+        }])
     }
 
     fn queued_byte(&self, _put: &DmaRequest, lsa: u32) -> Result<(), MfcRefusal> {
