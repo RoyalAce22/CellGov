@@ -10,6 +10,7 @@ fn a_completion_interrupts_the_running_thread_of_the_devices_port() {
     let never = Shared::default();
     let seen = register(&mut rt, 1, vec![Step::AwaitPause], Some(never));
     rt.time = GuestTicks::new(1_000);
+    rt.registry.set_clock(UnitId::new(0), rt.time);
     rt.fire_storage_completion();
     assert_eq!(only_request(&rt).completion, Some(0));
     assert_eq!(seen.borrow().raisers, [ExternalRaiser::Handler]);

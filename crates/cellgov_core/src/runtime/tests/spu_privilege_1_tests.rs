@@ -114,7 +114,7 @@ pub(in crate::runtime) fn open_spu_that_wrote(rt: &mut Runtime, message: Option<
 }
 
 /// Constructs the address space of the SPEs that [`enabled`] gives.
-fn construct_space(rt: &mut Runtime) {
+pub(in crate::runtime) fn construct_space(rt: &mut Runtime) {
     let space = AddressSpace {
         vas_id: 2,
         htab_size_exp: 18,

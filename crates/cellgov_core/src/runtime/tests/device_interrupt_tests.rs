@@ -12,6 +12,9 @@ use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 
 use super::*;
 
+#[path = "device_interrupt_kept_line_tests.rs"]
+mod kept_line;
+
 #[path = "device_interrupt_parked_source_tests.rs"]
 mod parked_source;
 

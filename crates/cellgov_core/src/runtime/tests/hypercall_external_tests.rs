@@ -57,6 +57,12 @@ mod resume;
 #[path = "hypercall_external_second_signal_tests.rs"]
 mod second_signal;
 
+#[path = "held_call_tests.rs"]
+mod held_call;
+
+#[path = "spu_interrupt_order_tests.rs"]
+mod spu_interrupt_order;
+
 #[path = "device_interrupt_tests.rs"]
 mod device_interrupt;
 
@@ -502,6 +508,26 @@ fn run_to_error(rt: &mut Runtime) -> StepError {
 
 fn run(rt: &mut Runtime) {
     assert_eq!(run_to_error(rt), StepError::NoRunnableUnit);
+}
+
+/// Runs and commits one step, and returns its unit.
+fn step(rt: &mut Runtime) -> UnitId {
+    let mut step = rt.step().expect("a step");
+    rt.commit_step(&mut step).expect("commit");
+    step.unit
+}
+
+/// Steps `rt` until `thread` takes an external interrupt, and returns the
+/// clock at which the step of the take started.
+fn take_tick(rt: &mut Runtime, unit: UnitId, thread: &Shared) -> u64 {
+    for _ in 0..STEP_CAP {
+        let start = rt.registry.clock(unit);
+        step(rt);
+        if thread.borrow().interrupts == 1 {
+            return start.raw();
+        }
+    }
+    panic!("no interrupt within {STEP_CAP} steps");
 }
 
 #[test]

@@ -22,6 +22,8 @@ use crate::runtime::UnsettledHostWrite;
 mod drive;
 #[path = "storage_completion_flush_tests.rs"]
 mod flush;
+#[path = "storage_completion_held_back_tests.rs"]
+mod held_back;
 #[path = "storage_completion_mask_tests.rs"]
 mod mask;
 #[path = "storage_completion_refusal_tests.rs"]

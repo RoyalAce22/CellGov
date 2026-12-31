@@ -57,6 +57,7 @@ impl Runtime {
             self.ppe_placement.sync_term(),
             self.registry.pending_inputs_sync_term(),
             self.hypervisor.sync_term(),
+            self.held_inputs.sync_term(),
             self.spu_areas.sync_term(&self.registry),
             self.gpu.sync_term(),
         ] {

@@ -22,6 +22,9 @@ use super::*;
 #[path = "event_order_tests.rs"]
 mod event_order;
 
+#[path = "segment_held_back_tests.rs"]
+mod held_back;
+
 #[path = "segment_run_limit_tests.rs"]
 mod run_limit;
 

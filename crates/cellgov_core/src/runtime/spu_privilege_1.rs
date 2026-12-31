@@ -28,6 +28,7 @@ use cellgov_sync::MailboxId;
 
 use super::spaces::AddressSpaceId;
 use super::spu_area::{word_of, SpuArea};
+use super::spu_channels::OutboundMailbox;
 use super::Runtime;
 
 /// The label of each window of a privilege 1 area.
@@ -198,19 +199,19 @@ impl Runtime {
     /// Samples the interrupt lines of `spu`, and gives the word of each
     /// privilege 1 register by real address.
     pub(super) fn sample_spu_privilege_1(&mut self, spu: u64) -> Vec<(u64, u64)> {
+        let Some(unit) = self.spu_areas.0.get(&spu).map(|area| area.unit) else {
+            return Vec::new();
+        };
+        let inbound = self.mailbox_registry.get(MailboxId::new(unit.raw()));
+        let empty = inbound.is_some_and(|mailbox| mailbox.is_empty())
+            && !self.held_inputs.hides_empty_mailbox(unit);
+        let message = self.spu_outbound_message(unit, OutboundMailbox::Interrupt);
         let Some(area) = self.spu_areas.0.get_mut(&spu) else {
             return Vec::new();
         };
-        let inbound = self.mailbox_registry.get(MailboxId::new(area.unit.raw()));
+        area.interrupts.sample_mailbox(empty);
         area.interrupts
-            .sample_mailbox(inbound.is_some_and(|mailbox| mailbox.is_empty()));
-        let outbound = self
-            .registry
-            .get(area.unit)
-            .and_then(|unit| unit.out_mailboxes());
-        area.interrupts.sample_outbound_interrupt_mailbox(
-            outbound.is_some_and(|held| held.out_intr_mbox.is_some()),
-        );
+            .sample_outbound_interrupt_mailbox(message.is_some());
         area.interrupts.sample_data_storage(area.mfc_dsisr);
         area.privilege_1_words().collect()
     }

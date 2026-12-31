@@ -4,6 +4,9 @@
 //! dispatch. Return registers arrive on the caller's next step, after a
 //! wake if the answer pauses the caller. A refusal stops
 //! [`Runtime::step`].
+//!
+//! The dispatch waits while a runnable clock is before the call; see
+//! [`super::held_inputs`].
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -27,6 +30,7 @@ use cellgov_time::{ticks_to_tb, GuestTicks};
 use cellgov_trace::{HostWriter, TraceRecord, TracedHypercallDisposition, CONSOLE_RECORD_BYTES};
 
 use crate::registry::UnitRegistry;
+use crate::runtime::held_inputs::Call;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::spu_commands::SpuMfcStop;
 use crate::runtime::types::RuntimeMode;
@@ -43,22 +47,22 @@ impl Runtime {
         result: &ExecutionStepResult,
         source: UnitId,
     ) {
-        let Some(args) = result.syscall_args else {
-            return;
-        };
-        // Only `LocalDiagnostics::with_pc_lr_syscall_lev` sets a LEV, and it sets the pc and lr too.
-        debug_assert!(
-            result.local_diagnostics.pc.is_some(),
-            "hypercall yield without a pc"
-        );
-        let mut inputs = [0u64; 8];
-        inputs.copy_from_slice(&args[1..]);
+        if let Some(call) = Call::of(result) {
+            self.answer_hypercall(&call, source);
+        }
+    }
+
+    /// Answers the hypercall `call` that `source` made at the runtime's time,
+    /// and traces its entry.
+    ///
+    /// `source` took no step after the call.
+    pub(in crate::runtime) fn answer_hypercall(&mut self, call: &Call, source: UnitId) {
         let request = HypercallRequest {
             unit: source,
-            number: args[0],
-            inputs,
-            pc: result.local_diagnostics.pc.unwrap_or_default(),
-            lr: result.local_diagnostics.lr.unwrap_or_default(),
+            number: call.number,
+            inputs: call.inputs,
+            pc: call.pc,
+            lr: call.lr,
             thread: self.registry.get(source).and_then(|u| u.ppe_thread()),
             problem_state: self
                 .registry
@@ -212,6 +216,11 @@ impl Runtime {
     /// nothing. An interrupt that clears DEC writes zero at the clock and
     /// time base at which [`running_threads`] read DEC.
     ///
+    /// # Panics
+    ///
+    /// Panics in a debug build where [`Self::assert_input_in_order`] does. The
+    /// thread would take the interrupt before its tick.
+    ///
     /// Facts: `lv1.interrupt.reservation_loss.1`, `lv1.interrupt.raise_function.6`, `lv1.interrupt.mediated_external_interrupt_take.2`, `lv1.interrupt.mediated_external_interrupt_take.4`, `lv1.interrupt.mediated_external_interrupt_take.5`.
     pub(in crate::runtime) fn interrupt_running_thread(&mut self, interrupt: &ThreadInterrupt) {
         let Some(unit) = self.unit_of_thread(interrupt.thread) else {
@@ -221,6 +230,10 @@ impl Runtime {
             );
             return;
         };
+        // An event of this tick, such as a transfer, can have woken a unit
+        // whose clock still gives the tick at which it parked.
+        self.registry.sync_clocks(self.time);
+        self.assert_input_in_order();
         self.drop_reservation(unit);
         if interrupt.clears_decrementer {
             self.clear_decrementer(unit, self.time.max(self.registry.clock(unit)));
@@ -276,6 +289,9 @@ impl Runtime {
             self.registry.push_register_write(unit, 12, delivery.msr);
         }
         self.set_external_exception(unit, resume.external);
+        // The thread runs from this tick on. A later event of the tick can
+        // interrupt it, and reads its clock.
+        self.registry.sync_clocks(self.time);
     }
 
     /// Writes DEC = 0 to `unit` at `tick` and the runtime's time base.

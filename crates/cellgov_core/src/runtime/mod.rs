@@ -19,6 +19,7 @@ mod decrementer_wake;
 mod device_interrupt;
 mod display_clock;
 mod dma;
+mod held_inputs;
 mod host_write;
 mod hypercall;
 mod lv2_dispatch;

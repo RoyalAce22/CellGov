@@ -47,6 +47,7 @@ pub struct RuntimeSnapshot {
     pub(super) timer_wakes: crate::timer_queue::TimerWakeQueue,
     pub(super) lv2_host: Lv2Host,
     pub(super) hypervisor: cellgov_lv1::Hypervisor,
+    pub(super) held_inputs: crate::runtime::held_inputs::HeldInputs,
     pub(super) spu_areas: crate::runtime::spu_area::SpuAreas,
     pub(super) gpu: crate::runtime::rsx_channels::GpuChannels,
     pub(super) unsettled_host_write: Option<crate::runtime::host_write::UnsettledHostWrite>,
@@ -91,6 +92,7 @@ fn snapshot_field_categories(rt: &Runtime) {
         timer_wakes: _,
         lv2_host: _,
         hypervisor: _,
+        held_inputs: _,
         spu_areas: _,
         gpu: _,
         unsettled_host_write: _,
@@ -119,6 +121,7 @@ fn snapshot_field_categories(rt: &Runtime) {
         rsx_window_access: _,             // set once by the host before the run
         trivial_commit_fast_path: _,      // set once by the host before the run
         runnable_buf: _,                  // scratch; each step clears it before use
+        input_ahead: _,                   // set only inside one step
         observations: _,                  // cleared on restore, rewritten by the next step
         pending_commit: _,                // cleared on restore, set by the next step
         step_serial: _,                   // never rewound, so no token repeats
@@ -175,6 +178,7 @@ impl Runtime {
             timer_wakes: self.timer_wakes.clone(),
             lv2_host: self.lv2_host.clone(),
             hypervisor: self.hypervisor.clone(),
+            held_inputs: self.held_inputs.clone(),
             spu_areas: self.spu_areas.clone(),
             gpu: self.gpu.clone(),
             unsettled_host_write: self.unsettled_host_write,
@@ -235,6 +239,7 @@ impl Runtime {
         self.timer_wakes = snap.timer_wakes.clone();
         self.lv2_host = snap.lv2_host.clone();
         self.hypervisor = snap.hypervisor.clone();
+        self.held_inputs = snap.held_inputs.clone();
         self.spu_areas = snap.spu_areas.clone();
         self.gpu = snap.gpu.clone();
         self.unsettled_host_write = snap.unsettled_host_write;

@@ -256,11 +256,24 @@ fn mfc_cntl_shows_a_queue_that_holds_a_command_or_a_stalled_list() {
     const Q: u64 = 1 << 14;
     let (mut rt, _) = program.start();
     let mut seen = std::collections::BTreeSet::new();
+    let mut spu_step_end = rt.time();
     // The bound is the step cap of `start`.
     for _ in 0..=10_000 {
         let Ok(mut step) = rt.step() else { break };
         assert_eq!(step.result.fault, None);
         rt.commit_step(&mut step).unwrap();
+        // The area shows a step of the SPU when no runnable clock is before
+        // the end of the step. Units 0 and 1 run the threads of the PPE.
+        if step.unit.raw() > 1 {
+            spu_step_end = rt.time();
+        }
+        let units = rt.registry();
+        if units
+            .runnable_ids()
+            .any(|id| units.clock(id) < spu_step_end)
+        {
+            continue;
+        }
         let (word, queued, list) = queue_state(&rt);
         assert_eq!(word & Q == 0, queued || list, "{word:#x} {queued} {list}");
         seen.insert((queued, list));
@@ -272,7 +285,7 @@ fn mfc_cntl_shows_a_queue_that_holds_a_command_or_a_stalled_list() {
         "the program did not reach its end: {refusal:x?}"
     );
     let states = [(false, false), (false, true), (true, false), (true, true)];
-    assert!(seen.into_iter().eq(states));
+    assert_eq!(seen, std::collections::BTreeSet::from(states));
 }
 
 /// The stop of a run at a command of the SPU. `pc` is the local store

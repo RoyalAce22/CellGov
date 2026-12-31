@@ -184,6 +184,9 @@ pub mod source {
     /// The inputs that commits queued for each unit's next step, one
     /// object per unit.
     pub const PENDING_UNIT_INPUT: u8 = 83;
+    /// The hypervisor's inputs that wait for a runnable clock, one object per
+    /// input, in the order of their ticks.
+    pub const HELD_INPUT: u8 = 91;
     /// The areas of the physical SPUs of a kernel run, one object per
     /// physical SPU index.
     pub const SPU_AREA: u8 = 84;

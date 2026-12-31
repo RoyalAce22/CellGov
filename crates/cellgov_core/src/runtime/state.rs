@@ -61,6 +61,11 @@ pub struct Runtime {
     /// CellGov's hypervisor, which answers the hypercalls of threads with
     /// supervisor registers. Its first refusal stops the run.
     pub(super) hypervisor: cellgov_lv1::Hypervisor,
+    /// The inputs of the hypervisor that wait for a runnable clock.
+    pub(super) held_inputs: crate::runtime::held_inputs::HeldInputs,
+    /// Whether the hypervisor gets an input ahead of a runnable clock, because
+    /// the scheduler chose the input's unit.
+    pub(super) input_ahead: bool,
     /// The areas of the physical SPUs that [`Runtime::open_spu_area`]
     /// opened.
     pub(super) spu_areas: crate::runtime::spu_area::SpuAreas,

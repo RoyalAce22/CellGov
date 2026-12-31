@@ -93,6 +93,8 @@ impl Runtime {
             mfc_exception: None,
             lv2_host: Lv2Host::new(),
             hypervisor: cellgov_lv1::Hypervisor::new(),
+            held_inputs: Default::default(),
+            input_ahead: false,
             spu_areas: Default::default(),
             gpu: Default::default(),
             unsettled_host_write: None,

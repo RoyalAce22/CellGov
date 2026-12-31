@@ -466,6 +466,14 @@ impl WrittenBytes {
     }
 }
 
+impl SpuArea {
+    /// Whether [`Runtime::record_spus_taken_back`] saw a logical SPE hold the
+    /// SPU.
+    pub(super) fn was_held(&self) -> bool {
+        self.held
+    }
+}
+
 /// One SPU's area.
 #[derive(Debug, Clone)]
 pub(super) struct SpuArea {
@@ -898,6 +906,14 @@ impl Runtime {
     /// [CBEA p:231 s:15.12] SPU_Out_Intr_Mbox holds its message in bits 32:63, and its other bits are 0.
     fn spu_area_word(&self, area: &SpuArea, register: Register) -> Option<(u64, u64)> {
         let unit = area.unit;
+        if self.held_inputs.hides_spu_stop(unit) {
+            match register {
+                // On the console, the stop code reads 0 while the SPU runs.
+                Register::Status => return Some((u64::from(SPU_STATUS_R), u64::MAX)),
+                Register::Npc => return None,
+                _ => {}
+            }
+        }
         Some(match register {
             Register::InMbox | Register::RunCntl | Register::Signal(_) => return None,
             // lv1's reset waits for R = 0, and no source gives the other bits
@@ -1011,6 +1027,8 @@ impl Runtime {
     fn note_spu_area_load(&mut self, spu: u64, offset: u64, len: u64) {
         match whole_register(offset, len) {
             Ok(Register::Channel(ChannelHalf::Data)) => self.note_spu_channel_data_load(spu),
+            // The load came before the kept step that wrote the message.
+            Ok(Register::OutMbox(mailbox)) if self.hides_spu_message(spu, mailbox) => {}
             Ok(Register::OutMbox(mailbox)) => self.take_spu_outbound_message(spu, mailbox),
             Ok(Register::Proxy(ProxyRegister::CommandStatus)) => self.queue_spu_proxy_command(spu),
             _ => {}
@@ -1070,13 +1088,15 @@ impl Runtime {
         match whole_register(offset, bytes.len() as u64) {
             Ok(Register::InMbox) => {
                 self.write_unit_in_mbox(unit, value as u32)?;
+                self.held_inputs.note_inbound_message(unit, self.time);
                 self.refresh_spu_channels(spu, self.time);
             }
             Ok(Register::RunCntl) if value == u64::from(SPU_RUN_CNTL_RUN_REQUEST) => {
                 self.start_spu(spu)?
             }
-            Ok(Register::RunCntl) => self.request_unit_stop(unit)?,
+            Ok(Register::RunCntl) => self.stop_spu(spu, unit)?,
             // [CBEA p:95 s:8.5.3] A store while the SPU runs is ignored.
+            Ok(Register::Npc) if self.held_inputs.spu_stops_after(unit, self.time) => {}
             Ok(Register::Npc) => match self.write_unit_npc(unit, value as u32) {
                 Err(ProblemStateError::Running) => {}
                 landed => landed?,

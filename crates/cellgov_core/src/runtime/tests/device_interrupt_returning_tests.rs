@@ -1,5 +1,7 @@
 //! A high line reaches a plug thread that holds the return of a
-//! hypercall. The thread is runnable but has not stepped since the call.
+//! hypercall: the thread is runnable but has not stepped since the call. A
+//! line of a tick after the decrementer deadline instead comes after the
+//! thread's step with that return.
 //!
 //! Facts: `lv1.dispatch.interprocessor_interrupt.1`, `lv1.dispatch.interprocessor_interrupt.2`, `topic:lv1.dispatch.external_interrupt_handler`, `topic:lv1.dispatch.external_interrupt_raise`.
 
@@ -10,9 +12,9 @@ const OTHER_PLUG_BIT: u64 = 1 << 53;
 /// The tick at which the decrementer ends the pause of thread 1.
 const DEADLINE: u64 = 8;
 
-/// Runs thread 1 in one state that holds a syscall return, with `msr` at
-/// its `sc`, and gives it the high line there. Returns the finished run
-/// and what thread 1 saw.
+/// Runs thread 1 to the return of a hypercall, with `msr` at its `sc`, and
+/// gives it the high line from there on. Returns the finished run and what
+/// thread 1 saw.
 type Scenario = fn(u64) -> (Runtime, Shared);
 
 /// Connects port 4 to plug 9 of thread 1, with no hypercall.
@@ -74,7 +76,8 @@ fn own_send(msr: u64) -> (Runtime, Shared) {
 }
 
 /// Thread 0 runs `script` until thread 1's `pause` ends. The helper then
-/// binds the outlet to the high line, and thread 0 steps before thread 1.
+/// binds the outlet to the high line, and thread 0 steps before thread 1. That
+/// step costs no time, so the line comes at the tick of the wake.
 fn woken(msr: u64, script: Vec<Step>, deadlines: Vec<u64>) -> (Runtime, Shared) {
     let mut rt = runtime_with_both_plugs(&[(DEVICE, HIGH)]);
     rt.route_register_line(DEVICE, INTERRUPT);
@@ -121,11 +124,13 @@ fn woken(msr: u64, script: Vec<Step>, deadlines: Vec<u64>) -> (Runtime, Shared) 
 
 fn woken_by_send(msr: u64) -> (Runtime, Shared) {
     let send = call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT]);
-    woken(msr, vec![Step::AwaitPause, send, Step::AwaitPause], vec![])
+    woken(msr, vec![Step::AwaitPause, send, Step::Idle(0)], vec![])
 }
 
 fn woken_by_decrementer(msr: u64) -> (Runtime, Shared) {
-    let script = vec![Step::AwaitPause; DEADLINE as usize + 1];
+    // Thread 0 starts the waits at tick 1.
+    let mut script = vec![Step::AwaitPause; DEADLINE as usize - 1];
+    script.push(Step::Idle(0));
     woken(msr, script, vec![DEADLINE])
 }
 
@@ -135,14 +140,26 @@ fn woken_by_decrementer(msr: u64) -> (Runtime, Shared) {
 fn deadline_in_a_step(msr: u64, past: u64) -> (Runtime, Shared) {
     let mut rt = runtime_with_both_plugs(&[(DEVICE, HIGH)]);
     rt.route_register_line(DEVICE, INTERRUPT);
-    let script = vec![call(SEND_SC, PAUSE, &[0])];
+    // Thread 1 still runs when the step of thread 0 ends.
+    let script = vec![call(SEND_SC, PAUSE, &[0]), Step::Idle(past + 1)];
     let (_, thread_1) = spawn(&mut rt, 1, script, None, msr, SEND_SC + 4);
     thread_1.borrow_mut().decrementer_deadlines = vec![DEADLINE];
-    let mut step = rt.step().expect("the pause");
-    rt.commit_step(&mut step).expect("commit");
+    step(&mut rt);
     bind(&mut rt, INTERRUPT, OUTLET, OTHER_PLUG);
     let ticks = DEADLINE - rt.time().raw() + past;
     register(&mut rt, 0, vec![Step::Idle(ticks)], None);
+    step(&mut rt);
+    // A line at the deadline ends the pause itself. After the deadline, no
+    // commit gives a line while the clock of thread 1 is behind, so thread 1
+    // steps with its return before the line comes.
+    for _ in 0..STEP_CAP {
+        if pending(&rt, OUTLET) {
+            break;
+        }
+        step(&mut rt);
+    }
+    let steps = if past == 0 { 1 } else { 2 };
+    assert_eq!(thread_1.borrow().writes.len(), steps, "past {past}");
     run(&mut rt);
     let writes = thread_1.borrow().decrementer_writes.clone();
     assert_eq!(writes, [(0, DEADLINE)], "past {past}");
@@ -174,7 +191,7 @@ fn two_lines(msr: u64) -> (Runtime, Shared) {
 }
 
 #[test]
-fn a_high_line_interrupts_a_plug_thread_that_holds_a_syscall_return() {
+fn a_high_line_interrupts_a_plug_thread_from_the_return_of_its_hypercall_on() {
     const RETURN: Option<ExternalRaiser> = Some(ExternalRaiser::Return);
     const HANDLER: Option<ExternalRaiser> = Some(ExternalRaiser::Handler);
     // The raiser of the one direct interrupt, the count of mediated takes,
@@ -189,9 +206,10 @@ fn a_high_line_interrupts_a_plug_thread_that_holds_a_syscall_return() {
     let vector = (VECTOR, RAISED_MSR);
     let ee_off = (None, 1, (0, EE_OFF_MSR));
     //
-    // A line that rises after the deadline finds the thread in its return. A
-    // line that rises at the deadline ends the pause itself, because lv1
-    // drains the external interrupts before it tests the decrementer.
+    // A line that comes after the deadline waits for the thread's clock. The
+    // thread steps with its return first, and the handler then enters the
+    // vector. A line that comes at the deadline ends the pause itself, because
+    // lv1 drains the external interrupts before it tests the decrementer.
     // Facts: `lv1.dispatch.interrupt_order.external_first`,
     // `lv1.dispatch.interrupt_order.pause_return`.
     let rows: [(&str, Scenario, u64, Taken); 12] = [

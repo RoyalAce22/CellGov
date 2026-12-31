@@ -48,6 +48,11 @@ pub struct HashedSurface {
 /// hypercall group declares each hypervisor surface itself.
 pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
+        name: "the hypervisor's inputs that wait for a runnable clock",
+        source: Some(crate::lanes::source::HELD_INPUT),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
         name: "the places of the guest memory bytes whose value no source gives",
         source: None,
         stamp: Stamp::Version(54),

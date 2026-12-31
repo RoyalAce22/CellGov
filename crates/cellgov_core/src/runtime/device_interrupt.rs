@@ -5,6 +5,14 @@
 //! after the events due before the commit's tick. A decrementer that ends a
 //! pause earlier in the step then ends it at its own tick, before the line.
 //!
+//! While a runnable clock is before the commit's tick, an event there can
+//! still wait. The runtime then keeps the lines that the step made high, and
+//! hands them over at the head of the events of that tick; see
+//! [`super::held_inputs`]. A sample at an earlier tick finds such a line low,
+//! unless its own commit raised the line too.
+//! A commit at an earlier tick that lowers the line does not take its event
+//! away.
+//!
 //! For a commit with no system call and no store to the area of an SPU, the
 //! sample comes before the events due at the commit's tick. If a paused
 //! thread's decrementer ends at that tick, the line ends the pause, because
@@ -32,11 +40,15 @@ use crate::runtime::Runtime;
 
 impl Runtime {
     /// Samples the device lines after the commit of a batch of `source` that
-    /// applied, and returns the events that it fired ahead of the sample.
+    /// applied, and returns the events that it fired ahead of the sample. The
+    /// lines go to the hypervisor, or wait for a runnable clock.
     ///
     /// Those events are the ones due before the commit's tick that
     /// [`Self::fire_due_events`] can fire. The runtime samples no line when it
     /// holds a run-stopping refusal, also one that such an event latched.
+    ///
+    /// The kept lines and SPU interrupts of the commit's tick go before the
+    /// sample, which can also find a kept line high.
     ///
     /// Before the call, the caller syncs the unit clocks at the commit's tick.
     /// The call syncs them again after the sample, which can wake a unit.
@@ -54,30 +66,49 @@ impl Runtime {
                 return fired;
             }
         }
-        self.sample_device_lines(source);
+        if self.a_clock_is_behind() {
+            self.keep_risen_lines(source);
+            return fired;
+        }
+        self.hand_over_held_interrupts();
+        if self.landed_refusal().is_none() {
+            self.raise_device_lines(source, self.device_lines_at_time());
+        }
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);
         fired
     }
 
-    /// Gives the hypervisor the line of each routed device interrupt.
+    /// The present line of each routed device interrupt, in the order of
+    /// [`cellgov_lv1::DeviceLines::sample`].
     ///
-    /// The interrupts go in the order of
-    /// [`cellgov_lv1::DeviceLines::sample`], which also gives the lines that
-    /// did not change. Thus a new binding sees a line that is already high. A
-    /// refused event ends the pass and stops the next step.
-    ///
-    /// The register files and lv1's memory are at real addresses, in the
-    /// boot address space. The event's writes carry `source`, the unit
-    /// whose commit sampled the line.
-    fn sample_device_lines(&mut self, source: UnitId) {
+    /// The register files are at real addresses, in the boot address space.
+    pub(in crate::runtime) fn device_lines_now(&self) -> Vec<(u64, Line)> {
         let lines = self.hypervisor.device_lines();
-        let storage = resolve_space_memory(&self.memory, &self.spaces, AddressSpaceId::BOOT);
-        for (interrupt, line) in lines.sample(storage) {
-            if !self.raise_device_line(source, interrupt, line) {
-                return;
-            }
+        if lines.is_empty() {
+            return Vec::new();
         }
+        let storage = resolve_space_memory(&self.memory, &self.spaces, AddressSpaceId::BOOT);
+        lines.sample(storage)
+    }
+
+    /// Gives the hypervisor each device interrupt of `lines` with its line,
+    /// and returns whether the hypervisor refused none.
+    ///
+    /// The lines include those that did not change. Thus a new binding sees a
+    /// line that is already high. A refused event ends the pass and stops the
+    /// next step.
+    ///
+    /// The event's writes carry `source`, the unit whose commit gave the
+    /// lines.
+    pub(in crate::runtime) fn raise_device_lines(
+        &mut self,
+        source: UnitId,
+        lines: Vec<(u64, Line)>,
+    ) -> bool {
+        lines
+            .into_iter()
+            .all(|(interrupt, line)| self.raise_device_line(source, interrupt, line))
     }
 
     /// Gives the hypervisor `line` for the device interrupt `interrupt`,

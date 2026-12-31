@@ -107,6 +107,7 @@ impl Runtime {
 
         // A store of the batch reaches a device at the commit's tick.
         self.memory.set_register_tick(RegisterTick(self.time.raw()));
+        let lines_before = self.device_lines_now();
 
         // Snapshot so the post-apply DONE transition fires only for flips
         // pending at entry; a flip queued in this batch must be observable
@@ -190,12 +191,18 @@ impl Runtime {
             // A Raw SPU's window lives in its creator's space, so the batch
             // reaches it only from there.
             self.route_raw_spu_window_accesses(source_space, effects);
+            // An earlier event that this commit fires must not see a line that
+            // the batch raised.
+            self.note_risen_lines(&lines_before);
             fired = self.route_spu_area_stores_after_due_events(source_space, effects);
         }
 
         // Every caller stops the run at a batch that the pipeline refused,
         // so after one the commit fires no event and lands nothing.
         let refused = outcome.is_err();
+        // [PPC-Book3 p:12 s:2.3.1] LEV = 1 invokes the hypervisor.
+        let hypercall = result.local_diagnostics.syscall_lev == Some(1);
+        let mut kept_call = false;
         if result.yield_reason == YieldReason::Syscall && !refused {
             let (due, timer_due) = self.fire_events_due_by_commit();
             fired.0.extend(due);
@@ -204,7 +211,11 @@ impl Runtime {
             // Every caller stops the run at it, so the commit does not
             // dispatch the call.
             if self.landed_refusal().is_none() {
-                self.dispatch_syscall(result, source);
+                if hypercall {
+                    kept_call = self.hand_over_or_keep_call(result, source);
+                } else {
+                    self.dispatch_syscall(result, source);
+                }
             }
         }
         // A store of the batch can queue the block that an SPE waits for.
@@ -224,11 +235,12 @@ impl Runtime {
         if result.yield_reason == YieldReason::ChannelStall && batch_applied {
             self.park_channel_stall(source, &mut outcome);
         }
-        // The area of an SPU shows a parked step as a wait.
-        if batch_applied {
-            // [PPC-Book3 p:12 s:2.3.1] LEV = 1 invokes the hypervisor.
-            let hypercall = result.local_diagnostics.syscall_lev == Some(1);
-            self.follow_spu_areas(source, hypercall);
+        // The area of an SPU shows a parked step as a wait. What follows a
+        // hypercall comes after it, so a kept one takes that work along.
+        if batch_applied && !kept_call {
+            let (due, timer_due) = self.follow_spu_areas(source, hypercall);
+            fired.0.extend(due);
+            fired.1.extend(timer_due);
         }
         self.epoch.advance();
         // A unit that this commit's dispatch woke, or whose reservation
@@ -240,12 +252,13 @@ impl Runtime {
         // The drained batch and the call can each change a device's line,
         // an outlet's binding or its pending byte. The source parked above,
         // so an event before the sample can end its wait.
-        if batch_applied {
+        if batch_applied && !kept_call {
             let (earlier_due, earlier_timer_due) =
                 self.sample_device_lines_after_earlier_events(source);
             due.extend(earlier_due);
             timer_due.extend(earlier_timer_due);
         }
+        self.forget_risen_lines();
         if !refused {
             let (dispatch_due, dispatch_timer_due) = self.fire_due_events(self.time);
             due.extend(dispatch_due);
@@ -389,11 +402,8 @@ impl Runtime {
     /// queued.
     ///
     /// An event stays due while the clock of another runnable unit is before
-    /// it. CellGov's hypervisor then refuses these calls:
-    /// - for a display event or the end of a flip timer, a GPU call that
-    ///   changes what the event reads or writes;
-    /// - an interrupt call on a plug or a thread that a device event can
-    ///   reach, when the event would change how the call ends.
+    /// it. The commit then keeps a hypercall until that event fired; see
+    /// [`super::held_inputs`].
     fn fire_events_due_by_commit(&mut self) -> FiredEvents {
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);
@@ -447,6 +457,7 @@ impl Runtime {
             && result.yield_reason.allows_trivial_fast_path()
             && self.dma_queue.is_empty()
             && self.timer_wakes.is_empty()
+            && self.held_inputs.is_empty()
             && !self.segment_event_is_due()
             && !self.display_event_is_due()
             && !self.storage_completion_is_due()

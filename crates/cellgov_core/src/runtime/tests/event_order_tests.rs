@@ -258,15 +258,26 @@ fn a_decrementer_wake_still_fires_once_after_the_masked_interrupts_of_its_tick()
 #[cfg(debug_assertions)]
 #[test]
 #[should_panic(
-    expected = "65536 firing passes at tick 1000 left these events due: a DMA completion, a storage completion, a display event"
+    expected = "65536 firing passes at tick 1000 left these events due: a DMA completion, a timer wake, the end of a flip timer, a storage completion, a display event, a kept hypervisor input"
 )]
 fn the_firing_passes_at_one_tick_end_with_the_names_of_the_events_still_due() {
     use crate::runtime::unit_clocks::PASSES_AT_ONE_TICK;
+    use crate::timer_queue::TimerWakeKind;
 
     let mut rt = request_runtime(None);
     connect(&mut rt);
     let tick = GuestTicks::new(1_000);
-    make_due(&mut rt, tick, UnitId::new(7));
+    let issuer = UnitId::new(7);
+    make_due(&mut rt, tick, issuer);
+    let _ = rt
+        .timer_wakes
+        .insert(tick, issuer, TimerWakeKind::UnitEvent);
+    let mut flips = cellgov_lv1::GpuFlips::default();
+    flips.heads[1].timer = Some(tick);
+    rt.hypervisor
+        .apply_change_unchecked(GpuChange::FlipsSet(flips).into());
+    rt.held_inputs
+        .keep_spu_interrupts(issuer, tick, vec![(SPE, 2)]);
     // A panic at the last permitted pass would name tick 1001, which the
     // expected message does not.
     rt.assert_passes_end(GuestTicks::new(1_001), PASSES_AT_ONE_TICK);

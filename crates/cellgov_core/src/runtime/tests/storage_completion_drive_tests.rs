@@ -3,17 +3,17 @@
 use super::*;
 use cellgov_lv1::DeviceCommand;
 
-#[path = "storage_completion_drive_held_back_tests.rs"]
-mod held_back;
+pub(super) const DRIVE: u64 = 2;
 
-const DRIVE: u64 = 2;
+/// The tag of the query. Another tag than 0 shows in the r4 of a status call.
+pub(super) const QUERY_TAG: u8 = 3;
 
 /// Connects [`DEVICE_PORT`] to the drive, and sends the drive a query that is
 /// due at `due`.
-fn send_query(rt: &mut Runtime, due: u64) {
+pub(super) fn send_query(rt: &mut Runtime, due: u64) {
     let query = DeviceCommand {
         device: DRIVE,
-        tag: 0,
+        tag: QUERY_TAG,
         command: 0x1A,
         data: BUFFER,
         data_bytes: 12,

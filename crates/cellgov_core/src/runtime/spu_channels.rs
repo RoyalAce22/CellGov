@@ -287,12 +287,16 @@ impl Runtime {
         }
     }
 
-    /// The message that `mailbox` of `unit` holds.
+    /// The message that `mailbox` of `unit` shows. The mailbox shows no message
+    /// of a kept step.
     pub(super) fn spu_outbound_message(
         &self,
         unit: UnitId,
         mailbox: OutboundMailbox,
     ) -> Option<u32> {
+        if self.held_inputs.hides_message_of(unit, mailbox) {
+            return None;
+        }
         let held = self.registry.get(unit)?.out_mailboxes()?;
         match mailbox {
             OutboundMailbox::Message => held.out_mbox,

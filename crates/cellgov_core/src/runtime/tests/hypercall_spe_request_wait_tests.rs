@@ -147,7 +147,7 @@ fn a_wait_for_a_request_stops_the_run_only_when_nothing_but_the_decrementer_is_l
                 .apply_change_unchecked(SpeChange::RequestStarted(request).into());
         }
         let mut script = setup();
-        script.push(call(SEND_SC, PAUSE, &[0]));
+        script.extend([call(SEND_SC, PAUSE, &[0]), Step::Idle(10)]);
         let seen = register(&mut rt, 1, script, None);
         seen.borrow_mut().decrementer_deadlines = vec![DEADLINE];
         let later = GuestTicks::new(1_000);

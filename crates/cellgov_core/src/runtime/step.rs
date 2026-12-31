@@ -128,7 +128,20 @@ impl Runtime {
             return Err(stop);
         }
 
-        let unit_id = self.select_or_warp()?;
+        let unit_id = loop {
+            let chosen = self.select_or_warp()?;
+            if !self.hand_over_ahead(chosen) {
+                break chosen;
+            }
+            if let Some(stop) = self.landed_refusal() {
+                return Err(stop);
+            }
+            // A scheduler can count its choices, so it chooses again only if
+            // the answer parked the caller.
+            if self.registry.effective_status(chosen) == Some(cellgov_exec::UnitStatus::Runnable) {
+                break chosen;
+            }
+        };
         let start = self.registry.clock(unit_id);
         // A clock that cannot advance by the whole budget refuses here,
         // before the unit or its inputs change. The budget counts

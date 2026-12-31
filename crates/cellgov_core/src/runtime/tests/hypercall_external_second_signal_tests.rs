@@ -24,8 +24,9 @@ const OTHER_PLUG_BIT: u64 = 1 << 53;
 #[test]
 fn a_second_send_before_the_woken_thread_runs_gives_it_a_mediated_interrupt_after_the_direct_one() {
     // The first send wakes paused thread 1. Its return enters the vector and
-    // gives r11 and r12 the vector and its MSR. Thread 0 has the lower unit
-    // id, so its second send runs before thread 1. The scripted thread takes
+    // gives r11 and r12 the vector and its MSR. The second send costs no time
+    // and thread 0 has the lower unit id, so it comes at the tick of the wake,
+    // before thread 1 runs. The scripted thread takes
     // the mediated interrupt at the step after the direct one, as if the
     // kernel set EE again.
     let mut rt = runtime(PLUG_BIT | OTHER_PLUG_BIT);
@@ -33,7 +34,11 @@ fn a_second_send_before_the_woken_thread_runs_gives_it_a_mediated_interrupt_afte
     let sends = vec![
         Step::AwaitPause,
         call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT]),
-        call(SEND_SC, SEND_EVENT_LOCALLY, &[OTHER_PORT]),
+        Step::CallCosting(
+            0,
+            SEND_SC,
+            [SEND_EVENT_LOCALLY, OTHER_PORT, 0, 0, 0, 0, 0, 0, 0],
+        ),
     ];
     let thread_0 = register(&mut rt, 0, sends, Some(Rc::clone(&thread_1)));
     let mut script = setup();

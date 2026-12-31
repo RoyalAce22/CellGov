@@ -93,7 +93,8 @@ impl Runtime {
         if !is_local_store_limit(limit) {
             return Err(SpuAreaRefusal::StorageLimitValue(limit));
         }
-        let stopped = self.unit_stop_registers(area.unit).is_some();
+        let stopped = self.unit_stop_registers(area.unit).is_some()
+            && !self.held_inputs.spu_stops_after(area.unit, self.time);
         if stopped && self.mfc_queue_empty(area) {
             Ok(())
         } else {
@@ -149,6 +150,11 @@ impl Runtime {
         let Some(unit) = self.spu_areas.0.get(&spu).map(|area| area.unit) else {
             return Err(ProblemStateError::UnknownUnit);
         };
+        if register == ControlRegister::StorageLimit {
+            // A kept step stored under the old limit, and a read of those
+            // bytes after the change wraps at the new limit.
+            self.show_spu_stores(spu, unit);
+        }
         let next_transfer = self.mfc_transfer_view(unit).0;
         let Some(area) = self.spu_areas.0.get_mut(&spu) else {
             return Err(ProblemStateError::UnknownUnit);

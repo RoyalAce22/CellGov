@@ -16,9 +16,12 @@ fn an_interrupt_that_clears_dec_writes_0_at_the_later_of_the_run_s_time_and_the_
     // [OFW-4.93 lv1 a:0x1B88-0x1BA0], and the `hrfid` return for a woken one
     // [OFW-4.93 lv1 a:0x1094-0x109C].
     // The run's time, the thread's clock, whether the interrupt ends a
-    // `pause`, whether it clears DEC, and the writes.
+    // `pause`, whether it clears DEC, and the writes. An interrupt reaches a
+    // running thread whose clock is before the run's time only when a scheduler
+    // ran the caller ahead.
     let rows = [
         (0x10, 0x8, false, true, vec![(0, 0x10)]),
+        (0x10, 0x10, false, true, vec![(0, 0x10)]),
         (0x10, 0x8, true, true, vec![(0, 0x10)]),
         (0x10, 0x100, false, false, vec![]),
         (0x10, 0x100, false, true, vec![(0, 0x100)]),
@@ -41,6 +44,8 @@ fn an_interrupt_that_clears_dec_writes_0_at_the_later_of_the_run_s_time_and_the_
         });
         rt.time = GuestTicks::new(time);
         rt.registry.set_clock(unit, GuestTicks::new(clock));
+        // The mark of a scheduler that ran the caller ahead.
+        rt.input_ahead = clock < time;
         if paused {
             rt.resume_paused_thread(&ThreadResume {
                 thread: 1,
