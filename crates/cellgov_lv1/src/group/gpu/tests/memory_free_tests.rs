@@ -1,4 +1,6 @@
-use super::super::{GpuContext, GpuMemoryAllocation, GpuMemoryShare, GpuOpen, GpuRegions, GpuTile};
+use super::super::{
+    GpuContext, GpuMemoryAllocation, GpuMemoryShare, GpuOpen, GpuRegions, GpuTile, GpuZcull,
+};
 use super::*;
 use crate::answer::HypercallRefusal;
 use crate::Hypervisor;
@@ -25,6 +27,24 @@ const CLEARED: GpuTile = GpuTile {
     limit: 0,
     pitch: 0,
     format: 0,
+};
+
+const ZCULL: GpuZcull = GpuZcull {
+    region: 1,
+    size: 2,
+    start: 3,
+    base: 4,
+    offset: 5,
+    status: [6, 7],
+};
+
+const CLEARED_ZCULL: GpuZcull = GpuZcull {
+    region: 0,
+    size: 0,
+    start: 0,
+    base: 0,
+    offset: 0,
+    status: [0, 0],
 };
 
 fn request(number: u64, inputs: [u64; 8]) -> HypercallRequest {
@@ -66,7 +86,8 @@ fn run(state: &mut GpuState, handle: u64) -> u64 {
 }
 
 /// An open with a FIFO pause count of `pauses`, where the allocation in
-/// slot n of `slots` holds the tile regions 2n and 2n + 1.
+/// slot n of `slots` holds the tile regions 2n and 2n + 1 and the zcull
+/// region n + 1.
 fn opened(pauses: u32, slots: &[u32]) -> GpuState {
     let mut state = GpuState::default();
     state.apply(GpuChange::Opened {
@@ -86,6 +107,11 @@ fn opened(pauses: u32, slots: &[u32]) -> GpuState {
             first: 2 * slot,
             units: 2,
         };
+        shares[4] = GpuMemoryShare {
+            amount: 1,
+            first: slot + 1,
+            units: 1,
+        };
         let allocation = GpuMemoryAllocation {
             lpar_address: 0,
             shares,
@@ -95,38 +121,54 @@ fn opened(pauses: u32, slots: &[u32]) -> GpuState {
     state
 }
 
-fn with_tiles(mut state: GpuState, tiles: &[(u32, GpuTile)]) -> GpuState {
+/// Tile regions and zcull regions, by index.
+type Regions = (Vec<(u32, GpuTile)>, Vec<(u32, GpuZcull)>);
+
+fn with_regions(mut state: GpuState, (tiles, zculls): &Regions) -> GpuState {
     for &(index, tile) in tiles {
         state.apply(GpuChange::TileSet { index, tile });
+    }
+    for &(index, zcull) in zculls {
+        state.apply(GpuChange::ZcullSet { index, zcull });
     }
     state
 }
 
 /// - [OFW-4.93 lv1 a:0x20F3D0] reads the low word of r3.
 /// - [OFW-4.93 lv1 a:0x2127F4-0x212870] clears each held tile region.
+/// - [OFW-4.93 lv1 a:0x21292C-0x212A18] clears each held zcull region.
 /// - [OFW-4.93 lv1 a:0x21B714-0x21B734] keeps a pause count of 0.
 #[test]
-fn a_free_removes_the_allocation_and_clears_its_tile_regions() {
-    let set = [(0, TILE), (1, TILE), (2, TILE)];
-    let first_cleared = [(0, CLEARED), (1, CLEARED), (2, TILE)];
-    let second_cleared = [(0, TILE), (1, TILE), (2, CLEARED), (3, CLEARED)];
+fn a_free_removes_the_allocation_and_clears_its_tile_and_zcull_regions() {
+    let set = (
+        vec![(0, TILE), (1, TILE), (2, TILE)],
+        vec![(0, ZCULL), (1, ZCULL), (2, ZCULL)],
+    );
+    let first_cleared = (
+        vec![(0, CLEARED), (1, CLEARED), (2, TILE)],
+        vec![(0, ZCULL), (1, CLEARED_ZCULL), (2, ZCULL)],
+    );
+    let second_cleared = (
+        vec![(0, TILE), (1, TILE), (2, CLEARED), (3, CLEARED)],
+        vec![(0, ZCULL), (1, ZCULL), (2, CLEARED_ZCULL)],
+    );
     let cases = [
-        (0, HANDLES[0], with_tiles(opened(0, &[1]), &first_cleared)),
-        (7, HANDLES[0], with_tiles(opened(7, &[1]), &first_cleared)),
+        (0, HANDLES[0], with_regions(opened(0, &[1]), &first_cleared)),
+        (7, HANDLES[0], with_regions(opened(7, &[1]), &first_cleared)),
         (
             u32::MAX,
             HANDLES[0],
-            with_tiles(opened(0, &[1]), &first_cleared),
+            with_regions(opened(0, &[1]), &first_cleared),
         ),
         (
             u32::MAX - 1,
             HANDLES[1] | 0xFFFF_FFFF_0000_0000,
-            with_tiles(opened(u32::MAX - 1, &[0]), &second_cleared),
+            with_regions(opened(u32::MAX - 1, &[0]), &second_cleared),
         ),
     ];
     for (pauses, handle, left) in cases {
         let name = format!("{handle:#x} with {pauses} pauses");
-        let mut state = with_tiles(opened(pauses, &[0, 1]), &set);
+        let mut state = with_regions(opened(pauses, &[0, 1]), &set);
         assert_eq!(run(&mut state, handle), 0, "{name}");
         assert_eq!(state, left, "{name}");
     }

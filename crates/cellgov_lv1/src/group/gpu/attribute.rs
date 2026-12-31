@@ -4,9 +4,8 @@
 //! The handler answers the operations that lv1 has at 4.93, except
 //! [`GPU_ATTRIBUTE_OTHER_OPERATIONS`]. Each of these is a refusal that names
 //! the operation. Some arguments of an operation that the handler answers
-//! also make the call a refusal, such as a compressed tile and a second
-//! display event. A set-up of the frame buffer copy that passes lv1's size
-//! checks is also a refusal.
+//! also make the call a refusal, such as a second display event. A set-up of
+//! the frame buffer copy that passes lv1's size checks is also a refusal.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ATTRIBUTE;
@@ -18,7 +17,7 @@ use super::display_event::{no_event_is_due, signal};
 use super::{
     display_frequency, flip, frame_buffer_copy, storage, GpuChange, GpuContext, GpuContextControl,
     GpuCursor, GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryShare, GpuState,
-    GpuTile,
+    GpuTile, GpuZcull,
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -52,12 +51,6 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 /// The call at a firmware whose handler no lv1 image read shows.
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a gpu_context_attribute at a firmware whose lv1 handler is not read");
-
-/// The tile operation with a compressed format.
-const COMPRESSED_TILE: UnmodelledError = UnmodelledError::new(
-    "a gpu_context_attribute operation 0x300 with a compressed tile format, whose compression tag \
-     check reads GPU register 0x100200",
-);
 
 /// A display buffer whose DMA object lv1 cannot make. lv1 prints a message
 /// and stops [OFW-4.93 lv1 a:0x220144-0x22015C]
@@ -94,10 +87,38 @@ const NO_CONTROL: UnmodelledError = UnmodelledError::new(
     "a gpu_context_attribute on a context whose flip status words are not held",
 );
 
+/// The index of the memory of the compression tags in the shares of a
+/// memory allocation.
+///
+/// Facts: `lv1.gpu.memory_manager.allocation_ranges`.
+const COMPRESSION_SHARE: usize = 1;
+
+/// The index of the zcull memory in the shares of a memory allocation.
+///
+/// Facts: `lv1.gpu.memory_manager.allocation_ranges`.
+const ZCULL_MEMORY_SHARE: usize = 2;
+
 /// The index of the tile units in the shares of a memory allocation.
 ///
 /// Facts: `lv1.gpu.memory_manager.9`.
 pub(super) const TILE_SHARE: usize = 3;
+
+/// The index of the zcull units in the shares of a memory allocation.
+///
+/// Facts: `lv1.gpu.memory_manager.9`.
+pub(super) const ZCULL_SHARE: usize = 4;
+
+/// [`ContextMemory::part`] computes in 32 bits. An amount can be up to one
+/// unit above the whole units of its share.
+const _: () = {
+    let tags = GPU_MEMORY_RESOURCES[COMPRESSION_SHARE];
+    let zcull = GPU_MEMORY_RESOURCES[ZCULL_MEMORY_SHARE];
+    assert!(
+        tags.unit * (tags.units as u64 + 1) <= u32::MAX as u64
+            && zcull.unit * (zcull.units as u64 + 1) <= u32::MAX as u64,
+        "the bounds of a share do not fit in the 32 bits of ContextMemory::part"
+    );
+};
 
 /// The refusal of an operation that lv1 has and the model does not answer,
 /// or `None` for each other number.
@@ -109,10 +130,6 @@ fn unmodelled(operation: u32) -> Option<UnmodelledError> {
             "a gpu_context_attribute operation 0x202, for which lv1 stores GPU registers that no \
              source gives, such as 0x2100, 0x3204 and 0x400100, in the driver info block of each \
              context"
-        }
-        0x301 => "a gpu_context_attribute operation 0x301, which sets a zcull region",
-        0x302 => {
-            "a gpu_context_attribute operation 0x302, which sets a zcull region in the I/O window"
         }
         _ => return None,
     };
@@ -143,8 +160,42 @@ pub(super) struct ContextMemory {
     pub(super) start: u32,
     /// The size in bytes.
     size: u32,
-    /// The tile regions that the allocation holds.
-    tiles: GpuMemoryShare,
+    /// The shares of [`GPU_MEMORY_RESOURCES`], in that order.
+    shares: [GpuMemoryShare; GPU_MEMORY_RESOURCES.len()],
+}
+
+impl ContextMemory {
+    /// The start and the amount of the share with the index `share`. lv1
+    /// compares the low word of the amount.
+    ///
+    /// Facts: `lv1.gpu.memory_manager.allocation_ranges`.
+    fn part(&self, share: usize) -> (u32, u32) {
+        let GpuMemoryShare { amount, first, .. } = self.shares[share];
+        (first * GPU_MEMORY_RESOURCES[share].unit as u32, low(amount))
+    }
+
+    /// The word of a compressed tile format whose two tags count from the
+    /// start of the GPU's memory of compression tags. `format` holds tags
+    /// that count from the start of the allocation's part.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`REFUSED`] when either tag, times
+    /// [`GPU_COMPRESSION_TAG_STEP`], is not below the amount of that part.
+    ///
+    /// Facts: `lv1.gpu.tile.compression_check`,
+    /// `lv1.gpu.tile.compression_tags`.
+    fn with_moved_tags(&self, format: u32) -> Result<u32, OperationError> {
+        const TAG: u32 = (1 << GPU_COMPRESSION_TAG_BITS) - 1;
+        const TAGS: u32 = TAG << GPU_COMPRESSION_TAG_BITS | TAG;
+        let (start, amount) = self.part(COMPRESSION_SHARE);
+        let (first, last) = (format & TAG, format >> GPU_COMPRESSION_TAG_BITS & TAG);
+        if first.max(last) * GPU_COMPRESSION_TAG_STEP >= amount {
+            return Err(REFUSED);
+        }
+        let moved = |tag| (tag + start / GPU_COMPRESSION_TAG_STEP) & TAG;
+        Ok(format & !TAGS | moved(last) << GPU_COMPRESSION_TAG_BITS | moved(first))
+    }
 }
 
 /// A context that a call names, with the parts of the state that belong
@@ -192,7 +243,7 @@ impl<'a> Target<'a> {
         Ok(ContextMemory {
             start: bytes(allocation.shares[0].first),
             size: bytes(allocation.shares[0].units),
-            tiles: allocation.shares[TILE_SHARE],
+            shares: allocation.shares,
         })
     }
 
@@ -306,12 +357,16 @@ impl<'a> Target<'a> {
     ///   half;
     /// - r7: the pitch in the high half and the format in the low half.
     ///
-    /// lv1 checks the index and the first bound. It checks no other part
-    /// of the region [OFW-4.93 lv1 a:0x2162B8-0x21630C].
+    /// lv1 checks the index and the first bound
+    /// [OFW-4.93 lv1 a:0x2162B8-0x21630C]. For a compressed format it also
+    /// checks the two compression tags; see
+    /// [`ContextMemory::with_moved_tags`]. It checks no other part of the
+    /// region.
     fn tile(&self, request: &HypercallRequest) -> Outcome {
-        let (index, format) = (low(request.r(5)), low(request.r(7)));
+        let (index, mut format) = (low(request.r(5)), low(request.r(7)));
         let (first, last) = (high(request.r(6)), low(request.r(6)));
         let memory = self.memory()?;
+        let tiles = memory.shares[TILE_SHARE];
         let window = gpu_context_io_window(self.slot, self.context.system_mode);
         // The window has bus addresses below 2^32.
         let (start, size) = if first & GPU_TILE_MAIN_MEMORY == 0 {
@@ -320,11 +375,11 @@ impl<'a> Target<'a> {
             (window.address as u32, window.size as u32)
         };
         let offset = (first & !GPU_TILE_MAIN_MEMORY) / GPU_TILE_STEP * GPU_TILE_STEP;
-        if offset >= size || index >= memory.tiles.units {
+        if offset >= size || index >= tiles.units {
             return Err(REFUSED);
         }
         if gpu_tile_is_compressed(format) {
-            return Err(OperationError::Unmodelled(COMPRESSED_TILE));
+            format = memory.with_moved_tags(format)?;
         }
         let limit_start = if last & GPU_TILE_MAIN_MEMORY == 0 {
             memory.start
@@ -332,12 +387,61 @@ impl<'a> Target<'a> {
             window.address as u32
         };
         Ok(Some(GpuChange::TileSet {
-            index: memory.tiles.first + index,
+            index: tiles.first + index,
             tile: GpuTile {
                 region: start + first % GPU_TILE_STEP + offset,
                 limit: (last & !GPU_TILE_MAIN_MEMORY).wrapping_add(limit_start),
                 pitch: high(request.r(7)),
                 format,
+            },
+        }))
+    }
+
+    /// Sets a zcull region for a depth buffer in the local memory, or in the
+    /// I/O window for [`GPU_ATTRIBUTE_ZCULL_MAIN_MEMORY`]. The registers hold
+    /// these values:
+    /// - r5: the index of the region among those of the context's memory
+    ///   allocation in the low half. For the I/O window, bits 0 and 1 of the
+    ///   high half go in bits 1 and 2 of [`GpuZcull::base`];
+    /// - r6: [`GpuZcull::region`] in the high half and [`GpuZcull::size`] in
+    ///   the low half;
+    /// - r7: the start of the region in the allocation's zcull memory in the
+    ///   high half, and [`GpuZcull::offset`] in the low half;
+    /// - r8: [`GpuZcull::status`].
+    ///
+    /// Facts: `lv1.gpu.tile.zcull_check`,
+    /// `lv1.gpu.tile.zcull_registers`, `lv1.gpu.tile.zcull_window_check`,
+    /// `lv1.gpu.tile.zcull_window_registers`.
+    fn zcull(&self, operation: u32, request: &HypercallRequest) -> Outcome {
+        let index = low(request.r(5));
+        let (size, offset) = (low(request.r(6)), high(request.r(7)));
+        let memory = self.memory()?;
+        let units = memory.shares[ZCULL_SHARE];
+        let (first, amount) = memory.part(ZCULL_MEMORY_SHARE);
+        if index >= units.units || offset >= amount {
+            return Err(REFUSED);
+        }
+        // lv1 computes the ends in 32 bits.
+        let start = first.wrapping_add(offset);
+        let last = start.wrapping_add(gpu_zcull_amount(size)).wrapping_sub(1);
+        if last < first || last >= first.wrapping_add(amount) {
+            return Err(REFUSED);
+        }
+        let base = if operation == GPU_ATTRIBUTE_ZCULL_MAIN_MEMORY {
+            let window = gpu_context_io_window(self.slot, self.context.system_mode);
+            low(window.address) | (high(request.r(5)) & 3) << 1
+        } else {
+            memory.start
+        };
+        Ok(Some(GpuChange::ZcullSet {
+            index: units.first + index,
+            zcull: GpuZcull {
+                region: high(request.r(6)),
+                size,
+                start,
+                base,
+                offset: low(request.r(7)),
+                status: [high(request.r(8)), low(request.r(8))],
             },
         }))
     }
@@ -476,6 +580,7 @@ fn one_change(
         GPU_ATTRIBUTE_FLIP_STATUS => target.flip_status(request),
         GPU_ATTRIBUTE_CURSOR => target.cursor(request, device),
         GPU_ATTRIBUTE_TILE => target.tile(request),
+        GPU_ATTRIBUTE_ZCULL | GPU_ATTRIBUTE_ZCULL_MAIN_MEMORY => target.zcull(operation, request),
         _ => Err(unlisted(operation)),
     }
 }
@@ -492,10 +597,13 @@ fn paired_pause(device: &GpuDevice) -> GpuChange {
 ///
 /// Facts: `lv1.gpu.attribute_operations.fifo_pause_buffer`,
 /// `lv1.gpu.attribute_operations.fifo_pause_setup`,
-/// `lv1.gpu.attribute_operations.fifo_pause_tile`.
+/// `lv1.gpu.attribute_operations.fifo_pause_tile`,
+/// `lv1.gpu.tile.zcull_fifo_pause`, `lv1.gpu.tile.zcull_window_fifo_pause`.
 fn pauses_and_resumes(change: &GpuChange, state: &GpuState) -> bool {
     match change {
-        GpuChange::FifoSetUp { .. } | GpuChange::TileSet { .. } => true,
+        GpuChange::FifoSetUp { .. } | GpuChange::TileSet { .. } | GpuChange::ZcullSet { .. } => {
+            true
+        }
         GpuChange::DisplayBufferSet { slot, id, .. } => state
             .controls()
             .get(slot)
@@ -581,8 +689,7 @@ pub(crate) fn attribute(
 ///   of a head;
 /// - a display event is due, and the call sets a flip mode or uncouples the
 ///   heads;
-/// - a display buffer has an offset that is not a multiple of 16;
-/// - a tile region has a compressed format.
+/// - a display buffer has an offset that is not a multiple of 16.
 ///
 /// Facts: `hcall:gpu_context_attribute`.
 fn attribute_with(

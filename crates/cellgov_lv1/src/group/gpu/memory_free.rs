@@ -38,9 +38,6 @@ const UNREAD_FIRMWARE: UnmodelledError =
 /// The model has no `LV1_NO_ENTRY` failure. lv1 gives it for an allocation
 /// with a unit that its unit map does not mark as taken.
 ///
-/// lv1 also clears GPU registers for each unit of the r7 resource that the
-/// allocation held. The model does not do this step.
-///
 /// # Errors
 ///
 /// The call is a refusal when no lv1 image read shows the handler for

@@ -423,6 +423,7 @@ topic:lv1.gpu.settings_load	The settings load
 topic:lv1.gpu.settings_lookup	The settings lookup
 topic:lv1.gpu.settings_parse	The settings parse
 topic:lv1.gpu.settings_table	The settings table
+topic:lv1.gpu.tile	The compression tags of a tile region and the zcull regions of `gpu_context_attribute`
 topic:lv1.identity	The console identity data that lv1 gives
 topic:lv1.identity.device_id_layout	The layout of the console's device ID
 topic:lv1.interrupt	The interrupt hypercalls.

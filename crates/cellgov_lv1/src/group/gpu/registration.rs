@@ -5,14 +5,14 @@ use std::collections::BTreeMap;
 
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_mem::scheme::{HashedSurface, Stamp};
-use cellgov_ps3_abi::lv1::gpu::GPU_FLIP_NONE;
+use cellgov_ps3_abi::lv1::gpu::{GPU_FLIP_NONE, GPU_MEMORY_RESOURCES};
 use cellgov_time::GuestTicks;
 
 use super::attribute;
 use super::context::{self, GpuContext};
 use super::context_free;
 use super::control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
-use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
+use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile, GpuZcull};
 use super::device_map::{self, GpuDeviceRegion};
 use super::device_unmap;
 use super::display::GpuDisplay;
@@ -100,6 +100,11 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(50),
         },
         HashedSurface {
+            name: "the zcull regions of the GPU",
+            source: Some(GPU_TILE_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
             name: "the regions of the mapped GPU devices",
             source: Some(GPU_DEVICE_REGION_SOURCE),
             stamp: Stamp::Version(51),
@@ -180,9 +185,19 @@ pub(crate) const GPU_CONTROL_SOURCE: u8 = 222;
 /// the partition holds the GPU open.
 pub(crate) const GPU_DEVICE_SOURCE: u8 = 223;
 
-/// The lane source of the tile regions, one object per region, keyed by
-/// the index of the GPU's register.
+/// The lane source of the tile regions and of the zcull regions, one object
+/// per region. The key of a tile region is the index of the GPU's register.
+/// The key of a zcull region is that index plus [`FIRST_ZCULL_KEY`].
 pub(crate) const GPU_TILE_SOURCE: u8 = 224;
+
+/// The object key of the zcull region 0 in [`GPU_TILE_SOURCE`]. It is above
+/// the key of each tile region.
+const FIRST_ZCULL_KEY: u64 = 1 << 16;
+
+const _: () = assert!(
+    GPU_MEMORY_RESOURCES[attribute::TILE_SHARE].units as u64 <= FIRST_ZCULL_KEY,
+    "a tile region has the object key of a zcull region"
+);
 
 /// The lane source of the regions of the mapped GPU devices, one object
 /// per region, keyed by the number of the device.
@@ -499,6 +514,10 @@ impl GpuState {
             for index in tiles.first..tiles.first + tiles.units {
                 device.tiles.insert(index, GpuTile::default());
             }
+            let zculls = allocation.shares[attribute::ZCULL_SHARE];
+            for index in zculls.first..zculls.first + zculls.units {
+                device.zculls.insert(index, GpuZcull::default());
+            }
         }
     }
 
@@ -646,6 +665,12 @@ impl GpuState {
                     device.tiles.insert(index, tile);
                 }
             }
+            GpuChange::ZcullSet { index, zcull } => {
+                debug_assert!(self.device.is_some(), "a zcull region with no GPU open");
+                if let Some(device) = &mut self.device {
+                    device.zculls.insert(index, zcull);
+                }
+            }
         }
     }
 
@@ -719,12 +744,17 @@ impl GpuState {
             return display;
         };
         let shared = lanes::value_term(GPU_DEVICE_SOURCE, 0, device);
-        device
-            .tiles
-            .iter()
-            .fold(display.wrapping_add(shared), |sum, (&index, tile)| {
-                sum.wrapping_add(lanes::value_term(GPU_TILE_SOURCE, u64::from(index), tile))
-            })
+        let tiles =
+            device
+                .tiles
+                .iter()
+                .fold(display.wrapping_add(shared), |sum, (&index, tile)| {
+                    sum.wrapping_add(lanes::value_term(GPU_TILE_SOURCE, u64::from(index), tile))
+                });
+        device.zculls.iter().fold(tiles, |sum, (&index, zcull)| {
+            let key = FIRST_ZCULL_KEY + u64::from(index);
+            sum.wrapping_add(lanes::value_term(GPU_TILE_SOURCE, key, zcull))
+        })
     }
 }
 
@@ -771,7 +801,7 @@ pub enum GpuChange {
         allocation: GpuMemoryAllocation,
     },
     /// The call freed a GPU memory allocation. The change also clears each
-    /// tile region that the allocation held.
+    /// tile region and each zcull region that the allocation held.
     MemoryFreed {
         /// The slot of the allocation.
         slot: u32,
@@ -911,6 +941,13 @@ pub enum GpuChange {
         index: u32,
         /// The region.
         tile: GpuTile,
+    },
+    /// The call set a zcull region.
+    ZcullSet {
+        /// The index of the GPU's registers.
+        index: u32,
+        /// The region.
+        zcull: GpuZcull,
     },
 }
 

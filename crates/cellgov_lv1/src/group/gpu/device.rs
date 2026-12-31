@@ -73,7 +73,9 @@ pub struct GpuTile {
     pub limit: u32,
     /// The bytes from one row to the next.
     pub pitch: u32,
-    /// The bank and the format.
+    /// The format. A compressed format also holds the first and the last
+    /// compression tag, which count from the start of the r4 resource of
+    /// `gpu_memory_allocate`.
     pub format: u32,
 }
 
@@ -84,6 +86,41 @@ impl LaneValue for GpuTile {
         lanes.lane(2, 0, u64::from(self.limit));
         lanes.lane(3, 0, u64::from(self.pitch));
         lanes.lane(4, 0, u64::from(self.format));
+    }
+}
+
+/// The register values of one zcull region. The default value is the region
+/// after a free of the memory allocation that held it: each register is 0.
+///
+/// Facts: `topic:lv1.gpu.tile`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GpuZcull {
+    /// The high word of r6.
+    pub region: u32,
+    /// The low word of r6, which gives the size of the region.
+    pub size: u32,
+    /// Where the region starts in the r5 resource of `gpu_memory_allocate`.
+    pub start: u32,
+    /// Where [`Self::offset`] counts from: the start of the context's
+    /// memory, or a word with the address of its I/O window.
+    pub base: u32,
+    /// The low word of r7.
+    pub offset: u32,
+    /// The high word and the low word of r8.
+    pub status: [u32; 2],
+}
+
+/// Fields 1 to 6: the region, the size, the start, the base, the offset and
+/// the two status words by their index.
+impl LaneValue for GpuZcull {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, u64::from(self.region));
+        lanes.lane(2, 0, u64::from(self.size));
+        lanes.lane(3, 0, u64::from(self.start));
+        lanes.lane(4, 0, u64::from(self.base));
+        lanes.lane(5, 0, u64::from(self.offset));
+        lanes.lane(6, 0, u64::from(self.status[0]));
+        lanes.lane(6, 1, u64::from(self.status[1]));
     }
 }
 
@@ -119,12 +156,15 @@ pub struct GpuDevice {
     /// The tile regions that a call set or cleared, by the index of the
     /// GPU's register.
     pub tiles: BTreeMap<u32, GpuTile>,
+    /// The zcull regions that a call set or cleared, by the index of the
+    /// GPU's registers.
+    pub zculls: BTreeMap<u32, GpuZcull>,
 }
 
 /// Field 1 is the pause count. Fields 2 to 7 hold the flip mode, and the
 /// cursor's owner slot plus 1, offset, position, format and visibility, of
-/// each head by its index. The tile regions have a lane source of their
-/// own.
+/// each head by its index. The tile regions and the zcull regions share a
+/// lane source of their own.
 impl LaneValue for GpuDevice {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, u64::from(self.fifo_pauses));

@@ -113,6 +113,20 @@ fn an_attribute_change_sync_term_lane_vector_golden() {
                 (224, 14, 3, 0, 3), (224, 14, 4, 0, 4),
             ],
         ),
+        (
+            GpuChange::ZcullSet {
+                index: 7,
+                zcull: GpuZcull {
+                    region: 1, size: 2, start: 3, base: 4, offset: 5, status: [6, 7],
+                },
+            },
+            vec![],
+            vec![
+                (224, 0x1_0007, 0, 0, 1), (224, 0x1_0007, 1, 0, 1), (224, 0x1_0007, 2, 0, 2),
+                (224, 0x1_0007, 3, 0, 3), (224, 0x1_0007, 4, 0, 4), (224, 0x1_0007, 5, 0, 5),
+                (224, 0x1_0007, 6, 0, 6), (224, 0x1_0007, 6, 1, 7),
+            ],
+        ),
     ];
     let mut flips = GpuFlips::default();
     // A head whose timer no flip waits for.

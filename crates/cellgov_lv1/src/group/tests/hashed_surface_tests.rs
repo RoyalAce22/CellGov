@@ -9,7 +9,8 @@ use crate::group::spe::{
 };
 use crate::group::uart::UartState;
 
-/// One hashed surface that a group declares on a lane source of its own.
+/// One hashed surface that a group declares on a lane source. Two rows with
+/// one source are two surfaces that share it.
 struct Surface {
     /// The name that a failing row prints.
     name: &'static str,
@@ -130,6 +131,12 @@ const SURFACES: &[Surface] = &[
         stamp: None,
     },
     Surface {
+        name: "gpu zcull region",
+        group: gpu::GROUP,
+        source: 224,
+        stamp: None,
+    },
+    Surface {
         name: "network status indicator",
         group: network::GROUP,
         source: 232,
@@ -156,9 +163,10 @@ const SURFACES: &[Surface] = &[
 ];
 
 #[test]
-fn each_listed_surface_is_on_its_own_source() {
-    assert_eq!(SURFACES.len(), 22);
+fn each_source_has_only_its_listed_surfaces() {
+    assert_eq!(SURFACES.len(), 23);
     for row in SURFACES {
+        let listed = SURFACES.iter().filter(|other| other.source == row.source);
         let surfaces: Vec<_> = row
             .group
             .hashed_surfaces
@@ -167,7 +175,7 @@ fn each_listed_surface_is_on_its_own_source() {
             .collect();
         assert_eq!(
             surfaces.len(),
-            1,
+            listed.count(),
             "{}: surfaces of group {} on source {}",
             row.name,
             row.group.name,

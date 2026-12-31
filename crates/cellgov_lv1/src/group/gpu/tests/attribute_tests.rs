@@ -39,7 +39,10 @@ fn request(inputs: [u64; 6]) -> HypercallRequest {
 }
 
 /// An open with two contexts. The first context uses the first 2 MB of the
-/// local memory and no tile region.
+/// local memory and no other resource. The second has these resources:
+/// - the compression tags 20 to 147;
+/// - 0x3000 bytes of the zcull memory from 0x2000;
+/// - the zcull regions 5 and 6.
 pub(super) fn two_contexts() -> GpuState {
     let mut state = GpuState::default();
     state.apply(GpuChange::Opened {
@@ -56,16 +59,32 @@ pub(super) fn two_contexts() -> GpuState {
         first,
         units,
     };
-    for (slot, local, tiles) in [
-        (0, megabytes(0, 2), GpuMemoryShare::default()),
-        (1, megabytes(2, 4), TILES),
+    let none = GpuMemoryShare::default();
+    let tags = GpuMemoryShare {
+        amount: 0x7F80,
+        first: 5,
+        units: 31,
+    };
+    let zcull_memory = GpuMemoryShare {
+        amount: 0x3000,
+        first: 2,
+        units: 3,
+    };
+    let zculls = GpuMemoryShare {
+        amount: 2,
+        first: 5,
+        units: 2,
+    };
+    for (slot, local, others) in [
+        (0, megabytes(0, 2), [none; 4]),
+        (1, megabytes(2, 4), [tags, zcull_memory, TILES, zculls]),
     ] {
-        let none = GpuMemoryShare::default();
+        let [tags, zcull_memory, tiles, zculls] = others;
         state.apply(GpuChange::MemoryAllocated {
             slot,
             allocation: GpuMemoryAllocation {
                 lpar_address: 0x7000_2000_0000 + (u64::from(local.first) << 20),
-                shares: [local, none, none, tiles, none],
+                shares: [local, tags, zcull_memory, tiles, zculls],
             },
         });
         state.apply(GpuChange::ContextAllocated {
@@ -122,6 +141,13 @@ fn run_all(state: &mut GpuState, calls: &[[u64; 6]]) {
 
 pub(super) const fn words(high: u32, low: u32) -> u64 {
     (high as u64) << 32 | low as u64
+}
+
+/// The low word of r6 for a zcull region of `width` times `height` steps.
+/// Each step takes 0x1000 bytes of the zcull memory
+/// [OFW-4.93 lv1 a:0x2160E8-0x2160FC].
+const fn zcull(width: u64, height: u64) -> u64 {
+    width << 22 | height << 6
 }
 
 /// - [OFW-4.93 lv1 a:0x215474-0x2154C4] writes `PUT` at +0x40, `GET` at +0x44 and `REF` at +0x48.
@@ -322,6 +348,8 @@ fn an_operation_on_the_shared_state_changes_the_pauses_or_one_head() {
 
 /// - [OFW-4.93 lv1 a:0x215328-0x215554] is the pair of a FIFO set-up.
 /// - [OFW-4.93 lv1 a:0x216414-0x2165DC] is the pair of a tile region.
+/// - [OFW-4.93 lv1 a:0x216188-0x216218] is the pair of a zcull region.
+/// - [OFW-4.93 lv1 a:0x215EB8-0x215F54] is the pair of one in the window.
 /// - [OFW-4.93 lv1 a:0x21FFA0-0x220008] is the pair of a buffer's release.
 /// - [OFW-4.93 lv1 a:0x213DCC-0x213EE0] releases the buffer that an id holds.
 /// - [OFW-4.93 lv1 a:0x212D88-0x212DB0] releases the buffer that it removes.
@@ -336,6 +364,9 @@ fn an_operation_that_pauses_and_resumes_the_fifo_wraps_the_greatest_count_to_0()
         ("a FIFO set-up", MAX, [SECOND, 1, 0, 0, 0, 0], 0),
         ("a tile region", MAX, [SECOND, 0x300, 0, 0, 0, 0], 0),
         ("a tile region that fails", MAX, [SECOND, 0x300, 4, 0, 0, 0], MAX),
+        ("a zcull region", MAX, [SECOND, 0x301, 0, zcull(1, 1), 0, 0], 0),
+        ("a zcull region in the window", MAX, [SECOND, 0x302, 0, zcull(1, 1), 0, 0], 0),
+        ("a zcull region that fails", MAX, [SECOND, 0x301, 2, zcull(1, 1), 0, 0], MAX),
         ("a display buffer for a free id", MAX, [SECOND, 0x104, 0, words(16, 16), 0, 0], MAX),
         ("a display buffer in place of another", MAX, [SECOND, 0x104, 1, words(16, 16), 0, 0], 0),
         ("a display buffer that fails", MAX, [SECOND, 0x104, 1, words(4097, 1), 0, 0], MAX),
@@ -361,9 +392,40 @@ fn an_operation_that_pauses_and_resumes_the_fifo_wraps_the_greatest_count_to_0()
 ///   [OFW-4.93 lv1 a:0x216698-0x2166B8] move the two bounds.
 /// - [OFW-4.93 lv1 a:0x216418-0x21644C] gives the index.
 /// - [OFW-4.93 lv1 a:0x214CF4-0x214D2C] makes the window of 512 MB.
+/// - [OFW-4.93 lv1 a:0x216628-0x216694] moves the two compression tags.
+/// - [OFW-4.93 lv1 a:0x2161AC-0x21620C] stores a zcull region.
+/// - [OFW-4.93 lv1 a:0x215EDC-0x215F3C] stores one in the window.
 #[test]
-fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
+fn a_tile_or_zcull_region_takes_the_registers_of_its_context_s_memory() {
     let format = 0x4000_2000;
+    let tile = |index, [region, limit, pitch, format]: [u32; 4]| GpuDevice {
+        tiles: [(
+            index,
+            GpuTile {
+                region,
+                limit,
+                pitch,
+                format,
+            },
+        )]
+        .into(),
+        ..Default::default()
+    };
+    let zcull_set = |index, [region, size, start, base, offset, first, second]: [u32; 7]| {
+        let zcull = GpuZcull {
+            region,
+            size,
+            start,
+            base,
+            offset,
+            status: [first, second],
+        };
+        GpuDevice {
+            zculls: [(index, zcull)].into(),
+            ..Default::default()
+        }
+    };
+    let tags = |first: u32, last: u32| 0x9C00_0000 | last << 13 | first;
     let wide = GpuChange::ContextAllocated {
         slot: 2,
         context: GpuContext {
@@ -375,41 +437,67 @@ fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
     let cases = [
         (
             "local memory", [SECOND, 0x300, 0, words(0x0001_0011, 0x003F_0000), words(0x1400, format), 0],
-            3, [0x0021_0011, 0x005F_0000, 0x1400, format],
+            tile(3, [0x0021_0011, 0x005F_0000, 0x1400, format]),
+        ),
+        (
+            "a compressed tile with the first tag and the last tag of the memory",
+            [SECOND, 0x300, 0, 0, u64::from(tags(0, 127)), 0],
+            tile(3, [MEMORY_START, MEMORY_START, 0, tags(20, 147)]),
+        ),
+        (
+            "a compressed tile whose moved tags replace the bits of its tags",
+            [SECOND, 0x300, 0, 0, u64::from(tags(12, 100)), 0],
+            tile(3, [MEMORY_START, MEMORY_START, 0, tags(32, 120)]),
+        ),
+        (
+            "a zcull region of the whole zcull memory",
+            [
+                SECOND, 0x301, words(3, 1), words(0x21, 0xE03F_E03F | zcull(1, 3) as u32),
+                words(0, 0x10_0000), words(0x31, 0x32),
+            ],
+            zcull_set(6, [0x21, 0xE03F_E03F | zcull(1, 3) as u32, 0x2000, MEMORY_START, 0x10_0000, 0x31, 0x32]),
+        ),
+        (
+            "a zcull region of the end of the zcull memory in the window",
+            [SECOND, 0x302, words(0xFFFF_FFFF, 0), zcull(2, 1), words(0x1000, 0x20_0000), 9],
+            zcull_set(5, [0, zcull(2, 1) as u32, 0x3000, 0x9000_0006, 0x20_0000, 0, 9]),
+        ),
+        (
+            "a zcull region in a window of 512 MB",
+            [gpu_context_handle(2), 0x302, 0, 0, words(1, 0), 0],
+            zcull_set(5, [0, 0, 0x2001, 0xC000_0000, 0, 0, 0]),
+        ),
+        (
+            "a zcull region of no size past the start of the zcull memory",
+            [SECOND, 0x301, 0, 0, words(1, 0), 0],
+            zcull_set(5, [0, 0, 0x2001, MEMORY_START, 0, 0, 0]),
         ),
         (
             "main memory",
             [SECOND, 0x300, words(1, 3), words(0x8FFF_0002, 0x8FFF_0000), words(0x800, 0), 0],
-            6, [0x9FFF_0002, 0x9FFF_0000, 0x800, 0],
+            tile(6, [0x9FFF_0002, 0x9FFF_0000, 0x800, 0]),
         ),
         (
             "a local region with a main memory limit that wraps at 32 bits",
             [SECOND, 0x300, 0, words(0x0001_0000, 0xFFFF_0000), 0, 0],
-            3, [0x0021_0000, 0x0FFF_0000, 0, 0],
+            tile(3, [0x0021_0000, 0x0FFF_0000, 0, 0]),
         ),
         (
             "the last step of a window of 512 MB",
             [gpu_context_handle(2), 0x300, 0, words(0x9FFF_0002, 0x9FFF_0000), 0, 0],
-            3, [0xDFFF_0002, 0xDFFF_0000, 0, 0],
+            tile(3, [0xDFFF_0002, 0xDFFF_0000, 0, 0]),
         ),
         (
             "the 4.93 kernel's call for a context that it frees",
             [SECOND, 0x300, 1, 0, 0, 0],
-            4, [MEMORY_START, MEMORY_START, 0, 0],
+            tile(4, [MEMORY_START, MEMORY_START, 0, 0]),
         ),
     ];
-    for (name, inputs, index, [region, limit, pitch, format]) in cases {
+    for (name, inputs, device) in cases {
         let mut state = two_contexts();
         state.apply(wide.clone());
         run_all(&mut state, &[inputs]);
-        let tile = GpuTile {
-            region,
-            limit,
-            pitch,
-            format,
-        };
-        let device = state.device().expect("an open");
-        assert_eq!(device.tiles, [(index, tile)].into(), "{name}");
+        assert_eq!(state.device(), Some(&device), "{name}");
     }
 }
 
@@ -425,6 +513,11 @@ fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
 /// - [OFW-4.93 lv1 a:0x2133A0-0x2133F0] refuses a label above 15.
 /// - [OFW-4.93 lv1 a:0x222590-0x2225FC] refuses a copy with no set-up.
 /// - [OFW-4.93 lv1 a:0x22244C-0x2224D0] refuses a wait with no set-up.
+/// - [OFW-4.93 lv1 a:0x216658-0x216670] refuses a compression tag.
+/// - [OFW-4.93 lv1 a:0x21605C-0x216074] and
+///   [OFW-4.93 lv1 a:0x2160E8-0x216120] refuse a zcull region.
+/// - [OFW-4.93 lv1 a:0x215DE8-0x215E00] and
+///   [OFW-4.93 lv1 a:0x215E30-0x215E5C] refuse one in the window.
 #[test]
 fn a_refused_call_gets_its_r3_and_changes_nothing() {
     let free = gpu_context_handle(2);
@@ -432,10 +525,13 @@ fn a_refused_call_gets_its_r3_and_changes_nothing() {
     let illegal = GPU_CONTEXT_ATTRIBUTE_R3;
     let unknown = GPU_CONTEXT_ATTRIBUTE_UNKNOWN_R3;
     let not_set_up = 0xFFFF_FFF5;
+    let tags = |first: u64, last: u64| 7 << 26 | last << 13 | first;
     #[rustfmt::skip]
     let cases = [
         ("a FIFO set-up of a free slot", [free, 1, 0, 0, 0, 0], illegal),
         ("a compressed tile past the end of the memory", [SECOND, 0x300, 0, words(size, 0), 7 << 26, 0], illegal),
+        ("a compressed tile with a first tag past the tags of the memory", [SECOND, 0x300, 0, 0, tags(128, 0), 0], illegal),
+        ("a compressed tile with a last tag past the tags of the memory", [SECOND, 0x300, 0, 0, tags(0, 128), 0], illegal),
         ("a cursor head with a high word", [SECOND, 0x10B, 1 << 32, 1, 0, 0], illegal),
         ("a cursor hide with a high word in its head", [0, 0x10C, 1 << 32, 2, 0, 0], illegal),
         ("a cursor hide with a high word in r6", [0, 0x10C, 0, words(1, 2), 0, 0], illegal),
@@ -469,6 +565,15 @@ fn a_refused_call_gets_its_r3_and_changes_nothing() {
         ("a tile past the tiles of the memory", [SECOND, 0x300, 4, 0, 0, 0], illegal),
         ("a tile that starts at the end of the memory", [SECOND, 0x300, 0, words(size, 0), 0, 0], illegal),
         ("a tile that starts at the end of the window", [SECOND, 0x300, 0, words(0x9000_0000, 0), 0, 0], illegal),
+        ("a zcull region 64 steps high", [SECOND, 0x301, 0, zcull(1, 64), words(1, 0), 0], illegal),
+        ("a zcull region 64 steps wide", [SECOND, 0x301, 0, zcull(64, 1), words(1, 0), 0], illegal),
+        ("a zcull region in the window past the zcull units", [SECOND, 0x302, 2, zcull(1, 1), 0, 0], illegal),
+        ("a zcull region in the window that ends past the zcull memory", [SECOND, 0x302, 0, zcull(1, 4), 0, 0], illegal),
+        ("a zcull region of a memory with no zcull unit", [gpu_context_handle(0), 0x301, 0, zcull(1, 1), 0, 0], illegal),
+        ("a zcull region of no size at the start of the zcull memory", [SECOND, 0x301, 0, 0, 0, 0], illegal),
+        ("a zcull region past the zcull units", [SECOND, 0x301, 2, zcull(1, 1), 0, 0], illegal),
+        ("a zcull region that ends 1 byte past the zcull memory", [SECOND, 0x301, 0, zcull(1, 1), words(0x2001, 0), 0], illegal),
+        ("a zcull region that starts at the end of the zcull memory", [SECOND, 0x301, 0, 0, words(0x3000, 0), 0], illegal),
         ("an unknown operation of a free slot", [free, 0x42, 0, 0, 0, 0], illegal),
         ("cursor format 0", [SECOND, 0x10B, 0, 4, 0, 0], illegal),
         ("cursor format 3", [SECOND, 0x10B, 0, 4, 3, 0], illegal),
@@ -496,6 +601,36 @@ fn a_refused_call_gets_its_r3_and_changes_nothing() {
     let resume = [0, 3, 0, 0, 0, 0];
     assert_eq!(run(&mut closed, resume), GPU_CONTEXT_ATTRIBUTE_R3);
     assert_eq!(closed, GpuState::default());
+    // A region of no size at the start of the GPU's zcull memory: its last
+    // unit wraps to 0xFFFFFFFF [OFW-4.93 lv1 a:0x216104-0x216120].
+    // A compression tag whose 256 bytes start at the end of the compression
+    // tags. lv1 compares 32 bits, so the high word of their amount does not
+    // count [OFW-4.93 lv1 a:0x216634-0x216660].
+    let mut at_0 = two_contexts();
+    let one = |amount| GpuMemoryShare {
+        amount,
+        first: 0,
+        units: 1,
+    };
+    at_0.apply(GpuChange::MemoryAllocated {
+        slot: 0,
+        allocation: GpuMemoryAllocation {
+            lpar_address: 0x7000_2000_0000,
+            shares: [
+                one(0x10_0000),
+                one(1 << 42 | 0x100),
+                one(0x1000),
+                one(1),
+                one(1),
+            ],
+        },
+    });
+    let before = at_0.clone();
+    for (operation, r7) in [(0x301, 0), (0x302, 0), (0x300, tags(1, 0))] {
+        let inputs = [gpu_context_handle(0), operation, 0, 0, r7, 0];
+        assert_eq!(run(&mut at_0, inputs), illegal, "{operation:#x}");
+        assert_eq!(at_0, before, "{operation:#x}");
+    }
 }
 
 #[test]
@@ -540,8 +675,6 @@ fn a_call_that_the_model_does_not_answer_is_refused_by_name() {
         let inputs = [SECOND, u64::from(operation), 0, 0, 0, 0];
         refused(&state, inputs, Some("4.93"), missing.what);
     }
-    let compressed = [SECOND, 0x300, 0, 0, 12 << 26, 0];
-    refused(&state, compressed, Some("4.93"), COMPRESSED_TILE.what);
     let unaligned = [SECOND, 0x104, 0, words(16, 16), words(0, 8), 0];
     refused(&state, unaligned, Some("4.93"), UNALIGNED_BUFFER.what);
     let resume = [0, 3, 0, 0, 0, 0];

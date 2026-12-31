@@ -1,7 +1,7 @@
 use super::*;
 
 /// Each change of a part that a state with no GPU open does not hold.
-fn changes_with_no_open() -> [GpuChange; 12] {
+fn changes_with_no_open() -> [GpuChange; 13] {
     let fifo = GpuFifoSetup {
         put: 1,
         get: 2,
@@ -37,6 +37,10 @@ fn changes_with_no_open() -> [GpuChange; 12] {
             cursor: GpuCursor::default(),
         },
         GpuChange::TileSet { index: 0, tile },
+        GpuChange::ZcullSet {
+            index: 0,
+            zcull: GpuZcull::default(),
+        },
     ]
 }
 
@@ -115,6 +119,7 @@ fn a_change_of_a_part_that_the_state_does_not_hold_fails_a_debug_assertion() {
             [
                 "a change of a part that the state does not hold",
                 "a tile region with no GPU open",
+                "a zcull region with no GPU open",
                 "an unmap of a device that the state does not hold",
                 "a free of memory that the state does not hold",
                 "a free of a context that the state does not hold",

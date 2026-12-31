@@ -4,11 +4,13 @@
 //! Some operations change one GPU context: its FIFO registers, its flip
 //! status words and its display buffers. [`GPU_ATTRIBUTE_LABEL`] changes a
 //! label of each context. The other operations change what the contexts
-//! share, such as the FIFO pause count, the two display heads and the tile
-//! regions of the local memory.
+//! share, such as the FIFO pause count, the two display heads, the tile
+//! regions and the zcull regions.
 //!
-//! Facts: `hcall:gpu_context_attribute`, `topic:lv1.gpu.attribute_operations`.
+//! Facts: `hcall:gpu_context_attribute`, `topic:lv1.gpu.attribute_operations`,
+//! `topic:lv1.gpu.tile`.
 
+use super::GPU_MEMORY_PARTITIONS;
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NOT_IMPLEMENTED};
 
 /// The handler of hypercall 225 in one firmware's lv1.
@@ -97,6 +99,14 @@ pub const GPU_ATTRIBUTE_SET_400720: u32 = 0x201;
 /// [OFW-4.93 lv1 a:0x216260-0x2165E8].
 pub const GPU_ATTRIBUTE_TILE: u32 = 0x300;
 
+/// The operation that sets a zcull region for a depth buffer in the local
+/// memory [OFW-4.93 lv1 a:0x215FD0-0x216220].
+pub const GPU_ATTRIBUTE_ZCULL: u32 = 0x301;
+
+/// The operation that sets a zcull region for a depth buffer in the I/O
+/// window of the context [OFW-4.93 lv1 a:0x215D70-0x215F90].
+pub const GPU_ATTRIBUTE_ZCULL_MAIN_MEMORY: u32 = 0x302;
+
 /// The operation that stores the low word of r6 in the four words of a label
 /// of each context. The low word of r5 is the index of the label
 /// [OFW-4.93 lv1 a:0x211164-0x211178] [OFW-4.93 lv1 a:0x21339C-0x2134E0].
@@ -108,7 +118,7 @@ pub const GPU_ATTRIBUTE_LABELS: u32 = 16;
 
 /// The operations that lv1 has and that [`crate::lv1::gpu`] gives no facts
 /// for, ascending [OFW-4.93 lv1 a:0x210E10-0x2115D0].
-pub const GPU_ATTRIBUTE_OTHER_OPERATIONS: [u32; 3] = [0x202, 0x301, 0x302];
+pub const GPU_ATTRIBUTE_OTHER_OPERATIONS: [u32; 1] = [0x202];
 
 /// Whether lv1 runs `operation` for an r3 that names no context
 /// [OFW-4.93 lv1 a:0x210DD8-0x210DF4] [OFW-4.93 lv1 a:0x210F68-0x210F84]
@@ -232,4 +242,21 @@ pub const GPU_TILE_MAIN_MEMORY: u32 = 0x8000_0000;
 /// [OFW-4.93 lv1 a:0x2163D8-0x216404].
 pub const fn gpu_tile_is_compressed(format: u32) -> bool {
     matches!((format >> 26) & 0xF, 7 | 8 | 10 | 11 | 12)
+}
+
+/// The count of bits of one compression tag in the low word of r7. The
+/// first tag is in the low bits, and the last tag is above it
+/// [OFW-4.93 lv1 a:0x216630] [OFW-4.93 lv1 a:0x216664].
+pub const GPU_COMPRESSION_TAG_BITS: u32 = 13;
+
+/// The amount of the r4 resource of `gpu_memory_allocate` that one
+/// compression tag stands for: 128 for each memory partition
+/// [OFW-4.93 lv1 a:0x21664C-0x216654].
+pub const GPU_COMPRESSION_TAG_STEP: u32 = 128 * GPU_MEMORY_PARTITIONS as u32;
+
+/// The amount of the r5 resource of `gpu_memory_allocate` that a zcull
+/// region takes. `size` is the low word of r6
+/// [OFW-4.93 lv1 a:0x2160E8-0x2160FC] [OFW-4.93 lv1 a:0x215E30-0x215E44].
+pub const fn gpu_zcull_amount(size: u32) -> u32 {
+    ((size >> 6) & 0x7F) * (((size >> 22) & 0x7F) << 12)
 }

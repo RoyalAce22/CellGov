@@ -139,3 +139,5 @@ pub use return_path::{
 pub use sector_source::SectorBytes;
 pub use sector_source::{MissingSectors, SectorSource, SectorSourceError, SectorSources};
 pub use state::{HypercallWitness, Hypervisor};
+
+pub use group::gpu::GpuZcull;

@@ -39,7 +39,7 @@ mod storage;
 pub(crate) use audio_output::audio_outlet;
 pub use context::GpuContext;
 pub use control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
-pub use device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
+pub use device::{GpuCursor, GpuDevice, GpuHead, GpuTile, GpuZcull};
 pub use device_map::GpuDeviceRegion;
 pub use display::GpuDisplay;
 pub use display_event::DisplayEvent;
