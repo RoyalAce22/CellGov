@@ -7,8 +7,11 @@ use std::time::{Duration, Instant, SystemTime};
 use cellgov_boot::GuestStream;
 
 use super::capped::{LogFile, Report, LIMITS};
+use super::compress::compress_old_runs;
 use super::ending::{watch, End, Stop};
-use super::folder::{remove_old_runs, RunFolder, REPORT_FILE, RUNS_KEPT, TTY_FILE};
+use super::folder::{
+    point_to_newest, remove_old_runs, RunFolder, LATEST_FILE, REPORT_FILE, RUNS_KEPT, TTY_FILE,
+};
 use super::head::{self, Subject};
 use super::mask::Mask;
 use super::record::Level;
@@ -279,7 +282,7 @@ pub(crate) fn open(log_dir: &Path, store: &Path, subject: &Subject) -> Option<Tt
     };
     let mask = Mask::of_process(store, &subject.paths);
     let started = start_run(log_dir, mask, subject, &messages, start);
-    let (open, tty, old_runs) = match started {
+    let (open, tty, warnings) = match started {
         Ok(started) => started,
         Err(error) => {
             drop(state);
@@ -293,19 +296,39 @@ pub(crate) fn open(log_dir: &Path, store: &Path, subject: &Subject) -> Option<Tt
     *state = open;
     drop(state);
     watch();
-    if let Err(error) = old_runs {
-        warn(&format!(
-            "boot log: an old run stays in {}: {error}",
-            log_dir.display()
-        ));
+    for warning in warnings {
+        warn(&warning);
     }
+    compress_aside(log_dir);
     Some(tty)
 }
 
-type Started = (Lines, TtyLog, std::io::Result<()>);
+/// Compresses the old runs of `log_dir` on a thread of its own, because large
+/// logs take seconds. The end of the process stops the thread, and the next
+/// boot then finishes the work.
+fn compress_aside(log_dir: &Path) {
+    let dir = log_dir.to_path_buf();
+    let refused = |dir: &Path, error: std::io::Error| {
+        warn(&format!(
+            "boot log: an old run stays uncompressed in {}: {error}",
+            dir.display()
+        ));
+    };
+    let work = move || {
+        if let Err(error) = compress_old_runs(&dir) {
+            refused(&dir, error);
+        }
+    };
+    let thread = std::thread::Builder::new().name("boot-log".to_string());
+    if let Err(error) = thread.spawn(work) {
+        refused(log_dir, error);
+    }
+}
 
-/// The two files of a run that started at `start`, and whether the host
-/// removed the old runs.
+type Started = (Lines, TtyLog, Vec<String>);
+
+/// The two files of a run that started at `start`, and the warnings about the
+/// other runs of the log folder.
 fn start_run(
     log_dir: &Path,
     mask: Mask,
@@ -315,8 +338,18 @@ fn start_run(
 ) -> std::io::Result<Started> {
     let label = subject.label(&mask);
     let folder = RunFolder::create(log_dir, start.date, &label, std::process::id())?;
+    let run = folder.path.clone();
     let (open, tty) = fill(folder, mask, subject, held, start)?;
-    Ok((open, tty, remove_old_runs(log_dir, RUNS_KEPT, start.date)))
+    let mut warnings = Vec::new();
+    if let Err(error) = remove_old_runs(log_dir, RUNS_KEPT, start.date) {
+        let dir = log_dir.display();
+        warnings.push(format!("boot log: an old run stays in {dir}: {error}"));
+    }
+    if let Err(error) = point_to_newest(log_dir, &run) {
+        let file = log_dir.join(LATEST_FILE);
+        warnings.push(format!("boot log: {}: {error}", file.display()));
+    }
+    Ok((open, tty, warnings))
 }
 
 /// Starts both files in `folder`, or removes it if the host refuses one.

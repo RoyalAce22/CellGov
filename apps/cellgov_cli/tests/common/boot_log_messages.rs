@@ -1,4 +1,20 @@
-//! Reads the records of a `CellGov.log` back into the printed messages.
+//! Finds the runs of a log folder, and reads the records of a `CellGov.log`
+//! back into the printed messages.
+
+use std::path::{Path, PathBuf};
+
+/// The run folders of the log folder `log`, oldest first.
+///
+/// # Panics
+///
+/// Panics if the host does not list `log`.
+pub fn run_folders(log: &Path) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(log).unwrap_or_else(|e| panic!("read {}: {e}", log.display()));
+    let paths = entries.map(|entry| entry.expect("an entry").path());
+    let mut runs: Vec<PathBuf> = paths.filter(|path| path.is_dir()).collect();
+    runs.sort();
+    runs
+}
 
 /// Takes the records of the guest's text out of `messages`, and returns the
 /// bytes of `tty` that each of them names.

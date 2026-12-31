@@ -5,7 +5,7 @@
 //! operator's key vault. Key-consuming operations require the optional
 //! `decrypt` feature. Other builds parse containers and load plaintext images.
 //!
-//! Outside tests, only this crate links `aes`, `cbc`, `ctr`, `hmac`, `sha1` and `flate2`.
+//! Outside tests, only this crate links `aes`, `cbc`, `ctr`, `hmac` and `sha1`.
 //! The crate opens NPDRM content with a RAP file, or with the free klicensee when the
 //! license is free. It does not handle content that only a RIF and `act.dat` can open,
 //! and it does not decrypt EDAT files.

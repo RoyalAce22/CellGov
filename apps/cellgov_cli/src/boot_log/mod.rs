@@ -2,13 +2,14 @@
 //!
 //! Each boot gets one folder for its run in the log folder. A log that the
 //! host refuses gives a warning, and the boot goes on. The log is host
-//! output: nothing reads it back.
+//! output: no boot depends on what a log says.
 //!
 //! The copy of a message starts with its time and its [`Level`], and it hides
 //! the directories of the host and the identity of a console. The terminal
 //! shows the message as it is.
 
 mod capped;
+mod compress;
 mod ending;
 mod folder;
 mod head;

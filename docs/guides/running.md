@@ -68,6 +68,9 @@ The title and the firmware have at most 40 characters together. They keep ASCII
 letters, digits, `.`, `_` and `-`, and one `_` stands in place of other
 characters, so `My Game: II` is `My_Game_II`.
 
+The file `latest.txt` in the log folder has the folder name of the newest run. If
+two boots run at once, that is the one that started last.
+
 | File | Contents |
 | --- | --- |
 | `TTY.log` | The bytes that the guest prints, unchanged. |
@@ -159,6 +162,19 @@ The number is the offset of the file's first byte in the whole text. If the lowe
 of the two numbers is more than the size of `TTY.log` or `CellGov.log`, the
 difference is the number of bytes that are missing between the two files. The
 newest messages also say so.
+
+While a boot runs, it compresses the logs of the older runs, so a file such as
+`TTY.log` becomes `TTY.log.gz`. These files stay plain:
+
+- the files of a run that still goes on;
+- the files of the newest run that ended;
+- a file of at most 64 KiB.
+
+To read a `.gz` file, open it with a program such as 7-Zip, or run
+`gzip -d TTY.log.gz`, which puts the plain file in its place. Compression goes on
+beside the boot and stops when the boot ends. The next boot then goes on with it.
+A boot that ends during the work can leave a file that ends in `.gz.part`. The
+log beside it is whole, and a later boot removes the part.
 
 A folder that cannot be written gives a warning, and the boot goes on.
 

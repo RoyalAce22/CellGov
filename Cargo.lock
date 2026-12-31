@@ -217,6 +217,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "filebuffer",
+ "flate2",
  "runner_ps3",
  "serde",
  "serde_json",

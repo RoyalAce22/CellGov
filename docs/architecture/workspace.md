@@ -230,40 +230,40 @@ dependencies are intentionally absent. The workspace lints set
 
 <!-- workspace-gen:external:start -->
 
-| Crate                   | Direct external dependencies                                               |
-| ----------------------- | -------------------------------------------------------------------------- |
-| `cellgov_ps3_abi`       | none                                                                       |
-| `cellgov_micro_suite`   | thiserror                                                                  |
-| `cellgov_testkit`       | tempfile, thiserror                                                        |
-| `cellgov_core`          | strum, thiserror                                                           |
-| `cellgov_dma`           | thiserror                                                                  |
-| `cellgov_event`         | strum                                                                      |
-| `cellgov_time`          | derive_more, serde                                                         |
-| `cellgov_mem`           | derive_more, serde, thiserror                                              |
-| `cellgov_effects`       | none                                                                       |
-| `cellgov_sync`          | derive_more                                                                |
-| `cellgov_exec`          | strum, thiserror                                                           |
-| `cellgov_lv1`           | thiserror                                                                  |
-| `cellgov_lv2`           | num_enum, strum, thiserror                                                 |
-| `cellgov_trace`         | num_enum, strum, thiserror                                                 |
-| `cellgov_ppu`           | derive_more, strum, thiserror                                              |
-| `cellgov_float`         | thiserror                                                                  |
-| `cellgov_compare`       | serde, serde_json, strum, thiserror, toml                                  |
-| `cellgov_observation`   | serde, serde_json, sha2, strum, thiserror, toml                            |
-| `cellgov_spu`           | strum, thiserror                                                           |
-| `cellgov_explore`       | serde, serde_json, strum, thiserror                                        |
-| `cellgov_facts_archive` | thiserror                                                                  |
-| `cellgov_archive`       | thiserror                                                                  |
-| `cellgov_lv1_archive`   | thiserror                                                                  |
-| `cellgov_lv2_archive`   | strum, thiserror                                                           |
-| `cellgov_boot`          | serde, serde_json, strum, thiserror, toml                                  |
-| `cellgov_install`       | aes, cbc, ctr, flate2, hmac, serde, sha1, sha2, thiserror, toml            |
-| `cellgov_terminal`      | ctrlc, terminal_size                                                       |
-| `cellgov_ref_db`        | rusqlite, tempfile, thiserror                                              |
-| `cellgov_fuzz`          | serde, serde_json, thiserror                                               |
-| `cellgov_cli`           | clap, clap_complete, filebuffer, serde, serde_json, strum, thiserror, toml |
-| `runner_ps3`            | serde, serde_json, strum, thiserror, toml                                  |
-| `rpcs3_to_observation`  | serde, serde_json, thiserror, toml                                         |
+| Crate                   | Direct external dependencies                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------- |
+| `cellgov_ps3_abi`       | none                                                                               |
+| `cellgov_micro_suite`   | thiserror                                                                          |
+| `cellgov_testkit`       | tempfile, thiserror                                                                |
+| `cellgov_core`          | strum, thiserror                                                                   |
+| `cellgov_dma`           | thiserror                                                                          |
+| `cellgov_event`         | strum                                                                              |
+| `cellgov_time`          | derive_more, serde                                                                 |
+| `cellgov_mem`           | derive_more, serde, thiserror                                                      |
+| `cellgov_effects`       | none                                                                               |
+| `cellgov_sync`          | derive_more                                                                        |
+| `cellgov_exec`          | strum, thiserror                                                                   |
+| `cellgov_lv1`           | thiserror                                                                          |
+| `cellgov_lv2`           | num_enum, strum, thiserror                                                         |
+| `cellgov_trace`         | num_enum, strum, thiserror                                                         |
+| `cellgov_ppu`           | derive_more, strum, thiserror                                                      |
+| `cellgov_float`         | thiserror                                                                          |
+| `cellgov_compare`       | serde, serde_json, strum, thiserror, toml                                          |
+| `cellgov_observation`   | serde, serde_json, sha2, strum, thiserror, toml                                    |
+| `cellgov_spu`           | strum, thiserror                                                                   |
+| `cellgov_explore`       | serde, serde_json, strum, thiserror                                                |
+| `cellgov_facts_archive` | thiserror                                                                          |
+| `cellgov_archive`       | thiserror                                                                          |
+| `cellgov_lv1_archive`   | thiserror                                                                          |
+| `cellgov_lv2_archive`   | strum, thiserror                                                                   |
+| `cellgov_boot`          | serde, serde_json, strum, thiserror, toml                                          |
+| `cellgov_install`       | aes, cbc, ctr, flate2, hmac, serde, sha1, sha2, thiserror, toml                    |
+| `cellgov_terminal`      | ctrlc, terminal_size                                                               |
+| `cellgov_ref_db`        | rusqlite, tempfile, thiserror                                                      |
+| `cellgov_fuzz`          | serde, serde_json, thiserror                                                       |
+| `cellgov_cli`           | clap, clap_complete, filebuffer, flate2, serde, serde_json, strum, thiserror, toml |
+| `runner_ps3`            | serde, serde_json, strum, thiserror, toml                                          |
+| `rpcs3_to_observation`  | serde, serde_json, thiserror, toml                                                 |
 
 <!-- workspace-gen:external:end -->
 

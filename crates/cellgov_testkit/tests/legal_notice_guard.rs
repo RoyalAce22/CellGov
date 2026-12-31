@@ -52,6 +52,9 @@ const ANY_DEPTH_INPUT_DIRS: &[&str] = &["tools", "vfs"];
 const ROOT_INPUT_DIRS: &[&str] = &["docs/dev/", "keys/"];
 
 /// The crates that `cellgov_install`'s `decrypt` feature links.
+///
+/// `flate2` is no cipher, and `cellgov_cli` links it in each build to compress
+/// boot logs. In `cellgov_install`, only decryption needs it.
 const CIPHER_CRATES: &[&str] = &["aes", "cbc", "ctr", "hmac", "sha1", "flate2"];
 
 /// The feature items that turn decryption on from another manifest.

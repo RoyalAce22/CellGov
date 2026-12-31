@@ -104,11 +104,8 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         assert_eq!(stderr.lines().collect::<Vec<_>>(), shown);
         let stdout = String::from_utf8_lossy(&result.stdout);
         assert!(!stdout.contains("guest: "), "{stdout}");
-        let run = std::fs::read_dir(&log)
-            .expect("read the log folder")
-            .map(|entry| entry.expect("an entry").path())
-            .max()
-            .expect("the run of this boot");
+        let mut runs = boot_log_messages::run_folders(&log);
+        let run = runs.pop().expect("the run of this boot");
         let name = run.file_name().expect("a name").to_string_lossy();
         let label = name
             .split_once("Z-")
@@ -164,11 +161,7 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
              pup_sha256 = \"{pup_sha256}\"\n"
         );
         std::fs::write(tree.join("firmware.toml"), manifest).expect("write the manifest");
-        let runs = || {
-            std::fs::read_dir(&log)
-                .expect("read the log folder")
-                .count()
-        };
+        let runs = || boot_log_messages::run_folders(&log).len();
         let before = runs();
         let refused = Command::new(env!("CARGO_BIN_EXE_cellgov"))
             .args(["dev", "repository-census", "--log-dir"])

@@ -142,16 +142,30 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
         .collect();
     for name in [
         end_file(TTY_FILE, 9),
-        end_file(TTY_FILE, 1 << 40),
-        end_file(REPORT_FILE, 9),
+        end_file(TTY_FILE, 1 << 40) + ".gz",
+        end_file(REPORT_FILE, 9) + &gzip_part_end(9),
+        "latest.txt.part".to_string(),
     ] {
-        std::fs::write(runs[0].join(name), "end").expect("write an end file");
+        std::fs::write(runs[0].join(name), "of a boot").expect("write a file");
     }
-    // Files of the user. No boot gives the first three names.
+    // Every third run has only compressed logs.
+    for run in runs.iter().skip(2).step_by(3) {
+        for name in [TTY_FILE, REPORT_FILE] {
+            let gzip = run.join(format!("{name}.gz"));
+            std::fs::rename(run.join(name), gzip).expect("rename a log");
+        }
+    }
+    // Files of the user. No boot gives these names to a file of a run.
     let own = [
         "TTY.end-+00000000009.log",
         "TTY.end-9.log",
+        "TTY.log.gz.gz",
+        "TTY.log.gz.part",
+        "TTY.log.p.gz.part",
+        "TTY.log.p9x.gz.part",
+        "latest.txt",
         "mine.end-000000000009.log",
+        "mine.gz",
         "notes.txt",
     ];
     for name in own {
@@ -174,6 +188,38 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
     assert_eq!(names(&dir), kept);
     assert_eq!(names(&runs[1]), own);
     assert_eq!(names(&runs[3]), [REPORT_FILE, TTY_FILE]);
+    assert_eq!(names(&runs[5]), ["CellGov.log.gz", "TTY.log.gz"]);
+}
+
+#[test]
+fn the_pointer_names_the_run_that_started_last_whichever_boot_writes_it() {
+    let scratch = scratch_labeled("boot_log_latest");
+    let start = |seconds| {
+        let run = RunFolder::create(&scratch, at(seconds), LABEL, 1).expect("create the run");
+        std::fs::write(run.path.join(TTY_FILE), "").expect("write a log");
+        run
+    };
+    let pointer = scratch.join(LATEST_FILE);
+    let named = || std::fs::read_to_string(&pointer).expect("read the pointer");
+    let name = |second| format!("{}\n", run_name(at(second), LABEL, 1));
+    let (first, second) = (start(1), start(2));
+    point_to_newest(&scratch, &second.path).expect("write the pointer");
+    assert_eq!(named(), name(2));
+    // The first boot comes to its pointer after the second one.
+    point_to_newest(&scratch, &first.path).expect("write the pointer");
+    assert_eq!(named(), name(2));
+    // A folder with no log can belong to a boot that then gets none.
+    let starting = RunFolder::create(&scratch, at(4), LABEL, 1).expect("create the run");
+    let third = start(3);
+    point_to_newest(&scratch, &third.path).expect("write the pointer");
+    assert_eq!(named(), name(3));
+    assert_eq!(names(&third.path), [TTY_FILE, LOCK_FILE]);
+    drop(starting);
+
+    std::fs::remove_file(&pointer).expect("remove the pointer");
+    std::fs::create_dir(&pointer).expect("create a folder");
+    assert!(point_to_newest(&scratch, &third.path).is_err());
+    assert_eq!(names(&third.path), [TTY_FILE, LOCK_FILE]);
 }
 
 #[test]

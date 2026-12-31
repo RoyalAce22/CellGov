@@ -20,7 +20,7 @@ use registry::{boot_anchor_path, titles, workspace_root, TitleUnderTest};
 
 #[path = "common/boot_log_messages.rs"]
 mod boot_log_messages;
-use boot_log_messages::{messages, take_end, take_guest_prints};
+use boot_log_messages::{messages, run_folders, take_end, take_guest_prints};
 
 #[path = "common/registry.rs"]
 mod registry;
@@ -264,11 +264,8 @@ fn the_boot_run_bar_never_changes_what_stdout_says() {
 
     // The log of the first boot has each line of both streams, the bar's
     // too, and not the guest's text.
-    let first = std::fs::read_dir(&log)
-        .expect("read the log folder")
-        .map(|entry| entry.expect("an entry").path())
-        .min()
-        .expect("the run of the first boot");
+    let runs = run_folders(&log);
+    let first = runs.first().expect("the run of the first boot");
     let report = std::fs::read_to_string(first.join("CellGov.log")).expect("read the report");
     let mut messages = messages(&report);
     let tty = std::fs::read(first.join("TTY.log")).expect("read the guest's text");

@@ -7,7 +7,7 @@ use cellgov_boot::GuestStream;
 use cellgov_testkit::scratch::scratch_labeled;
 
 use super::super::capped::Limits;
-use super::super::folder::{REPORT_FILE, TTY_FILE};
+use super::super::folder::{LATEST_FILE, REPORT_FILE, TTY_FILE};
 use super::super::head::Subject;
 use super::super::lines::{copy, hold, inside_a_write, limit, open};
 use super::super::record::Level;
@@ -158,9 +158,8 @@ fn records(report: &str) -> Vec<String> {
 
 /// The one run folder in `dir`.
 fn run_of(dir: &Path) -> PathBuf {
-    let mut runs = std::fs::read_dir(dir).expect("read the log folder");
-    let run = runs.next().expect("the run of the copy");
-    run.expect("an entry").path()
+    let name = std::fs::read_to_string(dir.join(LATEST_FILE)).expect("read the pointer");
+    dir.join(name.trim_end())
 }
 
 /// The text of each file in `run`, by its name.

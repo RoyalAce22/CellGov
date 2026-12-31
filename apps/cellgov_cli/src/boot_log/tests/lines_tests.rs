@@ -11,6 +11,12 @@ use crate::guest_output::GuestOutput;
 /// The least time between the hold and the open of a log.
 const HOLD: Duration = Duration::from_millis(50);
 
+/// More than the compression of a small log takes, and less than the time after
+/// which the gate stops a test.
+const LIMIT: Duration = Duration::from_secs(8);
+/// The time between two looks at a folder.
+const POLL: Duration = Duration::from_millis(5);
+
 /// A receiver that warns about each text that it gets.
 struct Refuses;
 
@@ -24,14 +30,14 @@ impl GuestReceiver for Refuses {
     }
 }
 
-/// The run folders of `log_dir`, oldest first.
-fn runs(log_dir: &Path) -> Vec<PathBuf> {
-    let mut runs: Vec<PathBuf> = std::fs::read_dir(log_dir)
-        .expect("read the log folder")
+/// The entries of `dir`, sorted.
+fn entries(dir: &Path) -> Vec<PathBuf> {
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+        .expect("read the folder")
         .map(|entry| entry.expect("an entry").path())
         .collect();
-    runs.sort();
-    runs
+    entries.sort();
+    entries
 }
 
 #[test]
@@ -76,6 +82,14 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     out_line(Level::Info, "log test: no log takes this");
     close(0, false);
 
+    // Two runs that ended, each with a large log.
+    let old = [1, 2].map(|seconds| {
+        let start = SystemTime::UNIX_EPOCH + Duration::from_secs(seconds);
+        let run = RunFolder::create(&dir, start, "t-fw1.00", 1).expect("create a run");
+        std::fs::write(run.path.join(TTY_FILE), vec![0; 1 << 20]).expect("write a log");
+        run.path.clone()
+    });
+
     hold();
     warn_line(&format!("log test: held {}", dir.display()));
     std::thread::sleep(HOLD);
@@ -92,8 +106,9 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     sink.note_at(cellgov_boot::LineLevel::Warn, "log test: at a level");
     guest.write(GuestStream::LogicalConsole, b"lv2(2): \x1b\r\n");
     guest.write(GuestStream::LogicalConsole, b"part");
-    let run = runs(&dir).pop().expect("a run folder");
-    let name = run.file_name().expect("a name").to_string_lossy();
+    let name = std::fs::read_to_string(dir.join(LATEST_FILE)).expect("read the pointer");
+    let name = name.trim_end();
+    let run = dir.join(name);
     let (_, label) = name.split_once("Z-").expect("a label");
     let pid = std::process::id();
     assert_eq!(label, format!("in_vfs_log-fw4.93_vfs_log-p{pid}"));
@@ -147,6 +162,15 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
         "WARN  boot log: cut: 10 bytes are missing between TTY.log and TTY.end-000000000028.log\n",
         "WARN  log test: refused\n",
     ]);
+    // A thread of the open compresses the older of the two. After the close,
+    // this run could count as the newest ended one.
+    let wait = Instant::now();
+    let gzip = [old[0].join("TTY.log.gz")];
+    while entries(&old[0]) != gzip && wait.elapsed() < LIMIT {
+        std::thread::sleep(POLL);
+    }
+    assert_eq!(entries(&old[0]), gzip);
+    assert_eq!(entries(&old[1]), [old[1].join(TTY_FILE)]);
     close(0, false);
     err_line(Level::Error, "log test: after");
     let after = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
@@ -157,7 +181,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
         ("TTY.end-000000000038.log", "f it"),
         (TTY_FILE, "lv2(2): \x1b\r\npartpas"),
     ];
-    assert_eq!(runs(&run), files.map(|(name, _)| run.join(name)));
+    assert_eq!(entries(&run), files.map(|(name, _)| run.join(name)));
     for (name, text) in files {
         assert_eq!(std::fs::read_to_string(run.join(name)).unwrap(), text);
     }
@@ -174,7 +198,7 @@ fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
     let refused = fill(folder, mask, &Subject::default(), &[], now);
     let refused = refused.expect_err("the report file is there");
     assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
-    assert!(runs(&scratch).is_empty());
+    assert!(entries(&scratch).is_empty());
 }
 
 /// Whether `argv` turns the log off, and its log folder for `vfs_root`.

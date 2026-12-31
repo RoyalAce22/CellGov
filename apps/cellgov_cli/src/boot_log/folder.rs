@@ -24,6 +24,46 @@ pub(super) fn end_file(name: &str, offset: u64) -> String {
     format!("{stem}.end-{offset:0width$}.log", width = OFFSET_DIGITS)
 }
 
+/// The end of the name of a compressed log.
+pub(super) const GZIP: &str = ".gz";
+/// The end of the name of a file that a boot has not finished yet.
+const PART: &str = ".part";
+
+/// The file of the log folder that names the newest run.
+pub(super) const LATEST_FILE: &str = "latest.txt";
+
+/// Whether a run has a plain log with the name `name`: a first file or an end
+/// file.
+pub(super) fn is_log_file(name: &str) -> bool {
+    [TTY_FILE, REPORT_FILE].contains(&name) || is_end_file(name)
+}
+
+/// The end of the name of the file in which the process `pid` compresses a log,
+/// after the name of the log. Each process has its own file, because the lock
+/// of a run can let two processes in. See [`RunFolder::claim`].
+pub(super) fn gzip_part_end(pid: u32) -> String {
+    format!(".p{pid}{GZIP}{PART}")
+}
+
+/// Whether [`gzip_part_end`] ends `name`, after the name of a log.
+fn is_gzip_part(name: &str) -> bool {
+    let log_and_pid = name
+        .strip_suffix(PART)
+        .and_then(|name| name.strip_suffix(GZIP))
+        .and_then(|name| name.rsplit_once(".p"));
+    log_and_pid.is_some_and(|(log, pid)| {
+        is_log_file(log) && !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())
+    })
+}
+
+/// Whether a boot gives the name `name` to a file in a run folder.
+fn is_run_file(name: &str) -> bool {
+    name.strip_suffix(PART) == Some(LATEST_FILE)
+        || name == LOCK_FILE
+        || is_log_file(name.strip_suffix(GZIP).unwrap_or(name))
+        || is_gzip_part(name)
+}
+
 /// Whether [`end_file`] gives `name` to an end file of a run.
 fn is_end_file(name: &str) -> bool {
     let offset = name
@@ -81,6 +121,34 @@ impl RunFolder {
                 let _ = remove_run(&path);
                 Err(error)
             }
+        }
+    }
+
+    /// Takes the lock of the ended run in the folder `path`. The result is
+    /// `None` if another process holds the lock.
+    ///
+    /// The run must have a log. Without one, its boot can still start and need
+    /// the lock.
+    ///
+    /// The lock saves work, and it does not keep each other boot out. The last
+    /// holder drops the lock before it removes the file. A boot that opened the
+    /// file by then gets the lock of a removed file, and the next boot creates
+    /// a new file and locks that one.
+    ///
+    /// # Errors
+    ///
+    /// Returns the host's error if it refuses the lock.
+    pub(super) fn claim(path: &Path) -> io::Result<Option<Self>> {
+        let mut options = File::options();
+        let lock = options.write(true).create(true).truncate(false);
+        let lock = lock.open(path.join(LOCK_FILE))?;
+        match lock.try_lock() {
+            Ok(()) => Ok(Some(Self {
+                path: path.to_path_buf(),
+                lock: Some(lock),
+            })),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(error)) => Err(error),
         }
     }
 
@@ -206,6 +274,88 @@ fn run_start(name: &str) -> Option<String> {
     (has_form(time, TIME) && is_label).then(|| time_digits(time))
 }
 
+/// The runs of `log_dir` with their [`run_start`], oldest first.
+fn runs(log_dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    let mut runs = Vec::new();
+    for entry in std::fs::read_dir(log_dir)? {
+        let entry = entry?;
+        let start = entry.file_name().to_str().and_then(run_start);
+        // A link is no directory here, so its target stays.
+        if let (true, Some(start)) = (entry.file_type()?.is_dir(), start) {
+            runs.push((start, entry.path()));
+        }
+    }
+    runs.sort();
+    Ok(runs)
+}
+
+/// The runs of `log_dir` that have a log and that no process writes to, oldest
+/// first, and the first error of a run whose end the host does not tell. That
+/// run is not in the list.
+///
+/// # Errors
+///
+/// Returns the host's error if it does not list `log_dir`.
+pub(super) fn ended_runs(log_dir: &Path) -> io::Result<(Vec<PathBuf>, io::Result<()>)> {
+    let mut ended = Vec::new();
+    let mut first = Ok(());
+    for (_, run) in runs(log_dir)? {
+        match has_ended(&run, true) {
+            Ok(true) => ended.push(run),
+            Ok(false) => {}
+            Err(error) => first = first.and(Err(error)),
+        }
+    }
+    Ok((ended, first))
+}
+
+/// Writes the folder name of the newest run of `log_dir` that has a log to
+/// [`LATEST_FILE`]. `own` is the folder of this process's run.
+///
+/// # Errors
+///
+/// Returns the host's error if it does not list the runs or refuses the file.
+pub(super) fn point_to_newest(log_dir: &Path, own: &Path) -> io::Result<()> {
+    let part = own.join(format!("{LATEST_FILE}{PART}"));
+    let mut named = None;
+    // A boot that starts at the same time can write the file between the list
+    // and the write here. So this ends only when a list after the write gives
+    // the same run.
+    loop {
+        let mut newest = None;
+        for (_, run) in runs(log_dir)?.into_iter().rev() {
+            if has_log(&run)? {
+                newest = run.file_name().map(|name| name.to_os_string());
+                break;
+            }
+        }
+        let Some(name) = newest.filter(|name| named.as_ref() != Some(name)) else {
+            return Ok(());
+        };
+        std::fs::write(&part, format!("{}\n", name.display()))?;
+        if let Err(error) = std::fs::rename(&part, log_dir.join(LATEST_FILE)) {
+            // The caller gets the refusal of the pointer.
+            let _ = remove_if_there(&part);
+            return Err(error);
+        }
+        named = Some(name);
+    }
+}
+
+/// Whether the run in the folder `path` has the first file of a log, plain or
+/// compressed.
+fn has_log(path: &Path) -> io::Result<bool> {
+    for name in [TTY_FILE, REPORT_FILE] {
+        // The plain file goes only after the compressed one is there.
+        for end in ["", GZIP] {
+            if path.join(format!("{name}{end}")).try_exists()? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// Whether the run in the folder `path` ended. `may_start` says that the run
 /// is not older than [`START_LIMIT`].
 ///
@@ -216,7 +366,7 @@ fn run_start(name: &str) -> Option<String> {
 fn has_ended(path: &Path, may_start: bool) -> io::Result<bool> {
     // A boot locks its folder before it creates a log. A folder with no log
     // can belong to a boot that has no lock yet.
-    if may_start && !path.join(TTY_FILE).try_exists()? && !path.join(REPORT_FILE).try_exists()? {
+    if may_start && !has_log(path)? {
         return Ok(false);
     }
     let lock = match File::open(path.join(LOCK_FILE)) {
@@ -244,16 +394,7 @@ fn has_ended(path: &Path, may_start: bool) -> io::Result<bool> {
 /// Returns the host's error if it does not list `log_dir`, or else its first
 /// refusal of a run. That run stays, and the other old ones still go.
 pub(super) fn remove_old_runs(log_dir: &Path, kept: usize, now: SystemTime) -> io::Result<()> {
-    let mut runs = Vec::new();
-    for entry in std::fs::read_dir(log_dir)? {
-        let entry = entry?;
-        let start = entry.file_name().to_str().and_then(run_start);
-        // A link is no directory here, so its target stays.
-        if let (true, Some(start)) = (entry.file_type()?.is_dir(), start) {
-            runs.push((start, entry.path()));
-        }
-    }
-    runs.sort();
+    let runs = runs(log_dir)?;
     let old = runs.len().saturating_sub(kept);
     let limit = now.checked_sub(START_LIMIT).unwrap_or(UNIX_EPOCH);
     let limit = time_digits(&utc_text(limit));
@@ -269,20 +410,23 @@ pub(super) fn remove_old_runs(log_dir: &Path, kept: usize, now: SystemTime) -> i
     first
 }
 
-/// The end files in the folder `run`, or none if it is not there.
-fn end_files(run: &Path) -> io::Result<Vec<PathBuf>> {
+/// The names of the files that a boot wrote to the folder `run`, or none if it
+/// is not there.
+fn run_files(run: &Path) -> io::Result<Vec<String>> {
     let entries = match std::fs::read_dir(run) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         entries => entries?,
     };
-    let mut ends = Vec::new();
+    let mut names = Vec::new();
     for entry in entries {
-        let entry = entry?;
-        if entry.file_name().to_str().is_some_and(is_end_file) {
-            ends.push(entry.path());
-        }
+        let name = entry?.file_name();
+        names.extend(
+            name.to_str()
+                .filter(|name| is_run_file(name))
+                .map(str::to_string),
+        );
     }
-    Ok(ends)
+    Ok(names)
 }
 
 /// Removes the file at `path`, if it is there.
@@ -297,15 +441,32 @@ pub(super) fn remove_if_there(path: &Path) -> io::Result<()> {
     }
 }
 
-fn remove_run(run: &Path) -> io::Result<()> {
-    // The logs go last. A young folder with no log counts as a boot that
-    // starts. If the logs went first and the removal then stopped, the folder
-    // would stay for a day.
-    remove_if_there(&run.join(LOCK_FILE))?;
-    for end in end_files(run)? {
-        remove_if_there(&end)?;
+/// Removes the files that a killed boot left in the folder `run` when it
+/// compressed a log.
+///
+/// # Errors
+///
+/// Returns the host's error if it does not list `run` or remove a file.
+pub(super) fn remove_gzip_parts(run: &Path) -> io::Result<()> {
+    for name in run_files(run)? {
+        if is_gzip_part(&name) {
+            remove_if_there(&run.join(name))?;
+        }
     }
-    for name in [TTY_FILE, REPORT_FILE] {
+    Ok(())
+}
+
+fn remove_run(run: &Path) -> io::Result<()> {
+    // The files that `has_log` looks for go last. A young folder with no log
+    // counts as a boot that starts. If these files went first and the removal
+    // then stopped, the folder would stay for a day.
+    let mut names = run_files(run)?;
+    let shows_log = |name: &String| {
+        let log = name.strip_suffix(GZIP).unwrap_or(name);
+        [TTY_FILE, REPORT_FILE].contains(&log)
+    };
+    names.sort_by_key(shows_log);
+    for name in names {
         remove_if_there(&run.join(name))?;
     }
     match std::fs::remove_dir(run) {

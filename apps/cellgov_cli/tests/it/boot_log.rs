@@ -14,7 +14,7 @@ use super::boot_firmware_floor_warning::{Store, FIRMWARE, TITLE_ID};
 
 #[path = "../common/boot_log_messages.rs"]
 mod boot_log_messages;
-use boot_log_messages::{head, messages, take_end, take_guest_prints};
+use boot_log_messages::{head, messages, run_folders, take_end, take_guest_prints};
 
 /// The executable of the title, below the store.
 const EBOOT: &str = "dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN";
@@ -149,7 +149,11 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
 
     let logged = store.boot_with(&[]);
     assert_eq!(logged, (code, stdout.clone(), stderr.clone()));
-    let first = entries(&log).pop().expect("the run of the first boot");
+    let named = || -> PathBuf {
+        let name = std::fs::read_to_string(log.join("latest.txt")).expect("read the pointer");
+        log.join(name.strip_suffix('\n').expect("one line"))
+    };
+    let first = named();
     let files = [first.join("CellGov.log"), first.join("TTY.log")];
     assert_eq!(entries(&first), files);
     let report = std::fs::read_to_string(&files[0]).expect("read the report");
@@ -165,9 +169,9 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
     // A muted boot logs too.
     let (quiet_code, _, _) = store.boot_with(&["--quiet"]);
     assert_eq!(quiet_code, code);
-    let runs = entries(&log);
-    assert_eq!(runs.len(), 2, "{runs:?}");
-    assert_eq!(runs[0], first);
+    let second = named();
+    assert!(second > first, "{second:?}");
+    assert_eq!(entries(&log), [first, second, log.join("latest.txt")]);
     let kept = std::fs::read_to_string(&files[0]).expect("read the first report again");
     assert_eq!(kept, report);
 }
@@ -275,7 +279,7 @@ fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is
     {
         change(&store.root);
         let (_, _, stderr) = store.boot_in(flags, variables);
-        let mut runs = entries(&store.root.join("log"));
+        let mut runs = run_folders(&store.root.join("log"));
         assert_eq!(runs.len(), index + 1, "{row}: {stderr}");
         let run = runs.pop().expect("the run of the boot");
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
@@ -457,7 +461,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             assert_eq!((logged_code, stdout, stderr), unlogged, "{row}");
         }
 
-        let run = entries(&store.root.join("log")).pop().expect("a run");
+        let run = run_folders(&store.root.join("log")).pop().expect("a run");
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
         let mut messages = messages(&report);
         let end = take_end(&mut messages);
@@ -494,7 +498,7 @@ fn a_panic_of_the_command_is_in_the_log_before_the_last_record() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(101), "{stderr}");
 
-    let run = entries(&store.root.join("log")).pop().expect("a run");
+    let run = run_folders(&store.root.join("log")).pop().expect("a run");
     let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
     let mut messages = messages(&report);
     assert_eq!(take_end(&mut messages), "exit 101, panic", "{report}");
@@ -561,7 +565,7 @@ fn interrupt_a_boot(
         .expect("spawn cellgov boot run");
     let start = Instant::now();
     let report = || -> String {
-        let run = log.is_dir().then(|| entries(&log).pop()).flatten();
+        let run = log.is_dir().then(|| run_folders(&log).pop()).flatten();
         run.and_then(|run| std::fs::read_to_string(run.join("CellGov.log")).ok())
             .unwrap_or_default()
     };
@@ -620,7 +624,7 @@ fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are()
     );
     assert_eq!(code, 0, "{stdout}{stderr}");
 
-    let run = entries(&store.root.join("log")).pop().expect("a run");
+    let run = run_folders(&store.root.join("log")).pop().expect("a run");
     let tty = std::fs::read(run.join("TTY.log")).expect("read the guest's text");
     assert_eq!(tty, PRINTED.concat());
     assert_eq!(std::fs::read(&raw).expect("read the raw file"), tty);
@@ -899,7 +903,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             assert!(terminal.contains(text), "{row}: no {text:?}:\n{terminal}");
         }
 
-        let run = entries(&log).pop().expect("the run of the boot");
+        let run = run_folders(&log).pop().expect("the run of the boot");
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
         let lower = report.to_lowercase();
         for hidden in [USER, ACCOUNT, MAC, "132,8", "0x84,0x8", " a=b"] {
