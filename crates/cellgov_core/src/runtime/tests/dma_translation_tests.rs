@@ -228,7 +228,8 @@ fn a_fault_in_a_list_that_ends_in_an_empty_element_holds_no_later_command() {
 
 #[test]
 fn a_zero_byte_put_to_an_address_no_region_backs_completes() {
-    // A put of no bytes touches no address, whatever address it names.
+    // The `spu_mfc_empty_transfers` capture shows that a put of no bytes
+    // completes at an unmapped page and past the effective-address limit.
     //
     // [CBEA p:116 s:9.1.4 MFC Transfer Size or List Size Channel] Zero is a valid MFC transfer size.
     let mut rt = runtime_putting_len(vec![0x1000, CELL_EA_LIMIT + 1], 0);

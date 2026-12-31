@@ -1,0 +1,29 @@
+[test]
+name = "spu_mfc_empty_transfers"
+
+# A hardware probe: an SPU thread runs one get, put, list or sdcrz
+# command, each in a fresh group whose exception event goes to a PPU
+# event queue. Twelve cases name an address on an unmapped page or past
+# the effective-address limit for no byte: a get, a put, a list element
+# of size 0 and a list of no elements. Two sdcrz commands name less than
+# one block on the unmapped page. Five cases move 16 bytes or one block
+# at the same addresses, as the reference. The last case gets 16 bytes
+# from the page after the uninitialized data. The capture holds the
+# event the kernel sends, what the SPU reports, and which quadwords of
+# the buffer change.
+
+[observe]
+# The failed step, its return code, the case count, the buffer's address
+# and the address of the page after the uninitialized data, then twenty
+# 64-byte case records: 1312 bytes. The header comment of ppu/main.c has
+# the record's layout.
+memory_regions = [
+  { name = "result", addr = 0, size = 1312 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 60000

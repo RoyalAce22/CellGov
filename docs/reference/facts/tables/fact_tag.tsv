@@ -3004,6 +3004,12 @@ hw.spu.stop.code_without_p	unit:spu
 hw.spu.stop.invalid_npc_plus_eight	unit:spu
 hw.spu.stop.invalid_npc_plus_four	unit:spu
 hw.spu.storage.local_store_alias	unit:spu
+hw.spu.storage_control.no_byte_transfer	topic:hw.spu.storage_control
+hw.spu.storage_control.no_byte_transfer	unit:spu
+hw.spu.storage_control.no_element_list	topic:hw.spu.storage_control
+hw.spu.storage_control.no_element_list	unit:spu
+hw.spu.storage_control.page_after_data	topic:hw.spu.storage_control
+hw.spu.storage_control.page_after_data	unit:spu
 hw.spu.storage_control.read_only_no_blocks	topic:hw.spu.storage_control
 hw.spu.storage_control.read_only_no_blocks	unit:spu
 hw.spu.storage_control.round_down	topic:hw.spu.storage_control

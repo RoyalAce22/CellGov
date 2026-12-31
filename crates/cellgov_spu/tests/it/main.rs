@@ -17,6 +17,7 @@ mod console_dma_contention;
 mod console_dma_timing;
 mod console_double_compares;
 mod console_ea_bound;
+mod console_empty_transfers;
 mod console_event_edges;
 mod console_events;
 mod console_float_forms;

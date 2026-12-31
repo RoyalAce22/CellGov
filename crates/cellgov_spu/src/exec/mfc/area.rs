@@ -11,15 +11,18 @@
 //! waits for an earlier command has no translation yet, and CellGov does
 //! not run it.
 //!
-//! These choices have no source either:
-//! - A putllc that stores nothing sets C as well as R of its page table
-//!   entry. The architecture accepts both forms.
-//!   [PPC-Book3 p:44 s:4.9] Figure 29: for a store that is not performed, it is acceptable to set R and C.
-//! - A command that moves no byte translates no address, so it raises no
-//!   fault and does not change `MFC_DAR`. The console shows a part of this:
-//!   an sdcrz of less than one block raises no fault at an unmapped page.
+//! A putllc that stores nothing sets C as well as R of its page table entry.
+//! CellGov chose this form, and no source gives it either. The architecture
+//! accepts both forms.
+//! [PPC-Book3 p:44 s:4.9] Figure 29: for a store that is not performed, it is acceptable to set R and C.
 //!
-//! Facts: `hw.spu.storage_control.unmapped_no_blocks`.
+//! A get, a put, a list element or an sdcrz that moves no byte translates no
+//! address, so it raises no fault and does not change `MFC_DAR`. The console
+//! raises no fault for one at an address that has no page. No capture shows
+//! `MFC_DAR` after one, so CellGov chose to leave the register as it is.
+//! [CBE-Handbook p:114 s:4.3.5.3] the MFC stores the effective address of each DMA command in MFC_DAR during the translation.
+//!
+//! Facts: `hw.spu.storage_control.no_byte_transfer`, `hw.spu.storage_control.no_element_list`, `hw.spu.storage_control.unmapped_no_blocks`.
 
 use cellgov_dma::DmaRequest;
 use cellgov_effects::Effect;

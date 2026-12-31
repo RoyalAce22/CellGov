@@ -31,7 +31,8 @@ pub fn translation_fault(
 /// `None`. The access writes the range when `write` is set.
 ///
 /// The rule does not depend on the command: a get, a put and a getllar
-/// fault alike. A non-empty range faults when:
+/// fault alike. An empty range raises no fault at any address. A non-empty
+/// range faults when:
 ///
 /// - it runs past the effective-address space (a data-segment fault);
 /// - an MFC-unmapped span of `memory` holds a byte of it (a data-segment
@@ -46,7 +47,7 @@ pub fn translation_fault(
 ///
 /// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
 ///
-/// Facts: `hw.spu.atomic_read.unmapped_segment`, `hw.mfc.translation.segment_without_spu_flag`, `hw.mfc.translation.unmapped_page`, `hw.spu.atomic_read.unmapped_page`.
+/// Facts: `hw.spu.atomic_read.unmapped_segment`, `hw.mfc.translation.segment_without_spu_flag`, `hw.mfc.translation.unmapped_page`, `hw.spu.atomic_read.unmapped_page`, `hw.spu.storage_control.no_byte_transfer`.
 pub fn range_fault(memory: &GuestMemory, range: ByteRange, write: bool) -> Option<MfcCommandError> {
     if range.length() == 0 {
         return None;

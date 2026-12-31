@@ -1419,6 +1419,9 @@ hw.spu.stop.code_without_p	4.93	none	none	capture	current	none	After a stop with
 hw.spu.stop.invalid_npc_plus_eight	none	none	none	capture	current	none	Nine cases in the raw SPU probe after two loads report a next PC eight bytes past the invalid word.
 hw.spu.stop.invalid_npc_plus_four	none	none	none	capture	current	none	Sixty-one invalid-instruction cases in the raw SPU probe report a next PC four bytes past the invalid word.
 hw.spu.storage.local_store_alias	none	none	none	document	current	none	Main storage can include an alias of an SPU local store.
+hw.spu.storage_control.no_byte_transfer	none	none	none	capture	current	none	A get, a put or a list element of size 0 completes with no exception at an unmapped page or past the effective-address limit.
+hw.spu.storage_control.no_element_list	none	none	none	capture	current	none	A getl or putl of size 0 completes with no exception when its high address word is past the effective-address limit.
+hw.spu.storage_control.page_after_data	none	none	none	capture	current	none	An MFC get reads the page 0x100A0000 after the uninitialized data of a probe program that does not map that page.
 hw.spu.storage_control.read_only_no_blocks	none	none	none	capture	current	none	An sdcrz of 32 bytes starting 16 bytes before a read-only page completes without changing the checked words.
 hw.spu.storage_control.round_down	none	none	none	capture	current	none	An sdcrz accepts a size that is not a multiple of 16 and rounds down to a whole number of blocks.
 hw.spu.storage_control.unmapped_no_blocks	none	none	none	capture	current	none	An sdcrz with zero whole blocks completes at an unmapped page or past the effective-address limit.

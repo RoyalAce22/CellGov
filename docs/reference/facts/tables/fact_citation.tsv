@@ -1566,9 +1566,14 @@ hw.spu.stop.code_without_p	`spu_raw_status_restart`
 hw.spu.stop.invalid_npc_plus_eight	`spu_invalid_npc`
 hw.spu.stop.invalid_npc_plus_four	`spu_invalid_npc`
 hw.spu.storage.local_store_alias	[CBEA p:37 s:3.2]
+hw.spu.storage_control.no_byte_transfer	`spu_mfc_empty_transfers`
+hw.spu.storage_control.no_element_list	`spu_mfc_empty_transfers`
+hw.spu.storage_control.page_after_data	`spu_mfc_empty_transfers`
 hw.spu.storage_control.read_only_no_blocks	`spu_mfc_sdcrz_rodata`
 hw.spu.storage_control.round_down	`spu_mfc_sdcrz_edges`
+hw.spu.storage_control.unmapped_no_blocks	`spu_mfc_empty_transfers`
 hw.spu.storage_control.unmapped_no_blocks	`spu_mfc_sdcrz_edges`
+hw.spu.storage_control.unmapped_whole_block	`spu_mfc_empty_transfers`
 hw.spu.storage_control.unmapped_whole_block	`spu_mfc_sdcrz_edges`
 hw.spu.storage_control.whole_blocks	`spu_mfc_sdcrz_sizes`
 hw.spu.vector_rewrites.dead_at_exit	[Mullen2016 p:449 s:1]

@@ -174,7 +174,10 @@ fn write_list(state: &mut SpuState, elements: &[(u32, u32)]) {
 fn a_command_that_moves_no_byte_translates_no_address() {
     let page = u64::from(PAGE_EA as u32);
     let rows = [
+        (MFC_PUT, 0, page + 0x10),
+        (MFC_PUTL, 0, page + 0x10),
         (MFC_GET, 0, page + 0x10),
+        (MFC_GETL, 0, page + 0x10),
         (MFC_BARRIER, 128, 0),
         // The CBE runs a touch as a nop [CBE-Handbook p:151 s:6.2.2.4].
         (MFC_SDCRT, 128, 0),
@@ -187,6 +190,9 @@ fn a_command_that_moves_no_byte_translates_no_address() {
         state.channels.mfc_eah = 0;
         state.channels.mfc_lsa |= 0x10;
         state.channels.mfc_size = size;
+        if matches!(command, MFC_PUTL | MFC_GETL) {
+            write_list(&mut state, &[(size, PAGE_EA as u32 | 0x10)]);
+        }
         let outcome = execute_mfc_cmd(command, &mut state, UNIT, &Pages);
         let [Effect::DmaEnqueue { request, .. }] = outcome.effects() else {
             panic!("{command:#x} {outcome:?}");

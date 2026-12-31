@@ -1,13 +1,21 @@
 //! An sdcrz whose size is off a multiple of 16 bytes, or smaller than one
-//! block, at an unmapped page and past the effective-address limit, as
-//! the `spu_mfc_sdcrz_edges` capture shows it, run through the runtime.
+//! block, at a page that the MFC cannot write and past the
+//! effective-address limit, as the `spu_mfc_sdcrz_edges` capture shows it,
+//! run through the runtime.
 //!
 //! The console counts whole 128-byte blocks from the block of the
 //! address, rounding the size down, and checks no alignment of the size.
 //! An sdcrz that counts no whole block is a zero-length transfer: it
-//! completes at an address on an unmapped page or past the limit, with
-//! no fault. The console refuses an sdcrz of one block there, as it refuses
-//! a put.
+//! completes at both kinds of address, with no fault. The console refuses
+//! an sdcrz of one block there, as it refuses a put.
+//!
+//! The probe calls the page unmapped, because the probe does not map it. The
+//! probe of the `spu_mfc_empty_transfers` capture does not map it either, and
+//! its get reads the page at the same address, so the page is mapped. CellGov
+//! runs these cases with no page there. `console_empty_transfers` replays an
+//! sdcrz at an unmapped page.
+//!
+//! Facts: `hw.spu.storage_control.page_after_data`.
 
 use cellgov_core::Runtime;
 use cellgov_dma::MfcCommandError;
@@ -77,7 +85,7 @@ struct Case {
 }
 
 /// The capture: the buffer's address, the last line's address, the
-/// unmapped page's address and the cases.
+/// address of the page after that line and the cases.
 fn console() -> (u64, u64, u64, Vec<Case>) {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let p = cellgov_micro_suite::frame_payload(&path);
@@ -302,9 +310,9 @@ fn an_sdcrz_of_a_block_past_the_limit_raises_the_segment_event_as_on_the_console
     );
 }
 
-/// [CBEA p:120 s:9.1.7] a mapping fault raises the MFC data-storage interrupt.
+/// [CBEA p:120 s:9.1.7] a mapping fault or a page protection violation raises the MFC data-storage interrupt.
 #[test]
-fn a_refused_sdcrz_at_an_unmapped_page_sends_the_group_no_event_where_the_console_sends_the_storage_event(
+fn an_sdcrz_refused_at_the_page_after_the_line_sends_no_event_where_the_console_sends_the_storage_event(
 ) {
     // The console sends the group's data-storage event. CellGov keeps the exception for the host.
     let (base, line, page, cases) = console();
