@@ -3984,6 +3984,8 @@ lv1.network.4_93_kernel_s_calls_of_net_control_request_4.4	4.93	lv2_kernel	0x800
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.5	4.93	lv2_kernel	0x80000000000a3860-0x80000000000a386c	disasm	current	none	When the first call fails, the kernel skips the other calls.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.6	4.93	lv2_kernel	0x80000000000a38f0-0x80000000000a3a54	disasm	current	none	When the first call succeeds, the kernel calls the function with the selectors 16 to 20 and then 1 to 5. It stops at the first call that fails.
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.1	4.93	lv2_kernel	0x80000000000a25b4-0x80000000000a25d8	disasm	current	none	The kernel sends request 2 with a port in r6 and 0 in r7 and r8.
+lv1.network.4_93_kernel_s_calls_of_net_control_requests.10	4.93	lv2_kernel	0x80000000000a6b50-0x80000000000a6ba8	disasm	current	none	The kernel stores the low word that the request `NET_CONTROL_GET_HARDWARE_VALUE` gives in its caller's reply buffer, and does not compare it.
+lv1.network.4_93_kernel_s_calls_of_net_control_requests.11	4.93	lv2_kernel	0x80000000000a6a54-0x80000000000a6b20	disasm	current	none	A second kernel function sends request 6 and tests bits 47:40 of r4. It stores the bytes 1 and 0 for the value 1, the bytes 1 and 1 for the value 2, and the bytes 2 and 2 for another value or a failed request.
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.2	4.93	lv2_kernel	0x80000000000a2b54-0x80000000000a2bd8	disasm	current	none	The kernel sends request 3 with a port in r6, one of the modes 0, 4, 0x10, 0x12, 0x20, 0x22, 0x40 and 0x42 in r7, and 0 in r8.
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.3	4.93	lv2_kernel	0x80000000000a2bdc-0x80000000000a2c04	disasm	current	none	The kernel sends request 3 up to 20 times while r3 is not 0 and not `LV1_ILLEGAL_PARAMETER_VALUE`.
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.4	4.93	lv2_kernel	0x80000000000a23d8-0x80000000000a23fc	disasm	current	none	The kernel sends request 5 for the selectors 1 to 3 with 0 in r7 and with 0 or 1 in r8.
@@ -4267,6 +4269,8 @@ lv1.network.request_1_the_mac_address.2	4.93	lv1	0x244f9c-0x244fa4	disasm	curren
 lv1.network.request_1_the_mac_address.3	4.93	lv1	0x244fa0	disasm	current	none	The case leaves 0 in the second output and returns 0.
 lv1.network.request_1_the_mac_address.4	none	none	none	outside	current	none	Linux sends request 1 and shifts r4 left by 16 bits to take the six bytes of the MAC address.
 lv1.network.request_2_the_port_status.1	4.93	lv1	0x244cac-0x244cb0	disasm	current	none	Request 2 fails a port in r6 above `NET_CONTROL_PORT_MAX`, unsigned, with `LV1_ILLEGAL_PARAMETER_VALUE`.
+lv1.network.request_2_the_port_status.10	4.93	lv1	0x3ac448-0x3ac468	disasm	current	none	On a console with three ports, init fails with -20 when bits 31:10 of the transceiver's identifier are neither 0x5043 nor 0x50EF.
+lv1.network.request_2_the_port_status.11	4.93	lv1	0x3ac4a4-0x3ac4cc	disasm	current	none	When bits 31:10 of the transceiver's identifier are 0x5043, init accepts only the values 0x1D, 0x24, 0x28 and 0x29 of bits 9:4, and fails another one with -20.
 lv1.network.request_2_the_port_status.2	4.93	lv1	0x244cb4-0x244cf0	disasm	current	none	Request 2 sets bit 63 of its output when the port object's link method gives a value other than 0.
 lv1.network.request_2_the_port_status.3	4.93	lv1	0x244cf4-0x244d2c	disasm	current	none	Request 2 sets bit 62 of its output when the port object's negotiation method gives a value other than 0.
 lv1.network.request_2_the_port_status.4	4.93	lv1	0x244d30-0x244d90	disasm	current	none	Request 2 sets bit 59, 58 or 57 of its output for a speed of 10, 100 or 1000. It sets no bit for another speed.
@@ -4312,6 +4316,7 @@ lv1.network.request_6_the_channels.3	4.93	lv1	0x24505c-0x24506c	disasm	current	n
 lv1.network.request_6_the_channels.4	4.93	lv1	0x244bcc-0x244be0	disasm	current	none	Request 6 gives a partition without the privilege the high 16 bits of the first channel word and 0.
 lv1.network.request_6_the_channels.5	4.93	lv1	0x23e5a4-0x23e60c	disasm	current	none	The function that stores the device's MAC address also stores the two channel words. It stores -1 in both when both are 0.
 lv1.network.request_6_the_channels.6	none	none	none	outside	current	none	Linux sends request 6 and takes the high 16 bits of r4 as the available channels.
+lv1.network.request_6_the_channels.7	none	none	none	outside	current	none	In the mask of the available channels, Linux names bit 0 as channel 1.
 lv1.network.request_8_the_receive_mode.1	4.93	lv1	0x244fac-0x244fcc	disasm	current	none	Request 8 fails with `LV1_NO_PRIVILEGE` for a partition without the privilege.
 lv1.network.request_8_the_receive_mode.2	4.93	lv1	0x244fd0-0x244fe8	disasm	current	none	Request 8 fails a mode of 1 in r6 with `LV1_NOT_IMPLEMENTED`, and a mode above 2 with `LV1_ILLEGAL_PARAMETER_VALUE`.
 lv1.network.request_8_the_receive_mode.3	4.93	lv1	0x24258c-0x242650	disasm	current	none	The mode 2 sets a bit of the controller's register at +1400 and the byte at +286 of the device's 288-byte object. The mode 0 clears both.
@@ -4332,6 +4337,8 @@ lv1.network.requests_with_bit_0_set.3	4.93	lv1	0x245084-0x245094	disasm	current	
 lv1.network.requests_with_bit_0_set.4	4.93	lv1	0x245038-0x245048	disasm	current	none	For the selector 1, the request `NET_CONTROL_GET_HARDWARE_VALUE` gives the word at +8 of the port object.
 lv1.network.requests_with_bit_0_set.5	4.93	lv1	0x3ac378-0x3ac40c	disasm	current	none	Init reads two registers of the Ethernet transceiver and stores them as one word at +8 of the port object.
 lv1.network.requests_with_bit_0_set.6	4.93	lv1	0x244af4-0x244b24	disasm	current	none	The switch fails each code above 11 other than the two with a case with `LV1_ILLEGAL_PARAMETER_VALUE`.
+lv1.network.requests_with_bit_0_set.7	4.93	lv1	0x3ac3f4-0x3ac40c	disasm	current	none	The transceiver's identifier word has the value of the register that init reads first in its high half, and the low 16 bits of the register that it reads second in its low half.
+lv1.network.requests_with_bit_0_set.8	4.93	lv1	0x24179c-0x2418a4	disasm	current	none	In both port classes with three ports, the constructor of the port object reads the two identifier registers of the Ethernet transceiver again and stores the identifier word at +8 of the new object.
 lv1.network.state_word.1	4.93	lv1	0x3082b4-0x3082f0	disasm	current	none	For device 0 of bus 1, the handler takes the lock at +40 of a global object and reads the object at +16 of it.
 lv1.network.state_word.2	4.93	lv1	0x3082f4-0x308308	disasm	current	none	A state word at +8 of that object other than 2 gives `STATUS_INDICATOR_WRONG_STATE_R3`.
 lv1.network.state_word.3	4.93	lv1	0x3082b4	disasm	current	none	The handler loads the global object from the TOC slot at r2 - 1848.

@@ -58,8 +58,8 @@ pub const INTERRUPT_CHANNELS: u32 = {
 pub const AX_MCTRL_FIELDS: u32 = 0xE03F;
 
 /// The fields of `AX_IS`, the status of the interrupts of the outputs. A
-/// store of 1 to a bit clears it. Linux `sound/ppc/snd_ps3_reg.h` gives both
-/// at `PS3_AUDIO_AX_IS`.
+/// store of 1 to a bit clears it. Linux `sound/ppc/snd_ps3_reg.h` gives the
+/// fields and this rule at `PS3_AUDIO_AX_IS`.
 pub const AX_IS_FIELDS: u32 = 0x00CF_0CCF;
 
 /// The bits of `AO_3WMCTRL` that start the three-wire outputs. Linux names

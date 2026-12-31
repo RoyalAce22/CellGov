@@ -40,8 +40,8 @@ use crate::instruction::PpuInstruction;
 /// lv1 runs the kernel with LPCR\[LPES\] = 0b01, so such an interrupt keeps
 /// MSR\[HV\]. No machine check enters here, so it also keeps ME.
 ///
-/// With that LPES, an external interrupt enters lv1. lv1 then gives the
-/// kernel's external vector the MSR of [`external_interrupt_msr`].
+/// With that LPES, an external interrupt enters lv1, and its MSR at the
+/// kernel's vector is [`external_interrupt_msr`].
 ///
 /// [CBE-Handbook p:292 s:9.12] Table 9-40: a storage, segment, alignment, program, facility, decrementer or trace interrupt, and an `sc` with LEV = 0, clear BE, EE, FE0, FE1, FP, PR, SE, DR, IR and RI, set SF, keep ME, and keep HV unless both LPCR\[LPES\] bits are 0; an external interrupt sets HV when LPES bit 0 is 0.
 ///

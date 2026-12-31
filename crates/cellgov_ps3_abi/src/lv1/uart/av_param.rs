@@ -51,13 +51,13 @@ const VIDEO_MODE_MAX: u16 = 0x17;
 /// [OFW-4.93 lv1 a:0x47213C-0x472198].
 const AV_MULTI_VIDEO_MODES: u32 = 0x1FFF | 1 << 18;
 
-/// The highest video mode of an HDMI output for which the AV manager can send
-/// no message after the one with the AV parts
+/// The highest video mode of an HDMI output that does not make the AV manager
+/// send more messages after the one with the AV parts
 /// [OFW-4.93 lv1 a:0x441918-0x441924].
 const NO_LATER_MESSAGE_MODE_MAX: u16 = 0x12;
 
-/// The offset of the byte in an AV part of an HDMI output with the bits
-/// [`LATER_MESSAGE_FLAGS`] [OFW-4.93 lv1 a:0x441930-0x44193C].
+/// The offset of the byte that holds the bits of [`LATER_MESSAGE_FLAGS`] in an
+/// AV part of an HDMI output [OFW-4.93 lv1 a:0x441930-0x44193C].
 const FLAGS_OFFSET: usize = 21;
 
 /// The bits for which the AV manager sends more messages after the one with
@@ -79,9 +79,9 @@ pub const AV_PARAM_TOO_MANY_PARTS: usize = 0xFFFF;
 /// [OFW-4.93 lv1 a:0x43EAAC-0x43EB98]. `None` means that `read` ends before a
 /// count or before the length of a part.
 ///
-/// The AV manager compares only the low halfword of this length, and does not
-/// check the length of a command for which that halfword is 0
-/// [OFW-4.93 lv1 a:0x439954-0x43996C].
+/// The value is the low halfword of the length, which is all that the AV
+/// manager compares. The AV manager does not check the length of a command for
+/// which the value is 0 [OFW-4.93 lv1 a:0x439954-0x43996C].
 pub fn av_param_bytes(read: &[u8]) -> Option<usize> {
     let mut parts = 0;
     for (offset, most) in PART_COUNTS {

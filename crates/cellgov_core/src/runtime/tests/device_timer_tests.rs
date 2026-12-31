@@ -11,7 +11,7 @@ use super::*;
 const END: u64 = 40;
 
 /// The rule of the test device: a store starts an action that ends at the
-/// guest time of its value. The record word holds the time.
+/// guest time of its value. `words[1]` holds that time.
 fn start(words: &mut [RegisterWord], _: usize, store: RegisterStore, _: DmaView<'_>) -> bool {
     words[1] = RegisterWord::known(store.value);
     true
@@ -33,19 +33,30 @@ fn end_with_unknown_line(words: &mut [RegisterWord], _: RegisterTick) {
     words.fill(RegisterWord::UNKNOWN);
 }
 
+/// Declares a device at `base` whose line routes to `interrupt`, and starts
+/// its action, which ends at [`END`] with `end`.
+fn start_action(
+    rt: &mut Runtime,
+    base: u64,
+    interrupt: u64,
+    end: fn(&mut [RegisterWord], RegisterTick),
+) {
+    let mem = &mut rt.memory;
+    mem.declare_registers_with_line(&[(base, LOW)], 1, start, None, bit_0)
+        .expect("the register file");
+    mem.declare_register_timer(base, RegisterTimer { next, end })
+        .expect("the timer");
+    let mut staging = StagingMemory::new();
+    let range = ByteRange::new(GuestAddr::new(base), 4).expect("a word");
+    staging.stage(StagedWrite::new(range, &(END as u32).to_be_bytes()));
+    staging.drain_into(mem).expect("the store");
+    rt.route_register_line(base, interrupt);
+}
+
 /// A runtime whose device runs an action that ends at [`END`] with `end`.
 fn runtime_with_action(end: fn(&mut [RegisterWord], RegisterTick)) -> Runtime {
     let mut rt = runtime_with(&[]);
-    let mem = &mut rt.memory;
-    mem.declare_registers_with_line(&[(DEVICE, LOW)], 1, start, None, bit_0)
-        .expect("the register file");
-    mem.declare_register_timer(DEVICE, RegisterTimer { next, end })
-        .expect("the timer");
-    let mut staging = StagingMemory::new();
-    let range = ByteRange::new(GuestAddr::new(DEVICE), 4).expect("a word");
-    staging.stage(StagedWrite::new(range, &(END as u32).to_be_bytes()));
-    staging.drain_into(mem).expect("the store");
-    rt.route_register_line(DEVICE, INTERRUPT);
+    start_action(&mut rt, DEVICE, INTERRUPT, end);
     bind(&mut rt, INTERRUPT, OUTLET, THREAD_1_PLUG);
     rt
 }
@@ -64,8 +75,10 @@ fn the_end_of_a_device_s_action_wakes_the_plug_thread_at_the_tick_of_the_end() {
         if let Some(steps) = steps {
             register(&mut rt, 0, steps, None);
         }
-        // A pause in mode 1 leaves the wake to the interrupt, and the return
-        // from it writes the negative decrementer.
+        // A pause in mode 1 leaves the wake to the interrupt
+        // [OFW-4.93 lv1 a:0x2C6924-0x2C692C]. The decrementer is negative,
+        // so the return from the pause writes DEC = 0
+        // [OFW-4.93 lv1 a:0x102C-0x1050] [OFW-4.93 lv1 a:0x1094-0x109C].
         let thread_1 = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
         thread_1.borrow_mut().decrementer = 0x8000_0000;
         run_to_error(&mut rt);
@@ -93,18 +106,29 @@ fn an_end_comes_before_the_decrementer_wake_of_its_tick() {
     assert_eq!(wakes.len(), 0);
     let status = rt.registry.effective_status(step.unit);
     assert_eq!(status, Some(UnitStatus::Runnable));
+    // The wake moves the thread's clock to the tick of the end.
+    assert_eq!(rt.registry.clock(step.unit), GuestTicks::new(END));
     assert!(pending(&rt, OUTLET));
 }
 
 #[test]
 fn the_unit_that_ran_last_loses_its_reservation_on_the_status_that_a_line_writes() {
     // Each row: what gives the high line at the commit of thread 0's step,
-    // and whether the line is high from the start.
+    // and whether the line is high from the start. A commit with an action
+    // due does not take the fast path, which would leave the action running.
     let action = runtime_with_action(end);
+    let mut fast = runtime_with_action(end);
+    fast.set_mode(RuntimeMode::FaultDriven);
+    fast.set_trivial_commit_fast_path(true);
     let high = runtime_with(&[(DEVICE, HIGH)]);
-    let rows = [("the end", action, false), ("the sample", high, true)];
+    let rows = [
+        ("the end", action, false),
+        ("the end, with the fast path allowed", fast, false),
+        ("the sample", high, true),
+    ];
     for (row, mut rt, high_at_start) in rows {
-        // The interrupt of thread 1 costs only thread 1 its reservation.
+        // The interrupt goes to thread 1, so only the status write can cost
+        // thread 0 its reservation.
         register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
         register(&mut rt, 0, vec![Step::Idle(END)], None);
         let mut step = rt.step().expect("the pause");
@@ -131,6 +155,10 @@ fn the_unit_that_ran_last_loses_its_reservation_on_the_status_that_a_line_writes
 #[test]
 fn an_end_that_leaves_the_line_unknown_stops_the_run_with_the_device_refusal() {
     let mut rt = runtime_with_action(end_with_unknown_line);
+    // A device at a higher address raises its line at the same tick. The
+    // refused line ends the pass before it.
+    start_action(&mut rt, DEVICE + 4, OTHER_INTERRUPT, end);
+    bind(&mut rt, OTHER_INTERRUPT, OTHER_OUTLET, OTHER_PLUG);
     register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
     assert_eq!(run_to_error(&mut rt), StepError::HypercallRefused);
     assert_eq!(
@@ -140,4 +168,5 @@ fn an_end_that_leaves_the_line_unknown_stops_the_run_with_the_device_refusal() {
             what: UNKNOWN_LINE,
         })
     );
+    assert!(!pending(&rt, OTHER_OUTLET));
 }

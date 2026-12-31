@@ -176,6 +176,8 @@ pub enum ChannelAnswer {
 /// `words` are the two words that lv1 gets with the console's MAC address.
 /// lv1 marks two words of 0 as absent, and an absent pair fails with
 /// [`NET_CONTROL_NO_DATA_R3`]. Two words of all ones are the mark itself.
+/// The high 16 bits of the first word are the mask of the available
+/// channels.
 ///
 /// The request first fails with [`NET_CONTROL_UNSUPPORTED_R3`] on a console
 /// whose `flags` have a port switch and no wireless adapter.
@@ -258,6 +260,19 @@ pub const NET_CONTROL_HARDWARE_VALUE_SWITCH: u64 = 0;
 /// [OFW-4.93 lv1 a:0x245038-0x245048]. The request fails a larger selector
 /// with [`NET_CONTROL_ILLEGAL_INPUT_R3`].
 pub const NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER: u64 = 1;
+
+/// Whether lv1's init makes a port object for the Ethernet transceiver with
+/// the identifier `identifier`, on a console with three ports.
+///
+/// Facts: `topic:lv1.network.request_2_the_port_status`.
+pub const fn transceiver_has_port_object(identifier: u32) -> bool {
+    let model = (identifier >> 4) & 0x3F;
+    match identifier >> 10 {
+        0x5043 => matches!(model, 0x1D | 0x24 | 0x28 | 0x29),
+        0x50EF => true,
+        _ => false,
+    }
+}
 
 #[cfg(test)]
 #[path = "../tests/network_control_requests_tests.rs"]

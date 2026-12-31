@@ -48,7 +48,7 @@ const _: () = assert!(
 /// command needs.
 ///
 /// The commands change these bits:
-/// - `AUDIO_INIT` sets the value that the register has at the start
+/// - `AUDIO_INIT` sets the value that the mute control has at the start
 ///   [OFW-4.93 lv1 a:0x436F0C-0x436F20].
 /// - `AUDIO_MUTE` sets or clears the bits of its AV port, and no bit for a
 ///   value that is not an AV port. The HDMI and AV multi ports name the
@@ -57,8 +57,8 @@ const _: () = assert!(
 ///   output 1, for each value of its word
 ///   [OFW-4.93 lv1 a:0x4373E0-0x4373F4].
 /// - `AUDIO_INACTIVE` sets the bits that `AUDIO_ACTIVE` clears, for each
-///   value of its word. Bit 31 of the word only keeps the modes of the
-///   outputs [OFW-4.93 lv1 a:0x437740-0x437760]
+///   value of its word. Bit 31 of the word changes only whether the command
+///   keeps the modes of the outputs [OFW-4.93 lv1 a:0x437740-0x437760]
 ///   [OFW-4.93 lv1 a:0x4374D8-0x437510].
 /// - No other command changes a bit.
 pub fn av_mute_after(id: u32, read: &[u8], mute: u32) -> Option<u32> {

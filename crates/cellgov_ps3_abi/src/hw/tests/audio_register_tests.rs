@@ -8,8 +8,9 @@ fn each_control_register_holds_the_fields_of_the_word_that_lv1_stores_last() {
     // `sound/ppc/snd_ps3_reg.h` in the drawing of the register, and the
     // word that lv1 stores ([OFW-4.93 lv1 a:0x21F5EC-0x21F600]
     // [OFW-4.93 lv1 a:0x436F0C-0x436F94]).
-    // The two status registers come last. lv1's store to `AX_IS` clears each
-    // of its bits ([OFW-4.93 lv1 a:0x436F28-0x436F64]).
+    // The two status registers come last, each with a word of 0. lv1's store
+    // to `AX_IS` clears each of its bits ([OFW-4.93 lv1 a:0x436F28-0x436F64]).
+    // `INTR_0` is 0 because no store kicked a channel.
     let stored: [(u64, u32, u32); 7] = [
         (0x140, 0x0005_5555, 0x0000_0001),
         (0x4000, 0x0000_E03F, 0x0003_003F),

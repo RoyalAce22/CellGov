@@ -7,12 +7,7 @@
 //!
 //! A DMA channel moves samples to the buffer of an output also while the
 //! output is stopped. The end of a transfer sets the interrupt status of its
-//! channel. The request line of the device is high while an enabled channel
-//! has its status set.
-//!
-//! No source says what a transfer to a full buffer does. CellGov ends it as
-//! any other transfer. The kernel's driver can start twice with no stop
-//! between, and its second start stores to the channels without a wait.
+//! channel.
 //!
 //! CellGov models these registers as one register file:
 //! - the interrupt status and the interrupt enable of the DMA channels;
@@ -20,9 +15,6 @@
 //! - the mute control;
 //! - the control of the three-wire outputs and of each S/PDIF output;
 //! - the kick, source, destination and size of each DMA channel.
-//!
-//! The record words hold the time at which the transfer of each busy channel
-//! ends.
 //!
 //! A reserved bit of a control register or of a kick register is never
 //! known. The word of a source, a destination or a size holds each bit of
@@ -171,7 +163,7 @@ pub(super) fn declare_audio_registers(
 ///
 /// The rule accepts these stores:
 /// - a store to an interrupt status. Each 1 clears its bit;
-/// - a store to the interrupt enable that sets fields only;
+/// - a store to the interrupt enable that sets no bit outside its fields;
 /// - a store to the mute control, by the partition or by the AV manager for
 ///   a command. A stopped output plays nothing, so the store has no other
 ///   effect;
@@ -184,9 +176,10 @@ pub(super) fn declare_audio_registers(
 /// The stores of a step land at the end of the step, before the end of a
 /// transfer that was due earlier in the step. CellGov chose that order: the
 /// transfer then ends as if it took until the end of the step, and no source
-/// gives its time. A store to the interrupt enable is the exception, because
-/// the runtime gives an interrupt the time of its transfer's end. Without it,
-/// an interrupt that such a store enables would come before the store.
+/// gives the time of a transfer. A store to the interrupt enable is the
+/// exception, because the runtime gives an interrupt the time of its transfer's
+/// end. Without the exception, such a store can enable an interrupt whose time
+/// is earlier than the store.
 fn store_register(
     words: &mut [RegisterWord],
     index: usize,
@@ -250,7 +243,10 @@ fn next_end(words: &[RegisterWord]) -> Option<RegisterTick> {
 /// its interrupt status is set.
 ///
 /// The transfer moved samples to the buffer of an output, so no byte that the
-/// partition can read changes.
+/// partition can read changes. No source says what a transfer to a full buffer
+/// does, and CellGov ends it as any other transfer. The kernel's driver can
+/// start twice with no stop between, and its second start stores to the
+/// channels without a wait.
 fn end_transfers(words: &mut [RegisterWord], tick: RegisterTick) {
     for channel in 0..CHANNELS {
         if end_of(words, channel).is_none_or(|end| end > tick) {
@@ -268,7 +264,7 @@ fn end_transfers(words: &mut [RegisterWord], tick: RegisterTick) {
 /// The line is the OR of each status bit whose enable bit is set. Linux
 /// `sound/ppc/snd_ps3_reg.h` gives this rule for `PS3_AUDIO_INTR_EN_0`.
 ///
-/// An output also raises the line, but only a running one does.
+/// Only a running output also raises the line, and the model runs no output.
 fn request_line(words: &[RegisterWord]) -> Line {
     let raised = words[CHANNEL_STATUS].value & words[INTERRUPT_ENABLE].value;
     if raised == 0 {
@@ -281,8 +277,8 @@ fn request_line(words: &[RegisterWord]) -> Line {
 /// Kicks the idle channel `channel` with a store of `value` at `tick`, and
 /// gives whether the model takes the kick.
 ///
-/// While the transfer runs, the request of the channel is 1, and no source
-/// gives its progress.
+/// While the transfer runs, the request of the channel is 1. No source gives
+/// the progress of the transfer, so the status field is not known.
 ///
 /// The model takes only a kick that has all of these properties:
 /// - its value is [`KICK_REQUEST`] alone, so it waits for no event;

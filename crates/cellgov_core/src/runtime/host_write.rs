@@ -220,7 +220,7 @@ fn takes_hypervisor_write(mem: &GuestMemory, range: ByteRange, bytes: &[u8]) -> 
 /// when `mem` takes them all.
 ///
 /// The function judges each write against the state before the answer. An
-/// earlier register store can change what a device rule accepts, so `mem`
+/// earlier register store can change what a device rule accepts. So `mem`
 /// takes one register store of an answer and refuses a second one, as a
 /// commit batch does.
 pub(super) fn refused_answer_effect<'a>(
@@ -312,8 +312,8 @@ impl Runtime {
     /// the segment in.
     ///
     /// A write of [`HostWriter::Hypervisor`] to a register word runs the
-    /// word's device rule, as a store of a guest unit does. The write of any
-    /// other mechanism to a register word is refused.
+    /// word's device rule, as a store of a guest unit does. The function
+    /// refuses the write of any other mechanism to a register word.
     ///
     /// # Errors
     ///
@@ -322,7 +322,7 @@ impl Runtime {
     ///   [`UnsettledHostWrite`] for it, so the caller must report it.
     /// - The [`MemError`] that `GuestMemory::apply_commit` rejects any other
     ///   write with.
-    /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
+    /// - [`MemError::OwnedByDevice`] when a device owns a byte of any other
     ///   write, or [`MemError::RegisterChangeUnsettled`] when a register
     ///   file cannot settle it. Unless `writer` is
     ///   [`HostWriter::Placement`], the runtime then keeps an

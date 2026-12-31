@@ -228,8 +228,10 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
         waits: false,
     },
     // [OFW-4.93 lv1 a:0x448A18] [OFW-4.93 lv1 a:0x448C2C-0x448E14]
-    // The AV manager sends the command for each AV port except the second AV
-    // multi output [OFW-4.93 lv1 a:0x448C5C-0x448C74].
+    // With an HDMI controller of a version above
+    // `AV_CONTROLLER_ACP_AT_ONCE_MAX`, the AV manager sends the command for
+    // each AV port except the second AV multi output
+    // [OFW-4.93 lv1 a:0x448C5C-0x448C74].
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_AUDIO_MUTE,

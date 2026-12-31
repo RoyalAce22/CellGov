@@ -1,9 +1,10 @@
 //! Ends the actions of devices at their guest times.
 //!
-//! The words of a device's register file hold each time
-//! ([`cellgov_mem::RegisterTimer`]), so a snapshot and the state hash cover
-//! them. The end of an action can change the request line of a device. The
-//! runtime gives such a line to the hypervisor at the tick of the end.
+//! The words of a device's register file hold the tick at which each action
+//! ends ([`cellgov_mem::RegisterTimer`]), so a snapshot and the state hash
+//! cover the tick. The end of an action can change the request line of a
+//! device. The runtime gives such a line to the hypervisor at the tick of the
+//! end.
 
 use cellgov_event::UnitId;
 use cellgov_mem::RegisterTick;
@@ -26,12 +27,12 @@ impl Runtime {
     }
 
     /// Ends each action of a device that is due at `tick`, and returns whether
-    /// one was due.
+    /// it ended one.
     ///
     /// The call ends nothing while the clock of a runnable unit is before
-    /// `tick`, because that unit can still store to the device. It leaves the
-    /// runtime's time at `tick`. The caller checks that the runtime holds no
-    /// run-stopping refusal.
+    /// `tick`, because that unit can still store to the device. When the call
+    /// ends an action, it leaves the runtime's time at `tick`. Before the call,
+    /// the caller checks that the runtime holds no run-stopping refusal.
     pub(super) fn end_device_actions(&mut self, tick: GuestTicks) -> bool {
         let due = self.next_device_action().is_some_and(|at| at <= tick);
         let lowest = self.registry.lowest_runnable_clock();

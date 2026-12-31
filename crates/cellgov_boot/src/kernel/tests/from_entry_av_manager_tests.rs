@@ -15,15 +15,20 @@ const COMMANDS_HIGH: u32 = 0x2;
 /// The high half of the real address of the replies, 0x3_0000.
 const REPLIES_HIGH: u32 = 0x3;
 
-/// `AVB_PARAM`, which comes before each other command that waits for the HDMI
-/// controller, `SET_ACP_PACKET` for HDMI output 0 with the packet types 1 and
-/// 5, `AV_GET_MONITOR_INFO` for HDMI output 0 and AV multi output 0,
-/// `VIDEO_INIT`, `AUDIO_INIT`, and `AV_INIT` with the event word
-/// 0x8000_0003. After them come `VIDEO_ROUTE`, `VIDEO_FORMAT`, `AUDIO_CTRL`,
-/// `AV_HDMI_MODE`, `AV_VIDEO_YTRAPCONTROL` and `AV_GET_BKSV_LIST`. The last
-/// ones are `AV_AUDIO_MUTE`, `AUDIO_MUTE`, `AUDIO_INACTIVE`,
-/// `AV_ADD_SIGNAL_CTL`, `AV_SET_CGMS_WSS` and `AUDIO_ACTIVE`. `AVB_PARAM` and
-/// the last ones have the words that the 4.93 shell sends.
+/// The commands, in this order:
+/// 1. `AVB_PARAM`, which comes before each other command that waits for the
+///    HDMI controller;
+/// 2. `SET_ACP_PACKET` for HDMI output 0 with the packet types 1 and 5;
+/// 3. `AV_GET_MONITOR_INFO` for HDMI output 0 and AV multi output 0;
+/// 4. `VIDEO_INIT`, `AUDIO_INIT`, and `AV_INIT` with the event word
+///    0x8000_0003;
+/// 5. `VIDEO_ROUTE`, `VIDEO_FORMAT`, `AUDIO_CTRL`, `AV_HDMI_MODE`,
+///    `AV_VIDEO_YTRAPCONTROL` and `AV_GET_BKSV_LIST`;
+/// 6. `AV_AUDIO_MUTE`, `AUDIO_MUTE`, `AUDIO_INACTIVE`, `AV_ADD_SIGNAL_CTL`,
+///    `AV_SET_CGMS_WSS` and `AUDIO_ACTIVE`.
+///
+/// `AVB_PARAM` and the commands of item 6 have the words that the 4.93 shell
+/// sends.
 const COMMANDS: [u32; 104] = [
     0x0205_0054,
     0x0400_0001,
@@ -136,10 +141,12 @@ const COMMANDS: [u32; 104] = [
 /// The reply to `AV_INIT` has the body 0xFF
 /// [OFW-4.93 lv1 a:0x43A98C-0x43A9BC] [OFW-4.93 lv1 a:0x445DE0-0x445E0C].
 ///
-/// The replies to `AVB_PARAM`, to `SET_ACP_PACKET`, to the
-/// `AV_GET_MONITOR_INFO` for the HDMI output, to `AV_HDMI_MODE`, to
-/// `AV_GET_BKSV_LIST` and to `AV_AUDIO_MUTE` wait for the HDMI controller, so
-/// they are the last ones
+/// The replies to these commands wait for the HDMI controller, so they are the
+/// last ones:
+/// - `AVB_PARAM` and `SET_ACP_PACKET`;
+/// - `AV_GET_MONITOR_INFO` for the HDMI output;
+/// - `AV_HDMI_MODE`, `AV_GET_BKSV_LIST` and `AV_AUDIO_MUTE`.
+///
 /// [OFW-4.93 lv1 a:0x43A750-0x43A75C] [OFW-4.93 lv1 a:0x4488AC-0x448908]
 /// [OFW-4.93 lv1 a:0x445FC8-0x445FDC] [OFW-4.93 lv1 a:0x446FCC-0x447000]
 /// [OFW-4.93 lv1 a:0x448D40-0x448D68] [OFW-4.93 lv1 a:0x43FA94-0x43FACC].

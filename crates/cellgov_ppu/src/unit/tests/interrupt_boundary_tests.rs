@@ -163,9 +163,9 @@ fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
     );
     assert!(unit.holds_external_exception());
 
-    // The handler's rfid returns with EE = 1, and the exception is taken
-    // again before the instruction it returned to. Outside hypervisor state,
-    // rfid does not set ME [PPC-Book3 p:13 s:2.3].
+    // The handler's rfid returns with EE = 1, and the thread takes the
+    // exception again before the instruction it returns to. Outside
+    // hypervisor state, rfid does not set ME [PPC-Book3 p:13 s:2.3].
     let (r, _) = run(&mut unit, &mem, 8);
     assert_eq!(r.yield_reason, YieldReason::BudgetExhausted, "the rfid");
     assert_eq!(unit.state().pc, CODE);

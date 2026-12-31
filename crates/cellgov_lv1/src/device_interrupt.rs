@@ -1,4 +1,6 @@
-//! Routes a device request line to the irq outlet that hypercall 120 bound to it.
+//! Routes a device request line to its irq outlet: the outlet that hypercall
+//! 120 bound to it, or for the audio device an outlet of the GPU open.
+//!
 //! A device event has no caller, so a running thread on the outlet's plug gets
 //! an interprocessor interrupt. See [`crate::group::interrupt::raise::event`]
 //! and [`crate::interprocessor`].
@@ -7,11 +9,10 @@
 //! the hardware thread that the IIC sends it to. So CellGov runs lv1's event
 //! on the bound outlet directly.
 //!
-//! The audio device interrupts through the GPU. lv1's GPU interrupt handler
-//! masks the audio interrupt in GPU register 0x88008 and runs the event on the
-//! first outlet of the GPU open. The end of interrupt of the outlet ends the
-//! mask. The outlet's pending byte is set for the same time, so CellGov does
-//! not keep the mask.
+//! The audio device interrupts through the GPU, so its event runs on the first
+//! outlet of the GPU open. lv1 masks the audio interrupt from that event to the
+//! end of interrupt of the outlet. The outlet's pending byte is set for the
+//! same time, so CellGov does not keep the mask.
 //!
 //! Facts: `topic:lv1.dispatch.device_interrupt`, `topic:lv1.interrupt.a_device_interrupt_s_node`,
 //! `topic:hw.audio_output.interrupt`, `topic:lv1.gpu.outlet_node`.

@@ -7,16 +7,16 @@ use cellgov_ps3_abi::lv1::call::NET_CONTROL;
 use cellgov_ps3_abi::lv1::network::{
     net_control_channels, net_control_device_r3, net_control_handler, net_control_negotiation_r3,
     net_control_privileged, net_control_receive_mode_r3, net_control_request_range_r3,
-    net_control_vlan_id, ChannelAnswer, PortFlags, VlanAnswer, VlanFields, CONSOLE_PORT_FLAGS,
-    CONSOLE_VLAN_FIELDS, NET_CONTROL_GET_CHANNELS, NET_CONTROL_GET_HARDWARE_VALUE,
-    NET_CONTROL_GET_MAC_ADDRESS, NET_CONTROL_GET_PORT_STATUS, NET_CONTROL_GET_VLAN_ID,
-    NET_CONTROL_HARDWARE_VALUE_SWITCH, NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER,
-    NET_CONTROL_ILLEGAL_INPUT_R3, NET_CONTROL_NO_DATA_R3, NET_CONTROL_NO_PRIVILEGE_R3,
-    NET_CONTROL_PORT_MAX, NET_CONTROL_PORT_STATUS_NO_LINK, NET_CONTROL_PRIVILEGE_MASK,
-    NET_CONTROL_RECEIVE_MODE_REQUEST, NET_CONTROL_SET_IP_ADDRESS, NET_CONTROL_SET_NEGOTIATION_MODE,
-    NET_CONTROL_UNSUPPORTED_R3, NET_CONTROL_WAKE_ON_LAN, NET_CONTROL_WIRELESS_ADDRESS_REQUEST,
-    NET_CONTROL_WIRELESS_COMMAND_FIRST, NET_CONTROL_WIRELESS_COMMAND_LAST,
-    NET_CONTROL_WRONG_STATE_R3,
+    net_control_vlan_id, transceiver_has_port_object, ChannelAnswer, PortFlags, VlanAnswer,
+    VlanFields, CONSOLE_PORT_FLAGS, CONSOLE_VLAN_FIELDS, NET_CONTROL_GET_CHANNELS,
+    NET_CONTROL_GET_HARDWARE_VALUE, NET_CONTROL_GET_MAC_ADDRESS, NET_CONTROL_GET_PORT_STATUS,
+    NET_CONTROL_GET_VLAN_ID, NET_CONTROL_HARDWARE_VALUE_SWITCH,
+    NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER, NET_CONTROL_ILLEGAL_INPUT_R3, NET_CONTROL_NO_DATA_R3,
+    NET_CONTROL_NO_PRIVILEGE_R3, NET_CONTROL_PORT_MAX, NET_CONTROL_PORT_STATUS_NO_LINK,
+    NET_CONTROL_PRIVILEGE_MASK, NET_CONTROL_RECEIVE_MODE_REQUEST, NET_CONTROL_SET_IP_ADDRESS,
+    NET_CONTROL_SET_NEGOTIATION_MODE, NET_CONTROL_UNSUPPORTED_R3, NET_CONTROL_WAKE_ON_LAN,
+    NET_CONTROL_WIRELESS_ADDRESS_REQUEST, NET_CONTROL_WIRELESS_COMMAND_FIRST,
+    NET_CONTROL_WIRELESS_COMMAND_LAST, NET_CONTROL_WRONG_STATE_R3,
 };
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 
@@ -74,10 +74,20 @@ const DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
      sets",
 );
 
-/// The request for the identifier of the Ethernet transceiver.
-const TRANSCEIVER_IDENTIFIER: UnmodelledError = UnmodelledError::new(
-    "a net_control request for the identifier of the Ethernet transceiver, which no capture gives",
-);
+/// The identifier of the Ethernet transceiver that the model serves.
+///
+/// CellGov chose the value, and no capture gives it. It is the identifier of
+/// the Marvell 88E1118R, one of the transceivers that lv1's init accepts. The
+/// value has the revision 0 in bits 3:0, because no source gives the revision.
+///
+/// U-Boot `drivers/net/phy/marvell.c` gives the 88E1118R this identifier
+/// with a mask that leaves out the revision.
+///
+/// Facts: `topic:lv1.network.requests_with_bit_0_set`,
+/// `topic:lv1.network.request_2_the_port_status`.
+const TRANSCEIVER_IDENTIFIER: u32 = 0x0141_0E40;
+
+const _: () = assert!(transceiver_has_port_object(TRANSCEIVER_IDENTIFIER));
 
 /// A request that lv1 passes to network hardware that the model does not
 /// have.
@@ -108,12 +118,13 @@ fn success(outputs: [u64; 2]) -> HypercallDisposition {
 ///
 /// A torn-down device gets [`NET_CONTROL_WRONG_STATE_R3`].
 ///
-/// The caller is the GameOS partition. `settings` gives its privilege, so a code between the named requests gets [`NET_CONTROL_ILLEGAL_INPUT_R3`] from lv1's request switch.
+/// The caller is the GameOS partition, and `settings` gives its privilege. A
+/// code between the named requests gets [`NET_CONTROL_ILLEGAL_INPUT_R3`] from
+/// lv1's request switch.
 ///
 /// The model refuses these calls:
 /// - a call at an unknown firmware;
 /// - a call for a device that the partition has never opened;
-/// - a request for the transceiver's identifier, which no source gives;
 /// - a request for hardware that the reference console does not have.
 ///
 /// Facts: `hcall:net_control`, `topic:lv1.network.port_flags`,
@@ -197,8 +208,12 @@ pub(crate) fn net_control(
             NET_CONTROL_HARDWARE_VALUE_SWITCH if flags.port_switch == 0 => {
                 lv1_answer(NET_CONTROL_NO_DATA_R3)
             }
-            NET_CONTROL_HARDWARE_VALUE_SWITCH => OTHER_HARDWARE.refusal(request),
-            NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER => TRANSCEIVER_IDENTIFIER.refusal(request),
+            NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER if flags.port_switch == 0 => {
+                success([u64::from(TRANSCEIVER_IDENTIFIER), 0])
+            }
+            NET_CONTROL_HARDWARE_VALUE_SWITCH | NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER => {
+                OTHER_HARDWARE.refusal(request)
+            }
             _ => lv1_answer(NET_CONTROL_ILLEGAL_INPUT_R3),
         },
         _ => lv1_answer(NET_CONTROL_ILLEGAL_INPUT_R3),

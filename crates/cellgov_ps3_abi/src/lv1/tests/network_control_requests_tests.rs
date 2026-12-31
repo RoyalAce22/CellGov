@@ -157,6 +157,27 @@ fn the_channel_words_are_absent_only_when_both_are_0_or_all_ones() {
     }
 }
 
+/// - [OFW-4.93 lv1 a:0x3AC448-0x3AC468] tests bits 31:10.
+/// - [OFW-4.93 lv1 a:0x3AC4A4-0x3AC4CC] tests bits 9:4.
+#[test]
+fn init_makes_a_port_object_only_for_the_transceivers_that_it_lists() {
+    let mut listed = Vec::new();
+    for model in 0..64_u32 {
+        let identifier = 0x0141_0C00 | model << 4;
+        assert_eq!(
+            transceiver_has_port_object(identifier),
+            transceiver_has_port_object(identifier | 0xF),
+            "{identifier:#x}"
+        );
+        if transceiver_has_port_object(identifier) {
+            listed.push(identifier);
+        }
+        assert!(transceiver_has_port_object(0x0143_BC00 | model << 4));
+        assert!(!transceiver_has_port_object(0x0141_0800 | model << 4));
+    }
+    assert_eq!(listed, [0x0141_0DD0, 0x0141_0E40, 0x0141_0E80, 0x0141_0E90]);
+}
+
 /// [OFW-4.93 lv1 a:0x244FD0-0x244FE8] compares all 64 bits of r6.
 #[test]
 fn the_receive_mode_passes_0_and_2_and_has_no_mode_1() {

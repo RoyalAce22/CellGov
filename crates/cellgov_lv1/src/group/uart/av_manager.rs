@@ -17,9 +17,8 @@
 //! manager also keeps some values of these commands for later stores to the
 //! hardware. No reply depends on them, so CellGov does not keep them.
 //!
-//! `AUDIO_ACTIVE` starts the outputs that have a mode. No output has one,
-//! because only `AUDIO_MODE` gives an output a mode and CellGov refuses that
-//! command. So the answered commands start no output.
+//! `AUDIO_ACTIVE` starts no output, because only `AUDIO_MODE` gives an output
+//! a mode and CellGov refuses that command.
 //!
 //! The AV manager also writes events to the port. CellGov models none of
 //! them. The display that CellGov declares is connected before the
@@ -70,8 +69,6 @@ use crate::request::HypercallRequest;
 /// No source gives the version of its controller. A controller with CEC has a
 /// version above [`AV_CONTROLLER_NO_CEC_MAX`], and CellGov chose the lowest
 /// one, 8. The AV manager does the same for each version above 7.
-///
-/// The declared display sends no CEC message.
 ///
 /// CellGov also declares that the controller accepts these messages of the AV
 /// manager, because it models no fault of the controller:
@@ -127,14 +124,14 @@ const _: () = assert!(
      output"
 );
 
-/// The refusal of a write whose last command has more bytes than the write
-/// sends.
+/// The refusal of a write that ends inside a command, or before a byte that
+/// the AV manager reads for a command.
 ///
 /// The AV manager runs such a command with the bytes that its buffer holds
 /// from before [OFW-4.93 lv1 a:0x43A5BC-0x43A5DC].
 const SPLIT_REFUSAL: &str =
-    "a virtual UART write that ends inside a command on the AV manager's port, which the AV \
-     manager runs with bytes that it read before";
+    "a virtual UART write that ends before a byte that the AV manager reads for a command, which \
+     the AV manager runs with bytes that it read before";
 
 /// The refusal of a write of more bytes than the AV manager takes in one
 /// read.
@@ -208,12 +205,14 @@ const PARAM_LATER_MESSAGES_REFUSAL: &str =
 /// The refusal of an `AVB_PARAM` after a command of the same write that waits
 /// for the HDMI controller.
 ///
-/// For a video part and for an AV part of an HDMI output, the AV manager
-/// exchanges messages with the controller while it runs the command
-/// [OFW-4.93 lv1 a:0x43F740-0x43F750] [OFW-4.93 lv1 a:0x43FFE4-0x440024]. It
-/// drops each answer that comes before the one for its message
-/// [OFW-4.93 lv1 a:0x4380C8-0x438164], and so the answer for the earlier
-/// command. The status of that command then depends on another answer.
+/// While the AV manager runs an `AVB_PARAM` with a video part or with an AV
+/// part of an HDMI output, it can drop the answer for the earlier command
+/// [OFW-4.93 lv1 a:0x4380C8-0x438164]. The status of that command then depends
+/// on another answer.
+///
+/// Facts: `lv1.uart.av_manager.avb_exchange_video`,
+/// `lv1.uart.av_manager.avb_exchange_hdmi`,
+/// `lv1.uart.av_manager.controller_exchange`.
 const PARAM_AFTER_WAITING_REFUSAL: &str =
     "an AVB_PARAM command of the AV manager after a command of the same write that waits for the \
      HDMI controller";
@@ -300,8 +299,8 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// - A command with another version than [`PS3AV_VERSION`] gets the status
 ///   [`AV_STATUS_VERSION`], and the AV manager drops the bytes after it.
 /// - A command that the AV manager does not handle gets no reply.
-/// - A command with another length than its row gets the status
-///   [`AV_STATUS_LENGTH`].
+/// - A command with another length than its row, or than [`av_param_bytes`]
+///   gives for an `AVB_PARAM`, gets the status [`AV_STATUS_LENGTH`].
 ///
 /// The AV manager runs each command of the read before it reads an answer of
 /// the HDMI controller [OFW-4.93 lv1 a:0x43A750-0x43A75C]
@@ -324,8 +323,8 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// - `bytes` is more than one read of the AV manager takes;
 /// - `bytes` ends inside a command, or before a byte that a command needs;
 /// - no source gives the reply to a command;
-/// - an `AV_AUDIO_MUTE` or an `AVB_PARAM` is for an output that the declared
-///   console does not have;
+/// - an `AV_AUDIO_MUTE` that lv1 sends to the HDMI controller, or an
+///   `AVB_PARAM`, is for an output that the declared console does not have;
 /// - an `AVB_PARAM` has no part for an AV output, a short video part of an old
 ///   version, or an output format other than 0;
 /// - the AV manager sends more messages for an `AVB_PARAM` after the one with

@@ -13,17 +13,16 @@
 //! formatter and directory writer for a region of the same size.
 //!
 //! The 512 root entries agree with the console status of `/dev_flash`. The
-//! attributes agree with the console status of these paths:
-//! - one file and five directories below `/dev_flash`;
-//! - two files and two directories below `/dev_flash3`.
+//! attributes agree with the console status of each captured file and
+//! directory below `/dev_flash` and `/dev_flash3`.
 //!
 //! CellGov gives each other file and directory of a volume the attribute of the
 //! captured ones. A status does not show the bit 0x20 of a file. CellGov sets
 //! it, as the directory writer does.
 //!
-//! The clusters of `/dev_flash` do not agree. The sizes that the console gives
-//! for its directories need clusters of 8,192 bytes, and the generated volume
-//! has clusters of 4,096 bytes.
+//! The clusters of `/dev_flash` do not agree with the console. The sizes that
+//! the console gives for its directories need clusters of 8,192 bytes, and the
+//! generated volume has clusters of 4,096 bytes.
 //!
 //! Facts: `lv2.fs.flash_file_mode`, `lv2.fs.flash_directory_mode`,
 //! `lv2.fs.flash3_file_mode`, `lv2.fs.flash_root_size`,

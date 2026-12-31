@@ -118,6 +118,7 @@ fn each_request_gets_the_answer_of_a_console_with_no_link_and_no_wireless_adapte
 /// - [OFW-4.93 lv1 a:0x244FC0-0x244FCC] and
 ///   [OFW-4.93 lv1 a:0x244F54-0x244F70] fail a request.
 /// - [OFW-4.93 lv1 a:0x307F40-0x307F48] fails a code above 11.
+/// - [OFW-4.93 lv1 a:0x245038-0x245048] gives the transceiver's identifier.
 #[test]
 fn a_partition_without_the_privilege_gets_less_from_each_request_that_checks_it() {
     let identity = ConsoleIdentity {
@@ -148,8 +149,13 @@ fn a_partition_without_the_privilege_gets_less_from_each_request_that_checks_it(
             (NO_DATA, [0; 2]),
             (REQUEST_RANGE, [0; 2]),
         ),
+        (
+            request(GET_HARDWARE_VALUE, [1, 0, 0]),
+            (0, [0x0141_0E40, 0]),
+            (REQUEST_RANGE, [0; 2]),
+        ),
     ];
-    assert_eq!(cases.len(), 6);
+    assert_eq!(cases.len(), 7);
     for (call, privileged, unprivileged) in cases {
         for (settings, (r3, outputs)) in [(CONSOLE_SETTINGS, privileged), (without, unprivileged)] {
             assert_eq!(
@@ -173,13 +179,8 @@ fn a_request_for_hardware_that_no_source_describes_is_a_refusal() {
         ..CONSOLE_PORT_FLAGS
     };
     let cases = [
-        (
-            GET_HARDWARE_VALUE,
-            1,
-            CONSOLE_PORT_FLAGS,
-            TRANSCEIVER_IDENTIFIER,
-        ),
         (GET_HARDWARE_VALUE, 0, port_switch, OTHER_HARDWARE),
+        (GET_HARDWARE_VALUE, 1, port_switch, OTHER_HARDWARE),
         (3, 2, port_switch, OTHER_HARDWARE),
         (3, 2, wireless, OTHER_HARDWARE),
         (7, 0, wireless, OTHER_HARDWARE),

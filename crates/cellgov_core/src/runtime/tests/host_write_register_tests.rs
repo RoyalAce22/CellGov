@@ -1,6 +1,7 @@
 //! A register word takes a store only from the commit of a guest store and
-//! from a hypercall answer, and both run the word's device rule.
-//! `Runtime::host_write` refuses the write of any other mechanism to it.
+//! from a write of the hypervisor, such as a hypercall answer. Both run the
+//! word's device rule. `Runtime::host_write` refuses the write of any other
+//! mechanism to it.
 
 use std::cell::RefCell;
 use std::rc::Rc;

@@ -130,7 +130,13 @@ const SYNTHETIC_DEVICE_ID_UNIQUE: [u8; DEVICE_ID_UNIQUE_BYTES] = *b"CellGov!";
 ///   address. The IEEE gives no such address to a manufacturer, so no
 ///   console ships with it.
 /// - The channel words are 0, which lv1 reads as a console with no channel
-///   data. No source gives the format of the second word.
+///   data. The model has no wireless adapter, and a mask of channels can
+///   show the region of a console. The kernel then uses the channels 1 to
+///   11. No source gives the format of the second word, and no image read
+///   shows a kernel use of it.
+///
+/// Facts: `topic:lv1.network.request_6_the_channels`,
+/// `topic:lv1.network.4_93_kernel_s_calls_of_net_control_requests`.
 pub const SYNTHETIC_CONSOLE_IDENTITY: ConsoleIdentity = ConsoleIdentity {
     product_code: 0x84,
     product_sub_code: 8,

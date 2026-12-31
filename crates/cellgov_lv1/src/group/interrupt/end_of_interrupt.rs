@@ -6,10 +6,8 @@
 //! [`cellgov_ps3_abi::lv1::end_of_interrupt`]. These nodes give events:
 //! - the node of the virtual UART's outlet gives that outlet an event,
 //!   while the UART's shadow holds a bit;
-//! - the node of a device interrupt's outlet gives that outlet an event,
-//!   while the device's request line is high;
-//! - the node of the audio device's outlet gives that outlet an event, while
-//!   the device's request line is high;
+//! - the node of a device interrupt's outlet, or of the audio device's outlet,
+//!   gives that outlet an event, while the device's request line is high;
 //! - the node of a GPU context's outlet gives an event to the outlet of
 //!   each context that has an unmasked interrupt cause;
 //! - the node of a type 0 SPE's outlet gives that outlet an event, while

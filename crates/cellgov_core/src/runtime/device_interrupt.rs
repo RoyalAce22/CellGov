@@ -21,9 +21,9 @@
 //! lv1 drains the external interrupts before it tests the decrementer.
 //!
 //! CellGov chose these times, and no source gives them:
-//! - A line that a step raises rises at the end of the step. A line that the
-//!   end of a device's action raises rises at that end; see
-//!   [`super::device_timer`].
+//! - A line that a step raises rises at the end of the step. When the end of
+//!   a device's action raises a line, the line rises at the tick of that end;
+//!   see [`super::device_timer`].
 //! - The interrupts that the areas of SPUs send at a tick come before the
 //!   line, and the other external interrupts of the tick come after it.
 //! - While no runnable clock is before the tick, a system call, or a store to
@@ -118,7 +118,7 @@ impl Runtime {
 
     /// Gives the hypervisor `line` for the device interrupt `interrupt`,
     /// and applies the event's answer. Returns `false` when the
-    /// hypervisor refuses the event. It keeps the refusal.
+    /// hypervisor refuses the event. The hypervisor keeps the refusal.
     pub(super) fn raise_device_line(&mut self, source: UnitId, interrupt: u64, line: Line) -> bool {
         let device = DeviceInterrupt {
             interrupt,

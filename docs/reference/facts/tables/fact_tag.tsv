@@ -10045,6 +10045,12 @@ lv1.network.4_93_kernel_s_calls_of_net_control_request_4.6	topic:lv1.network.4_9
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.1	image:lv2_kernel
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.1	topic:lv1.network
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.1	topic:lv1.network.4_93_kernel_s_calls_of_net_control_requests
+lv1.network.4_93_kernel_s_calls_of_net_control_requests.10	image:lv2_kernel
+lv1.network.4_93_kernel_s_calls_of_net_control_requests.10	topic:lv1.network
+lv1.network.4_93_kernel_s_calls_of_net_control_requests.10	topic:lv1.network.4_93_kernel_s_calls_of_net_control_requests
+lv1.network.4_93_kernel_s_calls_of_net_control_requests.11	image:lv2_kernel
+lv1.network.4_93_kernel_s_calls_of_net_control_requests.11	topic:lv1.network
+lv1.network.4_93_kernel_s_calls_of_net_control_requests.11	topic:lv1.network.4_93_kernel_s_calls_of_net_control_requests
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.2	image:lv2_kernel
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.2	topic:lv1.network
 lv1.network.4_93_kernel_s_calls_of_net_control_requests.2	topic:lv1.network.4_93_kernel_s_calls_of_net_control_requests
@@ -10871,6 +10877,12 @@ lv1.network.request_1_the_mac_address.4	topic:lv1.network.request_1_the_mac_addr
 lv1.network.request_2_the_port_status.1	image:lv1
 lv1.network.request_2_the_port_status.1	topic:lv1.network
 lv1.network.request_2_the_port_status.1	topic:lv1.network.request_2_the_port_status
+lv1.network.request_2_the_port_status.10	image:lv1
+lv1.network.request_2_the_port_status.10	topic:lv1.network
+lv1.network.request_2_the_port_status.10	topic:lv1.network.request_2_the_port_status
+lv1.network.request_2_the_port_status.11	image:lv1
+lv1.network.request_2_the_port_status.11	topic:lv1.network
+lv1.network.request_2_the_port_status.11	topic:lv1.network.request_2_the_port_status
 lv1.network.request_2_the_port_status.2	image:lv1
 lv1.network.request_2_the_port_status.2	topic:lv1.network
 lv1.network.request_2_the_port_status.2	topic:lv1.network.request_2_the_port_status
@@ -11004,6 +11016,8 @@ lv1.network.request_6_the_channels.5	topic:lv1.network
 lv1.network.request_6_the_channels.5	topic:lv1.network.request_6_the_channels
 lv1.network.request_6_the_channels.6	topic:lv1.network
 lv1.network.request_6_the_channels.6	topic:lv1.network.request_6_the_channels
+lv1.network.request_6_the_channels.7	topic:lv1.network
+lv1.network.request_6_the_channels.7	topic:lv1.network.request_6_the_channels
 lv1.network.request_8_the_receive_mode.1	image:lv1
 lv1.network.request_8_the_receive_mode.1	topic:lv1.network
 lv1.network.request_8_the_receive_mode.1	topic:lv1.network.request_8_the_receive_mode
@@ -11063,6 +11077,12 @@ lv1.network.requests_with_bit_0_set.5	topic:lv1.network.requests_with_bit_0_set
 lv1.network.requests_with_bit_0_set.6	image:lv1
 lv1.network.requests_with_bit_0_set.6	topic:lv1.network
 lv1.network.requests_with_bit_0_set.6	topic:lv1.network.requests_with_bit_0_set
+lv1.network.requests_with_bit_0_set.7	image:lv1
+lv1.network.requests_with_bit_0_set.7	topic:lv1.network
+lv1.network.requests_with_bit_0_set.7	topic:lv1.network.requests_with_bit_0_set
+lv1.network.requests_with_bit_0_set.8	image:lv1
+lv1.network.requests_with_bit_0_set.8	topic:lv1.network
+lv1.network.requests_with_bit_0_set.8	topic:lv1.network.requests_with_bit_0_set
 lv1.network.state_word.1	image:lv1
 lv1.network.state_word.1	topic:lv1.network
 lv1.network.state_word.1	topic:lv1.network.state_word

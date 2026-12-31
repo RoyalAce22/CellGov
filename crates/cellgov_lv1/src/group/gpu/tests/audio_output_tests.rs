@@ -77,7 +77,7 @@ fn the_transfers_of_a_start_end_after_their_time_and_the_driver_can_start_again(
         let mut mem = Machine::at_gpu_open().mem;
         mem.set_register_tick(RegisterTick(tick));
         let end = RegisterTick(tick + TRANSFER_TICKS);
-        // The driver's second start stores to each channel with no stop.
+        // Round 1 is the driver's second start, with no stop before it.
         for round in 0..2 {
             assert_eq!(mem.next_register_action(), None);
             start(&mut mem);
@@ -153,22 +153,32 @@ fn the_line_is_high_while_an_enabled_channel_has_its_status_set() {
 
 #[test]
 fn a_store_that_enables_an_interrupt_ends_the_earlier_transfers_first() {
-    // Each row: the time of the store after the kick, and the line at once
-    // after it. The line of a later end rises at the time of that end.
+    // Each row: the time of the store after the kick of channel 1, the line
+    // at once after it and the next end after it. If the transfer of channel 1
+    // is not due at the store, the line rises at its end. Channel 0 starts one
+    // tick after channel 1.
+    let (first, second) = (TRANSFER_TICKS, TRANSFER_TICKS + 1);
     let rows = [
-        (TRANSFER_TICKS - 1, Line::Low),
-        (TRANSFER_TICKS, Line::High),
-        (TRANSFER_TICKS + 1, Line::High),
+        (TRANSFER_TICKS - 1, Line::Low, Some(first)),
+        (TRANSFER_TICKS, Line::High, Some(second)),
+        (TRANSFER_TICKS + 1, Line::High, None),
     ];
-    for (tick, expected) in rows {
+    for (tick, expected, next) in rows {
         let mut mem = Machine::at_gpu_open().mem;
         program(&mut mem, 1, 0x3001_8000);
         assert!(store(&mut mem, dmac(1, DMAC_KICK), 1));
+        mem.set_register_tick(RegisterTick(1));
+        program(&mut mem, 0, 0x3001_8000);
+        assert!(store(&mut mem, dmac(0, DMAC_KICK), 1));
         mem.set_register_tick(RegisterTick(tick));
         assert!(store(&mut mem, INTR_EN_0, 1 << 2));
         assert_eq!(line(&mem), expected, "tick {tick}");
-        mem.end_register_actions(RegisterTick(TRANSFER_TICKS));
+        let next = next.map(RegisterTick);
+        assert_eq!(mem.next_register_action(), next, "tick {tick}");
+        mem.end_register_actions(RegisterTick(first));
         assert_eq!(line(&mem), Line::High, "tick {tick}");
+        let left = (tick <= first).then_some(RegisterTick(second));
+        assert_eq!(mem.next_register_action(), left, "tick {tick}");
     }
 }
 
@@ -223,7 +233,7 @@ fn a_store_that_starts_an_output_or_changes_a_busy_channel_is_refused() {
     let programmed = [source, dest, size];
     let kicked = [source, dest, size, (CHANNEL_1, 1)];
     let enabled = [source, dest, size, (INTR_EN_0, 1 << 2)];
-    let rows: [(&[Store], Store, bool); 24] = [
+    let rows: [(&[Store], Store, bool); 25] = [
         // The kick needs a source, a destination and a size.
         (&programmed, (CHANNEL_1, 1), true),
         (&[], (CHANNEL_1, 1), false),
@@ -251,6 +261,8 @@ fn a_store_that_starts_an_output_or_changes_a_busy_channel_is_refused() {
         (&kicked, (INTR_EN_0, 0), true),
         // A bit that is no field of the interrupt enable.
         (&[], (INTR_EN_0, 2), false),
+        // The interrupt handler stores the status of the outputs back.
+        (&[], (AX_IS, 0), true),
         // The mute, and the stops of the outputs.
         (&[], (AX_MCTRL, 0), true),
         (&[], (AO_3WMCTRL, 0x40_0100), true),

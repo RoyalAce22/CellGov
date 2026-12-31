@@ -1,6 +1,3 @@
-//! The end of a transfer reaches the kernel on the first outlet of the GPU
-//! open.
-
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::audio_output::INTR_EN_0;
 use cellgov_ps3_abi::lv1::call::END_OF_INTERRUPT_EXT;

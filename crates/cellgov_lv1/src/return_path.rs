@@ -74,9 +74,12 @@ impl ExternalRaise {
 ///
 /// # Errors
 ///
-/// For a saved `MSR[EE]` of 1, returns the refusal text when the MSR holds
-/// one of bits 33 to 36 or 42 to 47. lv1 gives SRR1 the whole MSR, and the
-/// PPU's interrupt entry clears these bits.
+/// Returns the refusal text when both of these are true:
+/// - the saved `MSR[EE]` is 1;
+/// - the MSR holds one of bits 33 to 36 or 42 to 47.
+///
+/// lv1 gives SRR1 the whole MSR, and the PPU's interrupt entry clears these
+/// bits.
 pub(crate) fn external_raise(msr: u64) -> Result<ExternalRaise, UnmodelledError> {
     if msr & MSR_EE == 0 {
         return Ok(ExternalRaise::Mediated);

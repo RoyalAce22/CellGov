@@ -1,5 +1,5 @@
-//! The route of each companion controller's request line that a kernel run
-//! sets in the runtime before its first step.
+//! The routes of the device request lines that a kernel run sets in the
+//! runtime before its first step.
 
 use cellgov_mem::Line;
 use cellgov_ps3_abi::hw::ohci::{HC_CONTROL, OHCI_CONTROLLERS};
