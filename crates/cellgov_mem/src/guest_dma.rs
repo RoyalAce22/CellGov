@@ -99,11 +99,8 @@ impl DmaView<'_> {
             return None;
         }
         let at = usize::try_from(real - region.base()).ok()?;
-        let mut word: [u8; 4] = region
-            .bytes()
-            .get(at..at.checked_add(4)?)?
-            .try_into()
-            .ok()?;
+        let stored = region.backing.slice(at..at.checked_add(4)?);
+        let mut word: [u8; 4] = stored.as_ref().try_into().ok()?;
         for w in self.earlier {
             let start = w.range.start().raw();
             for (byte, addr) in word.iter_mut().zip(real..) {

@@ -10,7 +10,8 @@ use cellgov_exec::{
 };
 use cellgov_lv1::HypercallRefusal;
 use cellgov_mem::{
-    DmaView, DmaWindow, DmaWindowChange, RegisterStore, RegisterWord, StagedWrite, StagingMemory,
+    ByteRange, DmaView, DmaWindow, DmaWindowChange, GuestAddr, RegisterStore, RegisterWord,
+    StagedWrite, StagingMemory,
 };
 use cellgov_sync::MailboxId;
 use cellgov_time::{Budget, InstructionCost};

@@ -15,6 +15,20 @@
 //! a semaphore of the region before its first acquire.
 //! Facts: `topic:lv1.gpu.device_8_page`.
 //!
+//! The rest of the storage is the local memory that a partition can
+//! allocate. A load there gives the bytes that the CPU stored last. CellGov
+//! chose these three values:
+//! - A byte that nobody stored is 0. It is the most likely value, because
+//!   the 4.93 kernel stores 0 over the requested size of an allocation
+//!   before its allocation syscall returns.
+//! - A byte of a render target is the last byte that the CPU stored. On the
+//!   console, it is the byte that the GPU drew. CellGov renders nothing.
+//! - A byte stays at its address when a call sets a tile region over it.
+//!   The console can give another byte there, because the GPU places the
+//!   bytes of a tile region in another order. No capture shows it.
+//!
+//! Facts: `lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.clear`.
+//!
 //! Every other byte of the GPU's registers and local memory is an
 //! unmodelled span. An access there stops the run, unless a register word of
 //! the audio device answers it; see [`audio_output`](super::audio_output).
@@ -25,7 +39,7 @@ use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize};
 use cellgov_ps3_abi::lv1::gpu::{
-    gpu_device_bytes, gpu_device_real, gpu_open_handler, GPU_CONTEXT_SLOTS,
+    gpu_device_bytes, gpu_device_real, gpu_open_handler, GPU_ALLOCATABLE_BYTES, GPU_CONTEXT_SLOTS,
     GPU_DEVICE_1_WRITTEN_BYTES, GPU_DRIVER_INFO_BYTES, GPU_DRIVER_INFO_CAUSES,
     GPU_DRIVER_INFO_CLEARED_BYTES, GPU_HEAD_BLOCK, GPU_HEAD_EVENTS, GPU_HEAD_FIELD,
     GPU_HEAD_FLIP_RECORD, GPU_HEAD_FLIP_TIME, GPU_HEAD_LABEL_BYTES, GPU_HEAD_TIME_LOW,
@@ -74,9 +88,9 @@ fn reports_real(slot: u32) -> u64 {
     GPU_KEPT_AREA_REAL + u64::from(slot) * GPU_REPORTS_BYTES
 }
 
-/// The parts of the local memory that CellGov holds, ascending, each with the
-/// label of its region.
-fn held_local_memory() -> Vec<(Range<u64>, &'static str)> {
+/// The parts that CellGov holds of the local memory that lv1 keeps, ascending,
+/// each with the label of its region.
+fn held_kept_memory() -> Vec<(Range<u64>, &'static str)> {
     let mut parts = Vec::new();
     for slot in 0..GPU_CONTEXT_SLOTS {
         let reports = reports_real(slot);
@@ -117,8 +131,16 @@ pub fn install_gpu_memory(mem: &mut GuestMemory, firmware: &str) -> Result<(), M
     )?;
     mem.declare_unmodelled(GPU_REGISTERS_REAL, GPU_REGISTERS_BYTES)?;
     declare_audio_registers(mem, firmware)?;
-    let mut end = GPU_LOCAL_MEMORY_REAL;
-    for (part, label) in held_local_memory() {
+    // The kernel stores 0 over the requested size of an allocation, so the
+    // region takes no host memory for zeros.
+    mem.install_caching_inhibited_region_in_pieces(
+        GPU_LOCAL_MEMORY_REAL,
+        GPU_ALLOCATABLE_BYTES as usize,
+        "gpu local memory",
+        PageSize::Page1M,
+    )?;
+    let mut end = GPU_KEPT_AREA_REAL;
+    for (part, label) in held_kept_memory() {
         mem.declare_unmodelled(end, part.start - end)?;
         mem.install_caching_inhibited_region(
             part.start,

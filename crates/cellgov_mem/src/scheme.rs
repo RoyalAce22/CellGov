@@ -78,6 +78,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         stamp: Stamp::Version(44),
     },
     HashedSurface {
+        name: "the GPU's local memory that a partition can allocate, as one region",
+        source: None,
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
         name: "the inputs queued for each unit's next step",
         source: Some(crate::lanes::source::PENDING_UNIT_INPUT),
         stamp: Stamp::Version(27),

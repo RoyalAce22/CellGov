@@ -74,6 +74,9 @@ mod device_register;
 #[path = "from_entry_gpu_access_tests.rs"]
 mod gpu_access;
 
+#[path = "from_entry_gpu_local_memory_tests.rs"]
+mod gpu_local_memory;
+
 #[path = "from_entry_spe_area_tests.rs"]
 mod spe_area;
 

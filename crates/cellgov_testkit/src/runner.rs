@@ -6,7 +6,7 @@ use crate::fixtures::ScenarioFixture;
 use cellgov_core::{AddressSpaceId, CommitError, MfcException, Runtime, StepError};
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, Region, RegionAccess};
+use cellgov_mem::{GuestMemory, Region};
 use cellgov_trace::StateHash;
 
 /// How a scenario run terminated.
@@ -63,36 +63,8 @@ pub struct ScenarioResult {
 /// access mode so a read through the copy resolves as it does in the
 /// source.
 fn deep_copy(mem: &GuestMemory) -> GuestMemory {
-    let regions = mem
-        .regions()
-        .map(|r| {
-            Region::with_access(
-                r.base(),
-                r.bytes().len(),
-                r.label(),
-                r.page_size(),
-                r.access(),
-            )
-        })
-        .collect();
-    let mut copy =
-        GuestMemory::from_regions(regions).expect("copying non-overlapping regions cannot overlap");
-    for r in mem.regions() {
-        if r.access() != RegionAccess::ReadWrite {
-            // The commit pipeline refuses writes here, so the destination's fresh zeros already match.
-            debug_assert!(
-                r.bytes().iter().all(|&b| b == 0),
-                "reserved region {} holds non-zero bytes",
-                r.label()
-            );
-            continue;
-        }
-        let range = ByteRange::new(GuestAddr::new(r.base()), r.size())
-            .expect("a mapped region's range fits the address space");
-        copy.apply_commit(range, r.bytes())
-            .expect("the copy maps every range the source does");
-    }
-    copy
+    let regions = mem.regions().map(Region::deep_copy).collect();
+    GuestMemory::from_regions(regions).expect("copying non-overlapping regions cannot overlap")
 }
 
 /// Drive a scenario fixture to completion via the canonical path.

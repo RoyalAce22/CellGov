@@ -5,7 +5,8 @@ use super::*;
 use crate::world::{CountingUnit, DmaSubmitter};
 use cellgov_core::UnsettledHostWrite;
 use cellgov_mem::{
-    DmaView, DmaWindow, DmaWindowChange, RegisterStore, RegisterWord, StagedWrite, StagingMemory,
+    ByteRange, DmaView, DmaWindow, DmaWindowChange, GuestAddr, RegisterStore, RegisterWord,
+    StagedWrite, StagingMemory,
 };
 use cellgov_time::Budget;
 use cellgov_trace::HostWriter;

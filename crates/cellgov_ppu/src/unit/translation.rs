@@ -313,7 +313,7 @@ fn store_alignment_first(t: &Translation) -> bool {
 /// of a provisional region logs its reads at their real addresses.
 fn push_views<'m>(t: &Translation, mem: &'m GuestMemory, out: &mut Vec<RegionView<'m>>) {
     let t_end = t.ra.saturating_add(t.len);
-    for view in mem.region_views() {
+    for view in mem.region_views_in(t.ra, t_end) {
         let view_end = view.base + view.bytes.len() as u64;
         let (lo, hi) = (t.ra.max(view.base), t_end.min(view_end));
         if lo >= hi {

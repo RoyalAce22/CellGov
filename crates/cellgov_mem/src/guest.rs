@@ -101,7 +101,7 @@ impl PageHashes {
 
     /// Bring every stale page's term up to date; O(stale pages).
     fn refresh(&mut self, region: &Region) {
-        let len = region.bytes.len();
+        let len = region.backing.len();
         let mut pages = Vec::new();
         self.stale.for_each_set(|p| pages.push(p));
         if pages.is_empty() {
@@ -111,7 +111,7 @@ impl PageHashes {
         for p in pages {
             let off = p << RESET_PAGE_BITS;
             let end = (off + RESET_PAGE_SIZE).min(len);
-            let new = page_term(region.base, p, &region.bytes[off..end]);
+            let new = page_term(region.base, p, &region.backing.slice(off..end));
             self.acc = self.acc.wrapping_sub(terms[p]).wrapping_add(new);
             terms[p] = new;
         }
@@ -190,12 +190,13 @@ fn page_term(region_base: u64, page: usize, bytes: &[u8]) -> u64 {
 
 /// A single contiguous guest memory region.
 ///
-/// `bytes` is `Arc<Vec<u8>>`: clone is a refcount bump,
-/// [`GuestMemory::apply_commit`] forks via [`Arc::make_mut`].
+/// A clone shares the bytes, and a later write copies the part that it
+/// reaches: the whole region, or one piece of a region
+/// [in pieces](Self::in_pieces).
 #[derive(Debug, Clone)]
 pub struct Region {
     base: u64,
-    bytes: Arc<Vec<u8>>,
+    backing: Backing,
     label: &'static str,
     page_size: PageSize,
     access: RegionAccess,
@@ -225,10 +226,33 @@ impl Region {
         page_size: PageSize,
         access: RegionAccess,
     ) -> Self {
-        let num_pages = size.div_ceil(RESET_PAGE_SIZE);
+        Self::over(base, Backing::flat(size), label, page_size, access)
+    }
+
+    /// Construct a zero-filled `ReadWrite` region whose bytes are in pieces
+    /// of 1 MiB from `base`.
+    ///
+    /// A piece takes host memory from its first write of a byte other than
+    /// zero until a reset. Each other piece reads as zeros. A view of the
+    /// region holds one piece at most.
+    #[inline]
+    pub fn in_pieces(base: u64, size: usize, label: &'static str, page_size: PageSize) -> Self {
+        let access = RegionAccess::ReadWrite;
+        Self::over(base, Backing::pieces(size), label, page_size, access)
+    }
+
+    #[inline]
+    fn over(
+        base: u64,
+        backing: Backing,
+        label: &'static str,
+        page_size: PageSize,
+        access: RegionAccess,
+    ) -> Self {
+        let num_pages = backing.len().div_ceil(RESET_PAGE_SIZE);
         Self {
             base,
-            bytes: Arc::new(vec![0u8; size]),
+            backing,
             label,
             page_size,
             access,
@@ -256,23 +280,28 @@ impl Region {
         self.caching_inhibited
     }
 
+    /// A copy that shares no bytes with this region, so each of the two can
+    /// be [reset](Self::reset_for_reuse) while the other lives.
+    ///
+    /// The copy reads only the pages that a write stored.
+    /// [`GuestMemory::from_regions`] takes it with its contents.
+    #[must_use]
+    pub fn deep_copy(&self) -> Self {
+        Self {
+            backing: self.backing.deep_copy(&self.dirty_pages),
+            ..self.clone()
+        }
+    }
+
     /// Zero every 4 KiB page written since the most recent reset (or
     /// construction). O(touched pages), not O(region size).
     ///
     /// # Panics
     ///
-    /// Panics if the region's backing `Arc<Vec<u8>>` is not uniquely owned.
+    /// Panics if a clone shares the bytes of the region, unless the region
+    /// is [in pieces](Self::in_pieces).
     pub fn reset_for_reuse(&mut self) {
-        let bytes = Arc::get_mut(&mut self.bytes).expect(
-            "Region::reset_for_reuse requires unique ownership; an outstanding snapshot is \
-             holding the Arc",
-        );
-        let len = bytes.len();
-        self.dirty_pages.for_each_set(|p| {
-            let off = p << RESET_PAGE_BITS;
-            let end = (off + RESET_PAGE_SIZE).min(len);
-            bytes[off..end].fill(0);
-        });
+        self.backing.reset(&self.dirty_pages);
         self.dirty_pages.clear();
     }
 
@@ -291,7 +320,7 @@ impl Region {
     /// Size in bytes.
     #[inline]
     pub fn size(&self) -> u64 {
-        self.bytes.len() as u64
+        self.backing.len() as u64
     }
 
     /// Diagnostic label (e.g. `"flat"`, `"user_heap"`, `"stack"`).
@@ -306,10 +335,13 @@ impl Region {
         self.page_size
     }
 
-    /// Backing store as a byte slice.
+    /// Every byte of the region.
+    ///
+    /// The call copies the bytes of a region [in pieces](Self::in_pieces)
+    /// that is larger than one piece, and borrows those of any other region.
     #[inline]
-    pub fn bytes(&self) -> &[u8] {
-        self.bytes.as_slice()
+    pub fn bytes(&self) -> Cow<'_, [u8]> {
+        self.backing.slice(0..self.backing.len())
     }
 
     /// Exclusive end address, saturating at `u64::MAX`.
@@ -817,7 +849,7 @@ impl GuestMemory {
         let page_hashes = regions
             .iter()
             .map(|r| {
-                let mut h = PageHashes::new(r.bytes.len().div_ceil(RESET_PAGE_SIZE));
+                let mut h = PageHashes::new(r.backing.len().div_ceil(RESET_PAGE_SIZE));
                 h.stale.bits.clone_from(&r.dirty_pages.bits);
                 h
             })
@@ -972,22 +1004,39 @@ impl GuestMemory {
     /// A read-only span of a protected memory is a view of its own that
     /// refuses writes as [`READ_ONLY`], or as its region when the region
     /// already refuses them.
+    ///
+    /// A region [in pieces](Region::in_pieces) has a view for each piece.
     pub fn region_views(&self) -> impl Iterator<Item = RegionView<'_>> {
+        self.region_views_in(0, u64::MAX)
+    }
+
+    /// The views of [`Self::region_views`], without those of the regions and
+    /// the pieces of a region that hold no byte of `[start, end)`.
+    ///
+    /// The views are not clipped to the range.
+    pub fn region_views_in(&self, start: u64, end: u64) -> impl Iterator<Item = RegionView<'_>> {
         let floor = self.unmapped_below;
         let owned = self.owned_ranges.as_slice();
-        let views = self.regions.iter().filter_map(move |r| {
-            let skip = usize::try_from(floor.saturating_sub(r.base())).ok()?;
-            let bytes = r.bytes().get(skip..).filter(|b| !b.is_empty())?;
-            let base = r.base().max(floor);
-            Some(RegionView {
-                base,
-                real: base,
-                bytes,
-                provisional: (r.access() == RegionAccess::ReservedZeroReadable).then_some(self),
-                write_refused_by: (r.access() != RegionAccess::ReadWrite).then_some(r.label()),
-                caching_inhibited: r.caching_inhibited,
-                store_alignment_first: false,
+        let held = self
+            .regions
+            .iter()
+            .filter(move |r| start < end && r.base() < end && start < r.end());
+        let views = held.flat_map(move |r| {
+            let skip = usize::try_from(floor.saturating_sub(r.base())).unwrap_or(usize::MAX);
+            let runs = r.backing.runs(skip..usize::MAX);
+            runs.map(move |(offset, bytes)| {
+                let base = r.base() + offset as u64;
+                RegionView {
+                    base,
+                    real: base,
+                    bytes,
+                    provisional: (r.access() == RegionAccess::ReservedZeroReadable).then_some(self),
+                    write_refused_by: (r.access() != RegionAccess::ReadWrite).then_some(r.label()),
+                    caching_inhibited: r.caching_inhibited,
+                    store_alignment_first: false,
+                }
             })
+            .filter(move |view| view.base < end && start < view.base + view.bytes.len() as u64)
         });
         views
             .flat_map(move |view| KnownPieces {
@@ -1082,11 +1131,12 @@ impl GuestMemory {
     ///
     /// Auxiliary regions (stack, reserved RSX/SPU ranges) are not visible
     /// through this accessor; use [`GuestMemory::read`] or iterate
-    /// [`GuestMemory::regions`].
+    /// [`GuestMemory::regions`]. The slice of a region
+    /// [in pieces](Region::in_pieces) holds its first piece.
     #[inline]
     pub fn as_bytes(&self) -> &[u8] {
         match self.regions.first() {
-            Some(r) if r.base() == 0 => r.bytes.as_slice(),
+            Some(r) if r.base() == 0 => r.backing.first_run(),
             _ => &[],
         }
     }
@@ -1126,12 +1176,14 @@ impl GuestMemory {
                 self.note_provisional_read(at, piece_end - at);
             }
             let offset = (at - r.base()) as usize;
-            &r.bytes[offset..offset + (piece_end - at) as usize]
+            r.backing.slice(offset..offset + (piece_end - at) as usize)
         });
         if let [_] = regions {
-            return Ok(Cow::Borrowed(pieces.next().unwrap_or_default()));
+            return Ok(pieces.next().unwrap_or_default());
         }
-        Ok(Cow::Owned(pieces.flatten().copied().collect()))
+        let mut whole = Vec::with_capacity(length as usize);
+        pieces.for_each(|piece| whole.extend_from_slice(&piece));
+        Ok(Cow::Owned(whole))
     }
 
     /// Read guest bytes, returning `None` on any error from [`Self::read_checked`].
@@ -1141,8 +1193,9 @@ impl GuestMemory {
 
     /// Read bytes across adjacent regions.
     ///
-    /// A read within one region borrows its bytes. A read across regions
-    /// returns an owned copy. Each `ReservedZeroReadable` piece counts as
+    /// A read within one region borrows its bytes. A read across regions, or
+    /// across pieces of a region [in pieces](Region::in_pieces), returns an
+    /// owned copy. Each `ReservedZeroReadable` piece counts as
     /// a provisional read unless [`Self::with_reads_unlogged`] disables logging.
     ///
     /// # Errors
@@ -1222,17 +1275,14 @@ impl GuestMemory {
         for idx in span {
             let region = &mut self.regions[idx];
             let offset = (at - region.base()) as usize;
-            let n = (region.bytes.len() - offset).min(bytes.len() - taken);
-            let end = offset + n;
-            Arc::make_mut(&mut region.bytes)[offset..end].copy_from_slice(&bytes[taken..taken + n]);
-            if n > 0 {
-                let first_page = offset >> RESET_PAGE_BITS;
-                let last_page = (end - 1) >> RESET_PAGE_BITS;
-                region.dirty_pages.mark_range(first_page, last_page);
-                self.page_hashes.get_mut()[idx]
-                    .stale
-                    .mark_range(first_page, last_page);
-            }
+            let n = (region.backing.len() - offset).min(bytes.len() - taken);
+            let dirty = &mut region.dirty_pages;
+            let stale = &mut self.page_hashes.get_mut()[idx].stale;
+            let part = &bytes[taken..taken + n];
+            region.backing.write(offset, part, |first_page, last_page| {
+                dirty.mark_range(first_page, last_page);
+                stale.mark_range(first_page, last_page);
+            });
             at += n as u64;
             taken += n;
         }
@@ -1325,13 +1375,12 @@ impl GuestMemory {
         Ok(first..idx)
     }
 
-    /// Zero every dirty page across every region in place. O(touched
-    /// pages), no reallocation.
+    /// Zero every dirty page across every region. A flat region keeps its
+    /// storage, and a region [in pieces](Region::in_pieces) drops its pieces.
     ///
     /// # Panics
     ///
-    /// Panics if any region's backing `Arc<Vec<u8>>` is not uniquely
-    /// owned. See [`Region::reset_for_reuse`].
+    /// As [`Region::reset_for_reuse`].
     pub fn reset_for_reuse(&mut self) {
         // Every page the reset zeroes goes stale, so its term drops out.
         for (r, h) in self.regions.iter_mut().zip(self.page_hashes.get_mut()) {
@@ -1387,7 +1436,7 @@ impl GuestMemory {
         for (region, hashes) in self.regions.iter().zip(page_hashes.iter_mut()) {
             hashes.refresh(region);
             hasher.write(&region.base.to_le_bytes());
-            hasher.write(&(region.bytes.len() as u64).to_le_bytes());
+            hasher.write(&region.size().to_le_bytes());
             hasher.write(&hashes.acc.to_le_bytes());
         }
         self.hash_registers(&mut hasher);
@@ -1409,12 +1458,13 @@ impl GuestMemory {
     pub fn content_hash_from_scratch(&self) -> u64 {
         let mut hasher = crate::hash::Fnv1aHasher::new();
         for region in &self.regions {
-            let len = region.bytes.len();
+            let len = region.backing.len();
             let mut acc = 0u64;
             region.dirty_pages.for_each_set(|p| {
                 let off = p << RESET_PAGE_BITS;
                 let end = (off + RESET_PAGE_SIZE).min(len);
-                acc = acc.wrapping_add(page_term(region.base, p, &region.bytes[off..end]));
+                let page = region.backing.slice(off..end);
+                acc = acc.wrapping_add(page_term(region.base, p, &page));
             });
             hasher.write(&region.base.to_le_bytes());
             hasher.write(&(len as u64).to_le_bytes());
@@ -1469,6 +1519,14 @@ impl GuestMemory {
         }
     }
 }
+
+#[path = "guest_backing.rs"]
+mod backing;
+use backing::Backing;
+
+#[cfg(test)]
+#[path = "tests/region_pieces_tests.rs"]
+mod region_pieces_tests;
 
 #[path = "guest_install.rs"]
 mod install;

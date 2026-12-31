@@ -1,5 +1,6 @@
 //! Holds the labels of a new context to the ones of a game's context in
-//! [`GPU_DRIVER_INFO_CAPTURE`].
+//! [`GPU_DRIVER_INFO_CAPTURE`], and a word of the local memory to the loads
+//! of a game in the capture `lv2_address_space`.
 
 use super::tests::Machine;
 use super::*;
@@ -34,4 +35,28 @@ fn a_game_s_labels_hold_the_console_s_words_but_for_the_later_writes() {
         .map(|(at, (console, _))| (at, console))
         .collect();
     assert_eq!(different, LATER_WRITES);
+}
+
+#[test]
+fn a_word_of_the_local_memory_reads_as_on_the_console_before_and_after_a_store() {
+    let path = cellgov_micro_suite::required_capture!("lv2_address_space", "cgov_frame.bin");
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let console: Vec<u32> = payload
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&word| u32::from_be_bytes(word))
+        .collect();
+    assert_eq!([console[0], console[41]], [0, 0], "the game ran to its end");
+
+    // The game loads the word 0x10000 bytes into its local memory, stores
+    // this value there and loads the word again.
+    const STORED: u32 = 0xC0DE_1569;
+    let at = GPU_LOCAL_MEMORY_REAL + 0x1_0000;
+    let mut machine = Machine::with_memory();
+    assert_eq!(machine.words(at, 1), [console[48]]);
+    let word = ByteRange::new(GuestAddr::new(at), 4).expect("range");
+    let stored = STORED.to_be_bytes();
+    machine.mem.apply_commit(word, &stored).expect("the store");
+    assert_eq!(machine.words(at, 1), [console[49]]);
 }

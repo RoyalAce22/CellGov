@@ -1,9 +1,12 @@
 use super::*;
 use crate::world::WritingUnit;
-use cellgov_mem::PageSize;
+use cellgov_mem::{ByteRange, GuestAddr, PageSize, RegionAccess};
 use cellgov_time::Budget;
 
 const CHILD: AddressSpaceId = AddressSpaceId::new(1);
+/// A region in two pieces of 1 MiB, and a byte in the second one.
+const IN_PIECES: (u64, usize) = (0x10_0000, 0x20_0000);
+const IN_PIECE_2: u64 = 0x28_0000;
 
 fn two_space_fixture() -> ScenarioFixture {
     ScenarioFixture::builder()
@@ -27,11 +30,14 @@ fn two_space_fixture() -> ScenarioFixture {
                     PageSize::Page4K,
                     RegionAccess::ReservedStrict,
                 ),
+                Region::in_pieces(IN_PIECES.0, IN_PIECES.1, "pieces", PageSize::Page1M),
             ])
             .unwrap();
             rt.create_address_space_with(CHILD, child).unwrap();
-            let seed = ByteRange::new(GuestAddr::new(0), 4).unwrap();
-            rt.place_bytes(CHILD, seed, &[1, 2, 3, 4]).unwrap();
+            for (addr, bytes) in [(0, [1, 2, 3, 4]), (IN_PIECE_2, [5, 6, 7, 8])] {
+                let seed = ByteRange::new(GuestAddr::new(addr), 4).unwrap();
+                rt.place_bytes(CHILD, seed, &bytes).unwrap();
+            }
             rt.register_unit_with(|id| WritingUnit::at_zero(id, 2));
         })
         .build()
@@ -51,7 +57,7 @@ fn the_boot_copy_holds_the_last_committed_write() {
 }
 
 #[test]
-fn a_child_copy_keeps_every_region_access_mode() {
+fn a_child_copy_keeps_the_access_mode_and_the_pieces_of_every_region() {
     let result = run(two_space_fixture());
     let child = &result.final_spaces[&CHILD];
     let modes: Vec<(&str, RegionAccess)> =
@@ -62,11 +68,16 @@ fn a_child_copy_keeps_every_region_access_mode() {
             ("child_main", RegionAccess::ReadWrite),
             ("zero_readable", RegionAccess::ReservedZeroReadable),
             ("strict", RegionAccess::ReservedStrict),
+            ("pieces", RegionAccess::ReadWrite),
         ]
     );
     assert_eq!(head(child, 0), Some(vec![1, 2, 3, 4]));
     assert_eq!(head(child, 0x1000), Some(vec![0; 4]));
     assert_eq!(head(child, 0x2000), None);
+    assert_eq!(head(child, IN_PIECE_2), Some(vec![5, 6, 7, 8]));
+    // A region in one run gives one view.
+    let end = IN_PIECES.0 + IN_PIECES.1 as u64;
+    assert_eq!(child.region_views_in(IN_PIECES.0, end).count(), 2);
 }
 
 #[test]

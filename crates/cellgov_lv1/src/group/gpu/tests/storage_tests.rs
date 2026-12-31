@@ -117,6 +117,7 @@ fn each_byte_of_the_gpu_s_windows_is_storage_or_an_unmodelled_span() {
     assert_eq!(
         stored,
         [
+            (0x280_8000_0000, 0xFE0_0000),
             (0x280_8FE0_0000, 0x1200),
             (0x280_8FE0_1400, 0x8000),
             (0x280_8FE1_0000, 0x1200),
@@ -127,6 +128,23 @@ fn each_byte_of_the_gpu_s_windows_is_storage_or_an_unmodelled_span() {
             (0x280_8FF2_0000, 0x14),
         ]
     );
+}
+
+#[test]
+fn two_far_words_of_the_allocatable_memory_keep_their_own_values() {
+    let mut machine = Machine::at_gpu_open();
+    assert_eq!(machine.call(GPU_OPEN, &[]), 0);
+    assert_eq!(machine.call(GPU_MEMORY_ALLOCATE, &[0xFE0_0000]), 0);
+    // The last page of the first and of the last megabyte.
+    let places = [0x280_800F_F010, 0x280_8FDF_F010];
+    for (at, value) in places.into_iter().zip([1_u32, 2]) {
+        assert_eq!(machine.words(at - 0x10, 0x400), [0; 0x400]);
+        let word = ByteRange::new(GuestAddr::new(at), 4).expect("range");
+        let stored = value.to_be_bytes();
+        machine.mem.apply_commit(word, &stored).expect("the store");
+    }
+    assert_eq!(machine.words(places[0] - 4, 3), [0, 1, 0]);
+    assert_eq!(machine.words(places[1] - 4, 3), [0, 2, 0]);
 }
 
 #[test]

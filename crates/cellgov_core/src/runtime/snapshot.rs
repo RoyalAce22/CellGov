@@ -1,8 +1,11 @@
 //! Captures cloneable runtime state for [`Runtime::restore_into`].
 //!
 //! A snapshot shares each memory region's bytes until a write copies the
-//! affected region. Restore rewinds the epoch and step index and clears
-//! both trace streams. Copy their bytes before restore to retain them.
+//! part that it reaches: the whole region, or one piece of a region
+//! [in pieces](cellgov_mem::Region::in_pieces).
+//!
+//! Restore rewinds the epoch and step index and clears both trace streams.
+//! Copy their bytes before restore to retain them.
 //!
 //! After restore, install a scheduler consistent with the snapshot through
 //! [`Runtime::set_scheduler`]. Until then, stepping returns
@@ -262,3 +265,7 @@ impl Runtime {
 #[cfg(test)]
 #[path = "tests/snapshot_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/zero_store_in_pieces_tests.rs"]
+mod zero_store_in_pieces_tests;

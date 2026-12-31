@@ -125,7 +125,7 @@ impl GuestMemory {
         }
         let hashes: Vec<PageHashes> = pieces
             .iter()
-            .map(|r| PageHashes::new(r.bytes.len().div_ceil(RESET_PAGE_SIZE)))
+            .map(|r| PageHashes::new(r.backing.len().div_ceil(RESET_PAGE_SIZE)))
             .collect();
         self.page_hashes.get_mut().splice(range.clone(), hashes);
         self.regions.splice(range, pieces);

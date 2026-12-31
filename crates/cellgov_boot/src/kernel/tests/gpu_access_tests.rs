@@ -42,9 +42,15 @@ fn each_unmodelled_span_of_the_gpu_stops_with_its_window_and_the_offset() {
         (GpuWindow::Registers, 0x280_0000_0000, 0x200_0000),
         (GpuWindow::LocalMemory, 0x280_8000_0000, 0x1000_0000),
     ];
-    for (_, base, bytes) in windows {
-        assert!(ends.contains(&base), "{base:#x}");
-        assert!(ends.contains(&(base + bytes - 1)), "{base:#x}");
+    // The first and the last unmodelled byte of each window. The first one
+    // of the local memory is the end of the first context's notifiers.
+    for end in [
+        0x280_0000_0000,
+        0x280_01FF_FFFF,
+        0x280_8FE0_1200,
+        0x280_8FFF_FFFF,
+    ] {
+        assert!(ends.contains(&end), "{end:#x}");
     }
     for real in ends {
         let (window, base, _) = windows

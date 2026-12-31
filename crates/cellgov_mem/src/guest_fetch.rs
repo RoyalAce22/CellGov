@@ -64,7 +64,8 @@ impl GuestMemory {
     /// An unrestricted memory fetches from all of the region above the
     /// floor. A restricted memory fetches from the code span that holds
     /// `pc`, clipped to the same bytes. The returned span holds no unsourced
-    /// byte.
+    /// byte. In a region [in pieces](crate::Region::in_pieces), the span and the
+    /// bytes are those of the piece that holds `pc`.
     ///
     /// # Errors
     ///
@@ -88,7 +89,10 @@ impl GuestMemory {
             RegionAccess::ReservedStrict => return Err(FetchRefusal::Unmapped),
             _ => return Err(FetchRefusal::NoExecute),
         }
-        let fetchable = (region.base().max(self.unmapped_below), region.end());
+        let (offset, bytes) = region.backing.run_at((pc - region.base()) as usize);
+        let base = region.base() + offset as u64;
+        let end = base.saturating_add(bytes.len() as u64);
+        let fetchable = (base.max(self.unmapped_below), end);
         let span = if self.fetch_restricted {
             let idx = self.code_spans.partition_point(|&(b, _)| b <= pc);
             let (start, end) = idx
@@ -103,21 +107,17 @@ impl GuestMemory {
         let span = self
             .sourced_around(span, pc)
             .ok_or(FetchRefusal::Unsourced { addr: pc })?;
-        Ok(FetchCode {
-            span,
-            base: region.base(),
-            bytes: region.bytes(),
-        })
+        Ok(FetchCode { span, base, bytes })
     }
 }
 
-/// A fetchable span and the region bytes it lies in.
+/// A fetchable span and the stored bytes it lies in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FetchCode<'a> {
     /// The fetchable bytes `[start, end)`.
     pub span: (u64, u64),
     /// The guest address of `bytes[0]`.
     pub base: u64,
-    /// The bytes of the region that holds the span.
+    /// The bytes of the region, or of the piece of it, that holds the span.
     pub bytes: &'a [u8],
 }
