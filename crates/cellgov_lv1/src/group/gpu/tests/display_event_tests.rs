@@ -323,13 +323,17 @@ fn an_event_clears_the_pending_bit_of_the_head_that_shows_the_driven_output() {
 #[test]
 fn a_flip_timer_that_ends_after_the_display_event_leaves_it_due_first() {
     // Each row: the ticks from the display event to the end of the timer,
-    // then the display event and the timer that are left, from that tick.
+    // then the display event and the timer that are left, from that tick. A
+    // flip of each head waits for a timer, so only the end of the timer
+    // completes them.
     let rows = [(1, PERIOD_TICKS, Some(1)), (0, 0, None)];
     for (late, event, timer) in rows {
         let mut machine = machine(&[0x200]);
         let due = next(&machine).expect("a running clock");
         let mut flips = GpuFlips::default();
-        flips.heads[1].waits_for_timer = true;
+        for head in &mut flips.heads {
+            head.waits_for_timer = true;
+        }
         flips.heads[1].timer = Some(GuestTicks::new(due + late));
         let change = GpuChange::FlipsSet(flips);
         machine.hv.apply_change_unchecked(change.into());
@@ -338,6 +342,9 @@ fn a_flip_timer_that_ends_after_the_display_event_leaves_it_due_first() {
         let left = machine.hv.groups().gpu().flips().next_timer();
         let left = left.map(GuestTicks::raw);
         assert_eq!(left, timer.map(|ticks| due + ticks), "{late}");
+        let flips = machine.hv.groups().gpu().flips();
+        let waits = flips.heads.map(|head| head.waits_for_timer);
+        assert_eq!(waits, [timer.is_some(); 2], "{late}");
     }
 }
 

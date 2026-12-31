@@ -226,8 +226,8 @@ impl Scheduler for HighestId {
 
 #[test]
 fn a_scheduler_that_runs_the_caller_ahead_gets_the_answer_before_the_callers_step() {
-    // Each row: the call, and whether its answer parks the caller. The
-    // scheduler then chooses once more, and the other unit steps.
+    // Each row: the call, and whether its answer parks the caller. For a parked
+    // caller, the scheduler chooses once more, and the other unit steps.
     let pause = Step::CallCosting(20, SEND_SC, [PAUSE, 1, 0, 0, 0, 0, 0, 0, 0]);
     for (kept, parks) in [(plain_call(20), false), (pause, true)] {
         let mut rt = runtime(0);

@@ -56,7 +56,13 @@ impl Runtime {
     /// and traces its entry.
     ///
     /// `source` took no step after the call.
+    ///
+    /// # Panics
+    ///
+    /// Panics in a debug build when the answer changes a routed device line. A
+    /// kept rise would then hide the change from an earlier reader.
     pub(in crate::runtime) fn answer_hypercall(&mut self, call: &Call, source: UnitId) {
+        let lines = cfg!(debug_assertions).then(|| self.device_lines_now());
         let request = HypercallRequest {
             unit: source,
             number: call.number,
@@ -88,9 +94,10 @@ impl Runtime {
         let msrs = saved_msrs(&self.registry);
         let paused = self.hypervisor.groups().interrupt().paused();
         let running = running_threads(&self.registry, paused, request.tick, self.time_base);
+        let levels = self.levels_before_later_rises();
         let disposition = self
             .hypervisor
-            .dispatch_signalling(&request, caller, storage, &msrs, &running);
+            .dispatch_with_levels(&request, caller, storage, &msrs, &running, levels);
         // get_rtc gives the guest a time base that lv1 read, so no later read
         // of a unit can be below it.
         if let Some(read) = self.hypervisor.groups().partition().clock_read() {
@@ -110,6 +117,12 @@ impl Runtime {
         if let HypercallDisposition::Answered(answer) = disposition {
             self.apply_hypercall_answer(&request, answer);
         }
+        debug_assert!(
+            lines.is_none_or(|lines| lines == self.device_lines_now()),
+            "hypercall {} changed a device line, but only the batch of a commit notes its change \
+             for the kept rises",
+            request.number
+        );
     }
 
     /// Applies `answer` to the caller of `request`.

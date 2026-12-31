@@ -4,6 +4,9 @@ use cellgov_mem::lanes::{contribution, LaneIndex};
 
 use super::*;
 
+#[path = "held_inputs_list_tests.rs"]
+mod list;
+
 const CALL: Call = Call {
     number: 24,
     inputs: [4, 0, 0, 0, 0, 0, 0, 9],
@@ -18,7 +21,23 @@ fn at(tick: u64, unit: u64) -> (GuestTicks, UnitId) {
 #[test]
 fn held_inputs_sync_term_lane_vector_golden_in_tick_and_unit_order() {
     assert_eq!(HeldInputs::default().sync_term(), 0);
-    let lines = vec![(16, Line::High), (10, Line::Unknown)];
+    let lines = vec![
+        RisenLine {
+            interrupt: 16,
+            line: Line::High,
+            earlier: Some(Line::Low),
+        },
+        RisenLine {
+            interrupt: 10,
+            line: Line::Unknown,
+            earlier: Some(Line::High),
+        },
+        RisenLine {
+            interrupt: 11,
+            line: Line::High,
+            earlier: None,
+        },
+    ];
     let first = Input {
         call: Some(Call { number: 0, ..CALL }),
         lines,
@@ -65,7 +84,7 @@ fn held_inputs_sync_term_lane_vector_golden_in_tick_and_unit_order() {
             lane(3, slot, value);
         }
         if unit == 1 {
-            for (slot, value) in (0..).zip([16, 1, 10, 2]) {
+            for (slot, value) in (0..).zip([16, 5, 10, 10, 11, 1]) {
                 lane(4, slot, value);
             }
             for (slot, value) in (0..).zip([3, 1, 4, 3]) {

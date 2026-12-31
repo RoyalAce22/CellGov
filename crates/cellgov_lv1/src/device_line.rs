@@ -16,6 +16,8 @@ use cellgov_mem::{GuestMemory, Line};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DeviceLines {
     interrupts: BTreeMap<u64, u64>,
+    /// The states of [`Self::with_levels`].
+    levels: Vec<(u64, Line)>,
 }
 
 impl DeviceLines {
@@ -29,6 +31,25 @@ impl DeviceLines {
     /// Whether the run routes no line.
     pub fn is_empty(&self) -> bool {
         self.interrupts.is_empty()
+    }
+
+    /// The number of register files whose lines the run routes to `interrupt`.
+    pub fn files_of(&self, interrupt: u64) -> usize {
+        let ids = self.interrupts.values();
+        ids.filter(|&&id| id == interrupt).count()
+    }
+
+    /// A copy of these routes, in which each interrupt id of `levels` has the
+    /// line state that `levels` pairs with it, whatever the register file holds.
+    ///
+    /// A register file can already hold the store of a step that ends after
+    /// the tick of the reader. The reader then passes the state from before
+    /// that store.
+    pub(crate) fn with_levels(&self, levels: Vec<(u64, Line)>) -> Self {
+        Self {
+            interrupts: self.interrupts.clone(),
+            levels,
+        }
     }
 
     /// Each routed device interrupt id of `storage`, once, and the state of
@@ -52,6 +73,11 @@ impl DeviceLines {
             match lines.iter_mut().find(|(id, _)| *id == interrupt) {
                 Some((_, shared)) => *shared = share(*shared, line),
                 None => lines.push((interrupt, line)),
+            }
+        }
+        for (interrupt, line) in &mut lines {
+            if let Some(&(_, level)) = self.levels.iter().find(|(id, _)| id == interrupt) {
+                *line = level;
             }
         }
         lines

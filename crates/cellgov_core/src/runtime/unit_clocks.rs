@@ -5,20 +5,21 @@
 //! lowest runnable clock can expose intervening events late to that unit.
 //!
 //! Events of one tick fire in this order:
-//! 1. the SPU interrupts and the device lines that waited for a runnable
-//!    clock; see [`super::held_inputs`];
+//! 1. the SPU steps, the SPU interrupts and the device lines that waited for a
+//!    runnable clock; see [`super::held_inputs`];
 //! 2. the DMA completions;
 //! 3. the step of a type 1 SPE's program segment request;
 //! 4. the end of a flip timer, or the display event if no flip timer ends;
 //! 5. the storage completion: of a disk request, or of a command of the
 //!    Blu-ray drive if no disk request is due;
 //! 6. the timer wakes;
-//! 7. the hypercalls that waited for a runnable clock.
+//! 7. the hypercalls that waited for a runnable clock, each with the sample of
+//!    the device lines that follows it.
 //!
 //! One pass fires one event for each of the items 3 to 5. If one of them
 //! has a second event at the tick, a new pass fires it, and the timer wakes
-//! wait for the last pass. A pass hands over one hypercall, when no event of
-//! the items 1 to 6 is left at the tick.
+//! wait for the last pass. A pass hands over at most one hypercall, and only
+//! when no event of the items 1 to 6 is left at the tick.
 //!
 //! lv1 gives a part of this order. When a hardware thread enters lv1 for an
 //! interrupt, lv1 drains the external interrupts, then tests the decrementer,
@@ -27,17 +28,27 @@
 //! list, and CellGov does not follow lv1 there: a flip timer ends before the
 //! display event, the storage completion and the timer wakes of its tick.
 //!
+//! lv1 takes the external interrupts by the priority of the interrupt
+//! controller. All SPE interrupts have priority 1.
+//!
+//! - [OFW-4.93 lv1 a:0x2C2E84-0x2C2F54] lv1 reads the pending port until no entry is valid.
+//! - [CBEA p:257 s:21.3.1] A read of the port gives the pending interrupt of the highest priority.
+//! - [OFW-4.93 lv1 a:0x3AF8C0-0x3AF8E0] lv1 routes each interrupt class of an SPU with priority 1.
+//! - [CBE-Handbook p:283 s:9.8.2.3] The priority is the upper four bits of its byte in `INT_Route`.
+//!
 //! CellGov chose these parts, and no source gives them:
 //! - The DMA completions come before the events of the devices, because a
 //!   transfer is no interrupt.
-//! - The external interrupts keep the order of the list among themselves.
+//! - The external interrupts keep the order of the list among themselves. The
+//!   priorities of the interrupts of the GPU and the south bridge are not
+//!   known.
 //! - A disk request completes before a drive command that is due at its tick.
 //! - The order also holds for two events that two hardware threads take.
 //! - The timer wakes of the other kinds fire with the decrementer wakes.
 //!
-//! The inputs of item 1 are external interrupts, so they come before the
-//! decrementer wakes, as lv1 orders them. The console has no order for the
-//! other places of the items 1 and 7: such an input shares a tick with an event
+//! The interrupts and the lines of item 1 are external interrupts, so they come
+//! before the decrementer wakes, as lv1 orders them. The console has no order
+//! for the other places of the items 1 and 7: such an input shares a tick with an event
 //! only because of the costs that CellGov gives its steps. A hypercall comes
 //! after each event of its tick, as in a commit that keeps nothing.
 //!
@@ -132,7 +143,8 @@ impl Runtime {
     /// runnable unit, only `cap` bounds firing. A run-stopping refusal
     /// prevents new passes. The pass that meets it also skips each
     /// remaining DMA completion, segment request step, display event, storage
-    /// completion, search for a segment command, timer wake and kept hypercall.
+    /// completion, search for a segment command, timer wake and kept input of
+    /// the hypervisor.
     /// Restores the runtime's time on return.
     ///
     /// Each event reads the masks of its own tick, and lv1's handler on a thread
@@ -200,8 +212,9 @@ impl Runtime {
     }
 
     /// Fires the timer wakes of `tick`, the runtime's time, into `timer_due`,
-    /// and then hands over one kept hypercall. Returns whether it handed one
-    /// over.
+    /// and then hands over at most one kept hypercall. Does neither while an
+    /// event of the items 3 to 5 of the module's list is due. Returns whether it
+    /// handed one over.
     fn fire_wakes_then_held_call(
         &mut self,
         tick: GuestTicks,

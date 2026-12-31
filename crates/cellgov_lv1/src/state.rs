@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use cellgov_effects::Effect;
-use cellgov_mem::{ByteRange, GuestMemory};
+use cellgov_mem::{ByteRange, GuestMemory, Line};
 use cellgov_ps3_abi::lv1::call::READ_REPOSITORY_NODE;
 use cellgov_time::GuestTicks;
 
@@ -293,13 +293,33 @@ impl Hypervisor {
         msrs: &SavedMsrs,
         running: &RunningThreads,
     ) -> HypercallDisposition {
+        self.dispatch_with_levels(request, caller, storage, msrs, running, Vec::new())
+    }
+
+    /// The disposition of `request`, as [`Self::dispatch_signalling`] gives
+    /// it, with the line states of `levels`.
+    ///
+    /// Each pair of `levels` is a device interrupt id and the state of its line
+    /// at the call. That state replaces the state from the register file,
+    /// because the file can already hold the store of a step that ends after
+    /// the call.
+    pub fn dispatch_with_levels(
+        &mut self,
+        request: &HypercallRequest,
+        caller: CallerTranslation,
+        storage: &GuestMemory,
+        msrs: &SavedMsrs,
+        running: &RunningThreads,
+        levels: Vec<(u64, Line)>,
+    ) -> HypercallDisposition {
+        let lines = (!levels.is_empty()).then(|| self.lines.with_levels(levels));
         let input = HandlerInput {
             firmware: self.firmware.as_deref(),
             groups: &self.groups,
             storage,
             caller,
             registers: request.thread.and_then(|thread| running.of(thread)),
-            lines: &self.lines,
+            lines: lines.as_ref().unwrap_or(&self.lines),
             identity: &self.identity,
             from_gpu: false,
         };

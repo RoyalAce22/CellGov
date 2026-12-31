@@ -88,6 +88,19 @@ pub(super) struct KeptSpuStep {
     pub(super) emptied: bool,
 }
 
+/// A device line that a step made high or unknown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RisenLine {
+    /// The device interrupt of the line.
+    interrupt: u64,
+    /// The line from the end of the step on.
+    line: Line,
+    /// The line that a reader at an earlier tick finds. `None` after a commit
+    /// at an earlier tick changed the line: the reader then finds the line of
+    /// the register file.
+    earlier: Option<Line>,
+}
+
 /// The input that the commit of one step gives the hypervisor.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Input {
@@ -98,7 +111,7 @@ struct Input {
     /// The device lines that the step made high or unknown, in the order of
     /// [`cellgov_lv1::DeviceLines::sample`]. With a hypercall, they come after
     /// it.
-    lines: Vec<(u64, Line)>,
+    lines: Vec<RisenLine>,
     /// The physical SPU and the class of each SPU interrupt that the step made
     /// due. They come before the lines.
     spu_interrupts: Vec<(u64, usize)>,
@@ -116,7 +129,9 @@ struct Placed<'a> {
 /// 1. the tick
 /// 2. the unit
 /// 3. a hypercall: its number plus one, r3 to r10, the pc and the LR
-/// 4. each line: its device interrupt, then 1 for high and 2 for unknown
+/// 4. each line: its device interrupt, then its level, plus 4 times one more
+///    than the level that a reader at an earlier tick finds, if the input gives
+///    that level. A level is 0 for low, 1 for high and 2 for unknown
 /// 5. each SPU interrupt: its physical SPU, then its class plus one
 /// 6. the step of an SPU: 1, then each flag of [`KeptSpuStep`], then the status
 ///    word of the stop
@@ -130,14 +145,15 @@ impl LaneValue for Placed<'_> {
                 lanes.lane(3, slot, value);
             }
         }
-        for (slot, &(interrupt, line)) in (0..).zip(&self.input.lines) {
-            lanes.lane(4, 2 * slot, interrupt);
-            let level = match line {
-                Line::Low => 0,
-                Line::High => 1,
-                Line::Unknown => 2,
-            };
-            lanes.lane(4, 2 * slot + 1, level);
+        let level = |line| match line {
+            Line::Low => 0,
+            Line::High => 1,
+            Line::Unknown => 2,
+        };
+        for (slot, risen) in (0..).zip(&self.input.lines) {
+            let earlier = risen.earlier.map_or(0, |line| level(line) + 1);
+            lanes.lane(4, 2 * slot, risen.interrupt);
+            lanes.lane(4, 2 * slot + 1, level(risen.line) + 4 * earlier);
         }
         for (slot, &(spu, class)) in (0..).zip(&self.input.spu_interrupts) {
             lanes.lane(5, 2 * slot, spu);
@@ -166,7 +182,7 @@ pub(super) struct HeldInputs {
     inputs: BTreeMap<(GuestTicks, UnitId), Input>,
     /// The tick of the commit that runs, and the lines that its step made high
     /// or unknown. Empty between two commits, so no hash covers it.
-    risen: (GuestTicks, Vec<(u64, Line)>),
+    risen: (GuestTicks, Vec<RisenLine>),
     /// The SPU interrupts of the commit that runs, while it fires the events
     /// before them. Empty between two commits.
     sending: Vec<(u64, usize)>,
@@ -182,15 +198,36 @@ impl HeldInputs {
         self.inputs.first_key_value().map(|(&(tick, _), _)| tick)
     }
 
-    /// Whether a step that ended after `tick` made the line of `interrupt`
-    /// high or unknown.
-    fn rises_after(&self, tick: GuestTicks, interrupt: u64) -> bool {
+    /// The level at `tick` of each device interrupt whose line a later step made
+    /// high or unknown. The first such step gives the level.
+    fn levels_before_rises(&self, tick: GuestTicks) -> Vec<(u64, Line)> {
         let kept = self
             .inputs
             .iter()
             .map(|(&(at, _), input)| (at, &input.lines));
-        let mut risen = kept.chain([(self.risen.0, &self.risen.1)]);
-        risen.any(|(at, lines)| at > tick && lines.iter().any(|&(id, _)| id == interrupt))
+        // The running commit took the level from each kept rise after it, so its
+        // own rises can come last.
+        let risen = kept.chain([(self.risen.0, &self.risen.1)]);
+        let later = risen.filter(|&(at, _)| at > tick);
+        let mut levels: Vec<(u64, Line)> = Vec::new();
+        for risen in later.flat_map(|(_, lines)| lines) {
+            let first = levels.iter().all(|&(id, _)| id != risen.interrupt);
+            if let Some(level) = risen.earlier.filter(|_| first) {
+                levels.push((risen.interrupt, level));
+            }
+        }
+        levels
+    }
+
+    /// Notes that a commit at `tick` changed the line of `interrupt`. A reader
+    /// from that tick on finds the line of the register file.
+    fn note_changed_line(&mut self, tick: GuestTicks, interrupt: u64) {
+        let later = self.inputs.iter_mut().filter(|((at, _), _)| *at > tick);
+        for risen in later.flat_map(|(_, input)| &mut input.lines) {
+            if risen.interrupt == interrupt {
+                risen.earlier = None;
+            }
+        }
     }
 
     /// Whether the interrupt of `class` of the physical SPU `spu` waits.
@@ -498,12 +535,39 @@ impl Runtime {
     /// console, stores land in the order of time, so a store before the rise
     /// does not take the rise away. If the two stores change different bits, the
     /// console's line can stay low, and the event has no source in the device.
+    ///
+    /// # Panics
+    ///
+    /// Panics in a debug build when two register files share the interrupt of a
+    /// line that rose. The level from before the rise would also hide the line
+    /// of the other file.
     pub(super) fn note_risen_lines(&mut self, before: &[(u64, Line)]) {
         if before.is_empty() {
             return;
         }
-        let mut lines = self.device_lines_now();
-        lines.retain(|line| line.1 != Line::Low && !before.contains(line));
+        // Another step that ends at this tick can have raised the line already.
+        let before_commit = GuestTicks::new(self.time.raw().saturating_sub(1));
+        let levels = self.held_inputs.levels_before_rises(before_commit);
+        let mut lines = Vec::new();
+        for (&(interrupt, was), (_, line)) in before.iter().zip(self.device_lines_now()) {
+            if line == was {
+                continue;
+            }
+            self.held_inputs.note_changed_line(self.time, interrupt);
+            if line != Line::Low {
+                debug_assert!(
+                    self.hypervisor.device_lines().files_of(interrupt) < 2,
+                    "two register files share device interrupt {interrupt}, so a kept rise of one \
+                     must not hide the line of the other: keep the level of each file"
+                );
+                let hidden = levels.iter().find(|&&(id, _)| id == interrupt);
+                lines.push(RisenLine {
+                    interrupt,
+                    line,
+                    earlier: Some(hidden.map_or(was, |&(_, level)| level)),
+                });
+            }
+        }
         self.held_inputs.risen = (self.time, lines);
     }
 
@@ -512,15 +576,20 @@ impl Runtime {
         self.held_inputs.risen.1.clear();
     }
 
-    /// The device lines at the runtime's time. A line that a step made high or
-    /// unknown after that time is low, unless the running commit made it so too.
+    /// The level at the runtime's time of each device line that a later step made
+    /// high or unknown.
+    pub(super) fn levels_before_later_rises(&self) -> Vec<(u64, Line)> {
+        self.held_inputs.levels_before_rises(self.time)
+    }
+
+    /// The device lines at the runtime's time. A line that a later step made
+    /// high or unknown has the level from before that step.
     pub(super) fn device_lines_at_time(&self) -> Vec<(u64, Line)> {
+        let levels = self.levels_before_later_rises();
         let mut lines = self.device_lines_now();
-        let (at, risen) = &self.held_inputs.risen;
         for (interrupt, line) in &mut lines {
-            let rises_now = *at == self.time && risen.iter().any(|(id, _)| id == interrupt);
-            if !rises_now && self.held_inputs.rises_after(self.time, *interrupt) {
-                *line = Line::Low;
+            if let Some(&(_, level)) = levels.iter().find(|(id, _)| id == interrupt) {
+                *line = level;
             }
         }
         lines
@@ -537,7 +606,11 @@ impl Runtime {
             if input.spu_step.is_some() || !input.spu_interrupts.is_empty() {
                 self.send_spu_interrupts(unit);
             }
-            if self.landed_refusal().is_some() || !self.raise_device_lines(unit, input.lines) {
+            let lines = input
+                .lines
+                .iter()
+                .map(|risen| (risen.interrupt, risen.line));
+            if self.landed_refusal().is_some() || !self.raise_device_lines(unit, lines.collect()) {
                 return;
             }
         }
@@ -599,8 +672,8 @@ impl Runtime {
         // call's own step already.
         let mut lines = self.device_lines_at_time();
         for (interrupt, line) in &mut lines {
-            let kept = input.lines.iter().find(|(id, _)| id == interrupt);
-            *line = kept.map_or(*line, |&(_, kept)| kept);
+            let kept = input.lines.iter().find(|kept| kept.interrupt == *interrupt);
+            *line = kept.map_or(*line, |kept| kept.line);
         }
         self.raise_device_lines(unit, lines);
     }

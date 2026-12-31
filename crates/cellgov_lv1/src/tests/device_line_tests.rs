@@ -87,6 +87,21 @@ fn a_route_whose_base_names_no_register_file_gives_no_line() {
 }
 
 #[test]
+fn a_given_level_goes_before_the_register_file_and_adds_no_line() {
+    let mut lines = DeviceLines::default();
+    lines.route(FIRST, INTERRUPT);
+    lines.route(SECOND, 17);
+    let storage = storage(HIGH, HIGH);
+    let earlier = lines.with_levels(vec![(INTERRUPT, Line::Low), (18, Line::High)]);
+    assert_eq!(
+        earlier.sample(&storage),
+        vec![(INTERRUPT, Line::Low), (17, Line::High)]
+    );
+    assert_eq!(earlier.line_of(INTERRUPT, &storage), Some(Line::Low));
+    assert_eq!(lines.line_of(INTERRUPT, &storage), Some(Line::High));
+}
+
+#[test]
 fn a_register_file_with_no_route_gives_no_line() {
     let mut lines = DeviceLines::default();
     lines.route(FIRST, INTERRUPT);

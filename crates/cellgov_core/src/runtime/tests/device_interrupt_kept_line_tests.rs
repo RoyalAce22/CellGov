@@ -12,6 +12,9 @@ use super::super::spu_interrupt_order::{
 };
 use super::*;
 
+#[path = "device_interrupt_earlier_reader_tests.rs"]
+mod earlier_reader;
+
 /// The number of the thread that stays behind. It has no plug.
 const BEHIND: u8 = 2;
 
@@ -272,7 +275,7 @@ fn no_transfer_or_call_of_a_tick_follows_a_kept_line_of_that_tick_that_stops_the
     // All at 20: a kept line with no outlet, the kept line that stops the run,
     // a kept hypercall and, in one row, a transfer. The runtime gives both
     // lines, and then neither the transfer nor the call. With no transfer, no
-    // other event of the tick holds the call back.
+    // other event of the tick delays the call.
     for transfer in [true, false] {
         let mut rt = runtime(PLUG_BIT);
         let bitmap = InterruptChange::BitmapRegistered(IrqStateBitmapRegistration {
@@ -366,10 +369,10 @@ fn raise_word(words: &mut [RegisterWord], _: &cellgov_mem::RegisterChange<'_>) -
     true
 }
 
-#[test]
+/// A runtime whose one routed line is low until a write into its main storage
+/// lands.
 #[cfg(debug_assertions)]
-#[should_panic(expected = "an event of tick 20 changed a device line")]
-fn an_event_that_changes_a_device_line_is_a_broken_invariant() {
+fn runtime_with_line_that_a_write_raises() -> Runtime {
     let mut rt = runtime_with(&[]);
     rt.memory
         .declare_registers_with_line(&[(DEVICE, LOW)], 0, no_store, Some(raise_word), bit_0)
@@ -380,12 +383,20 @@ fn an_event_that_changes_a_device_line_is_a_broken_invariant() {
         device: 1,
         bus_address: 0xC000_0000,
         real: 0,
-        length: 0x1000,
+        length: 0x0037_0000,
     };
     rt.memory
         .apply_dma_window_change(cellgov_mem::DmaWindowChange::Map(window))
         .expect("the window");
     rt.route_register_line(DEVICE, INTERRUPT);
+    rt
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "an event of tick 20 changed a device line")]
+fn an_event_that_changes_a_device_line_is_a_broken_invariant() {
+    let mut rt = runtime_with_line_that_a_write_raises();
     let (unit, _) = spawn(&mut rt, 0, vec![Step::Idle(20)], None, KERNEL_MSR, 0);
     let range = |at| ByteRange::new(GuestAddr::new(at), 8).expect("a doubleword");
     let put = DmaRequest::new(DmaDirection::Put, range(0x100), range(0x200), unit)

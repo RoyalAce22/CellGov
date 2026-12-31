@@ -1,5 +1,5 @@
 //! A high line reaches a plug thread that holds the return of a
-//! hypercall: the thread is runnable but has not stepped since the call. A
+//! hypercall: the thread is runnable but did not step since the call. A
 //! line of a tick after the decrementer deadline instead comes after the
 //! thread's step with that return.
 //!

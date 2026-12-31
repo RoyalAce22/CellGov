@@ -6,10 +6,12 @@
 //! pause earlier in the step then ends it at its own tick, before the line.
 //!
 //! While a runnable clock is before the commit's tick, an event there can
-//! still wait. The runtime then keeps the lines that the step made high, and
-//! hands them over at the head of the events of that tick; see
-//! [`super::held_inputs`]. A sample at an earlier tick finds such a line low,
-//! unless its own commit raised the line too.
+//! still wait. The runtime then keeps the lines that the step made high or
+//! unknown, and hands them over at the head of the events of that tick; see
+//! [`super::held_inputs`]. The lines of a step with a hypercall go after the
+//! call instead. A sample or a hypercall at an earlier tick finds the
+//! level from before that step. After a commit at an earlier tick changed the
+//! line, it finds the line of the register file.
 //! A commit at an earlier tick that lowers the line does not take its event
 //! away.
 //!
@@ -22,9 +24,10 @@
 //! - A line rises at the end of the step that raised it.
 //! - The interrupts that the areas of SPUs send at a tick come before the
 //!   line, and the other external interrupts of the tick come after it.
-//! - A system call, or a store to the area of an SPU, comes after the events
-//!   due at its tick. The line of that commit then also comes after them, and
-//!   a decrementer that ends at the tick ends the pause before the line.
+//! - While no runnable clock is before the tick, a system call, or a store to
+//!   the area of an SPU, comes after the events due at its tick. The line of
+//!   that commit then also comes after them, and a decrementer that ends at
+//!   the tick ends the pause before the line.
 //!
 //! Facts: `topic:lv1.dispatch.interrupt_order`.
 
