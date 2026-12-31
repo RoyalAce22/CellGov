@@ -3,7 +3,7 @@
 //! - the witnesses of numbers with no handler;
 //! - the guest TTY sink;
 //! - the repository reads;
-//! - the refused program segment requests;
+//! - the refused program segment requests, and the last accepted ones;
 //! - the refusal that stopped the run.
 
 use std::collections::BTreeMap;
@@ -34,7 +34,8 @@ use crate::group::interrupt::InterruptChange;
 use crate::group::memory::address_space::AddressSpaceState;
 use crate::group::memory::region::MemoryState;
 use crate::group::partition::repository::{read_record, RepositoryRead};
-use crate::group::state::GroupStates;
+use crate::group::spe::{SegmentChange, SpeChange};
+use crate::group::state::{GroupStates, StateChange};
 
 /// `disposition`, or a refusal when a register file of `storage` cannot
 /// settle the memory writes and DMA window changes of its answer
@@ -99,6 +100,8 @@ pub struct Hypervisor {
     groups: GroupStates,
     witnesses: BTreeMap<u64, HypercallWitness>,
     refused_segments: Vec<crate::RefusedSegment>,
+    last_opened_program: Option<crate::SegmentRequest>,
+    last_opened_module: Option<crate::SegmentRequest>,
     console: Vec<u8>,
     repository_reads: Vec<RepositoryRead>,
     refusal: Option<HypercallRefusal>,
@@ -150,6 +153,22 @@ impl Hypervisor {
     /// This record is for the report of the run, and no state hash covers it.
     pub fn refused_segments(&self) -> &[crate::RefusedSegment] {
         &self.refused_segments
+    }
+
+    /// The last request for a segment of a program that the service accepted
+    /// and that did not stop the run, or `None` when there is none. A request
+    /// for a segment of a PRX module is not among them. The service can still
+    /// refuse the bytes of the segment.
+    ///
+    /// This record is for the report of the run, and no state hash covers it.
+    pub fn last_opened_program(&self) -> Option<&crate::SegmentRequest> {
+        self.last_opened_program.as_ref()
+    }
+
+    /// The last request for a segment of a PRX module that the service
+    /// accepted, as [`Self::last_opened_program`] for a program.
+    pub fn last_opened_module(&self) -> Option<&crate::SegmentRequest> {
+        self.last_opened_module.as_ref()
     }
 
     /// Routes the line of the register file whose lowest word is at the
@@ -486,10 +505,27 @@ impl Hypervisor {
             stop.refusal
         })?;
         for change in outcome.changes {
+            self.note_opened_segment(&change);
             self.groups.apply(change);
         }
         self.refused_segments.extend(outcome.refused);
         Ok(Some(outcome.answer))
+    }
+
+    /// Keeps the request of `change` as the last one of a module or of a
+    /// program, when `change` accepts a segment request.
+    fn note_opened_segment(&mut self, change: &StateChange) {
+        let StateChange::Spe(change) = change else {
+            return;
+        };
+        let SpeChange::Segment(SegmentChange::Opened { request, .. }) = change.as_ref() else {
+            return;
+        };
+        let last = match request.is_module() {
+            true => &mut self.last_opened_module,
+            false => &mut self.last_opened_program,
+        };
+        *last = Some(request.as_ref().clone());
     }
 
     /// Gives each type 1 SPE that waits for a block the command that it

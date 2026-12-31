@@ -117,6 +117,10 @@ pub const SCE_CAPABILITY_SIZE: usize = 0x20;
 pub const SCE_SUPPLEMENTAL_KIND_NPDRM: u32 = 3;
 
 /// Offset in a SELF of the doubleword that gives the offset of the ELF
+/// header.
+pub const SELF_ELF_HEADER_OFFSET: usize = 0x30;
+
+/// Offset in a SELF of the doubleword that gives the offset of the ELF
 /// program headers. The program header of a segment has the segment's
 /// index in this table.
 pub const SELF_PROGRAM_HEADERS_OFFSET: usize = 0x38;

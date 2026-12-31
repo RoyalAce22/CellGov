@@ -616,6 +616,16 @@ lv2_syscalls! {
     MMAPPER_ALLOCATE_SHARED_MEMORY = 332 => "sys_mmapper_allocate_shared_memory";
 }
 
+/// The row of system call `number`, or `None` when neither
+/// [`ALL_LV2_SYSCALLS`] nor [`ALL_LV2_UNSUPPORTED_ROUTED_SYSCALLS`]
+/// holds it.
+pub fn lookup(number: u64) -> Option<&'static Lv2Syscall> {
+    ALL_LV2_SYSCALLS
+        .iter()
+        .chain(ALL_LV2_UNSUPPORTED_ROUTED_SYSCALLS)
+        .find(|call| call.number == number)
+}
+
 #[cfg(test)]
 #[path = "tests/syscall_tests.rs"]
 mod tests;

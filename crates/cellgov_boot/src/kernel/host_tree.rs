@@ -1,5 +1,5 @@
-//! The names, the sizes and the content of the files of a host tree, for a
-//! volume that CellGov generates from the tree.
+//! The names, the sizes and the content of the files of a host tree, for the
+//! volumes that CellGov generates and for [`super::program_paths`].
 //!
 //! A volume keeps a digest of each unit of a file, and reads the file again
 //! for each read of its sectors. A read whose bytes do not match their digest
@@ -36,7 +36,8 @@ pub enum HostTreeError {
         /// The underlying failure.
         source: std::io::Error,
     },
-    /// The host did not tell the kind or the size of an entry.
+    /// The host did not tell the kind, the size or the first bytes of an
+    /// entry.
     #[error("inspect {}: {source}", path.display())]
     Inspect {
         /// The host path of the entry.
@@ -95,7 +96,7 @@ pub(super) fn join(parent: &str, name: &str) -> String {
 }
 
 /// The host path of `path`, which [`join`] made, below `root`.
-fn host_path(root: &Path, path: &str) -> PathBuf {
+pub(super) fn host_path(root: &Path, path: &str) -> PathBuf {
     let mut host = root.to_path_buf();
     host.extend(path.split('/'));
     host

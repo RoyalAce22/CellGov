@@ -61,9 +61,11 @@ pub struct ScenarioResult {
     pub mfc_exception: Option<MfcException>,
 }
 
-/// Copy a space's regions into fresh backing, keeping each region's
-/// access mode so a read through the copy resolves as it does in the
-/// source.
+/// Copy the regions of a space into fresh backing, each with its contents,
+/// access mode and pieces.
+///
+/// The copy holds none of the state that `mem` has beside its regions. For
+/// example, it has no declared unmodelled span.
 fn deep_copy(mem: &GuestMemory) -> GuestMemory {
     let regions = mem.regions().map(Region::deep_copy).collect();
     GuestMemory::from_regions(regions).expect("copying non-overlapping regions cannot overlap")

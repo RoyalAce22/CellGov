@@ -24,6 +24,7 @@ fn a_capped_run_names_the_kernels_last_hypercall_and_the_sc_that_made_it() {
         kernel.last_hypercall,
         Some(KernelHypercall {
             number: READ_REPOSITORY_NODE,
+            args: [2, 0x6269_0000, 0x7075_6E00 << 32, 0, 0, 0, 0, 0],
             pc: ENTRY + 4 * 6,
             step: 1,
         })

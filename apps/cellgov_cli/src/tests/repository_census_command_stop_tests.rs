@@ -1,5 +1,3 @@
-//! A census stop at a GPU command that CellGov does not run names the command.
-
 use cellgov_core::{GpuCommandStop, RefusedGpuCommand};
 
 use super::*;

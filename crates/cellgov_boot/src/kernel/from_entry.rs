@@ -24,12 +24,13 @@ use cellgov_ppu::loader::checked_pt_loads;
 use cellgov_ppu::mmu::{Partition, PartitionRefusal};
 use cellgov_ppu::supervisor::SupervisorState;
 use cellgov_ppu::{PpuExecutionUnit, FAULT_UNSOURCED_STORAGE};
-use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_SYSTEM_RESET_THREAD1;
+use cellgov_ps3_abi::hw::ppu_interrupt::{VECTOR_SYSTEM_CALL, VECTOR_SYSTEM_RESET_THREAD1};
 use cellgov_ps3_abi::hw::ppu_mmu::{rmls_of_limit, REAL_MODE_IGNORED_EA};
 use cellgov_ps3_abi::hw::ppu_spr::{
     CTRL_CT_THREAD0, CTRL_CT_THREAD1, CTRL_TE_THREAD0, CTRL_TE_THREAD1,
 };
-use cellgov_ps3_abi::hw::ppu_supervisor::MSR_SF;
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_PR, MSR_SF};
+use cellgov_ps3_abi::lv1::call::{STORAGE_READ, STORAGE_WRITE};
 use cellgov_ps3_abi::lv1::disk_region::{DEV_HDD0_REGION, DEV_HDD1_REGION};
 use cellgov_ps3_abi::lv1::flash_region::{DEV_FLASH2_REGION, DEV_FLASH3_REGION};
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
@@ -199,6 +200,18 @@ pub struct KernelRun {
     /// for the kernel, in order. The last one can be a request that gave the
     /// kernel no value; see [`cellgov_lv1::Hypervisor::refused_segments`].
     pub refused_segments: Vec<RefusedSegment>,
+    /// The last request for a segment of a program that the service accepted;
+    /// see [`cellgov_lv1::Hypervisor::last_opened_program`]. Its header tells
+    /// which program the kernel opened last.
+    pub last_opened_program: Option<cellgov_lv1::SegmentRequest>,
+    /// The last request for a segment of a PRX module, as for
+    /// [`Self::last_opened_program`].
+    pub last_opened_module: Option<cellgov_lv1::SegmentRequest>,
+    /// Each read and write of storage sectors that the kernel asked for, in
+    /// order. The hypervisor can refuse a request, and the run can stop before
+    /// the last one reaches it. A call from problem state is not among them,
+    /// because lv1 gives it to no storage handler.
+    pub storage_requests: Vec<KernelStorageRequest>,
     /// Every repository read the kernel made, in order.
     pub repository_reads: Vec<RepositoryRead>,
     /// Every byte the kernel wrote to the logical console.
@@ -247,6 +260,14 @@ pub struct KernelPosition {
     pub status: Option<UnitStatus>,
     /// The unit's last hypercall, or `None` when it made none.
     pub last_hypercall: Option<KernelHypercall>,
+    /// The unit's last system call, or `None` when it made none.
+    pub last_system_call: Option<KernelSystemCall>,
+    /// Where the unit last was in problem state, or `None` when it never
+    /// was. It is the address of the next problem-state instruction at the
+    /// end of a step. After a step that ends in a hypercall from problem
+    /// state, it is the address of the `sc`. Only the steps that
+    /// [`Self::recent_pcs`] counts set it.
+    pub last_problem_pc: Option<u64>,
     /// The unit's pc at the end of each of its last committed steps that
     /// did not fault, oldest first. The run keeps at most [`RECENT_PCS`]
     /// of them. A step that faults is not among them: the PPU discards
@@ -261,10 +282,62 @@ pub struct KernelPosition {
 pub struct KernelHypercall {
     /// The hypercall number from r11.
     pub number: u64,
+    /// The values of r3 to r10 at the `sc`. A call can read fewer registers.
+    pub args: [u64; 8],
     /// The address of the `sc` that made the call.
     pub pc: u64,
-    /// The runtime step that made the call, counted from 1 over both units.
+    /// The runtime step that made the call, counted from 1 over all units.
     pub step: usize,
+}
+
+/// One system call of a hardware thread to the kernel that runs on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KernelSystemCall {
+    /// The system call number from r11.
+    pub number: u64,
+    /// The address of the `sc` that made the call.
+    pub pc: u64,
+    /// The runtime step that made the call, counted from 1 over all units.
+    pub step: usize,
+}
+
+/// One read or write of storage sectors that the kernel asked for with
+/// `storage_read` or `storage_write`. A read of the notification device,
+/// whose id is -1, asks for its events and also counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KernelStorageRequest {
+    /// Whether the request writes the sectors.
+    pub write: bool,
+    /// The id of the storage device, from r3.
+    pub device: u64,
+    /// The id of the device's region, from r4.
+    pub region: u64,
+    /// The first sector, from r5.
+    pub sector: u64,
+    /// The number of sectors, from r6.
+    pub count: u64,
+    /// The runtime step of the call, as [`KernelHypercall::step`].
+    pub step: usize,
+}
+
+impl KernelStorageRequest {
+    /// The request that `call` makes, or `None` when it is another call.
+    fn of_call(call: &KernelHypercall) -> Option<Self> {
+        let write = match call.number {
+            STORAGE_READ => false,
+            STORAGE_WRITE => true,
+            _ => return None,
+        };
+        let [device, region, sector, count, ..] = call.args;
+        Some(Self {
+            write,
+            device,
+            region,
+            sector,
+            count,
+            step: call.step,
+        })
+    }
 }
 
 /// One hypercall number that a hardware thread gave at one `sc`.
@@ -282,17 +355,30 @@ pub struct KernelHypercallSite {
 #[derive(Debug, Default)]
 struct KernelTrail {
     last_hypercall: Option<KernelHypercall>,
+    last_system_call: Option<KernelSystemCall>,
+    last_problem_pc: Option<u64>,
     hypercall_sites: BTreeSet<KernelHypercallSite>,
+    storage_requests: Vec<KernelStorageRequest>,
     recent_pcs: VecDeque<u64>,
 }
 
 impl KernelTrail {
-    /// Keeps `call` as the last hypercall and as one of the sites.
-    fn push_hypercall(&mut self, call: KernelHypercall) {
+    /// Keeps `call` as the last hypercall and as one of the sites. Keeps it
+    /// also as a storage request if it is one and the kernel made it.
+    ///
+    /// `problem_state` tells whether a program made the call. lv1 answers a
+    /// storage call from problem state itself, with no handler.
+    ///
+    /// Facts: `topic:lv1.dispatch.problem_state_refusal`.
+    fn push_hypercall(&mut self, call: KernelHypercall, problem_state: bool) {
         self.hypercall_sites.insert(KernelHypercallSite {
             pc: call.pc,
             number: call.number,
         });
+        if !problem_state {
+            self.storage_requests
+                .extend(KernelStorageRequest::of_call(&call));
+        }
         self.last_hypercall = Some(call);
     }
 
@@ -663,6 +749,11 @@ fn run_started_kernel_narrated(
     let hypercall_sites = trails
         .each_mut()
         .map(|t| std::mem::take(&mut t.hypercall_sites));
+    let mut storage_requests = trails
+        .each_mut()
+        .map(|t| std::mem::take(&mut t.storage_requests))
+        .concat();
+    storage_requests.sort_by_key(|request| request.step);
     let [trail0, trail1] = trails;
     KernelRun {
         steps: rt.steps_taken(),
@@ -671,6 +762,9 @@ fn run_started_kernel_narrated(
         sector_identities: rt.hypervisor().sector_sources().identities().collect(),
         segment_service: rt.hypervisor().segment_service_identity(),
         refused_segments: rt.hypervisor().refused_segments().to_vec(),
+        last_opened_program: rt.hypervisor().last_opened_program().cloned(),
+        last_opened_module: rt.hypervisor().last_opened_module().cloned(),
+        storage_requests,
         repository_reads: rt.hypervisor().repository_reads().to_vec(),
         console: rt.hypervisor().console_text().to_vec(),
         thread0: position(rt, threads.0[0], trail0),
@@ -818,6 +912,8 @@ fn position(rt: &Runtime, unit: UnitId, trail: KernelTrail) -> Option<KernelPosi
         msr: state.supervisor()?.msr,
         status: rt.registry().effective_status(unit),
         last_hypercall: trail.last_hypercall,
+        last_system_call: trail.last_system_call,
+        last_problem_pc: trail.last_problem_pc,
         recent_pcs: trail.recent_pcs.into(),
     })
 }
@@ -856,7 +952,9 @@ fn drive(
         let thread = threads.thread_of(step.unit);
         let trail = thread.and_then(|t| trails.get_mut(usize::from(t)));
         if let (Some(trail), Some(call)) = (trail, hypercall_of(&step.result, rt.steps_taken())) {
-            trail.push_hypercall(call);
+            // The `sc` of a hypercall leaves the MSR of the caller.
+            let problem_state = ppu_unit(rt, step.unit).and_then(problem_state_pc);
+            trail.push_hypercall(call, problem_state.is_some());
         }
         let fault = step.result.fault.map(|fault| match thread {
             Some(thread) => fault_stop(rt, firmware, thread, fault, &step.result),
@@ -885,6 +983,12 @@ fn drive(
         };
         if let Some(trail) = trails.get_mut(usize::from(thread)) {
             trail.push_pc(unit.state().pc);
+            if let Some(call) = system_call_of(&step.result, unit, rt.steps_taken()) {
+                trail.last_system_call = Some(call);
+            }
+            if let Some(pc) = last_problem_pc(&step.result, unit) {
+                trail.last_problem_pc = Some(pc);
+            }
         }
         if let (None, Some(entry)) = (&first_process, problem_state_pc(unit)) {
             *first_process = Some(FirstProcess {
@@ -1008,10 +1112,47 @@ fn hypercall_of(result: &ExecutionStepResult, step: usize) -> Option<KernelHyper
     if !is_hypercall(result) {
         return None;
     }
+    let [number, args @ ..] = result.syscall_args?;
     Some(KernelHypercall {
-        number: result.syscall_args?[0],
+        number,
+        args,
         pc: result.local_diagnostics.pc?,
         step,
+    })
+}
+
+/// The system call that `unit` made in the runtime step `step` with the
+/// result `result`, or `None` when it made none.
+///
+/// The interrupt of the call changes no general register
+/// [PPC-Book3 p:73 s:5.5.13]. It ends the step at the vector, so r11 still
+/// holds the number.
+fn system_call_of(
+    result: &ExecutionStepResult,
+    unit: &PpuExecutionUnit,
+    step: usize,
+) -> Option<KernelSystemCall> {
+    let interrupt = result.local_diagnostics.interrupt?;
+    if interrupt.vector != VECTOR_SYSTEM_CALL {
+        return None;
+    }
+    Some(KernelSystemCall {
+        number: unit.state().gpr[11],
+        pc: result.local_diagnostics.pc?,
+        step,
+    })
+}
+
+/// The address of the next problem-state instruction of `unit` after its
+/// step `result`, or `None` when the step was in supervisor state only.
+///
+/// An interrupt from problem state leaves that address in SRR0. For a system
+/// call, it is the instruction after the `sc` [PPC-Book3 p:73 s:5.5.13]. A
+/// hypercall leaves the pc at its `sc` until the next step.
+fn last_problem_pc(result: &ExecutionStepResult, unit: &PpuExecutionUnit) -> Option<u64> {
+    problem_state_pc(unit).or_else(|| {
+        let interrupt = result.local_diagnostics.interrupt?;
+        (interrupt.srr1 & MSR_PR != 0).then_some(interrupt.srr0)
     })
 }
 

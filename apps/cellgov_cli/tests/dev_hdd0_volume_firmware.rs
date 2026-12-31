@@ -161,8 +161,8 @@ fn the_kernels_fat_driver_mounts_the_cache_volume() {
 fn the_kernels_fat_driver_mounts_no_unformatted_volume() {
     let (results, reads) = mount_of_the_cache(Unformatted);
     // The kernel prints one point and tries again only when its mount gives
-    // 0x8001002B, at most 10 more times. The shell also tries again for this
-    // result. [OFW-4.93 lv2_kernel a:0x800000000026C964-0x800000000026C9D4]
+    // 0x8001002B, at most 10 more times.
+    // [OFW-4.93 lv2_kernel a:0x800000000026C964-0x800000000026C9D4]
     // The run ends while the kernel still tries, so the one point and the 8
     // reads record what this run does below its step cap.
     assert_eq!((results, reads), (vec![".".to_owned()], vec![(0, 1); 8]));

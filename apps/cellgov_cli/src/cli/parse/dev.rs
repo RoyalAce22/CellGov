@@ -143,6 +143,9 @@ pub(crate) struct RepositoryCensusArgs {
     /// Serve the files of this tree to the kernel as the volume of `/dev_hdd0`, and an empty volume for `/dev_hdd1`. CellGov declares both layouts. Without it, the boot stops at the first read of the disk's volumes.
     #[arg(long, value_name = "DIR", requires = "dev_flash")]
     pub dev_hdd0: Option<PathBuf>,
+    /// List each storage read and write that the kernel asked for: the device, the region, the first sector and the number of sectors.
+    #[arg(long)]
+    pub list_storage_requests: bool,
     /// Write the repository read table to this directory.
     #[arg(long, value_name = "DIR", default_value = "docs/reference/lv1")]
     pub output_dir: PathBuf,

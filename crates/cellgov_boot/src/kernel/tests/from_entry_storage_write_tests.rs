@@ -7,7 +7,7 @@ use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv1::call::{PAUSE, STORAGE_GET_ASYNC_STATUS, STORAGE_READ, STORAGE_WRITE};
 
 use super::super::from_entry::{run_started_kernel, start_kernel};
-use super::page_table::{li, lis, ori};
+use super::page_table::{li, lis, ori, send_r8};
 use super::*;
 
 // The real addresses of the two buffers, one for each transfer.
@@ -87,6 +87,18 @@ fn write_and_read_back(word: u32) -> Left {
     let end = ENTRY + 4 * (code.len() as u64 - 1);
     assert_eq!(run.thread0.map(|thread| thread.pc), Some(end));
 
+    let requests: Vec<_> = run
+        .storage_requests
+        .iter()
+        .map(|r| (r.write, r.device, r.region, r.sector, r.count))
+        .collect();
+    assert_eq!(requests, [(true, 4, 2, 1, 1), (false, 4, 2, 1, 1)]);
+    let steps: Vec<_> = run.storage_requests.iter().map(|r| r.step).collect();
+    assert!(
+        steps[0] > 0 && steps[0] < steps[1] && steps[1] < run.steps,
+        "{steps:?}"
+    );
+
     let mut expected = [0; 512];
     expected[8..16].copy_from_slice(&u64::from(word).to_be_bytes());
     let place = SectorPlace {
@@ -120,4 +132,33 @@ fn a_kernel_reads_back_the_sector_that_it_wrote_and_the_state_hash_holds_its_byt
     assert_ne!(first.memory, other.memory);
     // The two runs differ in no other part of the sync state.
     assert_ne!(first.sync, other.sync);
+}
+
+#[test]
+fn a_run_gives_the_registers_of_each_storage_call_of_both_threads_in_step_order() {
+    // No storage device has the id 9 or 10, so lv1 answers each call with a
+    // status and the run goes on.
+    let call = |number: u64, [device, region, sector, count]: [u32; 4]| {
+        let mut code = vec![li(3, device), li(4, region), li(5, sector), li(6, count)];
+        code.extend([li(11, number as u32), SC_1]);
+        code
+    };
+    // Thread 0 makes three console hypercalls before its storage call, so the
+    // call of thread 1 comes first.
+    let mut code: Vec<u32> = std::iter::repeat_with(send_r8).take(3).flatten().collect();
+    code.extend(call(STORAGE_WRITE, [10, 3, 5, 6]));
+    code.push(B_SELF);
+    let mut words = vec![B_SELF | (4 * (code.len() as u32 + 1))];
+    words.extend(&code);
+    words.extend(call(STORAGE_READ, [9, 2, 7, 8]));
+    words.push(B_SELF);
+    let elf = elf_image(BASE, 0, &words, 0x104);
+    let run = run_kernel_from_entry(&elf, "4.93", 100).unwrap();
+    assert_eq!(run.stop, KernelRunStop::StepCap);
+    let requests: Vec<_> = run
+        .storage_requests
+        .iter()
+        .map(|r| (r.write, r.device, r.region, r.sector, r.count))
+        .collect();
+    assert_eq!(requests, [(false, 9, 2, 7, 8), (true, 10, 3, 5, 6)]);
 }

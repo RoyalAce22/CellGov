@@ -13,8 +13,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::format::elf::{ELF_PHENTSIZE, PHDR_P_FILESZ_OFFSET};
-use cellgov_ps3_abi::format::sce::SELF_PROGRAM_HEADERS_OFFSET;
+use cellgov_ps3_abi::format::elf::{
+    ELF_E_TYPE_OFFSET, ELF_PHENTSIZE, ET_PRX, PHDR_P_FILESZ_OFFSET,
+};
+use cellgov_ps3_abi::format::sce::{SELF_ELF_HEADER_OFFSET, SELF_PROGRAM_HEADERS_OFFSET};
 use cellgov_ps3_abi::lv1::spe::segment_request::{
     SEGMENT_PARAMETER_BYTES, SEGMENT_PARAMETER_DESTINATION, SEGMENT_PARAMETER_HEADER,
     SEGMENT_PARAMETER_INDEX, SEGMENT_PARAMETER_QUEUE, SEGMENT_PARAMETER_RECORD,
@@ -192,6 +194,16 @@ impl SegmentRequest {
     /// The index of the segment.
     pub fn segment(&self) -> u16 {
         doubleword(&self.parameters, SEGMENT_PARAMETER_INDEX) as u16
+    }
+
+    /// Whether the ELF header in the SELF header is that of a PRX module.
+    pub fn is_module(&self) -> bool {
+        let e_type = || {
+            let at = u64::from_be_bytes(*self.header.get(SELF_ELF_HEADER_OFFSET..)?.first_chunk()?);
+            let at = usize::try_from(at).ok()?.checked_add(ELF_E_TYPE_OFFSET)?;
+            Some(u16::from_be_bytes(*self.header.get(at..)?.first_chunk()?))
+        };
+        e_type() == Some(ET_PRX)
     }
 
     /// The number of plain bytes of the segment, or `None` when the header

@@ -4,8 +4,9 @@ use cellgov_mem::{ByteRange, GuestAddr, PageSize, RegionAccess};
 use cellgov_time::Budget;
 
 const CHILD: AddressSpaceId = AddressSpaceId::new(1);
-/// A region in two pieces of 1 MiB, and a byte in the second one.
+/// The base and the size of a region of two 1 MiB pieces.
 const IN_PIECES: (u64, usize) = (0x10_0000, 0x20_0000);
+/// An address in the second piece of [`IN_PIECES`].
 const IN_PIECE_2: u64 = 0x28_0000;
 
 fn two_space_fixture() -> ScenarioFixture {
@@ -75,7 +76,7 @@ fn a_child_copy_keeps_the_access_mode_and_the_pieces_of_every_region() {
     assert_eq!(head(child, 0x1000), Some(vec![0; 4]));
     assert_eq!(head(child, 0x2000), None);
     assert_eq!(head(child, IN_PIECE_2), Some(vec![5, 6, 7, 8]));
-    // A region in one run gives one view.
+    // A flat region gives one view, so two views show that the copy kept the pieces.
     let end = IN_PIECES.0 + IN_PIECES.1 as u64;
     assert_eq!(child.region_views_in(IN_PIECES.0, end).count(), 2);
 }

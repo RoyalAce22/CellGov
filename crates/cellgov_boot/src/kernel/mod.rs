@@ -19,6 +19,7 @@ mod from_entry;
 mod gpu_access;
 mod host_tree;
 mod map;
+mod program_path;
 mod progress;
 mod segment_service;
 mod spe_area;
@@ -34,11 +35,13 @@ pub use flash_volume::{FlashVolume, FlashVolumeError};
 pub use from_entry::{
     kernel_partition, run_kernel_from_entry, run_kernel_narrated, run_kernel_traced,
     run_kernel_with_services, KernelHypercall, KernelHypercallSite, KernelPosition, KernelRun,
-    KernelRunError, KernelRunStop, KernelServices, TracedKernelRun, RECENT_PCS,
+    KernelRunError, KernelRunStop, KernelServices, KernelStorageRequest, KernelSystemCall,
+    TracedKernelRun, RECENT_PCS,
 };
 pub use gpu_access::{GpuAccess, GpuWindow};
 pub use host_tree::HostTreeError;
 pub use map::{KernelImage, KernelMapError};
+pub use program_path::program_paths;
 pub use progress::{FirstProcess, KernelProgress, KernelWork};
 pub use segment_service::{SegmentServiceUnavailable, SelfSegmentService};
 pub use spe_area::{SpeAreaAccess, SpeAreaCause};

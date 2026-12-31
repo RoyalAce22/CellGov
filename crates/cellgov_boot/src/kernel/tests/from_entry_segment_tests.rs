@@ -10,6 +10,7 @@ use cellgov_lv1::{
     SegmentStep, SpeChange, SHADOW_STORAGE_BASE,
 };
 use cellgov_mem::{ByteRange, GuestAddr};
+use cellgov_ps3_abi::format::elf::{ET_EXEC, ET_PRX};
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_C, PTE_R};
 use cellgov_ps3_abi::lv1::call::{
     AUTHENTICATE_PROGRAM_SEGMENT, CLEAR_SPE_INTERRUPT_STATUS, CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
@@ -69,6 +70,20 @@ impl SegmentService for GivesRecord {
     }
     fn plain_bytes(&self, _: &SegmentRequest, _: &[u8]) -> Result<Vec<u8>, SegmentRefusal> {
         Err(SegmentRefusal::NoKey)
+    }
+}
+
+struct RefusesStart;
+
+impl SegmentService for RefusesStart {
+    fn identity(&self) -> [u8; 32] {
+        [4; 32]
+    }
+    fn start(&self, _: &SegmentRequest) -> Result<SegmentStart, SegmentRefusal> {
+        Err(SegmentRefusal::NoKey)
+    }
+    fn plain_bytes(&self, _: &SegmentRequest, _: &[u8]) -> Result<Vec<u8>, SegmentRefusal> {
+        unreachable!("the service accepts no request")
     }
 }
 
@@ -181,11 +196,12 @@ fn an_spe_reaches_its_request_through_its_slb_and_the_page_table() {
     assert_eq!(read(entry, 8), (written | PTE_R | PTE_C).to_be_bytes());
 }
 
-/// The kernel ELF of a program that requests a segment of one block.
+/// The kernel ELF of a program that requests a segment of one block. The
+/// segment is of an ELF with the type `e_type`.
 ///
 /// The program waits for the mailbox interrupt of the start, reads the word
 /// and clears the interrupt. The block is in the queue before the call.
-fn one_block_elf() -> Vec<u8> {
+fn one_block_elf(e_type: u16) -> Vec<u8> {
     const CMPLDI_R4_0: u32 = 0x2824_0000;
     const BEQ_BACK_5: u32 = 0x4182_FFEC;
     let mut after = vec![li(3, SPE), li(4, 2)];
@@ -197,7 +213,10 @@ fn one_block_elf() -> Vec<u8> {
     let queued = [
         // The program header is at +0x10, so `p_filesz` is at +0x30.
         (HEADER + 0x3C, 0x10),
+        // The value of `p_filesz` is also the offset of the ELF header, 0x10,
+        // so `e_type` is at +0x20.
         (HEADER + 0x34, MARKER.len() as u32),
+        (HEADER + 0x20, u32::from(e_type) << 16),
         (QUEUE + 4, ea_low(COMMAND)),
         (COMMAND + 4, MARKER.len() as u32),
         (COMMAND + 12, ea_low(DATA)),
@@ -228,7 +247,7 @@ fn run_one_block(
 
 #[test]
 fn a_run_gives_each_request_that_its_service_refused() {
-    let (mut rt, threads) = runtime_with_spe(&one_block_elf());
+    let (mut rt, threads) = runtime_with_spe(&one_block_elf(ET_PRX));
     let (run, landed) = run_one_block(&mut rt, threads, Arc::new(GivesRecord));
     let refused = RefusedSegment {
         spe: u64::from(SPE),
@@ -238,15 +257,30 @@ fn a_run_gives_each_request_that_its_service_refused() {
     assert_eq!(run.refused_segments, [refused]);
     assert_eq!(run.segment_service, Some(GivesRecord.identity()));
     assert_eq!(landed, [0; MARKER.len()]);
+    let header = u64::from(DATA_RA_HIGH << 16 | HEADER);
+    let header = ByteRange::new(GuestAddr::new(header), 0x40).unwrap();
+    let opened = run.last_opened_module.as_ref().expect("a request");
+    assert_eq!(opened.header(), &*rt.memory().read(header).unwrap());
+    assert_eq!(run.last_opened_program, None);
+
+    let (mut rt, threads) = runtime_with_spe(&one_block_elf(ET_PRX));
+    let (run, _) = run_one_block(&mut rt, threads, Arc::new(RefusesStart));
+    assert_eq!(run.refused_segments, [refused]);
+    assert_eq!(run.last_opened_module, None);
 }
 
 #[test]
 fn a_run_that_loads_a_segment_holds_none_of_its_bytes_in_its_records() {
-    let (mut rt, threads) = runtime_with_spe(&one_block_elf());
+    let (mut rt, threads) = runtime_with_spe(&one_block_elf(ET_EXEC));
     rt.set_mode(RuntimeMode::FullTrace);
     let (run, landed) = run_one_block(&mut rt, threads, Arc::new(GivesMarker));
     assert_eq!(landed, MARKER);
     assert_eq!(run.refused_segments, []);
+    let header = u64::from(DATA_RA_HIGH << 16 | HEADER);
+    let header = ByteRange::new(GuestAddr::new(header), 0x40).unwrap();
+    let opened = run.last_opened_program.as_ref().expect("a request");
+    assert_eq!(opened.header(), &*rt.memory().read(header).unwrap());
+    assert_eq!(run.last_opened_module, None);
 
     let texts = [format!("{run:?}"), format!("{:?}", rt.hypervisor())];
     let records = [rt.trace().bytes(), rt.zoom_trace().bytes()]

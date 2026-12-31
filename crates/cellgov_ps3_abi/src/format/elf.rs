@@ -66,6 +66,9 @@ pub const ELF_EI_DATA: usize = 5;
 /// Byte index of `EI_VERSION` within `e_ident`.
 pub const ELF_EI_VERSION: usize = 6;
 
+/// `e_type` field offset in the ELF64 header.
+pub const ELF_E_TYPE_OFFSET: usize = 16;
+
 /// `e_machine` field offset in the ELF64 header.
 pub const ELF_E_MACHINE_OFFSET: usize = 18;
 

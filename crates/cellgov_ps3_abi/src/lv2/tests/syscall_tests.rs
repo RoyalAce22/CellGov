@@ -56,6 +56,23 @@ fn the_syscall_arrays_carry_the_number_arrays_in_order() {
 }
 
 #[test]
+fn lookup_finds_a_row_of_either_list_by_its_number() {
+    let rows = [
+        (141, Some("TIMER_USLEEP")),
+        (480, Some("SYS_PRX_LOAD_MODULE")),
+        // The low 16 bits are 141, and no list holds the whole number.
+        (0x1_008d, None),
+    ];
+    for (number, constant) in rows {
+        assert_eq!(
+            lookup(number).map(|row| row.constant),
+            constant,
+            "system call {number}"
+        );
+    }
+}
+
+#[test]
 fn every_name_is_an_lv2_identifier_and_only_the_unnamed_lack_one() {
     let mut unnamed = Vec::new();
     for entry in ALL_LV2_SYSCALLS

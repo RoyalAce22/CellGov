@@ -6,19 +6,23 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cellgov_boot::kernel::{
-    run_kernel_narrated, CacheVolume, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess,
-    DeviceOwnedCause, DiskVolume, DiskVolumeError, FlashVolume, FlashVolumeError, GpuAccess,
-    GpuWindow, KernelPosition, KernelRun, KernelRunError, KernelRunStop, KernelServices,
-    KernelWork, SegmentServiceUnavailable, SelfSegmentService, SpeAreaAccess, SpeAreaCause,
+    program_paths, run_kernel_narrated, CacheVolume, DeviceMmioAccess, DeviceMmioCause,
+    DeviceOwnedAccess, DeviceOwnedCause, DiskVolume, DiskVolumeError, FlashVolume,
+    FlashVolumeError, GpuAccess, GpuWindow, KernelPosition, KernelRun, KernelRunError,
+    KernelRunStop, KernelServices, KernelStorageRequest, KernelWork, SegmentServiceUnavailable,
+    SelfSegmentService, SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
-use cellgov_lv1::{HypercallRefusal, MissingSectors, RefusedSegment, SegmentRefusal};
+use cellgov_lv1::{
+    HypercallRefusal, MissingSectors, RefusedSegment, SegmentRefusal, SegmentRequest,
+};
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
 use cellgov_lv2_archive::{self as archive, ExtractionError};
 use cellgov_ps3_abi::format::dev_flash::DEV_FLASH3_MOUNT;
 use cellgov_ps3_abi::lv1::call as lv1_call;
 use cellgov_ps3_abi::lv1::spe::{LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET};
+use cellgov_ps3_abi::lv2::syscall as lv2_syscall;
 
 use crate::cli::exit::CommandError;
 use crate::cli::keys::ProcessKeyVault;
@@ -471,21 +475,43 @@ fn render_position(thread: u8, kernel: Option<&KernelPosition>) -> String {
     };
     let call = match kernel.last_hypercall {
         Some(call) => format!(
-            "its last hypercall was {}{} at pc 0x{:016x} in step {}",
+            "its last hypercall was {}{} at pc 0x{:016x} in step {} with r3 to r10 {}",
             call.number,
             lv1_call::lookup(call.number).map_or(String::new(), |row| format!(" {}", row.name)),
             call.pc,
-            call.step
+            call.step,
+            call.args.map(|arg| format!("0x{arg:x}")).join(" ")
         ),
         None => "it made no hypercall".to_string(),
     };
     format!(
         "hardware thread {thread} is at pc 0x{:016x} with MSR 0x{:016x} and status {status}; \
-         {call}; {}",
+         {call}; {}; {}",
         kernel.pc,
         kernel.msr,
+        problem_state_text(kernel),
         recent_text(&kernel.recent_pcs)
     )
+}
+
+/// The last system call of the thread at `kernel`, and where it was last in problem state.
+fn problem_state_text(kernel: &KernelPosition) -> String {
+    let call = match kernel.last_system_call {
+        Some(call) => format!(
+            "its last system call was {}{} at pc 0x{:016x} in step {}",
+            call.number,
+            lv2_syscall::lookup(call.number)
+                .and_then(|row| row.name)
+                .map_or(String::new(), |name| format!(" {name}")),
+            call.pc,
+            call.step
+        ),
+        None => "it made no system call".to_string(),
+    };
+    match kernel.last_problem_pc {
+        Some(pc) => format!("{call}; it was last in problem state at pc 0x{pc:016x}"),
+        None => format!("{call}; it was never in problem state"),
+    }
 }
 
 /// If the cap stops the boot before the thread takes a step, it has no recent PCs.
@@ -509,8 +535,10 @@ const EMPTY_DEV_FLASH2_TEXT: &str =
 /// Boots `elf`, replaces the PUP's rows in the table, and writes these lines to `out`:
 /// - the sector sources of the run;
 /// - the identity of its program segment service, or why it has none;
-/// - each program segment request that the service refused;
+/// - each program segment request in [`KernelRun::refused_segments`];
 /// - where the run entered its first process, and how far it ran;
+/// - the last program and the last PRX module that the run opened;
+/// - each storage request of the run, if `args` asks for them;
 /// - that the `/dev_flash2` volume is empty and declared, if the run has it.
 fn emit(
     sink: &StderrSink,
@@ -537,10 +565,7 @@ fn emit(
     let boot = run_kernel_narrated(elf, &args.fw, args.max_steps, &services, sink)?;
     let guest_output = sink.guest.finish();
     // A run that gives no rows also names its inputs.
-    write_inputs(&mut out, &boot, no_segments.as_ref())?;
-    if args.empty_dev_flash2 {
-        write_line(&mut out, EMPTY_DEV_FLASH2_TEXT)?;
-    }
+    write_report(&mut out, args, &boot, no_segments.as_ref())?;
     check_segments(&boot, no_segments.as_ref())?;
     let fresh = census_rows(&args.pup_sha256, args.max_steps, &boot)?;
     let path = args.output_dir.join(REPOSITORY_READ.file());
@@ -566,13 +591,8 @@ fn volumes(args: &RepositoryCensusArgs) -> Result<KernelServices, RepositoryCens
         services.dev_flash = Some(Arc::new(FlashVolume::of_tree(tree)?));
         if args.dev_flash3 {
             // One install writes both trees, so the PUP of the first is also that of the second.
-            let tree = match tree.file_name() {
-                Some(_) => tree.with_file_name(DEV_FLASH3_MOUNT),
-                // A path such as `.` ends with no name to replace.
-                None => tree.join("..").join(DEV_FLASH3_MOUNT),
-            };
-            let volume =
-                FlashVolume::of_dev_flash3_tree(&tree).map_err(RepositoryCensusError::DevFlash3)?;
+            let volume = FlashVolume::of_dev_flash3_tree(&dev_flash3_beside(tree))
+                .map_err(RepositoryCensusError::DevFlash3)?;
             services.dev_flash3 = Some(Arc::new(volume));
         }
     }
@@ -584,6 +604,105 @@ fn volumes(args: &RepositoryCensusArgs) -> Result<KernelServices, RepositoryCens
         services.dev_hdd1 = Some(Arc::new(CacheVolume::empty()));
     }
     Ok(services)
+}
+
+/// The `dev_flash3` tree beside the `dev_flash` tree `tree`.
+fn dev_flash3_beside(tree: &Path) -> PathBuf {
+    match tree.file_name() {
+        Some(_) => tree.with_file_name(DEV_FLASH3_MOUNT),
+        // A path such as `.` ends with no name to replace.
+        None => tree.join("..").join(DEV_FLASH3_MOUNT),
+    }
+}
+
+/// Writes the lines of [`emit`] for `boot` to `out`. `no_segments` says why the boot has no
+/// program segment service.
+///
+/// # Errors
+///
+/// Returns the error of [`write_line`].
+fn write_report(
+    mut out: impl std::io::Write,
+    args: &RepositoryCensusArgs,
+    boot: &KernelRun,
+    no_segments: Option<&SegmentServiceUnavailable>,
+) -> Result<(), RepositoryCensusError> {
+    write_inputs(&mut out, boot, no_segments)?;
+    write_guest_work(&mut out, args, boot)?;
+    if args.empty_dev_flash2 {
+        write_line(&mut out, EMPTY_DEV_FLASH2_TEXT)?;
+    }
+    Ok(())
+}
+
+/// Writes the lines of [`emit`] about the programs and the storage requests of `boot` to `out`.
+///
+/// # Errors
+///
+/// Returns the error of [`write_line`].
+fn write_guest_work(
+    mut out: impl std::io::Write,
+    args: &RepositoryCensusArgs,
+    boot: &KernelRun,
+) -> Result<(), RepositoryCensusError> {
+    for (kind, last) in [
+        ("program", &boot.last_opened_program),
+        ("module", &boot.last_opened_module),
+    ] {
+        write_line(&mut out, &opened_text(args, kind, last.as_ref()))?;
+    }
+    if args.list_storage_requests {
+        for request in &boot.storage_requests {
+            write_line(&mut out, &storage_request_text(request))?;
+        }
+    }
+    Ok(())
+}
+
+fn storage_request_text(request: &KernelStorageRequest) -> String {
+    let access = if request.write { "write" } else { "read" };
+    // The id of the notification device is -1.
+    let device = request.device.cast_signed();
+    format!(
+        "a storage {access} in step {}: device {device}, region {}, first sector 0x{:x}, {} sectors",
+        request.step, request.region, request.sector, request.count
+    )
+}
+
+/// The last `kind` that a boot opened, by its path in the guest. `last` is the request for one of
+/// its segments, which the segment service accepted. The service can still refuse the bytes of the
+/// segment.
+///
+/// The kernel gives the hypervisor the header of the file and no path. So the text names each
+/// file with that header in the trees that `args` serves, and each tree whose search failed.
+fn opened_text(args: &RepositoryCensusArgs, kind: &str, last: Option<&SegmentRequest>) -> String {
+    let Some(request) = last else {
+        return format!("the boot opened no {kind}");
+    };
+    let flash = args.dev_flash.as_deref();
+    let flash3 = flash.filter(|_| args.dev_flash3).map(dev_flash3_beside);
+    let trees = [
+        ("dev_flash", flash),
+        (DEV_FLASH3_MOUNT, flash3.as_deref()),
+        ("dev_hdd0", args.dev_hdd0.as_deref()),
+    ];
+    let mut paths = Vec::new();
+    let mut failures = String::new();
+    for (mount, tree) in trees {
+        let Some(tree) = tree else { continue };
+        match program_paths(tree, request.header()) {
+            Ok(found) => paths.extend(found.iter().map(|path| format!("/{mount}/{path}"))),
+            Err(error) => failures += &format!("; the search of /{mount} failed: {error}"),
+        }
+    }
+    if !paths.is_empty() {
+        return format!("the last {kind} opened is {}{failures}", paths.join(" or "));
+    }
+    if failures.is_empty() {
+        // The guest can also open a file that it wrote to a volume in this run.
+        failures += ": no file of the trees that the run serves has its header";
+    }
+    format!("the run does not know the path of the last {kind} opened{failures}")
 }
 
 /// Writes the lines of [`emit`] for `boot` to `out`, without the line about the `/dev_flash2`

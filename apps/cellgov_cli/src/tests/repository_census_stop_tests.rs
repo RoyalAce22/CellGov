@@ -100,6 +100,9 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         sector_identities: Vec::new(),
         segment_service: None,
         refused_segments: Vec::new(),
+        last_opened_program: None,
+        last_opened_module: None,
+        storage_requests: Vec::new(),
         repository_reads: Vec::new(),
         console: Vec::new(),
         thread0: None,
@@ -183,6 +186,8 @@ fn parked_at(pc: u64) -> KernelPosition {
         msr: 0,
         status: None,
         last_hypercall: None,
+        last_system_call: None,
+        last_problem_pc: None,
         recent_pcs: Vec::new(),
     }
 }
@@ -199,9 +204,10 @@ fn the_cap_message_names_thread_0_then_thread_1_each_at_its_own_pc() {
         error.to_string(),
         "the boot reached the step cap of 10 after 10 steps and 0 repository reads, before \
          CellGov's hypervisor stopped it; hardware thread 0 is at pc 0x0000000000000100 with \
-         MSR 0x0000000000000000 and status none; it made no hypercall; it took no step; \
-         hardware thread 1 is at pc 0x0000000000000200 with MSR 0x0000000000000000 and status \
-         none; it made no hypercall; it took no step; raise --max-steps"
+         MSR 0x0000000000000000 and status none; it made no hypercall; it made no system call; it \
+         was never in problem state; it took no step; hardware thread 1 is at pc \
+         0x0000000000000200 with MSR 0x0000000000000000 and status none; it made no hypercall; it \
+         made no system call; it was never in problem state; it took no step; raise --max-steps"
     );
 }
 
@@ -227,6 +233,9 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
         sector_identities: Vec::new(),
         segment_service: None,
         refused_segments: Vec::new(),
+        last_opened_program: None,
+        last_opened_module: None,
+        storage_requests: Vec::new(),
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key,
             values: Some((1, 0)),

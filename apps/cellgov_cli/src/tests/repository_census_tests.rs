@@ -15,6 +15,7 @@ fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs
         empty_dev_flash2: false,
         dev_flash3: false,
         dev_hdd0: None,
+        list_storage_requests: false,
         output_dir,
         max_steps: 100,
         guest_output: Default::default(),
@@ -50,6 +51,7 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
         "--dev-flash3",
         "--dev-hdd0",
         "trees/dev_hdd0",
+        "--list-storage-requests",
     ]
     .into_iter()
     .map(str::to_string)
@@ -63,7 +65,7 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
     assert_eq!(args.fw, "3.55");
     assert_eq!(args.pup_sha256, PUP_355);
     assert_eq!(args.dev_flash, Some(PathBuf::from("store/dev_flash")));
-    assert!(args.empty_dev_flash2 && args.dev_flash3);
+    assert!(args.empty_dev_flash2 && args.dev_flash3 && args.list_storage_requests);
     assert_eq!(args.dev_hdd0, Some(PathBuf::from("trees/dev_hdd0")));
     assert_eq!(args.output_dir, PathBuf::from("archive"));
     assert_eq!(args.max_steps, 4000);
@@ -238,6 +240,106 @@ fn the_volumes_of_the_disk_come_with_the_option_of_the_dev_hdd0_tree() {
 }
 
 #[test]
+fn the_report_names_the_last_program_by_its_path_in_each_tree_that_the_run_serves() {
+    let entry = scratch_labeled("repository_census_program");
+    for (path, bytes) in [
+        ("dev_flash/vsh/module/vsh.self", b"HEADER 1"),
+        ("dev_flash3/copy.self", b"HEADER 2"),
+        ("home/app.self", b"HEADER 3"),
+    ] {
+        let path = entry.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+    let mut args = args(PUP_355, "3.55", "archive".into());
+    let parameters = [0; cellgov_ps3_abi::lv1::spe::segment_request::SEGMENT_PARAMETER_BYTES];
+    let request = SegmentRequest::new(parameters, b"HEADER".to_vec());
+    let text = |args: &RepositoryCensusArgs| opened_text(args, "program", Some(&request));
+    let unknown = "the run does not know the path of the last program opened";
+    assert_eq!(
+        text(&args),
+        format!("{unknown}: no file of the trees that the run serves has its header")
+    );
+
+    args.dev_flash = Some(entry.join("dev_flash"));
+    let flash = "the last program opened is /dev_flash/vsh/module/vsh.self";
+    assert_eq!(text(&args), flash);
+    args.dev_flash3 = true;
+    let flash3 = format!("{flash} or /dev_flash3/copy.self");
+    assert_eq!(text(&args), flash3);
+    args.dev_hdd0 = Some(entry.join("home"));
+    assert_eq!(text(&args), format!("{flash3} or /dev_hdd0/app.self"));
+    args.dev_hdd0 = Some(entry.join("absent"));
+    let error = program_paths(&entry.join("absent"), b"HEADER").unwrap_err();
+    let failure = format!("; the search of /dev_hdd0 failed: {error}");
+    // A tree that the host cannot search hides no path of another tree.
+    assert_eq!(text(&args), format!("{flash3}{failure}"));
+    args.dev_flash = None;
+    assert_eq!(text(&args), format!("{unknown}{failure}"));
+}
+
+#[test]
+fn the_report_tells_a_program_from_a_module_and_lists_the_storage_requests_on_request() {
+    let tree = scratch_labeled("repository_census_guest_work");
+    std::fs::write(tree.join("a.self"), b"PROGRAM").unwrap();
+    std::fs::write(tree.join("a.sprx"), b"MODULE").unwrap();
+    let mut args = args(PUP_355, "3.55", "archive".into());
+    args.dev_flash = Some(tree.as_ref().to_path_buf());
+    let mut boot = boot_stopped_by(KernelRunStop::StepCap);
+    // The lines of the whole report after those about the inputs of the run.
+    let lines = |args: &RepositoryCensusArgs, boot: &KernelRun| {
+        let mut inputs = Vec::new();
+        write_inputs(&mut inputs, boot, None).expect("written lines");
+        let mut out = Vec::new();
+        write_report(&mut out, args, boot, None).expect("written lines");
+        let work = out.strip_prefix(&inputs[..]).expect("the inputs first");
+        String::from_utf8(work.to_vec()).expect("text")
+    };
+    assert_eq!(
+        lines(&args, &boot),
+        "repository-census: the boot opened no program\n\
+         repository-census: the boot opened no module\n"
+    );
+
+    let parameters = [0; cellgov_ps3_abi::lv1::spe::segment_request::SEGMENT_PARAMETER_BYTES];
+    let request = |header: &[u8]| Some(SegmentRequest::new(parameters, header.to_vec()));
+    boot.last_opened_program = request(b"PROGRAM");
+    boot.last_opened_module = request(b"MODULE");
+    let read = KernelStorageRequest {
+        write: false,
+        device: 3,
+        region: 2,
+        sector: 0x7E_00F8,
+        count: 32,
+        step: 9,
+    };
+    let write = KernelStorageRequest {
+        write: true,
+        device: u64::MAX,
+        step: 12,
+        ..read
+    };
+    boot.storage_requests = vec![read, write];
+    let opened = "repository-census: the last program opened is /dev_flash/a.self\n\
+                  repository-census: the last module opened is /dev_flash/a.sprx\n";
+    assert_eq!(lines(&args, &boot), opened);
+    args.list_storage_requests = true;
+    assert_eq!(
+        lines(&args, &boot),
+        format!(
+            "{opened}repository-census: a storage read in step 9: device 3, region 2, first \
+             sector 0x7e00f8, 32 sectors\n\
+             repository-census: a storage write in step 12: device -1, region 2, first sector \
+             0x7e00f8, 32 sectors\n"
+        )
+    );
+    args.list_storage_requests = false;
+    args.empty_dev_flash2 = true;
+    let declared = format!("{opened}repository-census: {EMPTY_DEV_FLASH2_TEXT}\n");
+    assert_eq!(lines(&args, &boot), declared);
+}
+
+#[test]
 fn a_missing_table_loads_as_no_rows() {
     let output = scratch_labeled("repository_census_missing");
     assert_eq!(
@@ -264,6 +366,9 @@ fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
         sector_identities: Vec::new(),
         segment_service: None,
         refused_segments: Vec::new(),
+        last_opened_program: None,
+        last_opened_module: None,
+        storage_requests: Vec::new(),
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key: bi_rgntotal(),
             values: None,

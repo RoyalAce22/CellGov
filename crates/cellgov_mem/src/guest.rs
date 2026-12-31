@@ -282,8 +282,9 @@ impl Region {
     /// A copy that shares no bytes with this region, so each of the two can
     /// be [reset](Self::reset_for_reuse) while the other lives.
     ///
-    /// The copy reads only the pages that a write stored.
-    /// [`GuestMemory::from_regions`] takes it with its contents.
+    /// The call copies the written pages of a region in one run, or each
+    /// stored piece of a region [in pieces](Self::in_pieces).
+    /// [`GuestMemory::from_regions`] takes the copy with its contents.
     #[must_use]
     pub fn deep_copy(&self) -> Self {
         Self {

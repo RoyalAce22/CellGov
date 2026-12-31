@@ -1,8 +1,13 @@
 //! The objects of a GPU context, by handle.
+//!
+//! Facts: `lv1.gpu.channel_objects.engine_classes`,
+//! `lv1.gpu.channel_objects.own_object`,
+//! `lv1.gpu.channel_objects.other_dma_objects`,
+//! `lv1.gpu.channel_objects.reports_object`, `lv1.gpu.driver_info_block.17`,
+//! `lv1.gpu.driver_info_block.18`.
 
 use super::*;
 
-/// Facts: `lv1.gpu.channel_objects.engine_classes`, `lv1.gpu.channel_objects.own_object`.
 #[test]
 fn an_engine_object_has_the_class_number_that_lv1_gives_it() {
     let rows = [
@@ -24,9 +29,6 @@ fn an_engine_object_has_the_class_number_that_lv1_gives_it() {
     }
 }
 
-/// Facts: `lv1.gpu.channel_objects.other_dma_objects`,
-/// `lv1.gpu.channel_objects.reports_object`, `lv1.gpu.driver_info_block.17`,
-/// `lv1.gpu.driver_info_block.18`.
 #[test]
 fn a_context_has_the_dma_objects_that_lv1_makes_and_no_handle_beside_them() {
     let rows = [

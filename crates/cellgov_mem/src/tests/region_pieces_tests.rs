@@ -227,7 +227,7 @@ fn the_views_of_a_range_are_the_pieces_that_it_reaches() {
 
 #[test]
 fn a_fetch_gets_the_piece_that_holds_the_pc() {
-    // Fetches 8 bytes into the piece at `[start, end)`.
+    // Fetches at `start + 8`, in the piece at `[start, end)`.
     let check = |mem: &GuestMemory, start: u64, end: u64, byte: u8| {
         let code = mem.fetch_code(BASE + start + 8).expect("a fetchable piece");
         let piece = (BASE + start, BASE + end);
