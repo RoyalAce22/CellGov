@@ -23,6 +23,8 @@ pub fn is_reserved_primary(raw: u32) -> bool {
 /// `EncodingNotRecognized` gaps fold into a single synthetic
 /// `data-in-text` line; all other gaps print verbatim. Other
 /// coverage modes do not bucket.
+///
+/// The lines hold the marks of [`crate::without_marks`].
 pub fn format_prescan_report(
     report: &PrescanReport,
     coverage: &ElfTextCoverage,

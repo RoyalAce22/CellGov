@@ -100,8 +100,7 @@ pub(crate) fn warn_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dyn 
 /// marked as guest memory.
 ///
 /// The detail can hold a string of the guest, such as a path or an argument of
-/// a program, and it does not say where the string starts and ends. The count
-/// of the mark is the length of the detail.
+/// a program, and it does not say where the string starts and ends.
 fn with_detail_marked(line: &str) -> String {
     let (site, detail) = line.split_once(": ").unwrap_or(("", line));
     let separator = if site.is_empty() { "" } else { ": " };

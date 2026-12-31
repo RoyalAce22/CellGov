@@ -1,7 +1,5 @@
-//! Hides the paths of the host in the documents of the read commands.
-//!
-//! People paste a document into a report. The report for a terminal keeps
-//! the paths as they are.
+//! Masks the paths of the host in the JSON documents of the read commands.
+//! The report for a terminal keeps the paths unchanged.
 
 use std::path::Path;
 
@@ -24,12 +22,12 @@ pub(crate) enum HostText<'a> {
 pub(crate) trait StoreDoc: Clone + serde::Serialize {
     /// Each text of the document that can name a place on the host.
     ///
-    /// A path from [`super::model::store_rel`] is not one of them. Its reader
-    /// needs it unchanged, and it starts at the store.
+    /// The list omits each path that [`super::model::store_rel`] renders,
+    /// because a reader of the document needs that path unchanged.
     fn host_texts(&mut self) -> Vec<HostText<'_>>;
 }
 
-/// `doc` as JSON, with the paths of the host hidden. `store` is the root of
+/// `doc` as JSON, with the paths of the host masked. `store` is the root of
 /// the store that `doc` describes.
 ///
 /// # Errors

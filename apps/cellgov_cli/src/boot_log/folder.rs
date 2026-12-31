@@ -1,10 +1,13 @@
-//! The folder of each run, and the removal of old ones.
+//! The folder of each run: its log files, the newest run, and the removal of
+//! old runs.
 
 use std::collections::BTreeMap;
 use std::fs::{File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use runner_ps3::provenance::rfc3339;
 
 /// The guest's bytes, unchanged.
 pub(crate) const TTY_FILE: &str = "TTY.log";
@@ -133,7 +136,7 @@ impl RunFolder {
     /// The run must have a log. Without one, its boot can still start and need
     /// the lock.
     ///
-    /// The lock saves work, and it does not keep each other boot out. The last
+    /// The lock saves work, but it does not exclude every other boot. The last
     /// holder drops the lock before it removes the file. A boot that opened the
     /// file by then gets the lock of a removed file, and the next boot creates
     /// a new file and locks that one.
@@ -174,47 +177,16 @@ impl Drop for RunFolder {
     }
 }
 
-/// The UTC time of `now` as the year, the month, the day, the hour, the
-/// minute, the second and the millisecond.
-fn utc(now: SystemTime) -> [u64; 7] {
-    let since = now.duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
-    let seconds = since.as_secs();
-    let (mut days, second) = (seconds / 86_400, seconds % 86_400);
-    let leap =
-        |year: u64| year.is_multiple_of(4) && !year.is_multiple_of(100) || year.is_multiple_of(400);
-    let mut year = 1970;
-    while days >= 365 + u64::from(leap(year)) {
-        days -= 365 + u64::from(leap(year));
-        year += 1;
-    }
-    let february = 28 + u64::from(leap(year));
-    let mut month = 1;
-    for length in [31, february, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] {
-        if days < length {
-            break;
-        }
-        days -= length;
-        month += 1;
-    }
-    [
-        year,
-        month,
-        days + 1,
-        second / 3600,
-        second / 60 % 60,
-        second % 60,
-        u64::from(since.subsec_millis()),
-    ]
-}
-
 /// The UTC time of `now` in the form of RFC 3339, to the millisecond.
 pub(super) fn utc_text(now: SystemTime) -> String {
-    let [year, month, day, hour, minute, second, milli] = utc(now);
-    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{milli:03}Z")
+    let since = now.duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
+    let seconds = rfc3339(since.as_secs());
+    let whole = seconds.trim_end_matches('Z');
+    format!("{whole}.{:03}Z", since.subsec_millis())
 }
 
 /// The label of a run in its folder name: what it boots, and the version of
-/// the firmware. A name from a manifest cannot add a separator to it.
+/// the firmware. A name from a manifest cannot add a path separator to it.
 pub(super) fn run_label(id: &str, firmware: &str) -> String {
     // Both parts are ASCII, so each cut is at a character.
     let mut firmware = format!("-fw{}", name_part(firmware));
@@ -367,8 +339,8 @@ pub(super) fn point_to_newest(log_dir: &Path, own: &Path) -> io::Result<()> {
     let part = own.join(format!("{LATEST_FILE}{PART}"));
     let mut named = None;
     // A boot that starts at the same time can write the file between the list
-    // and the write here. So this ends only when a list after the write gives
-    // the same run.
+    // and the write here. So the loop ends only when a list after the write
+    // gives the same run.
     loop {
         let newest = newest_run(log_dir)?;
         let newest = newest.and_then(|run| run.file_name().map(|name| name.to_os_string()));

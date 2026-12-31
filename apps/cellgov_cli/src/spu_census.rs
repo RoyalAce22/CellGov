@@ -146,7 +146,7 @@ fn print_human(reports: &[TitleReport], total: &SpuCensus, images: usize) {
 
 /// `path` as the document holds it, with the directories of the host hidden.
 ///
-/// `path` starts with one of `roots`, and it keeps each name below that root.
+/// If `path` starts with one of `roots`, the text keeps each name below it.
 /// The mask alone keeps only the last name of a path that it does not know,
 /// so two unread files could have the same text.
 fn unread_path(mask: &Mask, roots: [&Path; 2], path: &Path) -> String {
@@ -154,7 +154,8 @@ fn unread_path(mask: &Mask, roots: [&Path; 2], path: &Path) -> String {
     let Some((root, below)) = roots.into_iter().find_map(below) else {
         return mask.host_path(&path.display().to_string());
     };
-    // On Windows, the mask knows the store without the `..` parts.
+    // A VFS root can end in `..`, and the mask does not follow a `..` below a
+    // directory that it knows. On Windows, this form has no `..` parts.
     let full = root
         .is_absolute()
         .then(|| std::path::absolute(root).ok())

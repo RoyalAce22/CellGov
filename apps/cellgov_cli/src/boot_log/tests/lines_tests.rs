@@ -138,6 +138,11 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
         "WARN  log test: refused\n",
     ];
     assert_eq!(own(&report), printed);
+    // A block of only empty lines writes no record.
+    assert!(
+        !lines.iter().any(|line| line.ends_with(" ERROR")),
+        "{report}"
+    );
     let times = times(&report);
     assert!(times.is_sorted(), "{report}");
     // The time counts from the hold, which came before the sleep.

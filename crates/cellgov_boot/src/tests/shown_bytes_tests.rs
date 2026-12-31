@@ -8,7 +8,7 @@ fn a_message_gives_its_parts_and_reads_as_if_it_had_no_marks() {
     let marked = format!("raw={word}  Ori");
     let nested = guest_bytes(2, &guest_bytes(1, "a"));
     let bytes = |count, shown| GuestBytes { count, shown };
-    let rows: [(&str, &str, Vec<MessagePart<'_>>, &str); 9] = [
+    let rows: [(&str, &str, Vec<MessagePart<'_>>, &str); 10] = [
         ("no text", "", vec![], ""),
         ("no mark", "steps: 5", vec![Text("steps: 5")], "steps: 5"),
         (
@@ -35,6 +35,12 @@ fn a_message_gives_its_parts_and_reads_as_if_it_had_no_marks() {
             "a\u{fdd2}b",
             vec![Text("a"), Text("b")],
             "ab",
+        ),
+        (
+            "an end before a number",
+            "a\u{fdd2}5\u{fdd1}b",
+            vec![Text("a"), Text("5"), Text("b")],
+            "a5b",
         ),
         (
             "a start with no number",

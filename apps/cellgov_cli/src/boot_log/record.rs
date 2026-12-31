@@ -67,10 +67,22 @@ pub(super) fn record(at: Duration, level: Level, text: &str) -> String {
     out
 }
 
+/// The message of the record of `level` that starts with `line`, or `None` for
+/// a record of another level and for a further line of a record. [`record`]
+/// writes this form.
+pub(super) fn message_of(line: &str, level: Level) -> Option<&str> {
+    // The time is before the first space. A further line has a `|` there.
+    let (time, rest) = line.trim_start().split_once(' ')?;
+    if time == "|" {
+        return None;
+    }
+    rest.strip_prefix(&format!("{:<5} ", level.name()))
+}
+
 /// `text` with `<bytes 4: 0x60000000>` for a part that [`guest_bytes`] marks.
 ///
-/// Such a form in the other text gets an escape, and the end of the form in the
-/// marked part gets one also. These let a reader find each part and its end.
+/// An escape breaks each such form in the unmarked text. An escape also replaces
+/// each `>` in a marked part. Thus a reader can find each part and its end.
 ///
 /// [`guest_bytes`]: cellgov_boot::guest_bytes
 fn in_log(text: &str) -> String {
@@ -112,8 +124,8 @@ pub(super) struct FoundBytes<'a> {
 
 pub(super) fn find_bytes(line: &str) -> Option<FoundBytes<'_>> {
     line.match_indices(BYTES).find_map(|(at, form)| {
-        // A search for the colon in the whole line, one for each start of the
-        // form, would take a time with the square of the line's length.
+        // A search for the colon through the whole line, at each start of the
+        // form, would be quadratic in the length of the line.
         let form = &line[at + form.len()..];
         let (count, shown) = form.split_at(form.find(|c: char| !c.is_ascii_digit())?);
         let shown = shown.strip_prefix(": ")?;

@@ -213,7 +213,7 @@ fn a_copy_hides_the_users_of_the_console() {
     let scratch = scratch_labeled("boot_log_share_users");
     let log = scratch.join("log");
     let report = format!("{HEAD}{END}");
-    // The words are no likely names of an account, which the copy would hide.
+    // No word here is a likely account name, because the copy hides such a name.
     let text = b"slot Example Player\nslot example_two\nslot three\n";
     write_run(&log, &[(REPORT_FILE, report.as_bytes()), (TTY_FILE, text)]);
     let vfs = scratch.join("dev_hdd0");

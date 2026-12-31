@@ -10,6 +10,9 @@ use super::lines::{copy_or_leave, finish};
 /// The exit code of a process whose main thread panics.
 const PANIC_EXIT: u8 = 101;
 
+/// How the message of the last record starts.
+pub(super) const ENDED: &str = "run: ended, ";
+
 /// Where a boot stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Stop {
@@ -42,7 +45,7 @@ impl End {
             (Self::Panic, _) => format!("exit {PANIC_EXIT}, panic"),
             (Self::Interrupt, _) => "Ctrl-C".to_string(),
         };
-        format!("run: ended, {how}, {:.1} s", time.as_secs_f64())
+        format!("{ENDED}{how}, {:.1} s", time.as_secs_f64())
     }
 }
 

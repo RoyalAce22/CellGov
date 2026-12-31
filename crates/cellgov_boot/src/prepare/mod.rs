@@ -27,7 +27,7 @@ pub use host::HostBindError;
 pub use image::ImageError;
 pub use loaders::spu_unit;
 pub use params::ParamsError;
-pub use providers::ProviderError;
+pub use providers::{same_directory, ProviderError};
 pub use stages::prepare;
 pub use types::{
     AuthorityIdSource, BootServices, DiagnosticOptions, EngineOptions, ExecutionOptions, PpuShadow,

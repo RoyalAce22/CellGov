@@ -10,7 +10,8 @@ fn an_unread_file_keeps_its_place_in_the_store_for_each_spelling_of_the_store() 
         "/invented owner"
     });
     let up = Path::new("..");
-    // The VFS root, the root that the path starts with, and its text.
+    // The VFS root, the root that the path starts with, and the text that the
+    // document holds for that root.
     let mut rows = vec![
         (up.to_path_buf(), up.to_path_buf(), ".."),
         (

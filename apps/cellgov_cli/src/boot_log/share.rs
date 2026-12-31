@@ -5,12 +5,15 @@ use std::path::{Path, PathBuf};
 
 use cellgov_ps3_abi::format::hdd0::HOME_DIR;
 
+use super::capped::counted_end;
 use super::clean::Cleaner;
 use super::compress::read_log;
+use super::ending::ENDED;
 use super::folder::{files_of_log, newest_run, run_with_name, REPORT_FILE, TTY_FILE};
 use super::head::{format_of, FORMAT};
-use super::lines::GOES_ON;
+use super::lines::is_tty_refusal;
 use super::mask::Mask;
+use super::record::{message_of, Level};
 
 /// The file with the name of a user, in the directory of that user.
 const USER_NAME_FILE: &str = "localusername";
@@ -61,8 +64,8 @@ fn at<T>(path: &Path, result: io::Result<T>) -> Result<T, ShareError> {
 /// Copies the run with the folder name `run` in `log_dir`, or the newest one.
 /// The files of the run do not change.
 ///
-/// `vfs_root` is the PS3 VFS root and `store` encloses it. The copy hides their
-/// users and directories.
+/// `vfs_root` is the PS3 VFS root, and `store` encloses it. The copy hides the
+/// directory `store` and the names of the users below `vfs_root`.
 ///
 /// # Errors
 ///
@@ -125,8 +128,8 @@ fn console_users(vfs_root: &Path) -> Result<Vec<String>, ShareError> {
     for user in users {
         let file = at(&home, user)?.path().join(USER_NAME_FILE);
         match std::fs::read(&file) {
-            // A home directory can have a file beside the users, or a user with
-            // no name.
+            // An entry can be a plain file, or the directory of a user with no
+            // name.
             Err(error)
                 if [io::ErrorKind::NotFound, io::ErrorKind::NotADirectory]
                     .contains(&error.kind()) => {}
@@ -189,24 +192,13 @@ fn content(line: &[u8]) -> &[u8] {
 /// Whether `line` of the report is the last record of a run. Another record can
 /// quote the guest's text, which can look like it.
 fn is_last_record(line: &str) -> bool {
-    after_time(line).is_some_and(|rest| rest.starts_with("INFO  run: ended, "))
+    message_of(line, Level::Info).is_some_and(|message| message.starts_with(ENDED))
 }
 
-/// The level and the text of the record that starts with `line`, or `None` for
-/// a further line of a record.
-fn after_time(line: &str) -> Option<&str> {
-    // The time is before the first space. A further line has a `|` there.
-    let (time, rest) = line.trim_start().split_once(' ')?;
-    (time != "|").then_some(rest)
-}
-
-/// Where the guest's text ends that the record `line` counts, if it counts one.
+/// The end offset of the guest's text that the record `line` counts, if it
+/// counts any.
 fn guest_end(line: &str) -> Option<u64> {
-    let counted = after_time(line)?.strip_prefix("DEBUG guest: ")?;
-    let (bytes, offset) = counted.split_once(" bytes at ")?;
-    let offset = offset.strip_suffix(TTY_FILE)?.strip_suffix(" of ")?;
-    let (bytes, offset): (u64, u64) = (bytes.parse().ok()?, offset.parse().ok()?);
-    bytes.checked_add(offset)
+    message_of(line, Level::Debug).and_then(counted_end)
 }
 
 fn compose(run: String, report: &[Piece], guest: &[Piece], mut cleaner: Cleaner) -> SharedCopy {
@@ -233,12 +225,11 @@ struct Reported {
 /// Adds the report to `body`, and returns what it says about its run.
 fn add_report(body: &mut String, report: &[Piece], cleaner: &mut Cleaner) -> Reported {
     let mut reported = Reported::default();
-    let refusal = format!("boot log: {TTY_FILE}: ");
     // A record is never in two files, so a gap cuts no line of the report.
     add_pieces(body, report, true, |_, line, _| {
         let text = String::from_utf8_lossy(line);
         reported.has_end = is_last_record(&text);
-        reported.guest_refused |= text.contains(&refusal) && text.ends_with(GOES_ON);
+        reported.guest_refused |= is_tty_refusal(&text);
         reported.printed = reported.printed.max(guest_end(&text).unwrap_or_default());
         cleaner.report_line(line) + "\n"
     });
@@ -252,8 +243,8 @@ fn add_guest_text(body: &mut String, guest: &[Piece], reported: &Reported, clean
     ));
     let held = guest.last().map_or(0, Piece::end);
     let lost = reported.printed.saturating_sub(held);
-    // Without these, the guest can print the rest of the last line later, the
-    // host refused it, or the file with it is gone.
+    // If a condition fails, the last line can lack a part: the guest can print
+    // it later, the host refused it, or its file is gone.
     let is_complete = reported.has_end && !reported.guest_refused && lost == 0;
     add_pieces(body, guest, is_complete, |offset, line, is_whole| {
         let text = match is_whole {

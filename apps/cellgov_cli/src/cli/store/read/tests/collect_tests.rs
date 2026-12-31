@@ -103,12 +103,6 @@ fn a_store_is_moved_only_when_it_is_in_another_directory_than_the_default() {
         let view = StoreView { root, ..view() };
         assert_eq!(view.store_moved(), is_moved, "{}", view.root.display());
     }
-    let store = cellgov_testkit::scratch::scratch_labeled("store_moved");
-    let below = store.join("below");
-    std::fs::create_dir(&below).expect("a new directory");
-    let resolved = std::fs::canonicalize(&below).expect("a directory");
-    assert!(is_same_directory(&store, &resolved.join("..")));
-    assert!(!is_same_directory(&store, &below));
 }
 
 #[test]

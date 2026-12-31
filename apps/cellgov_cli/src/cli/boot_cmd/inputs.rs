@@ -27,7 +27,7 @@ pub(in crate::cli) struct BootInputs {
 
 impl BootInputs {
     /// The executable, its directories, and each host path that the manifest
-    /// names itself or by an environment variable.
+    /// gives directly or through an environment variable.
     pub(super) fn host_paths(&self) -> Vec<PathBuf> {
         let elf_path = PathBuf::from(&self.elf_path);
         let content = self.title.content.as_ref();

@@ -143,8 +143,8 @@ pub(super) const FREQUENCY_ROWS: usize = 40;
 /// The `--state-hash-census` block: the counts, then one row of lanes
 /// per sample.
 ///
-/// A row is marked as guest memory. Two lanes in it are the halves of one
-/// vector register, so a row can show 16 bytes that the guest copies.
+/// The function marks each row as guest memory. A row holds a vector register
+/// as two lanes, so it can show 16 bytes that the guest copies.
 pub(super) fn census_lines(r: &CensusReport) -> Vec<String> {
     let mut out = vec![
         String::new(),

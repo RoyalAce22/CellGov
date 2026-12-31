@@ -1,4 +1,5 @@
-//! Compresses the logs of the runs that ended before the last one.
+//! Compresses the logs of the runs that ended before the last one, and reads a
+//! log in either form.
 
 use std::fs::File;
 use std::io::{self, BufReader, Read};
@@ -14,7 +15,7 @@ use super::folder::{
 
 /// The most bytes of a log that stays plain. Ten runs of such logs take less
 /// than 2 MB, and a plain log is easier to open.
-pub(super) const PLAIN_BYTES: u64 = 64 << 10;
+const PLAIN_BYTES: u64 = 64 << 10;
 
 /// The size of one read in [`check`].
 const CHUNK: usize = 64 << 10;
@@ -29,7 +30,7 @@ const CHUNK: usize = 64 << 10;
 /// # Errors
 ///
 /// Returns the host's error if it does not list `log_dir`, or else its first
-/// refusal. The other logs are still compressed.
+/// refusal. It still compresses the logs of the other runs.
 pub(super) fn compress_old_runs(log_dir: &Path) -> io::Result<()> {
     let (mut runs, mut first) = ended_runs(log_dir)?;
     runs.pop();
@@ -55,7 +56,7 @@ fn compress_run(run: &Path) -> io::Result<()> {
 ///
 /// # Errors
 ///
-/// Returns the host's first refusal. The other logs are still compressed. A log
+/// Returns the host's first refusal. It still compresses the other logs. A log
 /// that is not there is no refusal, because another boot can remove it.
 fn compress_each(logs: &[PathBuf]) -> io::Result<()> {
     let mut first = Ok(());
@@ -141,11 +142,12 @@ pub(super) fn read_log(log: &Path) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Reads `gzip` back.
+/// Compares the contents of `gzip` with `log`.
 ///
 /// # Errors
 ///
-/// Returns an error if `gzip` does not hold the bytes of `log`.
+/// Returns an error if the host refuses a read, or if `gzip` does not hold the
+/// bytes of `log`.
 fn check(log: &Path, gzip: &Path) -> io::Result<()> {
     let mut log = File::open(log)?;
     let mut copy = GzDecoder::new(BufReader::new(File::open(gzip)?));

@@ -119,16 +119,18 @@ fn usrdir_bases(elf_path: &str, eboot_dirs: &[std::path::PathBuf]) -> Vec<std::p
 
 /// Whether two spellings name one directory.
 ///
-/// The operator spells an explicit executable, so it can name a
-/// composed directory another way (a relative path, `..`, a symlink);
-/// the canonical forms settle that when both resolve. When either does
-/// not resolve, the component-wise comparison decides; on Windows it
-/// folds `/` and `\`.
-fn same_directory(a: &std::path::Path, b: &std::path::Path) -> bool {
-    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => a == b,
+/// An operator can name one directory by a relative path, by `..` or by
+/// a symlink. Two spellings are the same when their absolute forms are
+/// equal, or when both resolve on disk and their canonical forms are
+/// equal. For a directory that does not exist, only the absolute form
+/// decides; on Windows it folds `/` and `\`.
+pub fn same_directory(a: &std::path::Path, b: &std::path::Path) -> bool {
+    let absolute = (std::path::absolute(a), std::path::absolute(b));
+    if matches!(absolute, (Ok(a), Ok(b)) if a == b) {
+        return true;
     }
+    let canonical = (std::fs::canonicalize(a), std::fs::canonicalize(b));
+    matches!(canonical, (Ok(a), Ok(b)) if a == b)
 }
 
 /// Read every override env var the manifest declares, before either

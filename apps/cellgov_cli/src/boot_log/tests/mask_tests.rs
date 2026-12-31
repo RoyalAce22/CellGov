@@ -6,9 +6,10 @@ const IDENTITY_VALUE: &str = "132,0x8,02:00:00:00:00:AB";
 /// the home directory.
 pub(super) fn windows() -> Mask {
     let args = ["cellgov", "--console-identity", IDENTITY_VALUE].map(str::to_string);
+    // A shorter directory is first, so the first match is not the longest one.
     let roots = [
-        ("<vfs>", r"C:\Users\Ada Example\work\store"),
         ("<cwd>", r"C:\Users\Ada Example\work"),
+        ("<vfs>", r"C:\Users\Ada Example\work\store"),
         ("<tmp>", r"C:\Users\Ada Example\AppData\Local\Temp"),
         ("<home>", r"\\?\C:\Users\Ada Example"),
         ("<home>", r"\\files\homes\ada.example"),
@@ -119,6 +120,7 @@ fn a_line_of_a_windows_host_keeps_only_the_part_below_a_known_directory() {
         (r"\\files\homes\ada.example\a", "<home>/a"),
         (r"\\?\UNC\files\homes\ada.example\a", "<home>/a"),
         (r"\\\\files\\homes\\other\\a", "<path>/a"),
+        (r"\\\\dev_box\\media\\a", "<path>/a"),
         ("//files/homes/other/a", "<path>/a"),
         (r"\\.\pipe\a", "<path>/a"),
         (r"in \\dev_nas\media\my a=b\y.iso", "in <path>/y.iso"),
@@ -128,6 +130,14 @@ fn a_line_of_a_windows_host_keeps_only_the_part_below_a_known_directory() {
             "<path>/x y.iso: gone",
         ),
         (r"E:\Games (old)\a -> E:\b\c", "<path>/a -> <path>/c"),
+        (
+            r"E:\Games\x.iso size=4 dir=a/b",
+            "<path>/x.iso size=4 dir=a/b",
+        ),
+        (
+            r"read 'E:\Bob's games\x.iso': gone",
+            "read '<path>/x.iso': gone",
+        ),
         (r"(E:\a\b) and docs/c.md", "(<path>/b) and docs/c.md"),
         (r"C:\Users\Ada Example2\a", "<path>/a"),
         (r"C:\Users\Ada Example2", "<path>/Ada Example2"),
@@ -386,6 +396,10 @@ fn a_line_masks_the_name_of_the_user_as_a_whole_word_whatever_is_around_it() {
     }
     let unix = above_home("ada", false);
     assert_eq!(unix.line("Ada and ADA~1"), "<user> and <user>~1");
+    // A longer name that starts with a shorter one, added after it.
+    let mut both = above_home("ada", true);
+    both.also_hide(&["Ada Example".to_string()]);
+    assert_eq!(both.line("Ada Example: hi"), "<user>: hi");
 }
 
 #[test]
@@ -403,6 +417,17 @@ fn the_name_of_a_home_directory_is_its_last_name() {
     for (path, name) in rows {
         assert_eq!(last_name(path).as_deref(), name, "{path}");
     }
+}
+
+#[test]
+fn a_home_below_the_working_directory_is_also_known_by_its_path_from_there() {
+    // `Mask::of_process` cannot show this: the home directory of a test run is
+    // not below its working directory.
+    let cwd = std::path::absolute("mask cwd").expect("a working directory");
+    let home = cwd.join("people").join("me");
+    let roots = directory_roots(&cwd.join("store"), Some(&home), Some(&cwd));
+    let below = Path::new("people").join("me").display().to_string();
+    assert!(roots.contains(&(HOME, below)), "{roots:?}");
 }
 
 #[test]
@@ -438,19 +463,27 @@ fn a_host_path_never_stays_absolute() {
 
 #[test]
 fn the_mask_of_this_process_knows_its_directories_and_its_program() {
-    let store = std::env::current_dir()
-        .expect("a directory")
-        .join("a store");
+    let cwd = std::env::current_dir().expect("a directory");
+    let store = cwd.join("a store");
+    let climbing = cwd.join("other").join("..").join("my store");
     let paths = ["/no/games a=b/x/a.iso", "/dev_hdd0/my a=b/x.iso"].map(PathBuf::from);
     let mask = Mask::of_process(&store, &paths);
     let below = |path: &Path| path.join("a").display().to_string();
+    assert_eq!(
+        Mask::of_process(&climbing, &[]).line(&below(&climbing)),
+        "<vfs>/a"
+    );
+    let guest = "in /dev_hdd0/my store/a";
+    assert_eq!(
+        Mask::of_process(Path::new("/dev_hdd0/my store"), &[]).line(guest),
+        if cfg!(windows) { guest } else { "in <vfs>/a" }
+    );
+    let share = "//dev_nas/media/other/../my store";
+    assert_eq!(spelled_store(Path::new(share)).as_deref(), Some(share));
     let scratch = cellgov_testkit::scratch::scratch_labeled("boot_log_mask");
     let rows = [
         (below(&store), "<vfs>/a"),
-        (
-            below(&std::env::current_dir().expect("a directory")),
-            "<cwd>/a",
-        ),
+        (below(&cwd), "<cwd>/a"),
         (below(&std::env::home_dir().expect("a home")), "<home>/a"),
         (below(scratch.parent().expect("a parent")), "<tmp>/a"),
         (
@@ -461,7 +494,7 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
             PROGRAM,
         ),
         ("in /no/games a=b/x/b.iso".to_string(), "in <path>/b.iso"),
-        // A guest path stays as it is, whoever names it.
+        // A guest path stays as it is, also when `paths` has it.
         (
             "in /dev_hdd0/my a=b/x.iso".to_string(),
             "in /dev_hdd0/my a=b/x.iso",

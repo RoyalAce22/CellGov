@@ -22,7 +22,7 @@ fn cleaner_for(users: &[&str]) -> Cleaner {
 const ID: &str = "7A6B5C4D3E2F1A0B9C8D7E6F5A4B3C2D";
 
 #[test]
-fn a_line_of_the_guest_loses_each_form_of_an_identifier_and_keeps_its_other_text() {
+fn a_line_of_the_guest_loses_identifiers_and_host_paths_and_keeps_its_other_text() {
     let id = |digits: usize, between: &str| {
         let parts: Vec<&str> = (0..ID.len() / digits)
             .map(|part| &ID[part * digits..][..digits])
@@ -32,7 +32,7 @@ fn a_line_of_the_guest_loses_each_form_of_an_identifier_and_keeps_its_other_text
     let sha1 = "0123456789abcdef0123456789abcdef01234567";
     let zeros = "0, ".repeat(11);
     let ascii = "z".repeat(LINE_BYTES);
-    let rows: [(&str, String, &str); 53] = [
+    let rows: [(&str, String, &str); 57] = [
         (
             "plain text",
             "lv2(2): ready, 12 modules".into(),
@@ -49,6 +49,7 @@ fn a_line_of_the_guest_loses_each_form_of_an_identifier_and_keeps_its_other_text
         ("a labeled identifier", format!("psid={ID}"), "psid=<id>"),
         ("one with no label", format!("x {ID} y"), "x <hex> y"),
         ("one inside a word", format!("id_{ID}_z"), "id_<hex>_z"),
+        ("one in a longer word", format!("zz{ID}zz"), "zz<hex>zz"),
         ("a longer number", sha1.into(), "<hex>"),
         (
             "two numbers of 64 bits",
@@ -147,14 +148,29 @@ fn a_line_of_the_guest_loses_each_form_of_an_identifier_and_keeps_its_other_text
         ("one with spaces", "02 11 22 33 44 55".into(), "<hex>"),
         ("one with no label", "at 021122334455".into(), "at <hex>"),
         (
+            "two with no label or separator",
+            "at 021122334455 021122334466".into(),
+            "at <hex>",
+        ),
+        (
+            "a path of the host",
+            "open /srv/Example Owner/x.iso".into(),
+            "open <path>/x.iso",
+        ),
+        (
             "one with no separator",
             "MAC addr: 021122334455".into(),
             "MAC <id>",
         ),
         (
             "a word with mac in it",
-            "macro 12, stomach 3".into(),
-            "macro 12, stomach 3",
+            "macro 12, stomach 3, imac 4".into(),
+            "macro 12, stomach 3, imac 4",
+        ),
+        (
+            "a labeled half of a MAC address",
+            "macaddr 021122".into(),
+            "mac <id>",
         ),
         ("an IPv4 address", "at 192.0.2.7:80".into(), "at <host>:80"),
         ("a user", "hello Ada Example!".into(), "hello <user>!"),

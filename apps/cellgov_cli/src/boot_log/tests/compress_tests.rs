@@ -166,7 +166,12 @@ fn two_boots_that_compress_one_log_at_the_same_time_leave_a_whole_gzip_file() {
     // The other boot opens its file first, and writes to it last.
     let other = with_end(&log, &gzip_part_end(std::process::id() + 1));
     let other = File::create(other).expect("create the file of the other boot");
-    compress(&log, write_gzip).expect("compress the log");
+    compress(&log, |from, part| {
+        // This boot writes to the file of its own process.
+        assert_eq!(part, with_end(from, &gzip_part_end(std::process::id())));
+        write_gzip(from, part)
+    })
+    .expect("compress the log");
     other.set_len(1).expect("write to that file");
     drop(other);
     assert!(!log.exists());

@@ -1,12 +1,12 @@
 //! Masks host paths, the name of the user and console identifiers in the text
-//! that enters a log or a JSON document of the store.
+//! that enters a log or a JSON document of a command.
 //!
 //! A path below a known directory keeps the part below it. Any other
 //! absolute host path, and a relative path that leaves the working directory,
 //! keep only the last name. The text of a line does not say where a path
 //! with a space ends, so a mask can also take words that follow a path.
 //!
-//! The name of the user is masked last, in each place where it is a whole
+//! A mask hides the name of the user last, in each place where it is a whole
 //! word. That rule does not look at the path around the name.
 
 use std::path::{Component, Path, PathBuf};
@@ -17,6 +17,12 @@ use runner_ps3::transcript::{redact_identifiers, MASKED_HOST, MASKED_ID, MASKED_
 
 /// What stands for the program's own path.
 const PROGRAM: &str = "cellgov";
+/// What stands for the directory that encloses the PS3 VFS root.
+pub(super) const VFS: &str = "<vfs>";
+/// What stands for the working directory.
+pub(super) const CWD: &str = "<cwd>";
+/// What stands for the temporary directory.
+pub(super) const TMP: &str = "<tmp>";
 /// What stands for the directories of a path below no known directory.
 pub(super) const OTHER: &str = "<path>";
 pub(super) const HOME: &str = "<home>";
@@ -24,7 +30,7 @@ pub(super) const HOME: &str = "<home>";
 pub(super) const USER: &str = "<user>";
 /// What stands for a console identity from the command line.
 pub(super) const IDENTITY: &str = "<console-identity>";
-/// Stands for a number, or a row of numbers, that can be an identifier.
+/// What stands for a number, or a row of numbers, that can be an identifier.
 pub(super) const HEX: &str = "<hex>";
 const IDENTITY_FLAG: &str = "--console-identity";
 /// The marks that can stand directly before a path.
@@ -109,56 +115,12 @@ impl Mask {
     /// The mask for this process. `store` encloses the PS3 VFS root. `paths`
     /// are host paths that the command line does not have.
     pub(crate) fn of_process(store: &Path, paths: &[PathBuf]) -> Self {
-        // The second form has no link and no 8.3 short name.
-        let forms = |path: &Path| {
-            let forms = [std::path::absolute(path), std::fs::canonicalize(path)];
-            forms.into_iter().flatten().collect::<Vec<_>>()
-        };
-        let text = |path: &Path| path.to_string_lossy().into_owned();
         let home = std::env::home_dir();
         let cwd = std::env::current_dir().ok();
-        let directories = [
-            ("<vfs>", Some(store.to_path_buf())),
-            ("<cwd>", cwd.clone()),
-            ("<tmp>", Some(std::env::temp_dir())),
-            (HOME, home.clone()),
-            (PROGRAM, std::env::current_exe().ok()),
-        ];
-        let mut roots = Vec::new();
-        for (label, directory) in directories {
-            let forms = directory.iter().flat_map(|path| forms(path));
-            roots.extend(forms.map(|form| (label, text(&form))));
-        }
-        let homes: Vec<_> = home.iter().flat_map(|path| forms(path)).collect();
-        for home in &homes {
-            for cwd in cwd.iter().flat_map(|path| forms(path)) {
-                if let Ok(below) = home.strip_prefix(cwd) {
-                    roots.push((HOME, text(below)));
-                }
-            }
-        }
-
-        let args: Vec<String> = std::env::args_os().map(|arg| text(arg.as_ref())).collect();
-        let variables = std::env::vars_os()
-            .filter(|(name, _)| name.to_string_lossy().starts_with("CELLGOV_"))
-            .map(|(_, value)| text(value.as_ref()));
-        let mut given = host_paths(args.iter().skip(1).cloned().chain(variables));
-        given.extend(paths.iter().map(|path| text(path)));
-        let other_forms: Vec<String> = given
-            .iter()
-            .flat_map(|path| Path::new(path).ancestors().take(2))
-            .flat_map(forms)
-            .map(|form| text(&form))
-            .collect();
-        given.extend(other_forms);
-
-        let accounts = ["USERNAME", "USER", "LOGNAME"].map(std::env::var_os);
-        let accounts = accounts.iter().flatten().map(|name| text(name.as_ref()));
-        let users: Vec<String> = homes
-            .iter()
-            .filter_map(|home| last_name(&text(home)))
-            .chain(accounts)
-            .collect();
+        let roots = directory_roots(store, home.as_deref(), cwd.as_deref());
+        let args: Vec<String> = std::env::args_os().map(|arg| lossy(arg.as_ref())).collect();
+        let given = given_paths(&args, paths);
+        let users = account_names(home.as_deref());
         Self::new(&roots, &args, &given, &users, cfg!(windows))
     }
 
@@ -556,8 +518,8 @@ impl Root {
     fn given(path: &str, windows: bool) -> Option<Self> {
         let root = Self::parse(OTHER, path)?;
         let names: Vec<String> = root.names.iter().map(String::from_iter).collect();
-        // `C:a\b` starts at the working directory of the drive, which can be
-        // another one than that of the process.
+        // `C:a\b` starts at the working directory of the drive, which can
+        // differ from the working directory of the process.
         let has_drive = windows
             && matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
         let is_hidden = has_drive
@@ -591,6 +553,81 @@ fn leaves_directory<'a>(names: impl Iterator<Item = &'a str>) -> bool {
     false
 }
 
+/// The absolute form of `path` and its canonical form, each if the host gives
+/// it. The second one has no link and no 8.3 short name.
+fn forms(path: &Path) -> Vec<PathBuf> {
+    let forms = [std::path::absolute(path), std::fs::canonicalize(path)];
+    forms.into_iter().flatten().collect()
+}
+
+fn lossy(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+/// The directories that a mask of this process knows, each with its label.
+fn directory_roots(
+    store: &Path,
+    home: Option<&Path>,
+    cwd: Option<&Path>,
+) -> Vec<(&'static str, String)> {
+    let temp = std::env::temp_dir();
+    let program = std::env::current_exe().ok();
+    let directories = [
+        (VFS, Some(store)),
+        (CWD, cwd),
+        (TMP, Some(temp.as_path())),
+        (HOME, home),
+        (PROGRAM, program.as_deref()),
+    ];
+    // On Windows, no form in `forms` has the `..` parts of a path. A path
+    // below the store starts with the store as the caller spelled it.
+    let mut roots = Vec::from_iter(spelled_store(store).map(|path| (VFS, path)));
+    for (label, directory) in directories {
+        let forms = directory.into_iter().flat_map(forms);
+        roots.extend(forms.map(|form| (label, lossy(&form))));
+    }
+    // A home directory below the working directory has a second name from
+    // there.
+    for home in home.into_iter().flat_map(forms) {
+        for cwd in cwd.into_iter().flat_map(forms) {
+            if let Ok(below) = home.strip_prefix(cwd) {
+                roots.push((HOME, lossy(below)));
+            }
+        }
+    }
+    roots
+}
+
+/// The host paths that `args` and the `CELLGOV_` variables give, with `paths`
+/// and each other form of all of these and of their directories.
+fn given_paths(args: &[String], paths: &[PathBuf]) -> Vec<String> {
+    let variables = std::env::vars_os()
+        .filter(|(name, _)| name.to_string_lossy().starts_with("CELLGOV_"))
+        .map(|(_, value)| lossy(value.as_ref()));
+    let mut given = host_paths(args.iter().skip(1).cloned().chain(variables));
+    given.extend(paths.iter().map(|path| lossy(path)));
+    let other_forms: Vec<String> = given
+        .iter()
+        .flat_map(|path| Path::new(path).ancestors().take(2))
+        .flat_map(forms)
+        .map(|form| lossy(&form))
+        .collect();
+    given.extend(other_forms);
+    given
+}
+
+/// The names that the user of this process can have: the last name of `home`,
+/// and the account that a variable gives.
+fn account_names(home: Option<&Path>) -> Vec<String> {
+    let accounts = ["USERNAME", "USER", "LOGNAME"].map(std::env::var_os);
+    let accounts = accounts.iter().flatten().map(|name| lossy(name.as_ref()));
+    home.into_iter()
+        .flat_map(forms)
+        .filter_map(|home| last_name(&lossy(&home)))
+        .chain(accounts)
+        .collect()
+}
+
 /// The texts with a separator in `values`, which are arguments or the values of
 /// variables: each value, and the part after its first `=`. [`Mask::new`]
 /// leaves out the guest paths.
@@ -611,6 +648,16 @@ fn is_guest_path(path: &str) -> bool {
     let below = path.trim_start_matches(['/', '\\']);
     let is_absolute = below.len() < path.len() && !path.starts_with(r"\\");
     is_absolute && below.split(['/', '\\']).next().is_some_and(is_guest_root)
+}
+
+/// `store` as the caller spelled it, or `None` for a relative path. On Windows,
+/// it is also `None` for a path with no drive and no server that has the text of
+/// a guest path.
+fn spelled_store(store: &Path) -> Option<String> {
+    let path = store.to_string_lossy().into_owned();
+    let is_guest = || is_guest_path(&path.to_lowercase());
+    let is_known = store.is_absolute() || store.has_root() && !is_guest();
+    is_known.then_some(path)
 }
 
 /// The last name of the directory `path`, or `None` for the root of a drive or
@@ -810,8 +857,8 @@ fn names(chars: &[char], mut at: usize, end: Option<usize>) -> Names {
 
 fn name_end(chars: &[char], start: usize, end: Option<usize>) -> usize {
     let mut at = start;
-    // A name that goes on at one word goes on to its separator. One scan for
-    // each space of a long run would take a time with the cube of the run.
+    // A name that goes on at one word goes on to its separator. A new scan at
+    // each space of a long run would be cubic in the length of the run.
     let mut goes_on = false;
     while at < chars.len() {
         let ends = end == Some(at)

@@ -33,8 +33,8 @@ pub fn guest_bytes(count: u64, shown: &str) -> String {
     format!("{OPEN}{count}{SHOWN}{shown}{CLOSE}")
 }
 
-/// The parts of `message` in order. A part that has no end goes to the end of
-/// `message`, so a lost mark hides no guest byte from the caller.
+/// The parts of `message` in order. A [`MessagePart::GuestBytes`] that has no
+/// end mark goes to the end of `message`, so its bytes stay marked.
 pub fn message_parts(message: &str) -> Vec<MessagePart<'_>> {
     let mut parts = Vec::new();
     let mut rest = message;

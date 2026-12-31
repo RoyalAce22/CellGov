@@ -1,4 +1,4 @@
-//! Logs with a size cap. Past the cap, a log goes on in end files, and only
+//! Logs with a size cap. Past the cap, a log continues in end files, and only
 //! the newest of these stay.
 
 use std::collections::VecDeque;
@@ -29,7 +29,7 @@ pub(super) const LIMITS: Limits = Limits {
 
 /// How many end files a log keeps. The newest one can be almost empty, so the
 /// one before it stays too.
-pub(super) const ENDS_KEPT: usize = 2;
+const ENDS_KEPT: usize = 2;
 
 /// One file of a log. It is unbuffered, so a killed boot leaves the bytes so
 /// far.
@@ -138,7 +138,7 @@ impl LogFile {
         self.before + self.part.taken
     }
 
-    /// Whether the first file is full and the log goes on in end files.
+    /// Whether the first file is full and the log continues in end files.
     pub(super) fn is_cut(&self) -> bool {
         self.start.is_some()
     }
@@ -188,7 +188,7 @@ impl LogFile {
         written
     }
 
-    /// Goes on in a new end file. It removes the oldest one first, so there
+    /// Continues in a new end file. It removes the oldest one first, so there
     /// are never more than [`ENDS_KEPT`].
     fn next_part(&mut self) -> io::Result<()> {
         if self.refused {
@@ -234,6 +234,21 @@ struct Printed {
     at: Duration,
     offset: u64,
     bytes: u64,
+}
+
+/// The message of the record that counts a part of the guest's text.
+fn count_message(bytes: u64, offset: u64) -> String {
+    format!("guest: {bytes} bytes at {offset} of {TTY_FILE}")
+}
+
+/// The end offset of the guest's text that `message` counts, or `None` if
+/// [`count_message`] did not make `message`.
+pub(super) fn counted_end(message: &str) -> Option<u64> {
+    let counted = message.strip_prefix("guest: ")?;
+    let (bytes, offset) = counted.split_once(" bytes at ")?;
+    let offset = offset.strip_suffix(TTY_FILE)?.strip_suffix(" of ")?;
+    let (bytes, offset): (u64, u64) = (bytes.parse().ok()?, offset.parse().ok()?);
+    bytes.checked_add(offset)
 }
 
 impl Report {
@@ -288,7 +303,7 @@ impl Report {
         let Some(Printed { at, offset, bytes }) = self.printed.take() else {
             return Ok(());
         };
-        let text = format!("guest: {bytes} bytes at {offset} of {TTY_FILE}");
+        let text = count_message(bytes, offset);
         self.take(at, &record(at, Level::Debug, &text))
     }
 

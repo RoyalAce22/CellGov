@@ -21,6 +21,7 @@ use crate::guest_bytes;
 const MAX_BACK_CHAIN_FRAMES: usize = 32;
 
 /// Empty output means r1 sits below the user-text floor (NULL or trampoline-scratch).
+/// The text holds the marks of [`crate::without_marks`].
 pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &FaultRegisterDump) {
     let r1 = regs.gprs[1];
     if r1 < PS3_USER_TEXT_FLOOR {
@@ -49,7 +50,7 @@ pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &Faul
         let saved_lr = format!("0x{:016x}", f.saved_lr);
         let (saved_lr, kind) = match f.call_kind {
             Some(kind) => (saved_lr, kind.as_str()),
-            // The first frame of a stack has no word to read.
+            // The initial frame has no word to read.
             None if f.saved_lr == 0 => (saved_lr, "not-a-call"),
             // The word is no return address, so it can be any bytes.
             None => (guest_bytes(8, &saved_lr), "not-a-call"),
@@ -66,7 +67,7 @@ pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &Faul
     }
 }
 
-/// 16 quadwords (128 bytes) at `sp`; silent on read failure.
+/// The 128 bytes at `sp`; silent on read failure.
 fn append_back_chain_byte_dump(out: &mut String, mem: &GuestMemory, sp: u64) {
     const DUMP_LEN: u64 = 128;
     let Some(range) = cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(sp), DUMP_LEN) else {

@@ -454,7 +454,12 @@ fn abandon<C: ConsoleOps>(
 ) -> RunnerPs3Error {
     if staging.exists() {
         if let Err(e) = std::fs::remove_dir_all(staging) {
-            transcript.decision(format!("{} remains: {e}", staging.display()));
+            // A transcript names no directory of the host.
+            let name = staging.file_name().unwrap_or_default();
+            transcript.decision(format!(
+                "{} remains beside the capture directory: {e}",
+                name.to_string_lossy()
+            ));
         }
     }
     if matches!(error, RunnerPs3Error::StillRunning { .. }) {

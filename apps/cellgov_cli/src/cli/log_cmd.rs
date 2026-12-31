@@ -10,12 +10,16 @@ use crate::boot_log;
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::parse::{BootLogArgs, LogShareArgs};
 
-/// Writes a copy of a run for another person, and prints what it does not have.
+/// Writes a copy of a run for another person, and prints what the copy leaves
+/// out.
 ///
 /// # Errors
 ///
-/// Returns an error if there is no copy of the run, if the file of the copy
-/// exists, or if the host refuses it.
+/// Returns an error in these cases:
+///
+/// - [`boot_log::share()`] gives no copy.
+/// - The output file, or a gzip file with its name, exists.
+/// - The host refuses to write the output file.
 pub(crate) fn share(args: &LogShareArgs, vfs_root: &Path) -> Result<CommandExitCode, CommandError> {
     let failed = |error: String| CommandError::failed(format!("log share: {error}"));
     let store = crate::cli::keys::install_root_of(vfs_root);
@@ -37,7 +41,7 @@ pub(crate) fn share(args: &LogShareArgs, vfs_root: &Path) -> Result<CommandExitC
     }
     println!("copy      {}", args.output.display());
     let home = vfs_root.join(HOME_DIR);
-    // With `--log-dir`, the boot can have had another VFS root.
+    // A log in `--log-dir` can come from a boot with another VFS root.
     if !home.is_dir() {
         eprintln!(
             "log share: {} is not there, so the copy can have the name of a user of the console",
@@ -51,12 +55,12 @@ pub(crate) fn share(args: &LogShareArgs, vfs_root: &Path) -> Result<CommandExitC
     Ok(CommandExitCode::SUCCESS)
 }
 
-/// Writes `text` to a new file at `path`. A file that is there can be a log, so
-/// it stays as it is.
+/// Writes `text` to a new file at `path`. It keeps a file that is already
+/// there, which can be a log.
 ///
-/// The file is also refused if a gzip file with its name is there. That can be
-/// a compressed log. A copy with the name of the log would hide it, and a later
-/// boot would compress the copy into its place.
+/// It also refuses `path` if a gzip file with its name is there, which can be a
+/// compressed log. A plain copy with the name of that log hides it, and a later
+/// boot compresses the copy into its place.
 fn write_new(path: &Path, text: &str) -> Result<(), String> {
     let refused = |path: &Path, error: std::io::Error| match error.kind() {
         ErrorKind::AlreadyExists => {
@@ -75,8 +79,8 @@ fn write_new(path: &Path, text: &str) -> Result<(), String> {
     }
     let mut file = File::create_new(path).map_err(|error| refused(path, error))?;
     file.write_all(text.as_bytes()).map_err(|error| {
-        // The user gets the refusal of the write. A part of a copy has a head
-        // that does not fit it.
+        // The head of a partial copy does not fit its text, so remove the file.
+        // The user gets the refusal of the write, whatever the removal gives.
         drop(file);
         let _ = std::fs::remove_file(path);
         format!("write {}: {error}", path.display())

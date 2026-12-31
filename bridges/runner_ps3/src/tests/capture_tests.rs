@@ -367,6 +367,34 @@ fn a_recapture_whose_frame_does_not_convert_leaves_the_old_capture_whole() {
 }
 
 #[test]
+fn a_staging_entry_that_remains_is_in_the_transcript_by_its_name() {
+    let (_scratch, plan) = plan();
+    let staging = staging_dir(&plan.out);
+    std::fs::create_dir_all(staging.parent().expect("a parent")).expect("the parent");
+    std::fs::write(&staging, b"").expect("a file");
+    let mut transcript = Transcript::new();
+    capture(
+        &mut console_writing(&plan, PACKAGED_FRAME),
+        &plan,
+        &facts(),
+        &mut |_| {},
+        &mut || Ok("2026-09-30T12:00:00Z".to_string()),
+        &mut |_| Ok(true),
+        &mut transcript,
+    )
+    .expect_err("no staging directory");
+    let name = staging.file_name().expect("a name").to_string_lossy();
+    let said: Vec<_> = transcript
+        .lines()
+        .iter()
+        .filter_map(|line| line.split_once(" remains beside the capture directory: "))
+        .filter_map(|(start, _)| start.split_once(" = "))
+        .map(|(_, named)| named)
+        .collect();
+    assert_eq!(said, [name], "{}", transcript.render());
+}
+
+#[test]
 fn a_cleanup_failure_after_the_capture_keeps_the_capture_and_exits_six() {
     let (_scratch, plan) = plan();
     let mut console = console_writing(&plan, PACKAGED_FRAME);

@@ -92,8 +92,8 @@ pub fn head(report: &str) -> [&str; 6] {
     std::array::from_fn(|index| fields[index].1)
 }
 
-/// `line` with only the shown text of each part that marks bytes of guest
-/// memory.
+/// `line`, with each mark of guest memory replaced by the text that the mark
+/// shows.
 ///
 /// # Panics
 ///

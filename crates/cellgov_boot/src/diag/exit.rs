@@ -31,6 +31,7 @@ pub struct ProcessExitInfo {
 }
 
 /// The terminal report for a run that reached `sys_process_exit`.
+/// The text holds the marks of [`crate::without_marks`].
 pub fn format_process_exit(
     exit: &ProcessExitInfo,
     last_tty: Option<&TtyCapture>,

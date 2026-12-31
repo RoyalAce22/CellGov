@@ -410,10 +410,17 @@ fn back_chain_walk_reports_frame_with_not_a_call_when_saved_lr_is_junk() {
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(sp_a));
     assert_eq!(count_frame_lines(&out), 2, "got {out}");
-    assert!(out.contains("via not-a-call"), "got {out}");
-    // The word can be any bytes of the guest, so it has the mark.
+    // The word can be any bytes of guest memory, so the walk marks it.
     let word = guest_bytes(8, "0x0000000000100000");
-    assert!(out.contains(&format!("saved_lr={word}")), "got {out}");
+    assert!(
+        out.contains(&format!("saved_lr={word}  via not-a-call")),
+        "got {out}"
+    );
+    // The frame with a NULL back chain has no saved word, so the walk does not mark it.
+    assert!(
+        out.contains("saved_lr=0x0000000000000000  via not-a-call"),
+        "got {out}"
+    );
 }
 
 #[test]

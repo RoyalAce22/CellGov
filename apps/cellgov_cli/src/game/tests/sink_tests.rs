@@ -14,7 +14,7 @@ const START: &str = "sink test: ";
 
 const LEVELS: [LineLevel; 3] = [LineLevel::Warn, LineLevel::Info, LineLevel::Debug];
 
-/// Prints one line with each method of `sink`.
+/// Prints with each method of `sink` that takes a line.
 fn print_with(name: &str, sink: &dyn BootSink) {
     // The mark of guest memory is for the log, so a stream shows only its text.
     let line = |method: &str| {
@@ -102,7 +102,6 @@ fn an_invariant_break_keeps_its_site_and_marks_its_detail() {
         let marked = with_detail_marked(line);
         assert_eq!(cellgov_boot::message_parts(&marked), parts, "{row}");
     }
-    // The warning of a boot takes the same marks.
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 1);
     rt.lv2_host_mut()
         .log_invariant_break("a.site", format_args!("path /a: b"));

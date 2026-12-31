@@ -8,13 +8,13 @@ use std::borrow::Cow;
 
 use runner_ps3::transcript::{redact, redact_identifiers, MASKED_HOST, MASKED_ID, MASKED_MAC};
 
-use super::mask::{Mask, HEX, HOME, IDENTITY, OTHER, USER};
+use super::mask::{Mask, CWD, HEX, HOME, IDENTITY, OTHER, TMP, USER, VFS};
 use super::record::{find_bytes, one_line};
 use crate::guest_output::push_rendered;
 
 /// The most bytes of a guest's line that a copy can have. CellGov chose this
-/// limit. A line of text is shorter, and the search for paths in a line can
-/// take a time with the square of its length.
+/// limit. A normal line of text is shorter. The time of the search for paths in
+/// a line can grow with the square of the line's length.
 const LINE_BYTES: usize = 8 << 10;
 
 /// The digits of an IDPS and of a PSID in hexadecimal.
@@ -24,12 +24,12 @@ const MAC_BYTES: usize = 6;
 /// The fewest numbers in a row that count as the bytes of an identifier, if
 /// they do not have the same count of digits. An IDPS has 16 bytes.
 const LIST_BYTES: usize = 12;
-/// The fewest digits of a row of words that do not have the same count of
-/// digits. CellGov chose this limit: an IDPS starts with zeros, and its words
+/// The fewest digits, in total, that make a row of words of unequal length an
+/// identifier. CellGov chose this limit: an IDPS starts with zeros, and its words
 /// can lack them.
 const UNEVEN_DIGITS: usize = 20;
 
-/// Each mark that a copy can have, and what it stands for.
+/// Each mark that a copy can have, and what it replaces.
 const MARKS: [(&str, &str); 11] = [
     (USER, "the name of a user"),
     (IDENTITY, "the value of --console-identity"),
@@ -41,9 +41,9 @@ const MARKS: [(&str, &str); 11] = [
     (MASKED_HOST, "an IPv4 address"),
     (HEX, "numbers that can be an identifier"),
     (HOME, "the home directory"),
-    ("<vfs>", "the directory that encloses the PS3 VFS root"),
-    ("<cwd>", "the working directory"),
-    ("<tmp>", "the temporary directory"),
+    (VFS, "the directory that encloses the PS3 VFS root"),
+    (CWD, "the working directory"),
+    (TMP, "the temporary directory"),
     (OTHER, "the directories of another host path"),
 ];
 
@@ -99,9 +99,9 @@ impl Cleaner {
     }
 
     /// `line` for the copy, and the count of bytes of each dump in it. `None`
-    /// if the checks cannot read a part of `line`.
+    /// if [`Self::without_users`] gives `None` for a part of `line`.
     fn without_dumps(&self, line: &str) -> Option<(String, Vec<u64>)> {
-        // The paths in a report are masked already.
+        // The boot masked the paths of a report when it wrote them.
         let clean = |text: &str| {
             let numbers = |text: &str| mask_numbers(&redact_identifiers(text), Text::Report);
             Some(one_line(&self.without_users(text, numbers)?))
@@ -123,8 +123,8 @@ impl Cleaner {
     ///
     /// A name can be a part of an identifier or of the word for one, such as
     /// the user `11` or `mac`, and a name can have a number in it. The result
-    /// is `None` if it matters which of the two is masked first, because the
-    /// copy could then have a part of the other one.
+    /// is `None` if the order of the two masks changes the result, because the
+    /// copy could then keep a part of a name or of an identifier.
     fn without_users(&self, text: &str, check: impl Fn(&str) -> String) -> Option<String> {
         let cleaned = self.mask.user_names(&check(text));
         let named = self.mask.user_names(text);
@@ -149,7 +149,7 @@ impl Cleaner {
         out
     }
 
-    /// The place of a line that is not in the copy.
+    /// Counts `line` as left out, and gives the text that takes its place.
     pub(super) fn leave_out_line(&mut self, line: &[u8]) -> String {
         self.lines.add(line.len() as u64);
         format!("<line of {} bytes: left out>", line.len())
@@ -358,11 +358,8 @@ fn is_mac(text: &str, row: &[Number]) -> bool {
         && gaps.all(|gap| [".", "-", ":"].contains(&gap))
 }
 
-/// Whether `row` can be the words of an identifier with no leading zeros, or
-/// words with other counts of digits, such as `0x100850009 0x1C2F2E0B9C8D7E6F`.
-///
-/// Four words of 32 bits of an IDPS can have as few digits as
-/// [`UNEVEN_DIGITS`].
+/// Whether `row` can be an identifier in words of unequal length, such as
+/// `0x100850009 0x1C2F2E0B9C8D7E6F`.
 fn is_uneven_id(row: &[Number]) -> bool {
     let first = row.first().map_or(0, Number::digits);
     let is_even = row.len() > 1 && row.iter().all(|n| n.digits() == first);
@@ -389,7 +386,7 @@ fn rows<'a>(text: &str, numbers: &'a [Number]) -> Vec<&'a [Number]> {
     let gaps: Vec<&str> = pairs.map(|(a, b)| &text[a.end..b.start]).collect();
     let mut at = 0;
     for same in gaps.chunk_by(|a, b| a == b) {
-        // The longest one is `", "`.
+        // The longest mark to accept is `", "`, between quoted numbers.
         let is_mark = |gap: &&str| gap.len() <= 4 && !gap.contains(char::is_alphanumeric);
         if same.first().is_some_and(is_mark) {
             rows.extend(numbers.get(at..=at + same.len()));
@@ -406,8 +403,8 @@ fn follows(text: &str, a: &Number, b: &Number) -> bool {
 }
 
 /// The hexadecimal numbers of `text`: each whole word of digits, also after
-/// `0x` or `\x`, and each longer word's part with the digits of an identifier.
-/// Only a letter or a digit makes a word longer.
+/// `0x` or `\x`, and each run of at least [`ID_DIGITS`] digits in a longer
+/// word. Only a letter or a digit makes a word longer.
 fn numbers(text: &str) -> Vec<Number> {
     let bytes = text.as_bytes();
     let goes_on_before = |at: usize| {

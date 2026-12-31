@@ -1,5 +1,5 @@
-//! Each report that shows guest memory marks the bytes, and reads the same
-//! without the marks.
+//! The fault, commit-fault, exit and trace reports mark each byte of guest
+//! memory that they show.
 
 use std::cell::RefCell;
 
@@ -75,8 +75,8 @@ impl BootSink for Lines {
     fn guest_text(&self, _stream: GuestStream, _bytes: &[u8]) {}
 }
 
-/// Checks that `report` has each of `rows` as a line, first with its marks and
-/// then as a reader sees it.
+/// Checks that `report` has the marked line of each row, and that
+/// [`without_marks`] turns that line into the text beside it.
 fn check(report: &str, rows: &[(String, &str)]) {
     let lines: Vec<&str> = report.lines().collect();
     for (marked, read) in rows {
@@ -176,6 +176,21 @@ fn an_exit_report_and_a_trace_mark_each_byte_that_they_show() {
         (
             format!("  decoded: \"{}\"", bytes(13, "pass 7..12345")),
             "  decoded: \"pass 7..12345\"",
+        ),
+    ];
+    check(&report, &rows);
+
+    // The tag of a write with no printable byte stays outside the mark.
+    let tty = TtyCapture {
+        raw_bytes: vec![0x01, 0x02],
+        ..tty
+    };
+    let report = format_process_exit(&exit, Some(&tty), 3, &rings.0, &rings.1);
+    let rows = [
+        (format!("    {} ", bytes(2, "01 02")), "    01 02 "),
+        (
+            format!("  decoded: \"{}\" (all non-printable)", bytes(2, "..")),
+            "  decoded: \"..\" (all non-printable)",
         ),
     ];
     check(&report, &rows);

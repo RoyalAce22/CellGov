@@ -94,9 +94,19 @@ fn copy_block(level: Level, lines: &[String]) {
     }
 }
 
-/// Ends the warning that the host refused a byte or a file of a log. The copy
-/// for another person looks for it in the report.
-pub(super) const GOES_ON: &str = "the boot goes on without it";
+/// Ends the warning that the host refused a byte or a file of a log.
+const GOES_ON: &str = "the boot goes on without it";
+
+/// The start of the warning that the host refused a part of the guest's text.
+fn tty_refusal_start() -> String {
+    format!("boot log: {TTY_FILE}: ")
+}
+
+/// Whether `line` of the report has the warning that the host refused a part of
+/// the guest's text.
+pub(super) fn is_tty_refusal(line: &str) -> bool {
+    line.contains(&tty_refusal_start()) && line.ends_with(GOES_ON)
+}
 
 /// Prints a warning about the log on stderr.
 ///
@@ -491,7 +501,7 @@ impl GuestReceiver for TtyLog {
             copy(Level::Warn, &gap.text(TTY_FILE));
         }
         if let Err(error) = wrote {
-            warn(&format!("boot log: {TTY_FILE}: {error}; {GOES_ON}"));
+            warn(&format!("{}{error}; {GOES_ON}", tty_refusal_start()));
         }
     }
 

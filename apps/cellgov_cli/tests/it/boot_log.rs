@@ -114,8 +114,8 @@ fn printer() -> Vec<u8> {
     program(&code(TEXT + bytes), &data)
 }
 
-/// A PPU executable that writes text of which only the first 4 bytes are in
-/// memory, calls the HLE function 0, and then makes a hypercall.
+/// A PPU executable that writes text, calls the HLE function 0, and then makes
+/// a hypercall. Only the first 4 bytes of the text are in memory.
 fn caller_of_each_kind() -> Vec<u8> {
     // No memory of a boot follows this region.
     let end = PS3_RSX_IOMAP_BASE + PS3_RSX_IOMAP_SIZE as u64;
@@ -1025,8 +1025,14 @@ fn a_shared_copy_has_no_identifier_and_no_dump_of_the_guest_and_the_run_stays_th
         let run = run_folders(&store.root.join("log")).pop().expect("a run");
         let before = files(&run);
         let report = std::fs::read_to_string(run.join("CellGov.log")).expect("read the report");
-        // The word of a system call, and the first bytes of the text.
-        for text in ["raw=<bytes 4: 0x44000002>", "37 41 36 42"] {
+        // The word of a system call, the first bytes of the text, and a word of
+        // the text that the prescan refuses as an instruction.
+        let marked = [
+            "raw=<bytes 4: 0x44000002>",
+            "37 41 36 42",
+            "<bytes 4: 0x45324631>",
+        ];
+        for text in marked {
             assert!(report.contains(text), "{row}: no {text:?}:\n{report}");
         }
 
@@ -1064,7 +1070,8 @@ fn a_shared_copy_has_no_identifier_and_no_dump_of_the_guest_and_the_run_stays_th
         }
     }
 
-    // A file that is there stays, a log too.
+    // `log share` keeps each file that exists, and the run's own logs are such
+    // files.
     let run = run_folders(&store.root.join("log")).pop().expect("a run");
     let before = files(&run);
     let (name, log) = (run.file_name().expect("a name"), run.join("TTY.log"));

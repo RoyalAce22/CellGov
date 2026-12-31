@@ -6,7 +6,9 @@ use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use cellgov_install::store::DEFAULT_VFS_ROOT;
 use clap::Parser as _;
+use runner_ps3::verbs::CaptureReport;
 use strum::VariantArray as _;
 
 use super::*;
@@ -603,6 +605,54 @@ fn format_json_is_the_runners_json_flag_on_every_verb_but_convert() {
     .expect("clap parses it");
     let refusal = crate::cli::parse::global_refusal(&convert).expect("convert prints JSON already");
     assert!(refusal.contains("ps3 status"), "{refusal}");
+}
+
+#[test]
+fn the_json_of_a_report_names_no_directory_of_the_host() {
+    let host = Path::new(if cfg!(windows) {
+        r"Q:\invented owner"
+    } else {
+        "/invented owner"
+    });
+    let checkout = host.join("checkout").join("apps").join("..");
+    let capture = Path::new("tests").join("micro").join("ps3");
+    let cwd = std::env::current_dir().expect("a directory");
+    let rows = [
+        (checkout.clone(), PathBuf::from(".")),
+        (checkout.join(&capture), capture.clone()),
+        (
+            cwd.join(DEFAULT_VFS_ROOT).join("a"),
+            PathBuf::from(format!("<cwd>/{DEFAULT_VFS_ROOT}/a")),
+        ),
+        (host.join("captures"), PathBuf::from("<path>/captures")),
+        (capture.clone(), capture),
+    ];
+    for (out, printed) in rows {
+        let captured = |out| Report::Console {
+            capture: Some(CaptureReport {
+                capture_id: "probe-0123456789ab".to_string(),
+                out,
+                replaced: None,
+            }),
+            transcript: vec!["#0001 > GET /cpursx.ps3".to_string()],
+        };
+        let peeked = |out| Report::Peek {
+            tsv: "address\n".to_string(),
+            out: Some(out),
+        };
+        for report in [&captured as &dyn Fn(PathBuf) -> Report, &peeked] {
+            assert_eq!(
+                lines_of(report(out.clone()), &checkout, true).expect("JSON"),
+                report(printed.clone()).render(true).expect("JSON"),
+                "{}",
+                out.display()
+            );
+            assert_eq!(
+                lines_of(report(out.clone()), &checkout, false).expect("text"),
+                report(out.clone()).render(false).expect("text")
+            );
+        }
+    }
 }
 
 fn occupied() -> Reclaim {

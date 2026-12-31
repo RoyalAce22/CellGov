@@ -97,8 +97,8 @@ fn a_record_has_a_time_a_level_and_a_source_and_marks_its_further_lines() {
             "a: b\n    0.000002 ERROR outcome: FAULT",
             "    0.000001 INFO  a: b\n             |     0.000002 ERROR outcome: FAULT\n",
         ),
-        // Bytes of guest memory, a text with the form of their mark, and
-        // bytes with the end of it.
+        // Guest bytes, plain text with the form of their mark, and guest
+        // bytes with a `>`.
         (
             micros(1),
             Level::Error,

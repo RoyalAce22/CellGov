@@ -42,6 +42,10 @@ fn run(args: &[&str]) -> Option<Run> {
         // The log hides an absolute VFS root that the terminal shows. The
         // default root is relative, so both spell each path alike.
         .env_remove("CELLGOV_PS3_VFS_ROOT")
+        // A log hides the name of the user, which can be a word of the
+        // messages, and the terminal does not.
+        .envs(["USERNAME", "USER", "LOGNAME"].map(|name| (name, "no-such-user")))
+        .envs(["HOME", "USERPROFILE"].map(|name| (name, "no-such-user")))
         .current_dir(workspace_root())
         .output()
         .expect("spawn cellgov");

@@ -5,6 +5,8 @@
 //! classes onto `cellgov`'s exit contract. Every verb's behaviour lives
 //! in `runner_ps3::verbs`.
 
+use std::path::Path;
+
 use cellgov_compare::console_profile::ConsoleProfileError;
 use runner_ps3::cli::{Command as RunnerCommand, Verb};
 use runner_ps3::console::ConsoleError;
@@ -13,8 +15,10 @@ use runner_ps3::ledger::LedgerError;
 use runner_ps3::load::LoadError;
 use runner_ps3::queue::QueueError;
 use runner_ps3::run::Reclaim;
-use runner_ps3::verbs::{self, Context};
+use runner_ps3::verbs::{self, Context, Report};
 use runner_ps3::RunnerPs3Error;
+
+use crate::boot_log::Mask;
 
 use super::confirm::{self, Answers};
 use super::exit::{CommandError, CommandExitCode};
@@ -55,14 +59,14 @@ pub(crate) fn run(
     );
     match outcome {
         Ok(report) => {
-            let lines = report
-                .render(json)
+            let lines = lines_of(report, &context.workspace_root, json)
                 .map_err(|error| CommandError::status(exit_code(&error), error.to_string()))?;
             print(&lines);
             Ok(CommandExitCode::SUCCESS)
         }
         Err(failure) => {
-            if let Some(Ok(lines)) = failure.report.as_ref().map(|r| r.render(json)) {
+            let report = failure.report;
+            if let Some(Ok(lines)) = report.map(|r| lines_of(r, &context.workspace_root, json)) {
                 print(&lines);
             }
             if let Some(lease) = &failure.lease {
@@ -74,6 +78,41 @@ pub(crate) fn run(
             ))
         }
     }
+}
+
+/// The lines of `report` as the command prints them.
+///
+/// In JSON, `out` is no absolute path of the host:
+///
+/// - A path at or below `checkout` becomes relative to `checkout`.
+/// - [`Mask::host_path`] masks each other path.
+///
+/// The JSON keeps the reason of a recapture as the operator gave it.
+///
+/// # Errors
+///
+/// Returns an error if the JSON form does not serialize.
+fn lines_of(
+    mut report: Report,
+    checkout: &Path,
+    json: bool,
+) -> Result<Vec<String>, RunnerPs3Error> {
+    let out = match &mut report {
+        Report::Console { capture, .. } => capture.as_mut().map(|capture| &mut capture.out),
+        Report::Peek { out, .. } => out.as_mut(),
+        Report::Unlock { .. } | Report::Convert { .. } | Report::Status(_) => None,
+    };
+    if let Some(out) = out.filter(|_| json) {
+        let below = match out.strip_prefix(checkout) {
+            Ok(below) if below.as_os_str().is_empty() => Path::new("."),
+            Ok(below) => below,
+            Err(_) => out,
+        };
+        // These verbs read no store, so no directory gets the mark `<vfs>`.
+        let mask = Mask::of_process(Path::new(""), &[]);
+        *out = mask.host_path(&below.display().to_string()).into();
+    }
+    report.render(json)
 }
 
 const WITHOUT_RECLAIM: &str = "rerun without --reclaim to leave the directory";
