@@ -18,10 +18,15 @@ pub const MFC_LSA_OFFSET: u32 = 0x0_3004;
 /// [CBEA p:84 s:8.2] One 64-bit store or two 32-bit stores write the effective address.
 pub const MFC_EA_OFFSET: u32 = 0x0_3008;
 
+/// `MFC_EAL`'s offset: the low word of the effective address.
+///
+/// [CBEA p:84 s:8.1.7] MFC_EAL is at offset x'0300C' of the problem state area.
+pub const MFC_EAL_OFFSET: u32 = 0x0_300C;
+
 /// The offset of the doubleword that holds `MFC_Size`, `MFC_Tag`,
 /// `MFC_ClassID` and `MFC_Cmd`, each in 16 bits.
 ///
-/// [CBEA p:80 s:8.1.4] MFC_Size is the upper half of the word at offset x'03010'.
+/// [CBEA p:80 s:8.1.4] MFC_Size is the upper half of the word at offset x'03010', and one 32-bit store writes it with MFC_Tag.
 pub const MFC_PROXY_COMMAND_OFFSET: u32 = 0x0_3010;
 
 /// `MFC_CMDStatus`'s offset, which is also that of `MFC_ClassID` and

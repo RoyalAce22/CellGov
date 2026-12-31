@@ -97,6 +97,9 @@ impl Program {
     }
 }
 
+/// The stores of a command's opcode, size, tag and local store address.
+type Stores = fn(u32, u32, u32, u32) -> Vec<u32>;
+
 fn parameters(opcode: u32, size: u32, tag: u32, lsa: u32) -> Vec<u32> {
     vec![
         li(10, lsa),
@@ -109,6 +112,25 @@ fn parameters(opcode: u32, size: u32, tag: u32, lsa: u32) -> Vec<u32> {
         SLDI_R10_32,
         ori(10, 10, opcode),
         std(10, PROXY, COMMAND),
+    ]
+}
+
+/// As [`parameters`], with 32-bit stores only.
+///
+/// [CBEA p:84 s:8.2] Two 32-bit stores can write the effective address, with the high word first.
+fn word_parameters(opcode: u32, size: u32, tag: u32, lsa: u32) -> Vec<u32> {
+    vec![
+        li(10, lsa),
+        stw(10, PROXY, LSA),
+        li(10, 0),
+        stw(10, PROXY, ADDRESS),
+        stw(EA, PROXY, ADDRESS + 4),
+        EIEIO,
+        lis(10, size),
+        ori(10, 10, tag),
+        stw(10, PROXY, COMMAND),
+        li(10, opcode),
+        stw(10, PROXY, COMMAND_STATUS),
     ]
 }
 
@@ -341,20 +363,25 @@ fn a_proxy_get_takes_the_declared_time_of_a_get_from_the_spus_own_queue() {
 
 #[test]
 fn a_get_that_starts_no_spu_shows_its_bytes_in_the_area() {
-    let mut program = Program::with_source();
-    program.push([li(10, 0b110), stw(10, PROXY, QUERY_MASK)]);
-    program.parameters(GETB, 16, 1, 0x100);
-    program.push([lwz(8, PROXY, COMMAND_STATUS)]);
-    // Tag group 1 has the command, and tag group 2 has none.
-    program.send_load(None, lwz(8, PROXY, TAG_STATUS));
-    program.wait_for_tags(0b010);
-    program.send_load(None, ld(8, LS, 0x100));
-    program.send_load(None, lwz(8, PROBLEM, 0x14));
-    program.push(hypercall(STOP_CALL));
+    for (stores, form) in [
+        (parameters as Stores, "64-bit"),
+        (word_parameters, "32-bit"),
+    ] {
+        let mut program = Program::with_source();
+        program.push([li(10, 0b110), stw(10, PROXY, QUERY_MASK)]);
+        program.push(stores(GETB, 16, 1, 0x100));
+        program.push([lwz(8, PROXY, COMMAND_STATUS)]);
+        // Tag group 1 has the command, and tag group 2 has none.
+        program.send_load(None, lwz(8, PROXY, TAG_STATUS));
+        program.wait_for_tags(0b010);
+        program.send_load(None, ld(8, LS, 0x100));
+        program.send_load(None, lwz(8, PROBLEM, 0x14));
+        program.push(hypercall(STOP_CALL));
 
-    let words = console_words(&program.stopped_runtime());
-    let expected = [0, 0b100, 0b010, u64::from(WORDS[0].1), 0x400];
-    assert_eq!(words, expected, "{words:x?}");
+        let words = console_words(&program.stopped_runtime());
+        let expected = [0, 0b100, 0b010, u64::from(WORDS[0].1), 0x400];
+        assert_eq!(words, expected, "{form} stores: {words:x?}");
+    }
 }
 
 #[test]
@@ -396,7 +423,7 @@ fn only_the_s_form_of_a_command_starts_the_spu_at_its_next_pc_after_the_transfer
 fn a_command_or_an_access_that_the_model_does_not_take_stops_by_its_own_name() {
     use SpuAreaRefusal::{
         PartialRegister, ProxyLocalStore, ProxyOpcode, ProxySequence, ProxyTranslation,
-        ProxyUnmodelled, ReadOnly, StoreBits,
+        ProxyUnmodelled, ReadOnly, StoreBits, UnknownBits,
     };
     let status = lwz(10, PROXY, COMMAND_STATUS);
     let edited = |code: &[u32], more: &[u32]| [code, more].concat();
@@ -547,11 +574,20 @@ fn a_command_or_an_access_that_the_model_does_not_take_stops_by_its_own_name() {
             0x2_3000,
             StoreBits(0x8000),
         ),
+        // The word of the opcode with no parameter before it.
+        (
+            vec![stw(27, PROXY, COMMAND_STATUS)],
+            status,
+            0x3014,
+            ProxySequence,
+        ),
+        // [CBEA p:80 s:8.1.4] One 32-bit store writes the size with the tag.
+        (vec![], sth(27, PROXY, COMMAND), 0x3010, PartialRegister),
         (
             vec![],
-            stw(27, PROXY, COMMAND_STATUS),
-            0x3014,
-            PartialRegister,
+            lwz(10, PROXY, ADDRESS),
+            0x3008,
+            UnknownBits(0xFFFF_FFFF),
         ),
         (vec![], stw(27, PROXY, TAG_STATUS), 0x322C, ReadOnly),
         (vec![], stw(27, PROXY, QUEUE_STATUS), 0x3104, ReadOnly),

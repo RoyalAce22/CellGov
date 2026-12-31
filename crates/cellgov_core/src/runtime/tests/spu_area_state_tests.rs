@@ -246,7 +246,7 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     let units = UnitRegistry::new();
     assert_eq!(SpuAreas::default().sync_term(&units), 0);
     let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)]), None).sync_term(&units);
-    let changes: [fn(&mut SpuArea); 38] = [
+    let changes: [fn(&mut SpuArea); 45] = [
         |a| a.mfc_dar = Some(0),
         |a| a.mfc_dar = Some(1),
         |a| a.taken_intr_message = Some(0),
@@ -261,6 +261,37 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
         |a| a.proxy.sequence = ProxySequence::Address { lsa: 0, ea: 1 },
         |a| a.proxy.sequence = ProxySequence::Address { lsa: 0, ea: 2 },
         |a| a.proxy.sequence = ProxySequence::Address { lsa: 1, ea: 1 },
+        |a| a.proxy.sequence = ProxySequence::AddressHigh { lsa: 0, eah: 1 },
+        |a| a.proxy.sequence = ProxySequence::AddressHigh { lsa: 0, eah: 2 },
+        |a| a.proxy.sequence = ProxySequence::AddressHigh { lsa: 1, eah: 1 },
+        |a| {
+            a.proxy.sequence = ProxySequence::SizeAndTag {
+                lsa: 0,
+                ea: 1,
+                size_tag: 1,
+            }
+        },
+        |a| {
+            a.proxy.sequence = ProxySequence::SizeAndTag {
+                lsa: 0,
+                ea: 1,
+                size_tag: 2,
+            }
+        },
+        |a| {
+            a.proxy.sequence = ProxySequence::SizeAndTag {
+                lsa: 0,
+                ea: 2,
+                size_tag: 1,
+            }
+        },
+        |a| {
+            a.proxy.sequence = ProxySequence::SizeAndTag {
+                lsa: 1,
+                ea: 1,
+                size_tag: 1,
+            }
+        },
         |a| {
             a.proxy.sequence = ProxySequence::Command {
                 lsa: 0,

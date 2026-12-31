@@ -27,7 +27,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::{last_translated_address, AreaMfc, MfcAccess, MfcRefusal, RefusedMfcCommand};
 use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::MfcCmd;
-use cellgov_sync::{ReservedLine, RESERVATION_LINE_BYTES};
+use cellgov_sync::RESERVATION_LINE_BYTES;
 
 use super::command::dispatch;
 use super::list::restart_stalled_lists;
@@ -141,7 +141,10 @@ fn issue_lock_line(
     unit_id: UnitId,
     mfc: &dyn AreaMfc,
 ) -> Result<SpuStepOutcome, RefusedMfcCommand> {
-    let line = ReservedLine::containing(ea).addr();
+    // The bound of a real address is no bound of `ea`: a `ReservedLine` takes
+    // only the translated address.
+    // [CBEA p:120 s:9.1.7] The MFC translates all 64 bits of the address, and an address with no segment raises the MFC data-segment interrupt.
+    let line = ea & !(RESERVATION_LINE_BYTES - 1);
     let access = match MfcCmd::new(cmd).opcode() {
         spu::MFC_GETLLAR => MfcAccess::Get,
         _ => MfcAccess::Put,

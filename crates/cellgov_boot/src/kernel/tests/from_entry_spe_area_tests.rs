@@ -59,6 +59,9 @@ fn lwz(rt: u32, base: u32, offset: u32) -> u32 {
 fn stw(rt: u32, base: u32, offset: u32) -> u32 {
     d_form(36, rt, base, offset)
 }
+fn sth(rt: u32, base: u32, offset: u32) -> u32 {
+    d_form(44, rt, base, offset)
+}
 fn ld(rt: u32, base: u32, offset: u32) -> u32 {
     d_form(58, rt, base, offset)
 }

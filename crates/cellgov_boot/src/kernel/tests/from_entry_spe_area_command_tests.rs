@@ -11,6 +11,9 @@ use super::run::{spu_il, spu_rdch, spu_stqa, spu_wrch, SPU_STOP, START};
 use super::translation::KEYED_PAGE;
 use super::*;
 
+#[path = "from_entry_spe_area_ea_bound_console_tests.rs"]
+mod ea_bound_console;
+
 const SEGMENT: u32 = ESID_EA << 16;
 
 /// The page of main storage that the commands name, with the entry of
@@ -313,10 +316,10 @@ fn mfc_cntl_shows_a_queue_that_holds_a_command_or_a_stalled_list() {
 
 /// The stop of a run at a command of the SPU. `pc` is the local store
 /// address of the command's last write.
-fn refused(pc: u64, word: u32, ea: u32, refusal: MfcRefusal) -> KernelRunStop {
+fn refused(pc: u64, word: u32, ea: impl Into<u64>, refusal: MfcRefusal) -> KernelRunStop {
     let command = RefusedMfcCommand {
         word,
-        ea: u64::from(ea),
+        ea: ea.into(),
         refusal,
     };
     KernelRunStop::SpuMfc(RefusedSpuMfc {

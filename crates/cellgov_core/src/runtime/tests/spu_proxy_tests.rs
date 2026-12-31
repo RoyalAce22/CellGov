@@ -13,6 +13,12 @@ const LSA: ProxyRegister = ProxyRegister::LocalStoreAddress;
 const EA: ProxyRegister = ProxyRegister::EffectiveAddress;
 const COMMAND: ProxyRegister = ProxyRegister::Command;
 
+// The registers of the 32-bit stores.
+const EAH: ProxyRegister = ProxyRegister::EffectiveAddressHigh;
+const EAL: ProxyRegister = ProxyRegister::EffectiveAddressLow;
+const SIZE: ProxyRegister = ProxyRegister::SizeAndTag;
+const OPCODE: ProxyRegister = ProxyRegister::CommandStatus;
+
 /// The state after stores to `registers` in order, of the values 1, 2, 3
 /// and up.
 fn stored(registers: &[ProxyRegister]) -> ProxyCommands {
@@ -26,8 +32,28 @@ fn stored(registers: &[ProxyRegister]) -> ProxyCommands {
 #[test]
 fn only_stores_in_the_order_of_the_addresses_give_a_command() {
     let command = |lsa, ea, command| ProxySequence::Command { lsa, ea, command };
-    let rows: [(&[ProxyRegister], ProxySequence); 9] = [
+    let words = |high: u64, low: u64| high << 32 | low;
+    let rows: [(&[ProxyRegister], ProxySequence); 23] = [
         (&[LSA, EA, COMMAND], command(1, 2, 3)),
+        (
+            &[LSA, EAH, EAL, SIZE, OPCODE],
+            command(1, words(2, 3), words(4, 5)),
+        ),
+        // [CBEA p:82 s:8.1.6] MFC_EAH is 0 when no store writes it.
+        (&[LSA, EAL, SIZE, OPCODE], command(1, 2, words(3, 4))),
+        (&[LSA, EA, SIZE, OPCODE], command(1, 2, words(3, 4))),
+        (&[LSA, EAH, EAL, COMMAND], command(1, words(2, 3), 4)),
+        // [CBEA p:84 s:8.2] The high word of the address comes first.
+        (&[LSA, EAL, EAH, SIZE, OPCODE], ProxySequence::Empty),
+        (&[LSA, EAH, SIZE, OPCODE], ProxySequence::Empty),
+        (&[LSA, EAH, EAH, EAL, COMMAND], ProxySequence::Empty),
+        (&[LSA, EAH, EA, COMMAND], ProxySequence::Empty),
+        (&[LSA, EA, EAL, COMMAND], ProxySequence::Empty),
+        (&[LSA, EA, OPCODE], ProxySequence::Empty),
+        (&[LSA, EA, OPCODE, SIZE], ProxySequence::Empty),
+        (&[LSA, EA, SIZE, SIZE, OPCODE], ProxySequence::Empty),
+        (&[LSA, EA, SIZE, COMMAND], ProxySequence::Empty),
+        (&[LSA, EA, SIZE, OPCODE, OPCODE], ProxySequence::Empty),
         // The query mask is no parameter.
         (
             &[LSA, ProxyRegister::QueryMask, EA, COMMAND],

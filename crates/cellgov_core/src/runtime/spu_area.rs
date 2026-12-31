@@ -44,7 +44,7 @@ use cellgov_ps3_abi::hw::spu_area::{
     SPU_PRIV_CNTL_OFFSET,
 };
 use cellgov_ps3_abi::hw::spu_proxy::{
-    MFC_CMD_STATUS_OFFSET, MFC_EA_OFFSET, MFC_LSA_OFFSET, MFC_PROXY_COMMAND_OFFSET,
+    MFC_CMD_STATUS_OFFSET, MFC_EAL_OFFSET, MFC_EA_OFFSET, MFC_LSA_OFFSET, MFC_PROXY_COMMAND_OFFSET,
     MFC_QSTATUS_OFFSET, PRXY_QUERY_MASK_OFFSET, PRXY_QUERY_TYPE_OFFSET, PRXY_TAG_STATUS_OFFSET,
 };
 use cellgov_ps3_abi::hw::spu_slb::{
@@ -535,6 +535,10 @@ impl LaneValue for SpuArea {
             ProxySequence::LocalStore { lsa } => [1, u64::from(lsa), 0, 0],
             ProxySequence::Address { lsa, ea } => [2, u64::from(lsa), ea, 0],
             ProxySequence::Command { lsa, ea, command } => [3, u64::from(lsa), ea, command],
+            ProxySequence::AddressHigh { lsa, eah } => [4, u64::from(lsa), u64::from(eah), 0],
+            ProxySequence::SizeAndTag { lsa, ea, size_tag } => {
+                [5, u64::from(lsa), ea, u64::from(size_tag)]
+            }
         };
         for (slot, word) in (0..).zip(parameters) {
             lanes.lane(12, slot, word);
@@ -589,15 +593,21 @@ impl SpuAreas {
     }
 }
 
+/// Each word that is half of a row of [`REGISTERS`] and that one 32-bit
+/// access reaches. The windows of the area hold the row and not its words.
+const PROXY_WORDS: [(Register, u64, u64); 4] = [
+    proxy_register(ProxyRegister::EffectiveAddressHigh, MFC_EA_OFFSET, 4),
+    proxy_register(ProxyRegister::EffectiveAddressLow, MFC_EAL_OFFSET, 4),
+    proxy_register(ProxyRegister::SizeAndTag, MFC_PROXY_COMMAND_OFFSET, 4),
+    proxy_register(ProxyRegister::CommandStatus, MFC_CMD_STATUS_OFFSET, 4),
+];
+
 /// The register that `[offset, offset + len)` reaches and nothing else, or
-/// the refusal of the access. `MFC_CMDStatus` has no row of its own: it is
-/// the lower half of the row of the command.
+/// the refusal of the access.
 fn whole_register(offset: u64, len: u64) -> Result<Register, SpuAreaRefusal> {
-    if (offset, len) == (problem(MFC_CMD_STATUS_OFFSET), 4) {
-        return Ok(Register::Proxy(ProxyRegister::CommandStatus));
-    }
     REGISTERS
         .iter()
+        .chain(&PROXY_WORDS)
         .find(|&&(_, at, size)| (at, size) == (offset, len))
         .map(|&(register, ..)| register)
         .ok_or(SpuAreaRefusal::PartialRegister)
@@ -629,10 +639,6 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
         | Register::Proxy(ProxyRegister::QueueStatus | ProxyRegister::TagStatus) => {
             return Err(SpuAreaRefusal::ReadOnly)
         }
-        // The model takes the command word only with the size and the tag.
-        Register::Proxy(ProxyRegister::CommandStatus) => {
-            return Err(SpuAreaRefusal::PartialRegister)
-        }
         // [CBEA p:89 s:8.4.1] A store of 0 requests no query.
         // Each other value asks for a query or is reserved. A model that takes
         // a query must set T of the class 2 interrupt status when the
@@ -641,7 +647,13 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
         Register::Proxy(ProxyRegister::QueryType) => 0,
         Register::Proxy(ProxyRegister::LocalStoreAddress) => LS_SIZE - 1,
         Register::Proxy(
-            ProxyRegister::EffectiveAddress | ProxyRegister::Command | ProxyRegister::QueryMask,
+            ProxyRegister::EffectiveAddress
+            | ProxyRegister::EffectiveAddressHigh
+            | ProxyRegister::EffectiveAddressLow
+            | ProxyRegister::Command
+            | ProxyRegister::SizeAndTag
+            | ProxyRegister::CommandStatus
+            | ProxyRegister::QueryMask,
         ) => u64::MAX,
         // [CBEA p:92 s:8.5.1] Bits 30:31 are the request: 00 stops the SPU, 01 starts it, and the other values change its isolated state.
         Register::RunCntl if value & 0b10 != 0 => {

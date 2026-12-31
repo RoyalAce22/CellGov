@@ -48,8 +48,18 @@ use super::Runtime;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ProxyRegister {
     LocalStoreAddress,
+    /// `MFC_EAH` and `MFC_EAL` in one access.
     EffectiveAddress,
+    /// `MFC_EAH`.
+    EffectiveAddressHigh,
+    /// `MFC_EAL`.
+    EffectiveAddressLow,
+    /// The size, the tag, the class ids and the opcode in one access.
     Command,
+    /// `MFC_Size` and `MFC_Tag`.
+    SizeAndTag,
+    /// `MFC_CMDStatus` for a load, and `MFC_ClassID` with `MFC_Cmd` for a
+    /// store.
     CommandStatus,
     QueueStatus,
     QueryType,
@@ -68,9 +78,21 @@ pub(super) enum ProxySequence {
     LocalStore {
         lsa: u32,
     },
+    /// The high word of the effective address, without the low word.
+    AddressHigh {
+        lsa: u32,
+        eah: u32,
+    },
     Address {
         lsa: u32,
         ea: u64,
+    },
+    /// Each parameter but the class ids and the opcode. `size_tag` holds the
+    /// size and the tag.
+    SizeAndTag {
+        lsa: u32,
+        ea: u64,
+        size_tag: u32,
     },
     /// Every parameter. `command` holds the size, the tag, the class ids
     /// and the opcode.
@@ -99,7 +121,7 @@ pub(super) struct ProxyCommands {
 impl ProxyCommands {
     /// Lands the checked store of `value` to `register`.
     pub(super) fn store(&mut self, register: ProxyRegister, value: u64) {
-        use ProxySequence::{Address, Command, Empty, LocalStore};
+        use ProxySequence::{Address, AddressHigh, Command, Empty, LocalStore, SizeAndTag};
         self.sequence = match (register, self.sequence) {
             // [CBEA p:76 s:8.1] The parameter registers of a proxy command do not include Prxy_QueryMask.
             (ProxyRegister::QueryMask, _) => {
@@ -110,11 +132,35 @@ impl ProxyCommands {
             (ProxyRegister::QueryType, _) => return,
             // [CBEA p:85 s:8.2] A second store of the local storage address starts the sequence again.
             (ProxyRegister::LocalStoreAddress, _) => LocalStore { lsa: value as u32 },
-            (ProxyRegister::EffectiveAddress, LocalStore { lsa }) => Address { lsa, ea: value },
+            // [CBEA p:82 s:8.1.6] MFC_EAH is optional, and it is 0 when no store writes it.
+            (
+                ProxyRegister::EffectiveAddress | ProxyRegister::EffectiveAddressLow,
+                LocalStore { lsa },
+            ) => Address { lsa, ea: value },
+            // [CBEA p:84 s:8.2] Of the two 32-bit stores, the one to MFC_EAH comes first.
+            (ProxyRegister::EffectiveAddressHigh, LocalStore { lsa }) => AddressHigh {
+                lsa,
+                eah: value as u32,
+            },
+            (ProxyRegister::EffectiveAddressLow, AddressHigh { lsa, eah }) => Address {
+                lsa,
+                ea: u64::from(eah) << 32 | value,
+            },
             (ProxyRegister::Command, Address { lsa, ea }) => Command {
                 lsa,
                 ea,
                 command: value,
+            },
+            // [CBEA p:85 s:8.2] One store writes the size with the tag, and the next one the class ids with the opcode.
+            (ProxyRegister::SizeAndTag, Address { lsa, ea }) => SizeAndTag {
+                lsa,
+                ea,
+                size_tag: value as u32,
+            },
+            (ProxyRegister::CommandStatus, SizeAndTag { lsa, ea, size_tag }) => Command {
+                lsa,
+                ea,
+                command: u64::from(size_tag) << 32 | value,
             },
             _ => Empty,
         };
@@ -352,7 +398,10 @@ impl Runtime {
         let (word, known) = match register {
             ProxyRegister::LocalStoreAddress
             | ProxyRegister::EffectiveAddress
-            | ProxyRegister::Command => (0, 0),
+            | ProxyRegister::EffectiveAddressHigh
+            | ProxyRegister::EffectiveAddressLow
+            | ProxyRegister::Command
+            | ProxyRegister::SizeAndTag => (0, 0),
             // The kernel stores the command again until the whole word is 0.
             // Facts: `hw.spu.area_start.command_status`.
             ProxyRegister::CommandStatus => (0, u32::MAX),
