@@ -7141,6 +7141,10 @@ lv1.gpu.fifo_interrupts.semaphore	image:lv1
 lv1.gpu.fifo_interrupts.semaphore	topic:lv1.gpu.fifo_interrupts
 lv1.gpu.fifo_interrupts.semaphore_resume	image:lv1
 lv1.gpu.fifo_interrupts.semaphore_resume	topic:lv1.gpu.fifo_interrupts
+lv1.gpu.fifo_interrupts.software_method	image:lv1
+lv1.gpu.fifo_interrupts.software_method	topic:lv1.gpu.fifo_interrupts
+lv1.gpu.fifo_interrupts.stop_count	image:lv1
+lv1.gpu.fifo_interrupts.stop_count	topic:lv1.gpu.fifo_interrupts
 lv1.gpu.flips.buffer	image:lv1
 lv1.gpu.flips.buffer	topic:lv1.gpu
 lv1.gpu.flips.buffer	topic:lv1.gpu.flips

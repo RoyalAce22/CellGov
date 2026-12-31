@@ -1,5 +1,5 @@
-//! The facts of the GPU hypercalls, and of the settings table that lv1
-//! reads before it opens the GPU.
+//! The facts of the GPU hypercalls, of the FIFO channel of a context, and
+//! of the settings table that lv1 reads before it opens the GPU.
 //!
 //! Most of the facts come from the 4.93 `lv1.self`, decrypted offline and
 //! read with `cellgov dev disasm`. Console captures and other sources that

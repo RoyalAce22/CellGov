@@ -72,8 +72,8 @@ impl Runtime {
     /// - [`StepError::SpuMfcRefused`] -- the MFC of a physical SPU has a
     ///   command that CellGov does not run. For a command that this step
     ///   issued, the runtime drops the step and its effects.
-    /// - [`StepError::GpuCommandRefused`] -- the FIFO of a GPU context has a
-    ///   command that CellGov does not run.
+    /// - [`StepError::GpuCommandRefused`] -- CellGov cannot go on with the
+    ///   FIFO of a GPU context.
     ///
     /// Emitted effects are returned verbatim in [`RuntimeStep::result`];
     /// [`Runtime::commit_step`] drives the commit pipeline over them.
@@ -109,8 +109,11 @@ impl Runtime {
             None => None,
         };
         if let Some(lowest) = lowest {
-            let (due, timer_due) = self.fire_due_events(lowest);
-            self.advance_gpu_channels_after_events(&due);
+            let (mut due, mut timer_due) = self.fire_due_events(lowest.min(self.time));
+            self.advance_gpu_channels_after_events(&due, &mut 0);
+            let (later_due, later_timer_due) = self.fire_later_events(lowest);
+            due.extend(later_due);
+            timer_due.extend(later_timer_due);
             if !due.is_empty() || !timer_due.is_empty() {
                 // A PPU thread these events woke takes a hardware thread
                 // only by the placement rule.
@@ -342,7 +345,11 @@ impl Runtime {
     ///
     /// The sequence of display events has no end. A display event that wakes
     /// nobody leaves its cause and its outlet pending, so the next one also
-    /// wakes nobody. With no other source left, the retry ends there.
+    /// wakes nobody. With no other source left, the retry ends there. A flip
+    /// that can still complete is another source, because its end raises
+    /// another cause and lets the commands that wait for it go on; see
+    /// [`Self::gpu_goes_on`]. Flips in a circle of commands stop the run at
+    /// the command limit of the walks.
     #[inline]
     fn select_or_warp(&mut self) -> Result<UnitId, StepError> {
         if let Some(id) = self.scheduler.select_next(&self.registry) {
@@ -354,6 +361,7 @@ impl Runtime {
         if !any_blocked {
             return Err(StepError::NoRunnableUnit);
         }
+        let mut commands = 0;
         loop {
             let Some(next_time) = self.next_event_time() else {
                 return Err(StepError::AllBlocked);
@@ -361,7 +369,7 @@ impl Runtime {
             let display_only = self.next_unit_event_time().is_none();
             self.time = next_time;
             let (due, timer_due) = self.fire_due_events(next_time);
-            self.advance_gpu_channels_after_events(&due);
+            self.advance_gpu_channels_after_events(&due, &mut commands);
             self.wake_reservation_lost_waiters();
             self.place_ppe_threads();
             self.registry.sync_clocks(self.time);
@@ -372,7 +380,7 @@ impl Runtime {
             if let Some(id) = self.scheduler.select_next(&self.registry) {
                 return Ok(id);
             }
-            if display_only && self.next_unit_event_time().is_none() {
+            if display_only && self.next_unit_event_time().is_none() && !self.gpu_goes_on() {
                 return Err(StepError::AllBlocked);
             }
         }

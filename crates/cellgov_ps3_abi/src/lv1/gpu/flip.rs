@@ -4,8 +4,9 @@
 //!
 //! Facts: `topic:lv1.gpu.flips`.
 
-use super::GPU_VIDEO_MODE_1080P;
+use super::{GPU_FLIP_STATUS_WORDS, GPU_HEADS, GPU_VIDEO_MODE_1080P};
 use crate::hw::ppu::CELL_PPU_TIMEBASE_HZ;
+use crate::hw::rsx::{GCM_DRIVER_QUEUE, GCM_FLIP_HEAD};
 
 /// The operation of `gpu_context_attribute` that flips a display head
 /// [OFW-4.93 lv1 a:0x2110A0-0x2110EC] [OFW-4.93 lv1 a:0x224F80-0x2252A0].
@@ -14,6 +15,31 @@ pub const GPU_ATTRIBUTE_FLIP: u32 = 0x102;
 /// The operation of `gpu_context_attribute` that queues a flip
 /// [OFW-4.93 lv1 a:0x21152C-0x211540] [OFW-4.93 lv1 a:0x21392C-0x213994].
 pub const GPU_ATTRIBUTE_QUEUE_FLIP: u32 = 0x103;
+
+/// The operation of `gpu_context_attribute` whose function lv1 calls for
+/// `method` of its own object, and the display head that lv1 gives it. The
+/// value is `None` for a method that is no flip.
+///
+/// Facts: `lv1.gpu.flips.method`, `lv1.gpu.flips.method_flip`.
+pub const fn gpu_flip_method(method: u16) -> Option<(u32, u32)> {
+    // The two constants also hold the subchannel, from bit 13.
+    const FLIP: u16 = GCM_FLIP_HEAD & 0x1FFC;
+    const QUEUE: u16 = GCM_DRIVER_QUEUE & 0x1FFC;
+    // [OFW-4.93 lv1 a:0x21C950] lv1 drops bit 12 of the method, so 0x1920 is a flip too.
+    let method = method & !0x1000;
+    let (operation, first, heads) = if method >= QUEUE {
+        (GPU_ATTRIBUTE_QUEUE_FLIP, QUEUE, GPU_FLIP_STATUS_WORDS)
+    } else if method >= FLIP {
+        (GPU_ATTRIBUTE_FLIP, FLIP, GPU_HEADS)
+    } else {
+        return None;
+    };
+    let offset = method - first;
+    if !offset.is_multiple_of(4) || offset as usize / 4 >= heads {
+        return None;
+    }
+    Some((operation, offset as u32 / 4))
+}
 
 /// The bit of the r6 of [`GPU_ATTRIBUTE_FLIP`] that names a display buffer
 /// in place of an offset. Bits 8 to 15 then hold the slot of the context

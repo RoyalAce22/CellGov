@@ -33,6 +33,7 @@ mod open;
 mod outlet;
 pub(crate) mod region_page;
 mod registration;
+pub(crate) mod software_method;
 mod storage;
 
 pub(crate) use audio_output::audio_init_changes_nothing;
@@ -49,4 +50,5 @@ pub use mode_registers::GpuModeRegisters;
 pub use open::{GpuOpen, GpuRegions};
 pub(crate) use registration::GROUP;
 pub use registration::{GpuChange, GpuState};
+pub use software_method::{GpuSoftwareMethod, GpuSoftwareMethodError};
 pub use storage::{install_gpu_memory, GPU_LV1_AREA_BASE};

@@ -84,8 +84,8 @@ pub use group::gpu::{
     install_gpu_memory, DisplayEvent, GpuChange, GpuContext, GpuContextControl, GpuCursor,
     GpuDevice, GpuDeviceRegion, GpuDisplay, GpuDisplayBuffer, GpuDisplayFrequency, GpuEventSource,
     GpuFifoSetup, GpuFlipRecord, GpuFlips, GpuHead, GpuHeadFlip, GpuMemoryAllocation,
-    GpuMemoryShare, GpuModeRegisters, GpuOpen, GpuQueuedFlip, GpuRegions, GpuState, GpuTile,
-    GPU_LV1_AREA_BASE,
+    GpuMemoryShare, GpuModeRegisters, GpuOpen, GpuQueuedFlip, GpuRegions, GpuSoftwareMethod,
+    GpuSoftwareMethodError, GpuState, GpuTile, GPU_LV1_AREA_BASE,
 };
 pub use group::interrupt::bitmap::{
     IrqStateBitmapKey, IrqStateBitmapRegistration, IrqStateBitmapState, IrqStateBitmapStorage,

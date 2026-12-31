@@ -2,6 +2,9 @@
 
 use super::*;
 
+#[path = "rsx_channels_flip_console_tests.rs"]
+mod flip;
+
 /// The IO offset of the first command word of each probe.
 const BASE: u32 = 0x13A0;
 

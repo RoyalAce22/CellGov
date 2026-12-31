@@ -2,7 +2,7 @@
 //! each method does to it.
 //!
 //! The channel holds the state that no memory holds. The words `PUT`, `GET`
-//! and `REF` are memory, so the walk reads them there.
+//! and `REF` are memory, so the channel does not hold them.
 //!
 //! The FIFO reads ahead of the methods that run. It puts each method in a
 //! cache, and the channel runs them in order from there.
@@ -10,12 +10,14 @@
 //! A method has one of these results:
 //! - It changes this state only.
 //! - It gives a [`GpuMethodEffect`], which the walk lands.
-//! - It changes only the picture, which CellGov does not draw. See
+//! - It changes nothing that CellGov holds, because it changes only the picture
+//!   or it copies an empty image. CellGov draws no picture. See
 //!   [`changes_only_the_picture`].
 //! - It gives a [`GpuMethodRefusal`], which stops the run.
 
 use std::collections::VecDeque;
 
+use cellgov_lv1::GpuSoftwareMethodError;
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::hw::rsx::{
     NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_ALIGN, NV406E_SEMAPHORE_OFFSET,
@@ -29,9 +31,10 @@ use cellgov_ps3_abi::hw::rsx_method::{
     NV4097_SET_CONTEXT_DMA_SEMAPHORE, SUBCHANNELS,
 };
 use cellgov_ps3_abi::lv1::gpu::{
-    gpu_object_class, gpu_object_exists, gpu_semaphore_object, GpuObjectClass, GpuSemaphoreArea,
-    GPU_SEMAPHORE_AREA_BYTES,
+    gpu_flip_method, gpu_object_class, gpu_object_exists, gpu_semaphore_object, GpuObjectClass,
+    GpuSemaphoreArea, GPU_SEMAPHORE_AREA_BYTES,
 };
+use cellgov_time::GuestTicks;
 
 use super::method::{back_end_semaphore_value_swap, NvCommandKind, NvMethodHeader};
 
@@ -49,7 +52,8 @@ const CHANNEL_METHODS: [u16; 6] = [
 /// The state of one GPU channel that its commands change.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuChannel {
-    /// The offset at which the FIFO goes on after the subroutine it is in.
+    /// The offset at which the FIFO continues after the subroutine that it is
+    /// in.
     pub subroutine: Option<u32>,
     /// The semaphore offsets of the channel class and of the 3D class, each
     /// `None` until a method sets it. A release or an acquire before that
@@ -57,9 +61,9 @@ pub struct GpuChannel {
     ///
     /// Facts: `hw.rsx.semaphore_offset_registers`.
     offsets: [Option<u32>; 2],
-    /// The semaphore object of the channel class.
+    /// The handle of the semaphore object of the channel class.
     semaphores: Option<u32>,
-    /// The semaphore object of the 3D class.
+    /// The handle that the 3D class selects for its semaphore object.
     engine_semaphores: Option<u32>,
     /// The command whose arguments the FIFO reads.
     open: Option<GpuOpenCommand>,
@@ -71,6 +75,9 @@ pub struct GpuChannel {
     /// `None` until a method sets it. A size that no method set does not make
     /// the image empty.
     image_sizes: [Option<u32>; 2],
+    /// The guest time at which the oldest method got its turn, when it is a
+    /// method that lv1 runs and lv1 did not run it yet.
+    pub lv1_turn: Option<GuestTicks>,
 }
 
 /// A method command whose arguments are not all read.
@@ -80,7 +87,7 @@ struct GpuOpenCommand {
     command: u32,
     /// The method of the next argument, with its subchannel in bits 13 to 15.
     method: u16,
-    /// The arguments that are left, at least 1.
+    /// The number of arguments that are left, at least 1.
     left: u16,
     /// Whether each argument goes to the next method.
     increment: bool,
@@ -122,6 +129,8 @@ pub enum GpuMethodEffect {
     /// The method fails. The channel tries it again and runs no further
     /// method.
     Fails,
+    /// lv1 runs the method. The channel runs the next one after it.
+    RunByLv1,
 }
 
 /// A method whose effect CellGov does not know or does not model.
@@ -138,11 +147,13 @@ pub enum GpuMethodRefusal {
     /// models.
     #[error("CellGov does not model the method of {}{}", class_name(*.0), touches(*.1))]
     Unmodelled(GpuObjectClass, Option<&'static str>),
-    /// The method has no meaning for a channel that CellGov knows.
+    /// A method below 0x100 that CellGov does not model.
     #[error("CellGov does not model the channel method")]
     UnmodelledChannelMethod,
-    /// The semaphore object is none, or no object that CellGov knows, or one
-    /// with no write right for the release of the 3D class.
+    /// The method cannot use the semaphore object, for one of these reasons:
+    /// - no method selected an object;
+    /// - the handle names no semaphore object that CellGov knows;
+    /// - for a release of the 3D class, the object has no write right.
     #[error("the semaphore object {0:x?} does not take the method")]
     SemaphoreObject(Option<u32>),
     /// No method set the semaphore offset.
@@ -151,6 +162,10 @@ pub enum GpuMethodRefusal {
     /// The semaphore offset is not aligned, or lies outside the object.
     #[error("the semaphore offset {0:#x} is not aligned or lies outside the object")]
     SemaphoreOffset(u32),
+    /// lv1 runs the method, and its answer is a case that CellGov does not
+    /// model.
+    #[error(transparent)]
+    Lv1(#[from] GpuSoftwareMethodError),
 }
 
 fn class_name(class: GpuObjectClass) -> String {
@@ -165,9 +180,10 @@ fn touches(memory: Option<&str>) -> String {
 }
 
 impl GpuChannel {
-    /// Drops the open command and the methods that did not run, as a FIFO
-    /// set-up of the context does. A method that waits or fails goes with
-    /// them. The set-up writes no other value of this state.
+    /// Drops the open command, the methods that did not run and
+    /// [`Self::lv1_turn`], as a FIFO set-up of the context does. A method that
+    /// waits or fails goes with them. The set-up writes no other value of this
+    /// state.
     ///
     /// Facts: `lv1.gpu.channel_objects.setup_cache`,
     /// `lv1.gpu.channel_objects.setup_state`,
@@ -175,6 +191,7 @@ impl GpuChannel {
     pub fn restart(&mut self) {
         self.open = None;
         self.cache.clear();
+        self.lv1_turn = None;
     }
 
     /// Whether the FIFO can read a word. The channel holds at most
@@ -219,9 +236,9 @@ impl GpuChannel {
     /// # Errors
     ///
     /// Returns the method and keeps the state when it is a channel method
-    /// that CellGov does not model. The FIFO refuses a method that no channel
-    /// has before it reaches the cache. The `hw/fifo/dma-pusher` chapter of
-    /// envytools describes it.
+    /// that CellGov does not model. On the hardware, the FIFO refuses a method
+    /// that no channel has before the method reaches the cache. The
+    /// `hw/fifo/dma-pusher` chapter of envytools describes this check.
     pub fn queue(&mut self, argument: u32) -> Result<(), GpuQueuedMethod> {
         let Some(open) = self.open else {
             return Ok(());
@@ -257,10 +274,10 @@ impl GpuChannel {
     /// Runs `method` with `argument` on `subchannel`.
     ///
     /// The channel class takes only its read-only semaphore objects. A select
-    /// of a writable one fails and keeps the object before it. The captures
-    /// show that no later method runs for the labels. CellGov chose the same
-    /// for device 8, because lv1 makes the two writable objects with the same
-    /// class.
+    /// of a writable one fails and keeps the object before it. For the
+    /// writable object of the labels, the captures show that no later method
+    /// runs after the select. CellGov chose the same for device 8, because lv1
+    /// makes the two writable objects with the same class.
     ///
     /// Facts: `topic:rsx_semaphore_channel_stop`,
     /// `lv1.gpu.fifo_interrupts.semaphore`.
@@ -321,7 +338,7 @@ impl GpuChannel {
         method: u16,
         argument: u32,
     ) -> Result<GpuMethodEffect, GpuMethodRefusal> {
-        use GpuObjectClass::{ScaledImage, ThreeD};
+        use GpuObjectClass::{Lv1, ScaledImage, ThreeD};
         let class = self.bound[subchannel].ok_or(GpuMethodRefusal::NoObject)?;
         if HANDLE_METHODS.contains(&method) && !gpu_object_exists(argument) {
             return Err(GpuMethodRefusal::UnknownObject(argument));
@@ -341,6 +358,9 @@ impl GpuChannel {
             (ScaledImage, NV3089_CLIP_SIZE) => self.image_sizes[0] = Some(argument),
             (ScaledImage, NV3089_IMAGE_OUT_SIZE) => self.image_sizes[1] = Some(argument),
             (ScaledImage, NV3089_IMAGE_IN) if empty => {}
+            (Lv1, _) if gpu_flip_method(method).is_some() => {
+                return Ok(GpuMethodEffect::RunByLv1);
+            }
             _ if changes_only_the_picture(class, method, argument) => {}
             _ => {
                 return Err(GpuMethodRefusal::Unmodelled(
@@ -407,6 +427,8 @@ fn present(value: Option<u32>) -> u64 {
     value.map_or(0, |value| 1 << 32 | u64::from(value))
 }
 
+/// The lane layout of the channel.
+///
 /// - Fields 1 and 2: the offset registers of the channel class and of the 3D
 ///   class.
 /// - Fields 3 to 5: the subroutine and the two semaphore objects.
@@ -418,6 +440,8 @@ fn present(value: Option<u32>) -> u64 {
 /// - Fields 9 and 10: the methods that did not run, by slot from the oldest.
 ///   Field 9 is the offset of the command. Field 10 is the argument, with the
 ///   method from bit 32 and the subchannel from bit 48.
+/// - Field 11: the turn of a method that lv1 runs. Slot 0 is its presence and
+///   slot 1 its time.
 impl LaneValue for GpuChannel {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         let Self {
@@ -429,6 +453,7 @@ impl LaneValue for GpuChannel {
             cache,
             bound,
             image_sizes,
+            lv1_turn,
         } = self;
         lanes.lane(1, 0, present(offsets[0]));
         lanes.lane(2, 0, present(offsets[1]));
@@ -450,6 +475,10 @@ impl LaneValue for GpuChannel {
             let method = u64::from(queued.subchannel) << 16 | u64::from(queued.method);
             lanes.lane(9, slot, present(Some(queued.command)));
             lanes.lane(10, slot, method << 32 | u64::from(queued.argument));
+        }
+        if let Some(turn) = lv1_turn {
+            lanes.lane(11, 0, 1);
+            lanes.lane(11, 1, turn.raw());
         }
     }
 }

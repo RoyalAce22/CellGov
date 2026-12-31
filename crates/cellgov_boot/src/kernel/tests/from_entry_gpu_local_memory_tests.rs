@@ -28,8 +28,8 @@ fn program(high: u32, low: u32) -> Vec<u32> {
     // std and ld of a register at an offset of the data page.
     let std = |rs: u32, at: u32| 0xF800_0000 | (rs << 21) | (20 << 16) | at;
     let ld = |rt: u32, at: u32| 0xE800_0000 | (rt << 21) | (20 << 16) | at;
-    // r23 is the MSR of the program's real mode, and r22 the one with
-    // data translation on. A hypercall clears r8 and r9.
+    // A hypercall clears r8 and r9. So r23 keeps the MSR of the program's
+    // real mode, and r22 the MSR with data translation on.
     code.extend([mr(23, 8), ori(22, 8, MSR_DR as u32)]);
     code.extend([li(10, VALUE), std(10, 0x10)]);
     code.extend(set_msr(23));

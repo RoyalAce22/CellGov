@@ -56,6 +56,7 @@ pub fn answer(
         registers: None,
         lines: &DeviceLines::default(),
         identity: &SYNTHETIC_CONSOLE_IDENTITY,
+        from_gpu: false,
     };
     dispatch(request, &input)
 }

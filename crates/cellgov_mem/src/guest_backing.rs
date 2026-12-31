@@ -161,9 +161,7 @@ impl Backing {
     /// The whole contiguous run that holds the byte at `offset`, with the
     /// offset of its first byte.
     ///
-    /// # Panics
-    ///
-    /// Panics when `offset` is past the end.
+    /// The caller gives an `offset` less than [`Self::len`].
     #[inline]
     pub(super) fn run_at(&self, offset: usize) -> (usize, &[u8]) {
         match self {

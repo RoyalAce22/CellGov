@@ -190,9 +190,8 @@ fn page_term(region_base: u64, page: usize, bytes: &[u8]) -> u64 {
 
 /// A single contiguous guest memory region.
 ///
-/// A clone shares the bytes, and a later write copies the part that it
-/// reaches: the whole region, or one piece of a region
-/// [in pieces](Self::in_pieces).
+/// A clone shares the bytes. A later write copies the whole region, or, for a
+/// region [in pieces](Self::in_pieces), only the pieces that it reaches.
 #[derive(Debug, Clone)]
 pub struct Region {
     base: u64,
@@ -293,8 +292,11 @@ impl Region {
         }
     }
 
-    /// Zero every 4 KiB page written since the most recent reset (or
-    /// construction). O(touched pages), not O(region size).
+    /// Make every byte of the region zero again.
+    ///
+    /// A region in one run zeros the 4 KiB pages written since the last
+    /// reset, in O(touched pages). A region [in pieces](Self::in_pieces)
+    /// drops its pieces, in O(number of pieces).
     ///
     /// # Panics
     ///
@@ -1143,8 +1145,8 @@ impl GuestMemory {
 
     /// Resolve a read across adjacent regions.
     ///
-    /// Each `ReservedZeroReadable` piece logs its own provisional read
-    /// when read logging is enabled.
+    /// The part in each `ReservedZeroReadable` region logs its own provisional
+    /// read when read logging is enabled.
     ///
     /// Facts: `hw.ppu.storage.virtual_page_mapping`.
     fn resolve_read(&self, range: ByteRange) -> Result<Cow<'_, [u8]>, MemError> {
@@ -1193,10 +1195,11 @@ impl GuestMemory {
 
     /// Read bytes across adjacent regions.
     ///
-    /// A read within one region borrows its bytes. A read across regions, or
-    /// across pieces of a region [in pieces](Region::in_pieces), returns an
-    /// owned copy. Each `ReservedZeroReadable` piece counts as
-    /// a provisional read unless [`Self::with_reads_unlogged`] disables logging.
+    /// A read across regions, or across pieces of a region
+    /// [in pieces](Region::in_pieces), returns an owned copy. Each other read
+    /// borrows the bytes. The part in each `ReservedZeroReadable` region counts
+    /// as a provisional read unless [`Self::with_reads_unlogged`] disables
+    /// logging.
     ///
     /// # Errors
     ///

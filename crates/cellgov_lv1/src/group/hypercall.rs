@@ -3,6 +3,7 @@
 use cellgov_mem::GuestMemory;
 use cellgov_time::GuestTicks;
 
+use super::interrupt::raise::{Caller, RaiseOrigin};
 use super::state::GroupStates;
 use crate::answer::HypercallDisposition;
 use crate::device_line::DeviceLines;
@@ -28,6 +29,23 @@ pub(crate) struct HandlerInput<'a> {
     pub(crate) lines: &'a DeviceLines,
     /// The console identity the hypervisor serves.
     pub(crate) identity: &'a ConsoleIdentity,
+    /// Whether a GPU method gives the request, and no thread does; see
+    /// [`crate::group::gpu::software_method`].
+    pub(crate) from_gpu: bool,
+}
+
+impl HandlerInput<'_> {
+    /// What runs an event that the handler of `request` gives.
+    pub(crate) fn origin(&self, request: &HypercallRequest) -> RaiseOrigin {
+        let origin = RaiseOrigin::from(request);
+        if self.from_gpu {
+            return RaiseOrigin {
+                caller: Caller::Device,
+                ..origin
+            };
+        }
+        origin
+    }
 }
 
 /// A handler: the disposition of a request from its input.

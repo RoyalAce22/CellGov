@@ -28,7 +28,7 @@ pub enum ScenarioOutcome {
     HypercallRefused(cellgov_lv1::HypercallRefusal),
     /// The register file refused the DMA window change, so neither its write nor queued transfers land.
     HostWriteUnsettled(cellgov_core::UnsettledHostWrite),
-    /// The FIFO of a GPU context stopped the run, at the command that the runtime holds. No queued transfer lands after the stop.
+    /// The FIFO of a GPU context stopped the run. No queued transfer lands after the stop.
     GpuCommandRefused(cellgov_core::RefusedGpuCommand),
 }
 

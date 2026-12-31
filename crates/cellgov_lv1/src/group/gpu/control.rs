@@ -1,9 +1,9 @@
 //! What `gpu_context_attribute` and `gpu_context_intr` keep for one GPU
 //! context.
 //!
-//! The FIFO values lie in the control registers of the context, which
-//! CellGov holds as storage. A program and the GPU change the words there,
-//! so this state keeps the values of the last set-up only.
+//! The FIFO values lie in the control registers of the context, and CellGov
+//! holds these words as storage. A program and the GPU change them, so this
+//! state keeps the values of the last set-up only.
 //!
 //! The flip status words and the interrupt causes lie in the context's
 //! driver info block. Each change to one of these values also writes it

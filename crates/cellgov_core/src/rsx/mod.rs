@@ -1,5 +1,6 @@
 //! RSX CPU-side completion state: FIFO cursor plus method, flip, and
-//! reports submodules.
+//! reports submodules. [`channel`] holds the channel of a GPU context that
+//! CellGov's hypervisor made.
 
 pub mod advance;
 pub mod call_stack;

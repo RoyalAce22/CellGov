@@ -1,8 +1,7 @@
 //! The FIFO words of a GPU context's channel, and the objects that lv1
 //! makes for the commands of the channel.
 //!
-//! A command names an object by a handle. lv1 makes the same objects for
-//! each context.
+//! A command names an object by a handle.
 //!
 //! Facts: `topic:lv1.gpu.channel_objects`.
 
@@ -177,8 +176,9 @@ pub const GPU_OTHER_DMA_OBJECTS: [(u32, u32); 7] = [
     (0xFEED_0003, 0xFEED_0004),
 ];
 
-/// Whether lv1 makes an engine object or a DMA object with the handle
-/// `handle` for a context.
+/// Whether `handle` names an engine object or a DMA object in the tables of
+/// this module. [`GPU_OTHER_DMA_OBJECTS`] says how these differ from the
+/// objects that lv1 makes.
 pub fn gpu_object_exists(handle: u32) -> bool {
     gpu_object_class(handle).is_some()
         || gpu_semaphore_object(handle).is_some()

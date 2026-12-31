@@ -22,6 +22,9 @@ use crate::StepError;
 #[path = "rsx_channels_console_tests.rs"]
 mod console;
 
+#[path = "rsx_channels_flip_tests.rs"]
+mod flip;
+
 const CONTEXTS: [u64; 2] = [0x5555_5555, 0x5555_5554];
 
 /// The offset at which the FIFO of each context starts.
@@ -318,7 +321,7 @@ fn an_acquire_waits_until_a_store_a_context_or_a_transfer_gives_the_value() {
             gpu.store(DEVICE_8 + 0x30, wrong);
             assert_eq!((gpu.get(0), gpu.reference(0)), (put, 0), "{end:?}");
         }
-        // The other context waits for this one in turn.
+        // The other context waits too, for a value that no one stores.
         let second = gpu.place(1, START, &acquire(4, 6));
         gpu.kick(1, second);
         match end {
@@ -522,7 +525,7 @@ fn a_command_that_the_model_does_not_run_stops_the_run_with_its_reason() {
         (jump(0x10_0000), 0x10_0000, 0, no_page(0x10_0000)),
         // The arguments of the last command of the window lie past it.
         (jump(0xF_FFFC), 0xF_FFFC, 1, no_page(0x10_0000)),
-        // The second method lies past the last one that a channel has.
+        // The second method lies past the last one of a subchannel.
         (
             [method(0, 0x60, &[0x6660_6660]), vec![0x8_1FFC, 0, 0]].concat(),
             START + 8,

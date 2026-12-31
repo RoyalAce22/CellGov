@@ -281,7 +281,13 @@ impl Runtime {
             _ => None,
         };
         if let Some(lowest) = lowest {
-            let (later_due, later_timer_due) = self.fire_due_events(lowest);
+            let (now_due, now_timer_due) = self.fire_due_events(lowest.min(self.time));
+            due.extend(now_due);
+            timer_due.extend(now_timer_due);
+            // The GPU commands that this commit starts come before the events
+            // after its tick.
+            self.advance_gpu_channels(source_space, batch_applied, effects, &due);
+            let (later_due, later_timer_due) = self.fire_later_events(lowest);
             due.extend(later_due);
             timer_due.extend(later_timer_due);
         }
@@ -447,6 +453,8 @@ impl Runtime {
             && self.rsx_cursor.get() == self.rsx_cursor.put()
             && self.rsx_call_stack.is_empty()
             && !self.rsx_flip.pending()
+            // A method that waits for lv1 can run when only unit clocks moved.
+            && !self.gpu.waits_for_lv1()
             // A Raw SPU's step changes the state its window projects.
             && !self.lv2_host.raw_spu_units().any(|(_, raw)| raw == source)
             // The step of an SPU of a kernel run changes what its area shows.

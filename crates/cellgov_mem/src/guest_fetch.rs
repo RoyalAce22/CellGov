@@ -59,7 +59,7 @@ impl GuestMemory {
         self.fetch_code(pc).map(|code| code.span)
     }
 
-    /// The fetchable span that holds `pc`, with the bytes of its region.
+    /// The fetchable span that holds `pc`, with the stored bytes it lies in.
     ///
     /// An unrestricted memory fetches from all of the region above the
     /// floor. A restricted memory fetches from the code span that holds

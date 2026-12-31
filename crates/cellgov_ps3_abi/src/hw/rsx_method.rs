@@ -3,10 +3,9 @@
 //!
 //! CellGov draws no picture. A method that changes only the picture has no
 //! effect here, and [`changes_only_the_picture`] says which methods these
-//! are. [`memory_method`] names the methods whose effect a program can read.
-//! CellGov does not model a method that neither function knows. For some of
-//! them, such as the setters of one vertex attribute, a public source names
-//! the method.
+//! are. The GPU channel in `cellgov_core` models a few other methods, such as
+//! the semaphore methods, and refuses the rest. [`memory_method`] names the
+//! memory that a refused method writes.
 //!
 //! The ps3dev image's `rsx/nv40.h` names most of the methods. The 3D
 //! rows that it does not name are in `UNLISTED_3D` and
@@ -44,7 +43,7 @@ const fn one(method: u16) -> Run {
 ///
 /// On the console, the target of the drawing then holds the picture. In
 /// CellGov, each byte of the target keeps its value, in the local memory of
-/// the GPU and in main memory. This difference is declared.
+/// the GPU and in main memory.
 const DRAWING_3D: &[Run] = &[
     // The clear of the zcull surface.
     one(0x1438),
@@ -211,18 +210,19 @@ pub const UNNAMED_3D_METHODS: [(u16, u32); 39] = {
     rows
 };
 
-/// The methods of a memory copy but its start.
+/// The methods that set the state of a memory copy.
 const STATE_MEMORY_COPY: &[Run] = &[one(0x0100), run(0x0180, 0x0188), run(0x030C, 0x0324)];
 
 const STATE_SURFACES_2D: &[Run] = &[one(0x0100), run(0x0180, 0x0188), run(0x0300, 0x030C)];
 
 const STATE_SWIZZLED_SURFACE: &[Run] = &[one(0x0100), run(0x0180, 0x0184), run(0x0300, 0x0304)];
 
-/// The methods of an image from the CPU but its pixels.
+/// The methods that set the state of an image from the CPU.
 const STATE_IMAGE_FROM_CPU: &[Run] = &[one(0x0100), run(0x0180, 0x019C), run(0x02F8, 0x030C)];
 
-/// The methods of a scaled image but the two sizes that decide whether a
-/// copy moves a pixel, and its start.
+/// The methods that set the state of a scaled image, except
+/// [`NV3089_CLIP_SIZE`] and [`NV3089_IMAGE_OUT_SIZE`]. The channel keeps
+/// those two sizes, because they decide whether a copy moves a pixel.
 const STATE_SCALED_IMAGE: &[Run] = &[
     one(0x0100),
     run(0x0180, 0x0198),
@@ -235,8 +235,9 @@ const STATE_SCALED_IMAGE: &[Run] = &[
 /// Whether `method` of an object of `class` with the argument `argument`
 /// changes only the picture.
 ///
-/// CellGov draws no picture, so such a method has no effect that a program
-/// can read.
+/// CellGov gives such a method no effect. On the console, a drawing or a
+/// clear also writes its target, which a program can read. `argument` counts
+/// only for a method in [`UNNAMED_3D_METHODS`].
 pub fn changes_only_the_picture(class: GpuObjectClass, method: u16, argument: u32) -> bool {
     let holds = |runs: &[Run]| runs.iter().any(|run| run.holds(method));
     match class {
@@ -256,7 +257,10 @@ pub fn changes_only_the_picture(class: GpuObjectClass, method: u16, argument: u3
 }
 
 /// What `method` of an object of `class` writes in memory that a program
-/// can read, or `None` when CellGov knows no such effect of the method.
+/// can read, for the refusal of that method.
+///
+/// `None` means that the function knows no such write, or that the channel
+/// models the write.
 pub fn memory_method(class: GpuObjectClass, method: u16) -> Option<&'static str> {
     use GpuObjectClass as Class;
     match (class, method) {

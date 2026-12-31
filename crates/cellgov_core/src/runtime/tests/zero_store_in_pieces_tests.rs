@@ -9,7 +9,7 @@ use cellgov_mem::{ByteRange, GuestAddr, PageSize, Region};
 use cellgov_time::Budget;
 use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
 
-/// The two sides of the border of the first two pieces.
+/// The offset at which the second piece starts.
 const EDGE: u64 = 0x10_0000;
 const SIZE: usize = 0x20_0000;
 

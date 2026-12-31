@@ -282,6 +282,7 @@ impl Hypervisor {
             registers: request.thread.and_then(|thread| running.of(thread)),
             lines: &self.lines,
             identity: &self.identity,
+            from_gpu: false,
         };
         let disposition = dispatch(request, &input);
         let disposition = match disposition {
@@ -605,6 +606,44 @@ impl Hypervisor {
             .inspect_err(|refusal| {
                 self.refusal.get_or_insert(*refusal);
             })?;
+        for change in changes {
+            self.groups.apply(change);
+        }
+        Ok(answer)
+    }
+
+    /// Runs lv1's answer to `method`, a method of lv1's own object that a GPU
+    /// channel met, and returns what the runtime applies. `memory` holds the
+    /// driver info blocks and the bitmaps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`crate::GpuSoftwareMethodError`] for a case that the model
+    /// does not cover. The state does not change, and the hypervisor keeps no
+    /// refusal.
+    ///
+    /// # Panics
+    ///
+    /// Panics in a debug build when the slot of `method` holds no context.
+    pub fn run_gpu_method(
+        &mut self,
+        method: &crate::GpuSoftwareMethod,
+        memory: &GuestMemory,
+        msrs: &SavedMsrs,
+        running: &RunningThreads,
+    ) -> Result<DeviceInterruptAnswer, crate::GpuSoftwareMethodError> {
+        let input = HandlerInput {
+            firmware: self.firmware.as_deref(),
+            groups: &self.groups,
+            storage: memory,
+            caller: CallerTranslation::Refuses,
+            registers: None,
+            lines: &self.lines,
+            identity: &self.identity,
+            from_gpu: true,
+        };
+        let entry = crate::group::gpu::software_method::method_entry;
+        let (answer, changes) = entry(method, &input, msrs, running)?;
         for change in changes {
             self.groups.apply(change);
         }

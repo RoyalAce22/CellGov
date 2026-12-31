@@ -82,10 +82,27 @@ fn each_method_has_the_effect_that_the_state_before_it_gives() {
             Ok(Effect::Release(semaphore(Device8, 0), 0)),
         ),
         (&[(0, THREE_D)], 0x180, 0x6660_420F, Ok(Effect::None)),
+        // The first method past those whose argument is a handle.
+        (&[(0, THREE_D)], 0x200, 0x1234, Ok(Effect::None)),
         (&[(0, THREE_D)], 0x1808, 5, Ok(Effect::None)),
         (&[(0, IMAGE_FROM_CPU)], 0x2F8, 1, Ok(Effect::None)),
+        // Facts: `lv1.gpu.flips.method_flip`, `lv1.gpu.flips.method`.
+        (&[(0, LV1_OBJECT)], 0x924, 0, Ok(Effect::RunByLv1)),
+        (&[(0, LV1_OBJECT)], 0x95C, 5, Ok(Effect::RunByLv1)),
         // The refused methods.
-        (&[], 0, 0x1234, Err(Refusal::UnknownObject(0x1234))),
+        // A refused bind keeps the object of the subchannel.
+        (
+            &[(0, THREE_D)],
+            0,
+            0x1234,
+            Err(Refusal::UnknownObject(0x1234)),
+        ),
+        (
+            &[(0, THREE_D)],
+            0x180,
+            0x1234,
+            Err(Refusal::UnknownObject(0x1234)),
+        ),
         (&[], 0x100, 0, Err(Refusal::NoObject)),
         (
             &[],
@@ -141,7 +158,7 @@ fn each_method_has_the_effect_that_the_state_before_it_gives() {
         ),
         (
             &[(0, LV1_OBJECT)],
-            0x920,
+            0x930,
             0,
             Err(Refusal::Unmodelled(GpuObjectClass::Lv1, None)),
         ),
@@ -293,6 +310,12 @@ fn a_refusal_says_what_the_method_writes() {
             Refusal::Unmodelled(GpuObjectClass::Lv1, None),
             "CellGov does not model the method of lv1's own object",
         ),
+        (
+            Refusal::Lv1(GpuSoftwareMethodError {
+                what: "a flip of head 9",
+            }),
+            "CellGov does not model lv1's answer: a flip of head 9",
+        ),
     ];
     for (refusal, text) in refusals {
         assert_eq!(refusal.to_string(), text);
@@ -312,6 +335,7 @@ fn gpu_channel_sync_term_lane_vector_golden() {
         (0x60, DEVICE_8),
     ]);
     channel.subroutine = Some(0x1004);
+    channel.lv1_turn = Some(GuestTicks::new(77));
     let header = crate::rsx::method::decode_header(0x0010_2100);
     assert!(channel.start_command(0x2000, header));
     for argument in [0, 9] {
@@ -337,6 +361,8 @@ fn gpu_channel_sync_term_lane_vector_golden() {
         lane(9, 1, PRESENT | 0x2000),
         lane(10, 0, 0x0001_0100 << 32),
         lane(10, 1, 0x0001_0104 << 32 | 9),
+        lane(11, 0, 1),
+        lane(11, 1, 77),
     ];
     let sum = lanes.into_iter().fold(0, u128::wrapping_add);
     assert_eq!(value_term(source::GPU_CHANNEL, 2, &channel), sum);

@@ -143,6 +143,14 @@ pub fn install_gpu_memory(mem: &mut GuestMemory, firmware: &str) -> Result<(), M
         "lv1 gpu driver info",
         PageSize::Page4K,
     )?;
+    install_fifo_words(mem)?;
+    declare_audio_registers(mem, firmware)?;
+    install_local_memory(mem)
+}
+
+/// Gives `mem` the FIFO words of each context's channel, filled as lv1 fills
+/// the saved ones, in an otherwise unmodelled register area.
+fn install_fifo_words(mem: &mut GuestMemory) -> Result<(), MemError> {
     let mut end = GPU_REGISTERS_REAL;
     for words in (0..GPU_CONTEXT_SLOTS).map(gpu_fifo_words_real) {
         mem.declare_unmodelled(end, words - end)?;
@@ -159,10 +167,14 @@ pub fn install_gpu_memory(mem: &mut GuestMemory, firmware: &str) -> Result<(), M
         mem.apply_commit(range, &fill.repeat(size as usize / fill.len()))?;
         end = words + GPU_FIFO_WORDS_BYTES;
     }
-    mem.declare_unmodelled(end, GPU_REGISTERS_REAL + GPU_REGISTERS_BYTES - end)?;
-    declare_audio_registers(mem, firmware)?;
-    // The kernel stores 0 over the requested size of an allocation, so the
-    // region takes no host memory for zeros.
+    mem.declare_unmodelled(end, GPU_REGISTERS_REAL + GPU_REGISTERS_BYTES - end)
+}
+
+/// Gives `mem` the local memory that a partition can allocate and the parts
+/// that CellGov holds of the memory that lv1 keeps.
+fn install_local_memory(mem: &mut GuestMemory) -> Result<(), MemError> {
+    // The kernel stores 0 over the requested size of each allocation. The
+    // region is in pieces, so those zeros take no host memory.
     mem.install_caching_inhibited_region_in_pieces(
         GPU_LOCAL_MEMORY_REAL,
         GPU_ALLOCATABLE_BYTES as usize,

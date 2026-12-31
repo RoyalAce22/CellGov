@@ -91,13 +91,15 @@ impl Runtime {
     /// decrementer wakes and the display event.
     ///
     /// The display event does not count, because the display clock has no
-    /// last event.
+    /// last event. A flip that can still complete counts, because its end can
+    /// wake a thread; see [`Self::gpu_goes_on`].
     fn only_decrementers_left(&mut self) -> bool {
         // A transfer that lands at this tick can clear the reservation of a
         // unit that waits, so wake such units first.
         self.wake_reservation_lost_waiters();
         if self.registry.lowest_runnable_clock().is_some()
             || !self.timer_wakes.holds_only_decrementers()
+            || self.gpu_goes_on()
         {
             return false;
         }

@@ -368,14 +368,34 @@ pub(crate) fn display_entry(
     signal(&signalled, origin, groups.interrupt(), memory, &mut answer)
         .map_err(|(outlet, error)| refusal(outlet)(error))?;
     let outlet = signalled.last().copied().unwrap_or(0);
+    with_returns(answer, firmware, groups, memory, msrs, running).map_err(refusal(outlet))
+}
+
+/// `answer`, which no thread asked for, with the return of each thread that
+/// it wakes or signals. The second value holds the group changes that the
+/// hypervisor applies.
+///
+/// # Errors
+///
+/// The function fails in these cases:
+/// - the return of a woken or signalled thread is a case that the model does
+///   not cover;
+/// - a register file of `memory` cannot settle the writes.
+pub(super) fn with_returns(
+    answer: HypercallAnswer,
+    firmware: Option<&str>,
+    groups: &GroupStates,
+    memory: &GuestMemory,
+    msrs: &SavedMsrs,
+    running: &RunningThreads,
+) -> Result<(DeviceInterruptAnswer, Vec<StateChange>), UnmodelledError> {
     let ppe_id = firmware.and_then(game_os_logical_ppe_id);
     let (resumed, interrupted) =
-        wake_returns(ppe_id, groups, memory, msrs, running, &answer.changes)
-            .map_err(refusal(outlet))?;
+        wake_returns(ppe_id, groups, memory, msrs, running, &answer.changes)?;
     if !storage::settles(memory, &answer.effects) {
-        const UNSETTLED: UnmodelledError =
-            UnmodelledError::new("a memory write that a device register file cannot settle");
-        return Err(refusal(outlet)(UNSETTLED));
+        return Err(UnmodelledError::new(
+            "a memory write that a device register file cannot settle",
+        ));
     }
     let done = DeviceInterruptAnswer {
         effects: answer.effects,
