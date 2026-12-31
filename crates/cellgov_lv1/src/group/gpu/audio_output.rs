@@ -1,9 +1,9 @@
 //! The registers of the audio device, which is a part of the GPU.
 //!
 //! The model covers the device while each output is stopped, as lv1 leaves
-//! it for the partition. The AV manager starts an output for a command of
-//! the partition, and CellGov answers no such command. So no output takes a
-//! sample, and no interrupt of the device comes.
+//! it for the partition. The AV manager starts an output only after the
+//! partition's command `AUDIO_MODE`, which CellGov refuses. So no output
+//! takes a sample, and no interrupt of the device comes.
 //!
 //! CellGov models these registers as one register file:
 //! - the interrupt enable of the DMA channels;
@@ -110,31 +110,14 @@ pub(super) fn declare_audio_registers(
     Ok(())
 }
 
-/// Whether the audio registers in `storage` hold each value that the AV
-/// manager stores for `AUDIO_INIT`.
-///
-/// The AV manager runs its register set-up and its stop again for the
-/// command. Of the registers that they store to, a store of the partition
-/// can change only the mute control. They store to no register of a DMA
-/// channel. The function returns `true` for a `storage` with no audio
-/// registers.
-///
-/// Facts: `topic:hw.audio_output.registers_at_start`,
-/// `lv1.uart.av_manager.audio_init`.
-pub(crate) fn audio_init_changes_nothing(storage: &GuestMemory) -> bool {
-    let start = AUDIO_REGISTERS_AT_START[MUTE];
-    storage
-        .register_word(AUDIO_REGISTER_BASE + start.register)
-        .is_none_or(|word| word.value == start.value)
-}
-
 /// The rule of the register file.
 ///
 /// The rule accepts these stores:
 /// - a store to the interrupt enable that enables the interrupt of idle
 ///   channels only;
-/// - a store to the mute control. A stopped output plays nothing, so the
-///   store has no other effect;
+/// - a store to the mute control, by the partition or by the AV manager for
+///   a command. A stopped output plays nothing, so the store has no other
+///   effect;
 /// - a store of the held value to the control of an output. Another store
 ///   can start the output or change its clock;
 /// - a store to a register of an idle channel. A kick must also pass

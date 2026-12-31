@@ -5,8 +5,9 @@
 //! atomic acceptance must validate its full set before landing any write.
 //! [`Runtime::latch_unsettled`] performs this check for register files.
 
+use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_mem::{ByteRange, GuestMemory, MemError};
+use cellgov_mem::{ByteRange, GuestMemory, MemError, StagedWrite, StagingMemory};
 use cellgov_trace::{HostWriter, TraceRecord};
 
 use super::spaces::{AddressSpaceId, SpaceTable};
@@ -190,6 +191,53 @@ pub(in crate::runtime) fn first_refused<T, R>(
     None
 }
 
+/// Stores `bytes` to the register word at `range` of `mem`. On an error, the
+/// device keeps its state.
+fn store_register(mem: &mut GuestMemory, range: ByteRange, bytes: &[u8]) -> Result<(), MemError> {
+    let mut store = StagingMemory::new();
+    store.stage(StagedWrite::new(range, bytes));
+    let drained = store.drain_into(mem);
+    store.clear();
+    drained.map(drop)
+}
+
+/// Whether `mem` takes a write of `bytes` to `range` from a hypercall answer.
+///
+/// A register word takes a store that its device rule accepts. The regions
+/// judge any other write.
+fn takes_hypervisor_write(mem: &GuestMemory, range: ByteRange, bytes: &[u8]) -> bool {
+    if !mem.is_register(range.start().raw(), range.length()) {
+        return mem.validate_write(range, bytes.len()).is_ok();
+    }
+    let mut store = StagingMemory::new();
+    store.stage(StagedWrite::new(range, bytes));
+    let checked = store.check_drain(mem);
+    store.clear();
+    checked.is_ok()
+}
+
+/// The first effect of a hypercall answer that `mem` does not take, or `None`
+/// when `mem` takes them all.
+///
+/// The function judges each write against the state before the answer. An
+/// earlier register store can change what a device rule accepts, so `mem`
+/// takes one register store of an answer and refuses a second one, as a
+/// commit batch does.
+pub(super) fn refused_answer_effect<'a>(
+    mem: &GuestMemory,
+    effects: &'a [Effect],
+) -> Option<&'a Effect> {
+    let mut stored = false;
+    effects.iter().find(|effect| {
+        let Effect::SharedWriteIntent { range, bytes, .. } = effect else {
+            return true;
+        };
+        let register = mem.is_register(range.start().raw(), range.length());
+        let second = register && std::mem::replace(&mut stored, true);
+        second || !takes_hypervisor_write(mem, *range, bytes.bytes())
+    })
+}
+
 impl Runtime {
     /// Checks `targets` against the register files before any of them
     /// lands, and returns the stop when a file cannot settle them.
@@ -263,9 +311,16 @@ impl Runtime {
     /// A seed carries `None`, because no unit stored -- the host copied
     /// the segment in.
     ///
+    /// A write of [`HostWriter::Hypervisor`] to a register word runs the
+    /// word's device rule, as a store of a guest unit does. The write of any
+    /// other mechanism to a register word is refused.
+    ///
     /// # Errors
     ///
-    /// - The [`MemError`] that `GuestMemory::apply_commit` rejects the
+    /// - The [`MemError`] of `StagingMemory::drain_into` for a refused store
+    ///   of the hypervisor to a register word. The runtime keeps no
+    ///   [`UnsettledHostWrite`] for it, so the caller must report it.
+    /// - The [`MemError`] that `GuestMemory::apply_commit` rejects any other
     ///   write with.
     /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
     ///   write, or [`MemError::RegisterChangeUnsettled`] when a register
@@ -293,6 +348,15 @@ impl Runtime {
             &mut self.spaces,
             space,
         );
+        if writer == HostWriter::Hypervisor && mem.is_register(range.start().raw(), range.length())
+        {
+            store_register(mem, range, bytes)?;
+            let cleared = self.record_host_write(writer, space, range, exempt);
+            if let Some(tap) = self.tap.as_deref_mut() {
+                tap.write(space.raw(), range.start().raw(), bytes);
+            }
+            return Ok(cleared);
+        }
         let (addr, len) = (range.start().raw(), range.length());
         // A write that the regions refuse ends no window, so the regions
         // judge it first.

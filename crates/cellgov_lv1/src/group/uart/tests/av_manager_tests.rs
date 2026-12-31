@@ -65,6 +65,19 @@ fn monitor_info(port: u16) -> Vec<u8> {
     with_word(4, u32::from(port) << 16 | 0xBEEF)
 }
 
+/// An `AVB_PARAM` command with one video part, whose output format is
+/// `format`, and an AV part for each AV port and video mode of `outputs`. The
+/// other words are those of the shell in a 4.93 boot.
+fn av_param_command(format: u32, outputs: &[(u32, u32)]) -> Vec<u8> {
+    let mut words = vec![0x0001_0000, (outputs.len() as u32) << 16];
+    words.extend([0x0205_002C, 0x0100_0002, 0, 0, 5, 0x2D0, 0x1E0, 0xC00]);
+    words.extend([format, 0, 0, 0]);
+    for &(port, mode) in outputs {
+        words.extend([0x0205_0014, 0x0001_0001, port << 16 | mode, 0, 1, 0]);
+    }
+    with_words(0x0400_0001, &words)
+}
+
 /// A display description of `length` bytes that holds each word at its
 /// offset, and 0 in the other bytes.
 fn description(length: usize, words: &[(usize, u32)]) -> Vec<u8> {
@@ -235,6 +248,25 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         (0x58, 0x0102_7F07),
     ];
     let multi = description(208, &multi_words);
+    // An `AVB_PARAM` whose parts go past its own length of 16 bytes. The
+    // bytes of its AV part read as a command with no handler, and those of
+    // its audio part as a command of another version.
+    let mut past_its_length = with_words(
+        0x0400_0001,
+        &[
+            0,
+            0x0001_0001,
+            0x0205_0014,
+            0x0001_0001,
+            1,
+            0,
+            1,
+            0,
+            0x0204_FFD4,
+            0,
+        ],
+    );
+    past_its_length[3] = 12;
     let cases = [
         (first_send(), first_replies()),
         // The body depends on bit 31 of the event word
@@ -328,6 +360,96 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         (
             with_words(0x0200_0007, &[3, u32::MAX, 0, 0, 0]),
             reply(0x0200_0007, 0, &[]),
+        ),
+        // The mute of an output waits for the HDMI controller, but not the
+        // one of the second AV multi output [OFW-4.93 lv1 a:0x448C5C-0x448C74]
+        // [OFW-4.93 lv1 a:0x448D40-0x448D68].
+        (
+            [
+                with_word(0x0002_0002, 1),
+                with_word(0x0002_0002, 0x0010_0000),
+                with_word(0x0002_0002, 0x0011_0001),
+                short(0x0100_0001),
+            ]
+            .concat(),
+            [
+                reply(0x0002_0002, 4, &[]),
+                reply(0x0100_0001, 0, &[]),
+                reply(0x0002_0002, 0, &[]),
+                reply(0x0002_0002, 0, &[]),
+            ]
+            .concat(),
+        ),
+        (short(0x0002_0002), reply(2, 10, &[])),
+        // Both signal commands take only the first AV multi output
+        // [OFW-4.93 lv1 a:0x445580-0x4455B4] [OFW-4.93 lv1 a:0x446754-0x4467A0].
+        (
+            with_word(0x0003_0001, 0x0010_0003),
+            reply(0x0003_0001, 0, &[]),
+        ),
+        (with_word(0x0003_0001, 3), reply(0x0003_0001, 4, &[])),
+        (
+            with_words(0x0003_0003, &[0x0010_0000, 0]),
+            reply(0x0003_0003, 0, &[]),
+        ),
+        (
+            with_words(0x0003_0003, &[0x0011_0000, 0]),
+            reply(0x0003_0003, 4, &[]),
+        ),
+        (with_word(0x0003_0003, 0x0010_0000), reply(3, 10, &[])),
+        // [OFW-4.93 lv1 a:0x43AB58-0x43AB64]
+        (short(0x0200_0004), reply(4, 10, &[])),
+        (short(0x0200_0005), reply(5, 10, &[])),
+        // The parts for the declared outputs go to the HDMI controller, so
+        // the reply waits [OFW-4.93 lv1 a:0x43FA94-0x43FACC].
+        (
+            [av_param_command(0, &[(0, 1)]), short(0x0100_0001)].concat(),
+            [reply(0x0100_0001, 0, &[]), reply(0x0400_0001, 0, &[])].concat(),
+        ),
+        (
+            [
+                av_param_command(0, &[(0x10, 0), (0, 0x12)]),
+                short(0x0100_0001),
+            ]
+            .concat(),
+            [reply(0x0100_0001, 0, &[]), reply(0x0400_0001, 0, &[])].concat(),
+        ),
+        // A port or a video mode that is not valid
+        // [OFW-4.93 lv1 a:0x43F6B0-0x43F6C4].
+        (
+            [av_param_command(0, &[(0, 0x18)]), short(0x0100_0001)].concat(),
+            [reply(0x0400_0001, 16, &[]), reply(0x0100_0001, 0, &[])].concat(),
+        ),
+        // The length covers the counts and each part
+        // [OFW-4.93 lv1 a:0x43EAAC-0x43EB98].
+        (
+            with_words(0x0400_0001, &[0x0000_0000, 0, 0]),
+            reply(1, 10, &[]),
+        ),
+        // The low halfword of the length of these parts is 0, so lv1 does not
+        // check it [OFW-4.93 lv1 a:0x439954-0x43996C].
+        (
+            with_words(
+                0x0400_0001,
+                &[
+                    0,
+                    0x0001_0001,
+                    0x0205_0014,
+                    0x0001_0001,
+                    1,
+                    0,
+                    1,
+                    0,
+                    0x0205_FFD4,
+                ],
+            ),
+            reply(0x0400_0001, 0, &[]),
+        ),
+        // The AV manager takes the parts from the bytes that it read, also
+        // past the length of the command [OFW-4.93 lv1 a:0x43EAAC-0x43EB98].
+        (
+            past_its_length,
+            [reply(0, 3, &[]), reply(0x0400_0001, 0, &[])].concat(),
         ),
         // The reply to `AV_HDMI_MODE` waits for the HDMI controller
         // [OFW-4.93 lv1 a:0x445FC8-0x445FDC].
@@ -559,12 +681,70 @@ fn a_write_past_what_the_av_manager_reads_or_the_declared_controller_takes_is_a_
         // [OFW-4.93 lv1 a:0x445FC8-0x445FDC]
         (0x0004_0001, 0, HDMI_MODE_REFUSAL),
         (0x0004_0001, 0x80FF_FFFF, HDMI_MODE_REFUSAL),
+        // [OFW-4.93 lv1 a:0x448D40-0x448D58]
+        (0x0002_0002, 0x0001_0001, MUTE_PORT_REFUSAL),
+        (0x0002_0002, 0x0020_0001, MUTE_PORT_REFUSAL),
+        // [OFW-4.93 lv1 a:0x436D28]
+        (0x0200_0003, 0x2000_0000, SPLIT_REFUSAL),
     ] {
         assert_eq!(
             first_write(&with_word(id, word)),
             refused(refusal),
             "{id:#x} {word:#x}"
         );
+    }
+    for (command, refusal) in [
+        (with_words(0x0400_0001, &[0, 0]), PARAM_NO_AV_PART_REFUSAL),
+        // [OFW-4.93 lv1 a:0x43F754-0x43F784]
+        (
+            with_words(
+                0x0400_0001,
+                &[
+                    0x0001_0000,
+                    0x0001_0000,
+                    0x0204_0004,
+                    0x0100_0002,
+                    0x0205_0014,
+                    0x0001_0001,
+                    0,
+                    0,
+                    1,
+                    0,
+                ],
+            ),
+            PARAM_CHANGED_BYTES_REFUSAL,
+        ),
+        (av_param_command(1, &[(0, 1)]), PARAM_FORMAT_REFUSAL),
+        (av_param_command(0, &[(1, 1)]), PARAM_PORT_REFUSAL),
+        (with_word(0x0400_0001, 0x0001_0000), SPLIT_REFUSAL),
+        // The length is right, and the AV part ends before its port.
+        (
+            with_words(0x0400_0001, &[0, 0x0001_0000, 0x0205_0000]),
+            SPLIT_REFUSAL,
+        ),
+        // [OFW-4.93 lv1 a:0x43DFB0-0x43E060]
+        (
+            av_param_command(0, &[(0, 0x13)]),
+            PARAM_LATER_MESSAGES_REFUSAL,
+        ),
+        // The AV manager drops the answer for the first command
+        // [OFW-4.93 lv1 a:0x4380C8-0x438164].
+        (
+            [with_word(0x0002_0002, 1), av_param_command(0, &[(0, 1)])].concat(),
+            PARAM_AFTER_WAITING_REFUSAL,
+        ),
+        (
+            av_param_command(0, &[(0, 1)]).repeat(2),
+            PARAM_AFTER_WAITING_REFUSAL,
+        ),
+        // The video part still makes the AV manager drop that answer, when
+        // the AV part is not valid [OFW-4.93 lv1 a:0x43F740-0x43F750].
+        (
+            [with_word(0x0002_0002, 1), av_param_command(0, &[(0, 0x18)])].concat(),
+            PARAM_AFTER_WAITING_REFUSAL,
+        ),
+    ] {
+        assert_eq!(first_write(&command), refused(refusal), "{command:02x?}");
     }
     assert_replies(&unhandled[..RX_BUFFER - 8], Vec::new());
     // The most bytes of one read [OFW-4.93 lv1 a:0x439C2C-0x439C30], as one
@@ -638,56 +818,102 @@ fn a_reply_under_the_kernel_s_receive_mask_raises_the_bit_of_port_0() {
 }
 
 #[test]
-fn only_an_audio_init_that_lv1_runs_after_a_store_that_changed_the_mute_control_is_a_refusal() {
-    // lv1 stores 0x3003F in the mute control for the command
-    // [OFW-4.93 lv1 a:0x436F0C-0x436F20].
-    let answered = |send: &[u8], replies: Vec<u8>| {
-        HypercallDisposition::Answered(queued(send.len(), &[], replies))
-    };
-    let long_audio_init = with_word(0x0200_0001, 0);
+fn a_write_stores_the_mute_control_only_when_lv1_s_audio_commands_change_it() {
+    let init = short(0x0200_0001);
     let video_init = short(0x0100_0001);
-    for (stored, send, expected) in [
-        (0x3F, first_send(), answered(&first_send(), first_replies())),
-        (0x3E, first_send(), refused(AUDIO_INIT_REFUSAL)),
+    // [OFW-4.93 vsh/module/vsh.self a:0x5E51C0-0x5E51D8]
+    let mute = |port: u32, value: u32| with_words(0x0200_0003, &[port << 24, value << 24]);
+    let active = with_word(0x0200_0004, 0x0030_0403);
+    let inactive = with_word(0x0200_0005, 0x0030_0403);
+    let short_mute = with_word(0x0200_0003, 0x2000_0000);
+    for (stored, send, ids, after) in [
+        // [OFW-4.93 lv1 a:0x436F0C-0x436F20]
+        (0x3F, init.clone(), &[0x0200_0001][..], 0x3F),
+        (0x0E, init.clone(), &[0x0200_0001], 0x3F),
+        (0x3E, video_init.clone(), &[0x0100_0001], 0x3E),
+        // The AV port selects the bits
+        // [OFW-4.93 lv1 a:0x436CB8-0x436D30] [OFW-4.93 lv1 a:0x43629C-0x4362AC]
+        // [OFW-4.93 lv1 a:0x436488-0x4364B4].
+        (0, mute(0x20, 0xFF), &[0x0200_0003], 0x20),
+        (0x3F, mute(0x20, 0), &[0x0200_0003], 0x1F),
+        (0, mute(0x21, 1), &[0x0200_0003], 0x10),
+        (0x3F, mute(0x21, 0), &[0x0200_0003], 0x2F),
+        (0, mute(0, 1), &[0x0200_0003], 0x0F),
+        (0x3F, mute(1, 0), &[0x0200_0003], 0x30),
+        (0x3F, mute(0x10, 0), &[0x0200_0003], 0x30),
+        (0, mute(0x11, 0x80), &[0x0200_0003], 0x0F),
+        (0x3F, mute(2, 0), &[0x0200_0003], 0x3F),
+        // lv1 takes the value from +12, which is the next command here
+        // [OFW-4.93 lv1 a:0x436D28].
         (
-            0x3E,
-            video_init.clone(),
-            answered(&video_init, reply(0x0100_0001, 0, &[])),
+            0,
+            [short_mute, video_init.clone()].concat(),
+            &[0x0200_0003, 0x0100_0001],
+            0x20,
         ),
+        // [OFW-4.93 lv1 a:0x4373E0-0x4373F4]
+        (0xE03F, active.clone(), &[0x0200_0004], 0xE020),
         (
-            0x3E,
-            long_audio_init.clone(),
-            answered(&long_audio_init, reply(1, 10, &[])),
+            0x3F,
+            with_word(0x0200_0004, 0x8000_0000),
+            &[0x0200_0004],
+            0x20,
+        ),
+        // [OFW-4.93 lv1 a:0x437740-0x437760] [OFW-4.93 lv1 a:0x4374D8-0x437510]
+        (0x2000, inactive.clone(), &[0x0200_0005], 0x201F),
+        (0, with_word(0x0200_0005, 1 << 31), &[0x0200_0005], 0x1F),
+        (
+            0,
+            [inactive, active].concat(),
+            &[0x0200_0005, 0x0200_0004],
+            0,
         ),
     ] {
-        let mem = gpu_storage(&send, stored);
+        let replies: Vec<u8> = ids.iter().flat_map(|&id| reply(id, 0, &[])).collect();
+        let mut expected = queued(send.len(), &[], replies);
+        if after != stored {
+            expected.effects.push(Effect::SharedWriteIntent {
+                range: mute_word(),
+                bytes: WritePayload::new(u32::to_be_bytes(after).to_vec()),
+                source: UnitId::new(1),
+                source_time: GuestTicks::new(27_683),
+            });
+        }
         assert_eq!(
-            write_in(&UartState::default(), &mem, send.len()),
-            expected,
+            write_in(
+                &UartState::default(),
+                &gpu_storage(&send, stored),
+                send.len()
+            ),
+            HypercallDisposition::Answered(expected),
             "{stored:#x} {send:02x?}"
         );
     }
-    // With no free byte for the replies too, the write gets the audio
-    // refusal, which `write` gives before the one for the receive buffer.
-    let send = first_send();
+    // A command with a wrong length changes no register
+    // [OFW-4.93 lv1 a:0x439954-0x43996C].
+    let long_init = with_word(0x0200_0001, 0);
     assert_eq!(
         write_in(
-            &holding(&[0xEE; RX_BUFFER]),
-            &gpu_storage(&send, 0x3E),
-            send.len()
+            &UartState::default(),
+            &gpu_storage(&long_init, 0x3E),
+            long_init.len()
         ),
-        refused(AUDIO_INIT_REFUSAL)
+        HypercallDisposition::Answered(queued(long_init.len(), &[], reply(1, 10, &[])))
     );
+}
+
+/// The mute control of the audio device.
+fn mute_word() -> ByteRange {
+    ByteRange::new(GuestAddr::new(AUDIO_REGISTER_BASE + AX_MCTRL), 4).expect("a word")
 }
 
 /// [`storage`] with the GPU's memory, after a store of `stored` to the mute
 /// control of the audio device.
 fn gpu_storage(send: &[u8], stored: u32) -> GuestMemory {
-    let word = ByteRange::new(GuestAddr::new(AUDIO_REGISTER_BASE + AX_MCTRL), 4).expect("a word");
     let mut mem = storage(send);
     install_gpu_memory(&mut mem, "4.93").expect("the GPU's memory");
     let mut staging = StagingMemory::new();
-    staging.stage(StagedWrite::new(word, &u32::to_be_bytes(stored)));
+    staging.stage(StagedWrite::new(mute_word(), &u32::to_be_bytes(stored)));
     staging.drain_into(&mut mem).expect("an accepted store");
     mem
 }

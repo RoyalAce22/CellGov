@@ -18,17 +18,21 @@
 //! Facts: `topic:lv1.uart`.
 
 mod access;
+mod av_audio;
 mod av_display;
 mod av_manager;
 mod av_output;
+mod av_param;
 mod eeprom;
 mod port;
 mod service;
 
 pub use access::*;
+pub use av_audio::*;
 pub use av_display::*;
 pub use av_manager::*;
 pub use av_output::*;
+pub use av_param::*;
 pub use eeprom::*;
 pub use port::*;
 pub use service::*;
@@ -40,6 +44,10 @@ mod av_display_tests;
 #[cfg(test)]
 #[path = "../tests/uart_av_manager_tests.rs"]
 mod av_manager_tests;
+
+#[cfg(test)]
+#[path = "../tests/uart_av_param_tests.rs"]
+mod av_param_tests;
 
 #[cfg(test)]
 #[path = "../tests/uart_tests.rs"]

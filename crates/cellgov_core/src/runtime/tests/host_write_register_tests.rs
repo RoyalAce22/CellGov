@@ -1,6 +1,9 @@
-//! A register word takes a store only from the commit of a guest store:
-//! `Runtime::host_write` refuses a write to it, and the commit of a guest
-//! store runs the word's device rule.
+//! A register word takes a store only from the commit of a guest store and
+//! from a hypercall answer, and both run the word's device rule.
+//! `Runtime::host_write` refuses the write of any other mechanism to it.
+
+use std::cell::RefCell;
+use std::rc::Rc;
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -13,6 +16,7 @@ use cellgov_time::{Budget, GuestTicks, InstructionCost};
 use cellgov_trace::{HostWriter, TraceReader, TraceRecord};
 
 use crate::commit::{CommitContext, CommitPipeline};
+use crate::runtime::RuntimeTap;
 
 use super::*;
 
@@ -82,6 +86,81 @@ fn a_four_byte_host_write_to_a_register_word_is_refused_and_keeps_the_device_sta
     assert_eq!(rt.memory.register_word(WORD), Some(DECLARED));
     assert_eq!(rt.memory.content_hash(), hash);
     assert_eq!(host_writes(&rt), 0);
+}
+
+/// The store of `value` to the register word by a hypercall answer.
+fn answer_store(value: u32) -> Effect {
+    Effect::shared_write(
+        word_range(),
+        WritePayload::new(value.to_be_bytes().to_vec()),
+        UnitId::new(0),
+        GuestTicks::ZERO,
+    )
+}
+
+/// The space, address and bytes of a write.
+type TappedWrite = (u32, u64, Vec<u8>);
+
+/// The writes that the runtime reports to its tap.
+#[derive(Clone, Default)]
+struct Tapped(Rc<RefCell<Vec<TappedWrite>>>);
+
+impl RuntimeTap for Tapped {
+    fn write(&mut self, space: u32, addr: u64, bytes: &[u8]) {
+        self.0.borrow_mut().push((space, addr, bytes.to_vec()));
+    }
+}
+
+#[test]
+fn a_hypercall_answer_s_store_to_a_register_word_runs_the_device_rule() {
+    let mut rt = build();
+    let tapped = Tapped::default();
+    rt.set_tap(Box::new(tapped.clone()));
+    rt.land_hypervisor_writes(AddressSpaceId::BOOT, UnitId::new(0), &[answer_store(2)]);
+    assert_eq!(rt.memory.register_word(WORD), Some(RegisterWord::known(2)));
+    assert_eq!(host_writes(&rt), 1);
+    assert_eq!(*tapped.0.borrow(), vec![(0, WORD, vec![0, 0, 0, 2])]);
+}
+
+#[test]
+fn a_hypercall_answer_is_refused_at_its_first_effect_that_the_memory_does_not_take() {
+    let mut memory = GuestMemory::new(4096);
+    memory
+        .declare_unmodelled(SPAN.0, SPAN.1)
+        .expect("a span outside the region");
+    memory
+        .declare_registers(&[(WORD, DECLARED)], |_, _, store, _| store.value == 0x10)
+        .expect("an aligned word of the span");
+    let write = |addr: u64, bytes: &[u8]| {
+        Effect::shared_write(
+            ByteRange::new(GuestAddr::new(addr), bytes.len() as u64).expect("a test range"),
+            WritePayload::new(bytes.to_vec()),
+            UnitId::new(0),
+            GuestTicks::ZERO,
+        )
+    };
+    let plain = || write(0x100, &[0; 4]);
+    let marker = Effect::TraceMarker {
+        marker: 1,
+        source: UnitId::new(0),
+    };
+    for (effects, refused) in [
+        // No handler emits an effect that is not a write.
+        (vec![plain(), marker], Some(1)),
+        (vec![answer_store(0x10), plain(), plain()], None),
+        (vec![plain(), answer_store(0x11)], Some(1)),
+        (vec![write(WORD, &[0, 0])], Some(0)),
+        (
+            vec![answer_store(0x10), plain(), answer_store(0x10)],
+            Some(2),
+        ),
+    ] {
+        assert_eq!(
+            refused_answer_effect(&memory, &effects),
+            refused.map(|at: usize| &effects[at]),
+            "{effects:?}"
+        );
+    }
 }
 
 #[test]

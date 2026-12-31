@@ -718,13 +718,7 @@ impl Runtime {
             return;
         }
         let mem = crate::runtime::spaces::resolve_space_memory(&self.memory, &self.spaces, space);
-        let refused = effects.iter().find(|e| match e {
-            Effect::SharedWriteIntent { range, bytes, .. } => {
-                mem.validate_write(*range, bytes.len()).is_err()
-            }
-            _ => true,
-        });
-        if let Some(effect) = refused {
+        if let Some(effect) = super::host_write::refused_answer_effect(mem, effects) {
             debug_assert!(false, "hypervisor answer carries {effect:?}");
             self.lv2_host.log_invariant_break(
                 "dispatch.hypervisor_write_refused",

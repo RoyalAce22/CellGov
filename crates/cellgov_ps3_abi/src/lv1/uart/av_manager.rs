@@ -11,16 +11,19 @@ use std::ops::Range;
 
 use super::av_display::{av_multi_monitor_info, AvDisplay, AV_MONITOR_PORT_OFFSET};
 use crate::lv2::uart::{
-    PS3AV_AVPORT_AVMULTI_0, PS3AV_CID_AUDIO_CTRL, PS3AV_CID_AUDIO_INIT, PS3AV_CID_AV_ENABLE_EVENT,
-    PS3AV_CID_AV_GET_BKSV_LIST, PS3AV_CID_AV_GET_CEC_CONFIG, PS3AV_CID_AV_GET_HW_CONF,
-    PS3AV_CID_AV_GET_MONITOR_INFO, PS3AV_CID_AV_HDMI_MODE, PS3AV_CID_AV_INIT,
-    PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_AV_VIDEO_YTRAPCONTROL, PS3AV_CID_VIDEO_FORMAT,
+    PS3AV_AVPORT_AVMULTI_0, PS3AV_CID_AUDIO_ACTIVE, PS3AV_CID_AUDIO_CTRL, PS3AV_CID_AUDIO_INACTIVE,
+    PS3AV_CID_AUDIO_INIT, PS3AV_CID_AUDIO_MUTE, PS3AV_CID_AVB_PARAM, PS3AV_CID_AV_ADD_SIGNAL_CTL,
+    PS3AV_CID_AV_AUDIO_MUTE, PS3AV_CID_AV_ENABLE_EVENT, PS3AV_CID_AV_GET_BKSV_LIST,
+    PS3AV_CID_AV_GET_CEC_CONFIG, PS3AV_CID_AV_GET_HW_CONF, PS3AV_CID_AV_GET_MONITOR_INFO,
+    PS3AV_CID_AV_HDMI_MODE, PS3AV_CID_AV_INIT, PS3AV_CID_AV_SET_ACP_PACKET,
+    PS3AV_CID_AV_SET_CGMS_WSS, PS3AV_CID_AV_VIDEO_YTRAPCONTROL, PS3AV_CID_VIDEO_FORMAT,
     PS3AV_CID_VIDEO_GET_HW_CONF, PS3AV_CID_VIDEO_INIT, PS3AV_CID_VIDEO_ROUTE, PS3AV_EVENT_BIT_UNK,
     PS3AV_HEADER_LEN, PS3AV_MONITOR_INFO_HDMI_LEN, PS3AV_MONITOR_INFO_LEN,
-    PS3AV_PKT_AUDIO_CTRL_LEN, PS3AV_PKT_GET_BKSV_LEN, PS3AV_PKT_GET_MONITOR_INFO_LEN,
-    PS3AV_PKT_SET_ACP_PACKET_LEN, PS3AV_PKT_SET_HDMI_MODE_LEN, PS3AV_PKT_VIDEO_FORMAT_LEN,
-    PS3AV_PKT_VIDEO_ROUTE_LEN, PS3AV_PKT_YTRAPCONTROL_LEN, PS3AV_REPLY_BIT,
-    PS3AV_REPLY_GET_BKSV_HEAD_LEN, PS3AV_REPLY_HEADER_LEN, PS3AV_VERSION,
+    PS3AV_PKT_ADD_SIGNAL_CTL_LEN, PS3AV_PKT_AUDIO_CTRL_LEN, PS3AV_PKT_AUDIO_SET_ACTIVE_LEN,
+    PS3AV_PKT_AV_AUDIO_MUTE_LEN, PS3AV_PKT_GET_BKSV_LEN, PS3AV_PKT_GET_MONITOR_INFO_LEN,
+    PS3AV_PKT_SET_ACP_PACKET_LEN, PS3AV_PKT_SET_CGMS_WSS_LEN, PS3AV_PKT_SET_HDMI_MODE_LEN,
+    PS3AV_PKT_VIDEO_FORMAT_LEN, PS3AV_PKT_VIDEO_ROUTE_LEN, PS3AV_PKT_YTRAPCONTROL_LEN,
+    PS3AV_REPLY_BIT, PS3AV_REPLY_GET_BKSV_HEAD_LEN, PS3AV_REPLY_HEADER_LEN, PS3AV_VERSION,
 };
 
 /// The bytes of a command's header: the version, the length and the
@@ -50,8 +53,9 @@ pub const AV_READ_MAX: usize = 2047;
 pub const AV_WAITING_MAX: usize = 7;
 
 /// The highest version of an HDMI controller with which the AV manager
-/// replies to some `SET_ACP_PACKET` commands before the controller answers
-/// [OFW-4.93 lv1 a:0x438994-0x4389BC] [OFW-4.93 lv1 a:0x446280-0x4462FC].
+/// replies to some `SET_ACP_PACKET` and `AV_AUDIO_MUTE` commands before the
+/// controller answers [OFW-4.93 lv1 a:0x438994-0x4389BC]
+/// [OFW-4.93 lv1 a:0x446280-0x4462FC] [OFW-4.93 lv1 a:0x448C8C-0x448CD0].
 pub const AV_CONTROLLER_ACP_AT_ONCE_MAX: u8 = 6;
 
 /// The offset of the AV port, one byte, in a `SET_ACP_PACKET` command
@@ -151,8 +155,12 @@ pub struct GameOsAvCommand {
     pub firmware: &'static str,
     /// The command id.
     pub command: u32,
-    /// The bytes of the command with its header.
-    pub bytes: usize,
+    /// The bytes of the command with its header, or `None` for these commands:
+    /// - `AUDIO_MUTE`, whose length the AV manager does not check
+    ///   [OFW-4.93 lv1 a:0x437C2C] [OFW-4.93 lv1 a:0x439964-0x43996C];
+    /// - `AVB_PARAM`, whose length depends on its parts; see
+    ///   [`av_param_bytes`](super::av_param_bytes).
+    pub bytes: Option<usize>,
     /// The body of the reply.
     pub body: AvReplyBody,
     /// Whether the AV manager sends the command to the HDMI controller, and
@@ -171,7 +179,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_INIT,
-        bytes: 12,
+        bytes: Some(12),
         body: AvReplyBody::InitData,
         waits: false,
     },
@@ -179,7 +187,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_GET_HW_CONF,
-        bytes: 8,
+        bytes: Some(8),
         body: AvReplyBody::Connectors,
         waits: false,
     },
@@ -189,7 +197,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_GET_MONITOR_INFO,
-        bytes: PS3AV_PKT_GET_MONITOR_INFO_LEN,
+        bytes: Some(PS3AV_PKT_GET_MONITOR_INFO_LEN),
         body: AvReplyBody::MonitorInfo,
         waits: true,
     },
@@ -197,7 +205,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_GET_BKSV_LIST,
-        bytes: PS3AV_PKT_GET_BKSV_LEN,
+        bytes: Some(PS3AV_PKT_GET_BKSV_LEN),
         body: AvReplyBody::EmptyBksvList,
         waits: true,
     },
@@ -205,7 +213,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_ENABLE_EVENT,
-        bytes: 12,
+        bytes: Some(12),
         body: AvReplyBody::Empty,
         waits: false,
     },
@@ -215,9 +223,19 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_VIDEO_YTRAPCONTROL,
-        bytes: PS3AV_PKT_YTRAPCONTROL_LEN,
+        bytes: Some(PS3AV_PKT_YTRAPCONTROL_LEN),
         body: AvReplyBody::Empty,
         waits: false,
+    },
+    // [OFW-4.93 lv1 a:0x448A18] [OFW-4.93 lv1 a:0x448C2C-0x448E14]
+    // The AV manager sends the command for each AV port except the second AV
+    // multi output [OFW-4.93 lv1 a:0x448C5C-0x448C74].
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AV_AUDIO_MUTE,
+        bytes: Some(PS3AV_PKT_AV_AUDIO_MUTE_LEN),
+        body: AvReplyBody::Empty,
+        waits: true,
     },
     // [OFW-4.93 lv1 a:0x446040] [OFW-4.93 lv1 a:0x4461C4-0x44635C]
     // The command waits for each packet type only with an HDMI controller of a
@@ -226,15 +244,31 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_SET_ACP_PACKET,
-        bytes: PS3AV_PKT_SET_ACP_PACKET_LEN,
+        bytes: Some(PS3AV_PKT_SET_ACP_PACKET_LEN),
         body: AvReplyBody::Empty,
         waits: true,
+    },
+    // [OFW-4.93 lv1 a:0x4453F4] [OFW-4.93 lv1 a:0x445540-0x445690]
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AV_ADD_SIGNAL_CTL,
+        bytes: Some(PS3AV_PKT_ADD_SIGNAL_CTL_LEN),
+        body: AvReplyBody::Empty,
+        waits: false,
+    },
+    // [OFW-4.93 lv1 a:0x4465A4] [OFW-4.93 lv1 a:0x44670C-0x4467C0]
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AV_SET_CGMS_WSS,
+        bytes: Some(PS3AV_PKT_SET_CGMS_WSS_LEN),
+        body: AvReplyBody::Empty,
+        waits: false,
     },
     // [OFW-4.93 lv1 a:0x445E44] [OFW-4.93 lv1 a:0x445FA8-0x44603C]
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_HDMI_MODE,
-        bytes: PS3AV_PKT_SET_HDMI_MODE_LEN,
+        bytes: Some(PS3AV_PKT_SET_HDMI_MODE_LEN),
         body: AvReplyBody::Empty,
         waits: true,
     },
@@ -242,7 +276,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AV_GET_CEC_CONFIG,
-        bytes: 8,
+        bytes: Some(8),
         body: AvReplyBody::CecConfig,
         waits: false,
     },
@@ -250,7 +284,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_VIDEO_INIT,
-        bytes: 8,
+        bytes: Some(8),
         body: AvReplyBody::Empty,
         waits: false,
     },
@@ -258,7 +292,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_VIDEO_ROUTE,
-        bytes: PS3AV_PKT_VIDEO_ROUTE_LEN,
+        bytes: Some(PS3AV_PKT_VIDEO_ROUTE_LEN),
         body: AvReplyBody::Empty,
         waits: false,
     },
@@ -266,7 +300,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_VIDEO_FORMAT,
-        bytes: PS3AV_PKT_VIDEO_FORMAT_LEN,
+        bytes: Some(PS3AV_PKT_VIDEO_FORMAT_LEN),
         body: AvReplyBody::Empty,
         waits: false,
     },
@@ -277,7 +311,7 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_VIDEO_GET_HW_CONF,
-        bytes: 8,
+        bytes: Some(8),
         body: AvReplyBody::Zero,
         waits: false,
     },
@@ -285,7 +319,37 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AUDIO_INIT,
-        bytes: 8,
+        bytes: Some(8),
+        body: AvReplyBody::Empty,
+        waits: false,
+    },
+    // [OFW-4.93 lv1 a:0x437C2C] [OFW-4.93 lv1 a:0x43E610-0x43E6C4]
+    // The function that the command runs always gives 1
+    // [OFW-4.93 lv1 a:0x436D28-0x436D44], so no reply has the status 17.
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AUDIO_MUTE,
+        bytes: None,
+        body: AvReplyBody::Empty,
+        waits: false,
+    },
+    // [OFW-4.93 lv1 a:0x43AB58] [OFW-4.93 lv1 a:0x43E558-0x43E60C]
+    // The function that the command runs always gives 1
+    // [OFW-4.93 lv1 a:0x4374BC-0x4374D4], so no reply has the status 17.
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AUDIO_ACTIVE,
+        bytes: Some(PS3AV_PKT_AUDIO_SET_ACTIVE_LEN),
+        body: AvReplyBody::Empty,
+        waits: false,
+    },
+    // [OFW-4.93 lv1 a:0x43AB60] [OFW-4.93 lv1 a:0x43E4A0-0x43E554]
+    // The function that the command runs always gives 1
+    // [OFW-4.93 lv1 a:0x437740-0x437774], so no reply has the status 17.
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AUDIO_INACTIVE,
+        bytes: Some(PS3AV_PKT_AUDIO_SET_ACTIVE_LEN),
         body: AvReplyBody::Empty,
         waits: false,
     },
@@ -295,9 +359,18 @@ pub const GAME_OS_AV_COMMANDS: &[GameOsAvCommand] = &[
     GameOsAvCommand {
         firmware: "4.93",
         command: PS3AV_CID_AUDIO_CTRL,
-        bytes: PS3AV_PKT_AUDIO_CTRL_LEN,
+        bytes: Some(PS3AV_PKT_AUDIO_CTRL_LEN),
         body: AvReplyBody::Empty,
         waits: false,
+    },
+    // [OFW-4.93 lv1 a:0x43EAAC] [OFW-4.93 lv1 a:0x43F62C-0x43FB4C]
+    // [`av_param`](super::av_param) gives the commands that wait.
+    GameOsAvCommand {
+        firmware: "4.93",
+        command: PS3AV_CID_AVB_PARAM,
+        bytes: None,
+        body: AvReplyBody::Empty,
+        waits: true,
     },
 ];
 

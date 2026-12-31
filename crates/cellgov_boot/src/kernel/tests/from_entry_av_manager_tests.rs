@@ -15,12 +15,38 @@ const COMMANDS_HIGH: u32 = 0x2;
 /// The high half of the real address of the replies, 0x3_0000.
 const REPLIES_HIGH: u32 = 0x3;
 
-/// `SET_ACP_PACKET` for HDMI output 0 with the packet types 1 and 5,
-/// `AV_GET_MONITOR_INFO` for HDMI output 0 and AV multi output 0,
+/// `AVB_PARAM`, which comes before each other command that waits for the HDMI
+/// controller, `SET_ACP_PACKET` for HDMI output 0 with the packet types 1 and
+/// 5, `AV_GET_MONITOR_INFO` for HDMI output 0 and AV multi output 0,
 /// `VIDEO_INIT`, `AUDIO_INIT`, and `AV_INIT` with the event word
 /// 0x8000_0003. After them come `VIDEO_ROUTE`, `VIDEO_FORMAT`, `AUDIO_CTRL`,
-/// `AV_HDMI_MODE`, `AV_VIDEO_YTRAPCONTROL` and `AV_GET_BKSV_LIST`.
-const COMMANDS: [u32; 62] = [
+/// `AV_HDMI_MODE`, `AV_VIDEO_YTRAPCONTROL` and `AV_GET_BKSV_LIST`. The last
+/// ones are `AV_AUDIO_MUTE`, `AUDIO_MUTE`, `AUDIO_INACTIVE`,
+/// `AV_ADD_SIGNAL_CTL`, `AV_SET_CGMS_WSS` and `AUDIO_ACTIVE`. `AVB_PARAM` and
+/// the last ones have the words that the 4.93 shell sends.
+const COMMANDS: [u32; 104] = [
+    0x0205_0054,
+    0x0400_0001,
+    0x0001_0000,
+    0x0001_0000,
+    0x0205_002C,
+    0x0100_0002,
+    0,
+    0,
+    5,
+    0x2D0,
+    0x1E0,
+    0xC00,
+    0,
+    0,
+    0,
+    0,
+    0x0205_0014,
+    0x0001_0001,
+    1,
+    0,
+    1,
+    0,
     0x0205_0028,
     0x0002_0004,
     0x0001_0000,
@@ -83,6 +109,26 @@ const COMMANDS: [u32; 62] = [
     0x0205_0008,
     0x0000_0005,
     0,
+    0x0205_0008,
+    0x0002_0002,
+    1,
+    0x0205_000C,
+    0x0200_0003,
+    0x2000_0000,
+    0xFFFF_FFFF,
+    0x0205_0008,
+    0x0200_0005,
+    0x0030_0403,
+    0x0205_0008,
+    0x0003_0001,
+    0x0010_0000,
+    0x0205_000C,
+    0x0003_0003,
+    0x0010_0000,
+    0,
+    0x0205_0008,
+    0x0200_0004,
+    0x0030_0403,
 ];
 
 /// The replies. The reply to `VIDEO_ROUTE` has the status 15
@@ -90,11 +136,13 @@ const COMMANDS: [u32; 62] = [
 /// The reply to `AV_INIT` has the body 0xFF
 /// [OFW-4.93 lv1 a:0x43A98C-0x43A9BC] [OFW-4.93 lv1 a:0x445DE0-0x445E0C].
 ///
-/// The replies to `SET_ACP_PACKET`, to the `AV_GET_MONITOR_INFO` for the
-/// HDMI output, to `AV_HDMI_MODE` and to `AV_GET_BKSV_LIST` wait for the HDMI
-/// controller, so they are the last ones [OFW-4.93 lv1 a:0x43A750-0x43A75C]
-/// [OFW-4.93 lv1 a:0x4488AC-0x448908] [OFW-4.93 lv1 a:0x445FC8-0x445FDC]
-/// [OFW-4.93 lv1 a:0x446FCC-0x447000].
+/// The replies to `AVB_PARAM`, to `SET_ACP_PACKET`, to the
+/// `AV_GET_MONITOR_INFO` for the HDMI output, to `AV_HDMI_MODE`, to
+/// `AV_GET_BKSV_LIST` and to `AV_AUDIO_MUTE` wait for the HDMI controller, so
+/// they are the last ones
+/// [OFW-4.93 lv1 a:0x43A750-0x43A75C] [OFW-4.93 lv1 a:0x4488AC-0x448908]
+/// [OFW-4.93 lv1 a:0x445FC8-0x445FDC] [OFW-4.93 lv1 a:0x446FCC-0x447000]
+/// [OFW-4.93 lv1 a:0x448D40-0x448D68] [OFW-4.93 lv1 a:0x43FA94-0x43FACC].
 fn replies() -> Vec<u32> {
     let acp = [0x0205_0008, 0x8002_0004, 0];
     let mut words = vec![0x0205_00D8, 0x8000_0004, 0];
@@ -118,6 +166,12 @@ fn replies() -> Vec<u32> {
     words.extend([0x0205_0008, 0x8100_0004, 0]);
     words.extend([0x0205_0008, 0x8200_0007, 0]);
     words.extend([0x0205_0008, 0x8001_0004, 0]);
+    words.extend([0x0205_0008, 0x8200_0003, 0]);
+    words.extend([0x0205_0008, 0x8200_0005, 0]);
+    words.extend([0x0205_0008, 0x8003_0001, 0]);
+    words.extend([0x0205_0008, 0x8003_0003, 0]);
+    words.extend([0x0205_0008, 0x8200_0004, 0]);
+    words.extend([0x0205_0008, 0x8400_0001, 0]);
     words.extend(acp);
     words.extend(acp);
     words.extend([0x0205_00D4, 0x8000_0004, 0]);
@@ -139,6 +193,7 @@ fn replies() -> Vec<u32> {
     ));
     words.extend([0x0205_0008, 0x8004_0001, 0]);
     words.extend([0x0205_0010, 0x8000_0005, 0, 0, 0]);
+    words.extend([0x0205_0008, 0x8002_0002, 0]);
     words
 }
 
@@ -194,7 +249,7 @@ fn program() -> Vec<u32> {
 }
 
 #[test]
-fn a_kernel_program_reads_the_replies_to_thirteen_commands_that_it_sent_in_one_write() {
+fn a_kernel_program_reads_the_replies_to_twenty_commands_that_it_sent_in_one_write() {
     let run = run_kernel_from_entry(&kernel_elf(&program()), "4.93", 10_000).unwrap();
     assert!(
         matches!(
@@ -207,11 +262,8 @@ fn a_kernel_program_reads_the_replies_to_thirteen_commands_that_it_sent_in_one_w
         "the run stopped at {:?}",
         run.stop
     );
-    let counts = [0u64, 248, 0, 580];
+    let counts = [0u64, 416, 0, 664];
     let mut expected: Vec<u8> = counts.into_iter().flat_map(u64::to_be_bytes).collect();
     expected.extend(replies().into_iter().flat_map(u32::to_be_bytes));
-    // The program sends doublewords, and the replies end in the first word
-    // of the last one.
-    expected.extend([0; 4]);
     assert_eq!(run.console, expected);
 }

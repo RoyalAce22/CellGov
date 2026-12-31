@@ -163,28 +163,35 @@ fn each_answered_command_has_its_length_body_and_wait_and_each_handled_id_is_lis
     // Each row of `GAME_OS_AV_COMMANDS` cites its length, its wait and its
     // body. The handler of command 4 sends to the HDMI controller only for an
     // HDMI output [OFW-4.93 lv1 a:0x4488D8-0x448908].
-    let rows: Vec<(u32, usize, bool, AvReplyBody)> = GAME_OS_AV_COMMANDS
+    let rows: Vec<(u32, Option<usize>, bool, AvReplyBody)> = GAME_OS_AV_COMMANDS
         .iter()
         .map(|row| (row.command, row.bytes, row.waits, row.body))
         .collect();
     assert_eq!(
         rows,
         [
-            (0x1, 12, false, InitData),
-            (0x3, 8, false, Connectors),
-            (0x4, 12, true, MonitorInfo),
-            (0x5, 12, true, EmptyBksvList),
-            (0x6, 12, false, Empty),
-            (0x1_0004, 12, false, Empty),
-            (0x2_0004, 44, true, Empty),
-            (0x4_0001, 12, true, Empty),
-            (0xA_0002, 8, false, CecConfig),
-            (0x100_0001, 8, false, Empty),
-            (0x100_0003, 24, false, Empty),
-            (0x100_0004, 20, false, Empty),
-            (0x100_0006, 8, false, Zero),
-            (0x200_0001, 8, false, Empty),
-            (0x200_0007, 28, false, Empty),
+            (0x1, Some(12), false, InitData),
+            (0x3, Some(8), false, Connectors),
+            (0x4, Some(12), true, MonitorInfo),
+            (0x5, Some(12), true, EmptyBksvList),
+            (0x6, Some(12), false, Empty),
+            (0x1_0004, Some(12), false, Empty),
+            (0x2_0002, Some(12), true, Empty),
+            (0x2_0004, Some(44), true, Empty),
+            (0x3_0001, Some(12), false, Empty),
+            (0x3_0003, Some(16), false, Empty),
+            (0x4_0001, Some(12), true, Empty),
+            (0xA_0002, Some(8), false, CecConfig),
+            (0x100_0001, Some(8), false, Empty),
+            (0x100_0003, Some(24), false, Empty),
+            (0x100_0004, Some(20), false, Empty),
+            (0x100_0006, Some(8), false, Zero),
+            (0x200_0001, Some(8), false, Empty),
+            (0x200_0003, None, false, Empty),
+            (0x200_0004, Some(12), false, Empty),
+            (0x200_0005, Some(12), false, Empty),
+            (0x200_0007, Some(28), false, Empty),
+            (0x400_0001, None, true, Empty),
         ]
     );
     // Each id for which the AV manager's selector gives a class

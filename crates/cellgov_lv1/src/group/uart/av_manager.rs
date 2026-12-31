@@ -11,11 +11,15 @@
 //! refusal that names it.
 //!
 //! CellGov does not drive a display or a speaker. A command that only drives
-//! the video or audio hardware gets its reply and has no other effect.
-//! CellGov does not model the hardware registers that such a command changes,
-//! so a load of one stops the run. The AV manager also keeps some values of
-//! these commands for later stores to the hardware. No reply depends on them,
-//! so CellGov does not keep them.
+//! the video or audio hardware gets its reply. CellGov models one register
+//! that such a command changes, the mute control of the audio device, and the
+//! answer stores its new value. A load of another one stops the run. The AV
+//! manager also keeps some values of these commands for later stores to the
+//! hardware. No reply depends on them, so CellGov does not keep them.
+//!
+//! `AUDIO_ACTIVE` starts the outputs that have a mode. No output has one,
+//! because only `AUDIO_MODE` gives an output a mode and CellGov refuses that
+//! command. So the answered commands start no output.
 //!
 //! The AV manager also writes events to the port. CellGov models none of
 //! them. The display that CellGov declares is connected before the
@@ -26,29 +30,34 @@
 
 use std::ops::Range;
 
+use cellgov_effects::{Effect, WritePayload};
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
+use cellgov_ps3_abi::hw::audio_output::AX_MCTRL;
+use cellgov_ps3_abi::lv1::gpu::AUDIO_REGISTER_BASE;
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
 use cellgov_ps3_abi::lv1::repository::{self, field, first_field, RepositoryKey};
 use cellgov_ps3_abi::lv1::uart::{
-    av_command_status, av_monitor_port, av_reply, av_reply_body, av_reply_unset, av_ytrap_waits,
-    game_os_av_command, AvCommandHeader, AvDisplay, AvHardware, GameOsVirtualUartPort,
-    AV_ACP_PORT_OFFSET, AV_CONTROLLER_ACP_AT_ONCE_MAX, AV_CONTROLLER_NO_CEC_MAX,
-    AV_ERROR_COMMAND_MASK, AV_HDMI_MODE_OFFSET, AV_MULTI_AUDIO_BLOCK, AV_MULTI_SPEAKERS,
-    AV_READ_MAX, AV_STATUS_LENGTH, AV_STATUS_MONITOR_PORT, AV_STATUS_VERSION, AV_WAITING_MAX,
+    av_command_status, av_monitor_port, av_mute_after, av_param, av_param_bytes, av_reply,
+    av_reply_body, av_reply_unset, av_signal_port, av_ytrap_waits, game_os_av_command,
+    AvCommandHeader, AvDisplay, AvHardware, AvParam, GameOsVirtualUartPort, AV_ACP_PORT_OFFSET,
+    AV_CONTROLLER_ACP_AT_ONCE_MAX, AV_CONTROLLER_NO_CEC_MAX, AV_ERROR_COMMAND_MASK,
+    AV_HDMI_MODE_OFFSET, AV_MULTI_AUDIO_BLOCK, AV_MULTI_SPEAKERS, AV_READ_MAX, AV_STATUS_LENGTH,
+    AV_STATUS_MONITOR_PORT, AV_STATUS_VERSION, AV_WAITING_MAX,
 };
 use cellgov_ps3_abi::lv2::uart::{
-    PS3AV_AVPORT_AVMULTI_0, PS3AV_AVPORT_HDMI_0, PS3AV_AVPORT_HDMI_1, PS3AV_CID_AUDIO_INIT,
-    PS3AV_CID_AVB_PARAM, PS3AV_CID_AV_GET_BKSV_LIST, PS3AV_CID_AV_GET_MONITOR_INFO,
-    PS3AV_CID_AV_HDMI_MODE, PS3AV_CID_AV_SET_ACP_PACKET, PS3AV_CID_AV_VIDEO_YTRAPCONTROL,
-    PS3AV_CID_POISON_REPLY, PS3AV_HDMI_BEHAVIOR_NORMAL, PS3AV_LENGTH_POISON,
-    PS3AV_RESBIT_1280X720P, PS3AV_RESBIT_1920X1080I, PS3AV_RESBIT_1920X1080P,
-    PS3AV_RESBIT_720X480P, PS3AV_STATUS_FAILURE, PS3AV_VERSION,
+    PS3AV_AVPORT_AVMULTI_0, PS3AV_AVPORT_AVMULTI_1, PS3AV_AVPORT_HDMI_0, PS3AV_AVPORT_HDMI_1,
+    PS3AV_CID_AUDIO_MODE, PS3AV_CID_AVB_PARAM, PS3AV_CID_AV_AUDIO_MUTE, PS3AV_CID_AV_GET_BKSV_LIST,
+    PS3AV_CID_AV_GET_MONITOR_INFO, PS3AV_CID_AV_HDMI_MODE, PS3AV_CID_AV_SET_ACP_PACKET,
+    PS3AV_CID_AV_VIDEO_YTRAPCONTROL, PS3AV_CID_POISON_REPLY, PS3AV_HDMI_BEHAVIOR_NORMAL,
+    PS3AV_LENGTH_POISON, PS3AV_RESBIT_1280X720P, PS3AV_RESBIT_1920X1080I, PS3AV_RESBIT_1920X1080P,
+    PS3AV_RESBIT_720X480P, PS3AV_STATUS_FAILURE, PS3AV_STATUS_INVALID_AV_PARAM,
+    PS3AV_STATUS_INVALID_PORT, PS3AV_VERSION,
 };
 
 use super::av_reply_buffer::AvReplyBuffer;
 use super::registration::UartChange;
 use super::write::{refuse, reply_answer, SentRequest, WriteInput};
 use crate::answer::HypercallDisposition;
-use crate::group::gpu::audio_init_changes_nothing;
 use crate::request::HypercallRequest;
 
 /// The AV hardware that CellGov declares: one HDMI output, one AV multi
@@ -58,9 +67,12 @@ use crate::request::HypercallRequest;
 /// no source gives its answer. The version is the highest one with no CEC,
 /// because CellGov models no CEC device.
 ///
-/// CellGov also declares that the controller accepts each packet that
-/// `SET_ACP_PACKET` sends to the HDMI output and the normal mode of
-/// `AV_HDMI_MODE`, because it models no fault of the controller.
+/// CellGov also declares that the controller accepts these messages of the AV
+/// manager, because it models no fault of the controller:
+/// - each packet that `SET_ACP_PACKET` sends to the HDMI output;
+/// - the normal mode of `AV_HDMI_MODE`;
+/// - the mute of a declared output by `AV_AUDIO_MUTE`;
+/// - the parts of `AVB_PARAM` for the declared outputs.
 const DECLARED_HARDWARE: AvHardware = AvHardware {
     hdmi_outputs: 1,
     av_multi_outputs: 1,
@@ -97,7 +109,13 @@ const DECLARED_DISPLAY: AvDisplay = AvDisplay {
 
 const _: () = assert!(
     DECLARED_HARDWARE.controller_version > AV_CONTROLLER_ACP_AT_ONCE_MAX,
-    "with this controller version, the reply to a SET_ACP_PACKET depends on the packet type"
+    "with this controller version, some SET_ACP_PACKET and AV_AUDIO_MUTE commands do not wait"
+);
+
+const _: () = assert!(
+    DECLARED_HARDWARE.hdmi_outputs == 1 && DECLARED_HARDWARE.av_multi_outputs == 1,
+    "av_param and the refusals of AV_AUDIO_MUTE and AVB_PARAM take one HDMI output and one AV multi \
+     output"
 );
 
 /// The refusal of a write whose last command has more bytes than the write
@@ -122,12 +140,6 @@ const RECEIVE_BUFFER_REFUSAL: &str =
 /// at a firmware for which no source gives it.
 const HW_CONFIG_REFUSAL: &str =
     "an AV manager command at a firmware whose sys.hw.config no source gives";
-
-/// The refusal of an `AUDIO_INIT` that changes a register. A hypercall
-/// answer cannot store to a register file.
-const AUDIO_INIT_REFUSAL: &str =
-    "the AUDIO_INIT command of the AV manager after a store that changed the mute control of the \
-     audio device";
 
 /// The refusal of a `SET_ACP_PACKET` for a port that is not the declared HDMI
 /// output. No source gives the controller's answer.
@@ -155,6 +167,48 @@ const HDMI_MODE_REFUSAL: &str =
 const YTRAP_REFUSAL: &str =
     "the AV_VIDEO_YTRAPCONTROL command of the AV manager for the video mode 0 or 5";
 
+/// The refusal of an `AV_AUDIO_MUTE` that lv1 sends to the HDMI controller for
+/// an output that the declared console does not have.
+const MUTE_PORT_REFUSAL: &str =
+    "the AV_AUDIO_MUTE command of the AV manager for a port other than HDMI output 0 and AV multi \
+     output 0";
+
+/// The refusal of an [`AvParam::NoAvPart`].
+const PARAM_NO_AV_PART_REFUSAL: &str =
+    "an AVB_PARAM command of the AV manager with no part for an AV output";
+
+/// The refusal of an [`AvParam::ChangedBytes`].
+const PARAM_CHANGED_BYTES_REFUSAL: &str =
+    "an AVB_PARAM command of the AV manager with a video part of an old version and less than 48 \
+     bytes";
+
+/// The refusal of an [`AvParam::OutputFormat`].
+const PARAM_FORMAT_REFUSAL: &str =
+    "an AVB_PARAM command of the AV manager with an output format other than 0";
+
+/// The refusal of an [`AvParam::OtherOutput`].
+const PARAM_PORT_REFUSAL: &str =
+    "an AVB_PARAM command of the AV manager for an output other than HDMI output 0 and AV multi \
+     output 0";
+
+/// The refusal of an [`AvParam::LaterMessages`].
+const PARAM_LATER_MESSAGES_REFUSAL: &str =
+    "an AVB_PARAM command of the AV manager for which it sends more messages to the HDMI controller \
+     after the one with the AV parts";
+
+/// The refusal of an `AVB_PARAM` after a command of the same write that waits
+/// for the HDMI controller.
+///
+/// For a video part and for an AV part of an HDMI output, the AV manager
+/// exchanges messages with the controller while it runs the command
+/// [OFW-4.93 lv1 a:0x43F740-0x43F750] [OFW-4.93 lv1 a:0x43FFE4-0x440024]. It
+/// drops each answer that comes before the one for its message
+/// [OFW-4.93 lv1 a:0x4380C8-0x438164], and so the answer for the earlier
+/// command. The status of that command then depends on another answer.
+const PARAM_AFTER_WAITING_REFUSAL: &str =
+    "an AVB_PARAM command of the AV manager after a command of the same write that waits for the \
+     HDMI controller";
+
 /// The refusal of a write with more commands that wait for the HDMI
 /// controller than the AV manager counts.
 const WAITING_REFUSAL: &str =
@@ -181,26 +235,38 @@ macro_rules! unanswered_commands {
 
 unanswered_commands! {
     0x00000002 0x00000007 0x00000009 0x0000000A 0x0000000B 0x0000000C
-    0x0000000D 0x0000000E 0x00010002 0x00010003 0x00010005 0x00010006 0x00020002
-    0x00020003 0x00030001 0x00030003 0x00030004 0x00030005 0x00030006 0x00030007
+    0x0000000D 0x0000000E 0x00010002 0x00010003 0x00010005 0x00010006
+    0x00020003 0x00030004 0x00030005 0x00030006 0x00030007
     0x000A0001 0x000A0003 0x000A0004 0x000A0005 0x000A0006
-    0x01000005 0x01000009 0x0100000A 0x0100000B 0x0100000C 0x02000002 0x02000003 0x02000004
-    0x02000005 0x02000006 0x04000001
+    0x01000005 0x01000009 0x0100000A 0x0100000B 0x0100000C 0x02000002 0x02000006
 }
 
 const _: () = assert!(
-    unanswered(PS3AV_CID_AVB_PARAM).is_some(),
-    "an answered AVB_PARAM sets the output format of a head, on which the status of a later \
-     VIDEO_FORMAT also depends"
+    unanswered(PS3AV_CID_AUDIO_MODE).is_some(),
+    "an answered AUDIO_MODE gives an output a mode, and a later AUDIO_ACTIVE then starts that \
+     output"
 );
 
 /// What the AV manager does for the commands of one write.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 struct Outcome {
     /// The replies, in the order in which the AV manager writes them.
     replies: Vec<u8>,
-    /// Whether a command sets the audio registers to their first values.
-    inits_audio: bool,
+    /// The value of the audio device's mute control after the commands, or
+    /// `None` for a storage with no audio registers.
+    mute: Option<u32>,
+}
+
+/// When the AV manager writes the reply to a command that has the right
+/// length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReplyTime {
+    /// When it runs the command.
+    AtOnce,
+    /// After the HDMI controller answers.
+    AfterController,
+    /// When it runs the command, with this status and no body.
+    Failed(u32),
 }
 
 /// The first value of the node `sys.hw.config` at `firmware`, which the
@@ -240,14 +306,22 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// the controller takes no time.
 ///
 /// `kept` is the reply buffer before the write. It gives the bytes that the
-/// AV manager does not set in a reply; see [`av_reply_unset`].
+/// AV manager does not set in a reply; see [`av_reply_unset`]. `mute` is the
+/// value of the audio device's mute control before the write.
 ///
 /// # Errors
 ///
 /// Returns the refusal text in these cases:
 /// - `bytes` is more than one read of the AV manager takes;
-/// - `bytes` ends inside a command;
+/// - `bytes` ends inside a command, or before a byte that a command needs;
 /// - no source gives the reply to a command;
+/// - an `AV_AUDIO_MUTE` or an `AVB_PARAM` is for an output that the declared
+///   console does not have;
+/// - an `AVB_PARAM` has no part for an AV output, a short video part of an old
+///   version, or an output format other than 0;
+/// - the AV manager sends more messages for an `AVB_PARAM` after the one with
+///   the AV parts;
+/// - an `AVB_PARAM` comes after a command that waits for the HDMI controller;
 /// - a `SET_ACP_PACKET` is for another port than the declared HDMI output;
 /// - an `AV_GET_MONITOR_INFO` or an `AV_GET_BKSV_LIST` is for the second HDMI
 ///   output;
@@ -257,12 +331,20 @@ fn hw_config(firmware: &str) -> Option<u64> {
 /// - no source gives `sys.hw.config` at `firmware`.
 ///
 /// Facts: `lv1.uart.av_manager.read_while_waiting`.
-fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'static str> {
+fn run(
+    firmware: &str,
+    bytes: &[u8],
+    kept: &AvReplyBuffer,
+    mute: Option<u32>,
+) -> Result<Outcome, &'static str> {
     if bytes.len() > AV_READ_MAX {
         return Err(READ_REFUSAL);
     }
     let config = hw_config(firmware).ok_or(HW_CONFIG_REFUSAL)?;
-    let mut outcome = Outcome::default();
+    let mut outcome = Outcome {
+        replies: Vec::new(),
+        mute,
+    };
     let mut after_controller = Vec::new();
     let mut rest = bytes;
     while !rest.is_empty() {
@@ -280,7 +362,8 @@ fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'
             outcome.replies.extend(reply);
             break;
         }
-        let (command, after) = rest.split_at_checked(header.bytes).ok_or(SPLIT_REFUSAL)?;
+        let read = rest;
+        let (command, after) = read.split_at_checked(header.bytes).ok_or(SPLIT_REFUSAL)?;
         rest = after;
         let Some(row) = game_os_av_command(firmware, id) else {
             match unanswered(id) {
@@ -288,22 +371,33 @@ fn run(firmware: &str, bytes: &[u8], kept: &AvReplyBuffer) -> Result<Outcome, &'
                 None => continue,
             }
         };
-        if header.bytes != row.bytes {
+        let checked = match id {
+            PS3AV_CID_AVB_PARAM => Some(av_param_bytes(read).ok_or(SPLIT_REFUSAL)?),
+            _ => row.bytes,
+        };
+        // lv1 does not check against a length of 0
+        // [OFW-4.93 lv1 a:0x439954-0x43996C].
+        if checked.is_some_and(|bytes| bytes != 0 && bytes != header.bytes) {
             let reply = av_reply(id & AV_ERROR_COMMAND_MASK, AV_STATUS_LENGTH, &[]);
             outcome.replies.extend(reply);
             continue;
         }
         check_controller_command(id, command)?;
-        let Some(waits) = reply_waits(id, command, row.waits)? else {
-            let reply = av_reply(id, AV_STATUS_MONITOR_PORT, &[]);
-            outcome.replies.extend(reply);
+        if id == PS3AV_CID_AVB_PARAM && !after_controller.is_empty() {
+            return Err(PARAM_AFTER_WAITING_REFUSAL);
+        }
+        let time = reply_time(id, read, row.waits)?;
+        if let ReplyTime::Failed(status) = time {
+            outcome.replies.extend(av_reply(id, status, &[]));
             continue;
-        };
-        outcome.inits_audio |= id == PS3AV_CID_AUDIO_INIT;
+        }
+        let mute = outcome.mute.unwrap_or_default();
+        let mute = av_mute_after(id, read, mute).ok_or(SPLIT_REFUSAL)?;
+        outcome.mute = outcome.mute.map(|_| mute);
         let body = av_reply_body(row.body, command, &DECLARED_HARDWARE, config);
         let reply = av_reply(id, av_command_status(id, command), &body);
         let unset = av_reply_unset(row.body, command);
-        if waits {
+        if time == ReplyTime::AfterController {
             after_controller.push((reply, unset));
         } else {
             put_reply(&mut outcome.replies, reply, unset, kept);
@@ -335,25 +429,42 @@ fn check_controller_command(id: u32, command: &[u8]) -> Result<(), &'static str>
     Ok(())
 }
 
-/// Whether the reply to `command` waits for the HDMI controller, where
-/// `row_waits` is what its table row gives. `None` is for a command that
-/// names a port with no monitor, which gets [`AV_STATUS_MONITOR_PORT`].
-fn reply_waits(id: u32, command: &[u8], row_waits: bool) -> Result<Option<bool>, &'static str> {
+/// When the AV manager replies to the command with the id `id` at the start of
+/// `read`, where `row_waits` is what its table row gives.
+fn reply_time(id: u32, read: &[u8], row_waits: bool) -> Result<ReplyTime, &'static str> {
+    use ReplyTime::{AfterController, AtOnce, Failed};
     match id {
         // [OFW-4.93 lv1 a:0x4488AC-0x448908]
-        PS3AV_CID_AV_GET_MONITOR_INFO => match av_monitor_port(command) {
-            Some(PS3AV_AVPORT_HDMI_0) => Ok(Some(row_waits)),
+        PS3AV_CID_AV_GET_MONITOR_INFO => match av_monitor_port(read) {
+            Some(PS3AV_AVPORT_HDMI_0) => Ok(AfterController),
             Some(PS3AV_AVPORT_HDMI_1) => Err(MONITOR_PORT_REFUSAL),
-            Some(PS3AV_AVPORT_AVMULTI_0) => Ok(Some(false)),
-            _ => Ok(None),
+            Some(PS3AV_AVPORT_AVMULTI_0) => Ok(AtOnce),
+            _ => Ok(Failed(AV_STATUS_MONITOR_PORT)),
         },
         // [OFW-4.93 lv1 a:0x446FCC-0x447000]
-        PS3AV_CID_AV_GET_BKSV_LIST => match av_monitor_port(command) {
-            Some(PS3AV_AVPORT_HDMI_0) => Ok(Some(row_waits)),
+        PS3AV_CID_AV_GET_BKSV_LIST => match av_monitor_port(read) {
+            Some(PS3AV_AVPORT_HDMI_0) => Ok(AfterController),
             Some(PS3AV_AVPORT_HDMI_1) => Err(BKSV_PORT_REFUSAL),
-            _ => Ok(None),
+            _ => Ok(Failed(AV_STATUS_MONITOR_PORT)),
         },
-        _ => Ok(Some(row_waits)),
+        // [OFW-4.93 lv1 a:0x448C5C-0x448C74] [OFW-4.93 lv1 a:0x448D40-0x448D68]
+        PS3AV_CID_AV_AUDIO_MUTE => match av_signal_port(read) {
+            Some(PS3AV_AVPORT_HDMI_0 | PS3AV_AVPORT_AVMULTI_0) => Ok(AfterController),
+            Some(PS3AV_AVPORT_AVMULTI_1) => Ok(Failed(PS3AV_STATUS_INVALID_PORT)),
+            _ => Err(MUTE_PORT_REFUSAL),
+        },
+        PS3AV_CID_AVB_PARAM => match av_param(read) {
+            AvParam::Sent => Ok(AfterController),
+            AvParam::InvalidAvPart => Ok(Failed(PS3AV_STATUS_INVALID_AV_PARAM)),
+            AvParam::Split => Err(SPLIT_REFUSAL),
+            AvParam::NoAvPart => Err(PARAM_NO_AV_PART_REFUSAL),
+            AvParam::ChangedBytes => Err(PARAM_CHANGED_BYTES_REFUSAL),
+            AvParam::OutputFormat => Err(PARAM_FORMAT_REFUSAL),
+            AvParam::OtherOutput => Err(PARAM_PORT_REFUSAL),
+            AvParam::LaterMessages => Err(PARAM_LATER_MESSAGES_REFUSAL),
+        },
+        _ if row_waits => Ok(AfterController),
+        _ => Ok(AtOnce),
     }
 }
 
@@ -368,18 +479,38 @@ fn put_reply(replies: &mut Vec<u8>, mut reply: Vec<u8>, unset: Range<usize>, kep
     replies.extend(reply);
 }
 
+/// The real address of the audio device's mute control.
+const MUTE_CONTROL: u64 = AUDIO_REGISTER_BASE + AX_MCTRL;
+
+/// The value of the audio device's mute control in `storage`, or `None` when
+/// `storage` has no audio registers.
+fn mute_control(storage: &GuestMemory) -> Option<u32> {
+    storage.register_word(MUTE_CONTROL).map(|word| word.value)
+}
+
+/// The store of `mute` to the audio device's mute control, or `None` when
+/// `mute` is `None`.
+fn mute_store(request: &HypercallRequest, mute: Option<u32>) -> Option<Effect> {
+    let bytes = mute?.to_be_bytes().to_vec();
+    Some(Effect::SharedWriteIntent {
+        range: ByteRange::new(GuestAddr::new(MUTE_CONTROL), bytes.len() as u64)?,
+        bytes: WritePayload::new(bytes),
+        source: request.unit,
+        source_time: request.tick,
+    })
+}
+
 /// The answer to a write of `sent` to the AV manager's port `row`.
 ///
 /// [`reply_answer`] gives the answer for the replies. The answer also puts the
-/// replies at the start of the AV manager's reply buffer.
+/// replies at the start of the AV manager's reply buffer, and stores the mute
+/// control of the audio device when a command changed it.
 ///
 /// No answer leaves a command that is not complete, so `sent` has no
 /// earlier bytes.
 ///
 /// The call is a refusal in these cases, in this order:
 /// - [`run`] refuses a command;
-/// - a command is `AUDIO_INIT`, and it changes a register; see
-///   [`audio_init_changes_nothing`];
 /// - [`reply_answer`] refuses.
 pub(super) fn write(
     request: &HypercallRequest,
@@ -388,13 +519,11 @@ pub(super) fn write(
     row: &GameOsVirtualUartPort,
     sent: &SentRequest,
 ) -> HypercallDisposition {
-    let outcome = match run(firmware, &sent.bytes, input.uart.av_reply_buffer()) {
+    let mute = mute_control(input.storage);
+    let outcome = match run(firmware, &sent.bytes, input.uart.av_reply_buffer(), mute) {
         Ok(outcome) => outcome,
         Err(refusal) => return refuse(request, refusal),
     };
-    if outcome.inits_audio && !audio_init_changes_nothing(input.storage) {
-        return refuse(request, AUDIO_INIT_REFUSAL);
-    }
     let mut disposition = reply_answer(
         request,
         input,
@@ -405,6 +534,9 @@ pub(super) fn write(
         RECEIVE_BUFFER_REFUSAL,
     );
     if let HypercallDisposition::Answered(answer) = &mut disposition {
+        if outcome.mute != mute {
+            answer.effects.extend(mute_store(request, outcome.mute));
+        }
         if !outcome.replies.is_empty() {
             answer.push_change(UartChange::AvRepliesWritten(outcome.replies));
         }

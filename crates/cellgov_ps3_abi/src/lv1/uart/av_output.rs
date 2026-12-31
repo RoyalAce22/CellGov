@@ -8,7 +8,8 @@
 //! Facts: `topic:lv1.uart.av_manager`.
 
 use crate::lv2::uart::{
-    video_mode, PS3AV_CID_VIDEO_FORMAT, PS3AV_CID_VIDEO_ROUTE, PS3AV_HEAD_B_ANALOG,
+    video_mode, PS3AV_AVPORT_AVMULTI_0, PS3AV_CID_AV_ADD_SIGNAL_CTL, PS3AV_CID_AV_SET_CGMS_WSS,
+    PS3AV_CID_VIDEO_FORMAT, PS3AV_CID_VIDEO_ROUTE, PS3AV_HEAD_B_ANALOG, PS3AV_STATUS_INVALID_PORT,
     PS3AV_STATUS_INVALID_VIDEO_PARAM, PS3AV_STATUS_NO_SEL, PS3AV_STATUS_SUCCESS,
 };
 
@@ -39,6 +40,20 @@ pub const AV_YTRAP_VIDEO_MODE_OFFSET: usize = 8;
 /// It replies to the command for another video mode at once.
 pub const AV_YTRAP_CONTROLLER_VIDEO_MODES: [u16; 2] = [0, 5];
 
+/// The offset of the AV port, a halfword, in these commands:
+/// - `AV_AUDIO_MUTE` [OFW-4.93 lv1 a:0x448C5C];
+/// - `AV_ADD_SIGNAL_CTL` [OFW-4.93 lv1 a:0x445580];
+/// - `AV_SET_CGMS_WSS` [OFW-4.93 lv1 a:0x446754].
+pub const AV_SIGNAL_PORT_OFFSET: usize = 8;
+
+/// The AV port of the `AV_AUDIO_MUTE`, `AV_ADD_SIGNAL_CTL` or
+/// `AV_SET_CGMS_WSS` command `command`, or `None` when `command` ends before
+/// it.
+pub fn av_signal_port(command: &[u8]) -> Option<u16> {
+    let port = command.get(AV_SIGNAL_PORT_OFFSET..)?.first_chunk()?;
+    Some(u16::from_be_bytes(*port))
+}
+
 /// The status of the reply to the `VIDEO_FORMAT` command `command`
 /// [OFW-4.93 lv1 a:0x43EA14-0x43EA7C].
 ///
@@ -52,7 +67,8 @@ pub const AV_YTRAP_CONTROLLER_VIDEO_MODES: [u16; 2] = [0, 5];
 /// check [OFW-4.93 lv1 a:0x457724-0x457744]
 /// [OFW-4.93 lv1 a:0x4580BC-0x458114]. The command `AVB_PARAM` can change it
 /// [OFW-4.93 lv1 a:0x43F7E4-0x43F840] [OFW-4.93 lv1 a:0x457FC0-0x458008], and
-/// this function does not take that change into account.
+/// this function does not take that change into account. See
+/// [`AvParam::OutputFormat`](super::AvParam::OutputFormat).
 fn video_format_status(command: &[u8]) -> u32 {
     let word = |offset: usize| {
         let word = command.get(offset..)?.first_chunk()?;
@@ -82,6 +98,10 @@ fn video_format_status(command: &[u8]) -> u32 {
 ///   [OFW-4.93 lv1 a:0x43D86C-0x43D8E8].
 /// - `VIDEO_FORMAT` gets [`PS3AV_STATUS_INVALID_VIDEO_PARAM`] for a value
 ///   that lv1 does not accept.
+/// - `AV_ADD_SIGNAL_CTL` and `AV_SET_CGMS_WSS` get
+///   [`PS3AV_STATUS_INVALID_PORT`] for a port other than the first AV multi
+///   output [OFW-4.93 lv1 a:0x445580-0x4455B4]
+///   [OFW-4.93 lv1 a:0x446754-0x4467A0].
 /// - Each other command gets [`PS3AV_STATUS_SUCCESS`]. For a command that
 ///   [`waits`](super::GameOsAvCommand::waits), that is the status when the
 ///   HDMI controller accepts the command.
@@ -89,6 +109,11 @@ pub fn av_command_status(id: u32, command: &[u8]) -> u32 {
     match id {
         PS3AV_CID_VIDEO_ROUTE => PS3AV_STATUS_NO_SEL,
         PS3AV_CID_VIDEO_FORMAT => video_format_status(command),
+        PS3AV_CID_AV_ADD_SIGNAL_CTL | PS3AV_CID_AV_SET_CGMS_WSS
+            if av_signal_port(command) != Some(PS3AV_AVPORT_AVMULTI_0) =>
+        {
+            PS3AV_STATUS_INVALID_PORT
+        }
         _ => PS3AV_STATUS_SUCCESS,
     }
 }
