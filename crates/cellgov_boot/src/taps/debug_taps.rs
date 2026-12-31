@@ -27,7 +27,8 @@ pub trait DebugTaps {
         None
     }
 
-    /// The observer the runtime reports memory writes and steps to.
+    /// The observer the runtime reports to: memory writes, steps, and the
+    /// address space of a unit that runs outside the boot space.
     fn runtime(&self) -> Option<Box<dyn RuntimeTap>> {
         None
     }

@@ -10,7 +10,7 @@
 //! one, and stamps every pending surface with the new version.
 
 /// The tag that the checkpoint scheme id hashes.
-pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v54";
+pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v55";
 
 /// The version that [`CHECKPOINT_TAG`] ends with.
 pub const CHECKPOINT_VERSION: u32 = tag_version(CHECKPOINT_TAG);
@@ -50,7 +50,7 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the hypervisor's inputs that wait for a runnable clock",
         source: Some(crate::lanes::source::HELD_INPUT),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
     HashedSurface {
         name: "the places of the guest memory bytes whose value no source gives",
@@ -85,17 +85,17 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the state of each GPU context's channel that no memory holds",
         source: Some(crate::lanes::source::GPU_CHANNEL),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
     HashedSurface {
         name: "the FIFO words of each GPU context as memory",
         source: None,
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
     HashedSurface {
         name: "the GPU's local memory that a partition can allocate, as one region",
         source: None,
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
     HashedSurface {
         name: "the inputs queued for each unit's next step",
@@ -225,27 +225,27 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the last message that a load took from the outbound interrupt mailbox of each physical SPU",
         source: Some(crate::lanes::source::SPU_AREA),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
     HashedSurface {
         name: "the word of SPU_Out_Intr_Mbox after a load took its message in the area of each physical SPU",
         source: None,
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
     HashedSurface {
         name: "the state of each physical SPU's area with no mark of a class whose interrupt the SPU sent",
         source: Some(crate::lanes::source::SPU_AREA),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
     HashedSurface {
         name: "the region of MFC_DAR in the privilege 1 area of each physical SPU",
         source: None,
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
     HashedSurface {
         name: "the MFC proxy command parameters of each physical SPU after the high word of the address, and after the size with the tag",
         source: Some(crate::lanes::source::SPU_AREA),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(55),
     },
 ];
 

@@ -535,12 +535,14 @@ struct Regions<'a> {
 /// - the page lies in no region that CellGov models. CellGov refuses the
 ///   entry, because it does not know whether an lv1 region holds the page.
 ///
-/// CellGov holds no storage for these pages:
+/// CellGov gives the real address of these pages also when its storage does
+/// not hold the whole page:
 /// - a page of an MMIO mapping, which lies in a device's MMIO;
 /// - a page of an enabled SPE's area, which lies in the area of a physical
 ///   SPU;
-/// - most pages of a region of the GPU, which lie in the GPU's registers or
-///   local memory.
+/// - a page of a region of the GPU. A page of the GPU's registers or of the
+///   local memory that lv1 keeps can have unmodelled bytes. A page that
+///   `gpu_memory_allocate` gave has storage.
 ///
 /// Each other page must lie in CellGov's storage. CellGov refuses a page
 /// that lies in an MMIO mapping and in another region.

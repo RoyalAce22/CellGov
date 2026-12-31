@@ -1,12 +1,18 @@
 # RSX
 
-CellGov models what the CPU sees of the RSX, not the RSX itself. Two
-halves hold it:
+CellGov models only the part of the RSX that the CPU can see. A
+title boot, where CellGov serves LV2's system calls itself, has two
+halves:
 
 - the CPU-side completion state in `cellgov_core::rsx`, which the
   commit pipeline advances;
 - the kernel-side `sys_rsx` surface in `cellgov_lv2::host::rsx`,
   which allocates the context and lays out the blocks the guest polls.
+
+A kernel boot, where the real LV2 kernel runs, uses neither. The kernel
+opens the GPU with hypercalls, and the runtime walks the FIFO of each
+context that the hypervisor made
+([The FIFO walk of the kernel boot](#the-fifo-walk-of-the-kernel-boot)).
 
 ## RSX CPU-side completion
 
@@ -91,6 +97,34 @@ the driver-info block, where libgcm reads the flip status.
 The only fidelity claim is "the value the CPU polls is the
 deterministic CPU-visible completion value CellGov defines for
 the equivalent commit-boundary model."
+
+## The FIFO walk of the kernel boot
+
+`runtime/rsx_channels.rs` in `cellgov_core` runs the commands of each
+GPU context that the hypervisor holds. `PUT`, `GET` and `REF` are words
+of memory ([Guest memory layout](guest_memory.md#kernel-boot-layout)).
+The walk runs at the end of each commit, and after events that fire
+outside a commit:
+
+1. The FIFO reads words from `GET` to `PUT` into a cache of methods.
+   The I/O mappings of the hypervisor give the address of each word.
+2. The channel runs the cached methods in order. A method can change
+   `REF` or a semaphore, or wait for a semaphore.
+3. The hypervisor runs a flip method, as it runs the flip hypercall.
+
+A command takes no guest time.
+
+**What it shares with the title path:** the header decoder and the byte
+swap of a 3D semaphore release in `rsx::method`, and the host write,
+which clears reservations. The loop,
+the address of an offset and the method table are its own. A title boot
+has no such context, so the walk does nothing there.
+
+**Where it stops.** CellGov renders nothing. A method that changes only
+the picture has no effect. A method that CellGov does not model, such as
+a report, a notifier or a copy of data, stops the run, and so does a
+malformed command. The stop names the context, the offset and the
+reason.
 
 ## LV2 sys_rsx syscall surface
 

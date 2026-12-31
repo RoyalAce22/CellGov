@@ -149,8 +149,9 @@ impl Runtime {
         self.request_unit_stop(unit)
     }
 
-    /// Follows the commit of a step of `source`: shows what the step of an
-    /// SPU changed, and sends each interrupt that the commit made due.
+    /// Follows the commit of a step of `source`, or the later answer of a
+    /// hypercall that the runtime kept from that step. Shows what the step of
+    /// an SPU changed, and sends each interrupt that the commit made due.
     /// `hypercall` says that the step made a hypercall, whose answer sends
     /// the interrupts that it made due; see the module.
     ///

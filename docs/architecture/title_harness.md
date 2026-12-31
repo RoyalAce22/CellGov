@@ -324,11 +324,18 @@ overridden.
 *Why:* the cells naming that version would otherwise fail their next
 measurement on an unresolved firmware rather than on a missing one.
 
-The gate reads the registry and the anchor tree from the same root, so
-it returns the same result wherever the process was started.
+This check reads the registry and the anchor tree from one root. For an
+ordinary build, the root is the checkout that the program was built in,
+wherever the process was started. A build that holds no path of its
+builder ([Giving away a build](../guides/giving_away_a_build.md)) takes
+the working directory as the root.
 
-*Why:* resolving one of them against the working directory would make
-it a refusal that only fires from inside the checkout.
+If the root has no registry or no fixture tree, the check does not run.
+The command then names the absent directory on stderr, says that it
+checked no anchor, and goes on with the removal.
+
+*Why:* an absent directory would otherwise read as "no anchor names this
+firmware".
 
 ### The anchor gate
 

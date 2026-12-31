@@ -33,19 +33,16 @@
 //! display event, the storage completion and the timer wakes of its tick.
 //!
 //! lv1 takes the external interrupts by the priority of the interrupt
-//! controller. All SPE interrupts have priority 1.
-//!
-//! - [OFW-4.93 lv1 a:0x2C2E84-0x2C2F54] lv1 reads the pending port until no entry is valid.
-//! - [CBEA p:257 s:21.3.1] A read of the port gives the pending interrupt of the highest priority.
-//! - [OFW-4.93 lv1 a:0x3AF8C0-0x3AF8E0] lv1 routes each interrupt class of an SPU with priority 1.
-//! - [CBE-Handbook p:283 s:9.8.2.3] The priority is the upper four bits of its byte in `INT_Route`.
+//! controller. All SPE interrupts have priority 1. One poll of the device
+//! interrupt controller handles the new device interrupts in the ascending
+//! order of their ids.
 //!
 //! CellGov chose these parts, and no source gives them:
 //! - The DMA completions come before the events of the devices, because a
 //!   transfer is no interrupt.
 //! - The external interrupts keep the order of the list among themselves. The
-//!   priorities of the interrupts of the GPU and the south bridge are not
-//!   known.
+//!   priority of the GPU's interrupts is not known. lv1 stores a route word for
+//!   each device interrupt, but the bits that hold its priority are not known.
 //! - A disk request completes before a drive command that is due at its tick.
 //! - The order also holds for two events that two hardware threads take.
 //! - The timer wakes of the other kinds fire with the decrementer wakes.

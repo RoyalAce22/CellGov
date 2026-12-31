@@ -18,6 +18,9 @@ use super::*;
 use crate::runtime::types::RuntimeMode;
 use crate::timer_queue::TimerWakeKind;
 
+#[path = "rsx_channels_flip_mask_tests.rs"]
+mod mask;
+
 /// The driver info block of each context.
 const BLOCKS: [u64; 2] = [0x1080_0000, 0x1080_4000];
 

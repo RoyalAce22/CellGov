@@ -595,6 +595,9 @@ impl Runtime {
     /// lv1's answer. When `tick` is past the runtime's time, the rest of the
     /// walk runs at `tick`, so lv1 runs no later method of the walk before it.
     ///
+    /// lv1 reads each interrupt mask as it was at `tick`; see
+    /// [`super::mask_stores`].
+    ///
     /// # Panics
     ///
     /// Panics in a debug build when the answer carries an effect that is not
@@ -605,6 +608,7 @@ impl Runtime {
         queued: GpuQueuedMethod,
         tick: GuestTicks,
     ) -> Result<(), GpuMethodRefusal> {
+        self.reach_masks(tick);
         let method = GpuSoftwareMethod {
             slot,
             method: queued.method,

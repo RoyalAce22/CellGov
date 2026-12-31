@@ -102,7 +102,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the zcull regions of the GPU",
             source: Some(GPU_TILE_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(55),
         },
         HashedSurface {
             name: "the regions of the mapped GPU devices",
@@ -147,7 +147,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the interrupt status and the transfer ends in the audio device's register file",
             source: None,
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(55),
         },
     ],
 };

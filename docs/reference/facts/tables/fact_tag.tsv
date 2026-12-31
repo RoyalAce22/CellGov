@@ -6136,6 +6136,7 @@ lv1.dispatch.interrupt_order.pause_return	topic:lv1.dispatch.interrupt_order
 lv1.dispatch.interrupt_order.pending_port	topic:lv1.dispatch.interrupt_order
 lv1.dispatch.interrupt_order.restored_decrementer	image:lv1
 lv1.dispatch.interrupt_order.restored_decrementer	topic:lv1.dispatch.interrupt_order
+lv1.dispatch.interrupt_order.route_priority_field	topic:lv1.dispatch.interrupt_order
 lv1.dispatch.interrupt_order.shared_target	image:lv1
 lv1.dispatch.interrupt_order.shared_target	topic:lv1.dispatch.interrupt_order
 lv1.dispatch.interrupt_order.spe_priority	image:lv1

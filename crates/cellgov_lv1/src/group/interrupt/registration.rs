@@ -33,7 +33,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the mask doublewords with stores that guest time did not reach",
             source: Some(MASK_HISTORY_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(55),
         },
         HashedSurface {
             name: "the interrupt state bitmaps",

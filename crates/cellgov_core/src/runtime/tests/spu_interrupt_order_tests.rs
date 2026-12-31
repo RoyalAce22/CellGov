@@ -11,6 +11,7 @@ use cellgov_ps3_abi::hw::spu::{
     SPU_RUN_CNTL_OFFSET, SPU_RUN_CNTL_RUN_REQUEST, SPU_STATUS_OFFSET, SPU_STATUS_P, SPU_STATUS_R,
 };
 use cellgov_ps3_abi::hw::spu_area::SPU_LSLR_OFFSET;
+use cellgov_ps3_abi::hw::spu_privilege_1::{INT_STAT_OFFSETS, MFC_DAR_OFFSET};
 use cellgov_ps3_abi::lv1::call::{DESTRUCT_LOGICAL_SPE, GET_LOGICAL_PPE_ID};
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::spe::{
@@ -20,7 +21,9 @@ use cellgov_ps3_abi::lv2::spu::raw_spu::{INT_STAT_MAILBOX, INT_STAT_MAILBOX_THRE
 use cellgov_sync::MailboxId;
 use cellgov_time::GuestTicks;
 
-use super::super::super::spu_privilege_1::tests::{construct_space, open_stopped_spu, AT, SPU};
+use super::super::super::spu_privilege_1::tests::{
+    construct_space, enabled, load, open_stopped_spu, AT, SPU,
+};
 use super::*;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::spu_area::SpuAreaRefusal;
@@ -362,38 +365,53 @@ fn kept_before_call(shown: bool, inputs: [u64; 9]) -> Kept {
 
 #[test]
 fn a_destruct_before_the_end_of_a_kept_spu_step_drops_the_step_and_its_interrupt() {
-    for shown in [false, true] {
+    // Each row: whether the area shows the step before the destruct, and whether
+    // lv1 enables the next SPE on the SPU before the end of the step.
+    for (shown, next) in [(false, false), (true, false), (false, true), (true, true)] {
+        let row = format!("shown {shown}, next SPE {next}");
         let destruct = [DESTRUCT_LOGICAL_SPE, SPE, 0, 0, 0, 0, 0, 0, 0];
         let kept = kept_before_call(shown, destruct);
         let (mut rt, behind) = (kept.rt, kept.behind);
-        assert_eq!(step(&mut rt), behind, "shown {shown}");
+        let inbound = MailboxId::new(kept.spu.raw());
+        assert!(rt.mailbox_registry.register_at(inbound, 4), "{row}");
+        assert_eq!(step(&mut rt), behind, "{row}");
         let spes = rt.hypervisor().groups().spe().enabled().enabled();
-        assert!(spes.is_empty(), "shown {shown}");
-        assert!(rt.held_inputs.is_empty(), "shown {shown}");
+        assert!(spes.is_empty(), "{row}");
+        let dropped = rt.held_inputs.is_empty();
+        if next {
+            for change in enabled(SPE + 1) {
+                rt.hypervisor.apply_change_unchecked(change.into());
+            }
+            rt.route_spu_area_stores(AddressSpaceId::BOOT, &[]);
+        }
 
-        assert_eq!(step(&mut rt), behind, "shown {shown}");
-        assert!(rt.registry.clock(behind).raw() > 21, "shown {shown}");
+        assert_eq!(step(&mut rt), behind, "{row}");
+        assert!(rt.registry.clock(behind).raw() > 21, "{row}");
+        // The take-back clears the stop bit that the area showed. The empty
+        // mailbox sets its bit again.
+        // Facts: `hw.spu.area_reset.take_back_interrupt_status`,
+        // `hw.spu.privilege_1.idle_class_2`.
+        let status = load(&rt, INT_STAT_OFFSETS[CLASS]);
+        assert_eq!(status, Some(INT_STAT_MAILBOX_THRESHOLD), "{row}");
         let (bytes, address) = if shown {
             (STORED, Some(MFC_EA))
         } else {
             ([0; 16], None)
         };
+        assert_eq!(load(&rt, MFC_DAR_OFFSET), address, "{row}");
+        assert!(dropped, "{row}");
         let window =
             ByteRange::new(GuestAddr::new(AT.area + u64::from(STORED_AT)), 16).expect("a range");
         let window = rt.memory.read(window);
-        assert_eq!(window.as_deref(), Some(&bytes[..]), "shown {shown}");
+        assert_eq!(window.as_deref(), Some(&bytes[..]), "{row}");
         let spu = rt.registry.get(kept.spu).expect("the SPU");
         assert_eq!(
             spu.read_local_store(STORED_AT, 16).as_deref(),
-            Ok(&bytes[..])
+            Ok(&bytes[..]),
+            "{row}"
         );
-        let area = &rt.spu_areas.0[&SPU];
-        assert_eq!(area.mfc_dar, address, "shown {shown}");
-        if !shown {
-            assert_eq!(area.interrupts.0[CLASS] & STOPPED, 0);
-        }
-        assert_eq!(kept.thread_1.borrow().raisers, [], "shown {shown}");
-        assert_eq!(rt.hypervisor().refusal(), None, "shown {shown}");
+        assert_eq!(kept.thread_1.borrow().raisers, [], "{row}");
+        assert_eq!(rt.hypervisor().refusal(), None, "{row}");
     }
 }
 
@@ -544,6 +562,7 @@ fn the_area_hides_a_kept_spu_step_from_the_commits_and_the_stores_before_its_end
         rt.route_spu_area_stores(AddressSpaceId::BOOT, &stores);
         // The thread loads the whole word of SPU_Status. The console gave 0 for
         // the stop code of an SPU that runs.
+        // Facts: `hw.spu.stop.code_while_running`.
         let mut load = rt.step().expect("a step");
         assert_eq!(load.unit, behind, "{row}");
         let status = AT.area + LOGICAL_SPE_PROBLEM_OFFSET + u64::from(SPU_STATUS_OFFSET);

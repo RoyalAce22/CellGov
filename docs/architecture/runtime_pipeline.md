@@ -27,7 +27,10 @@ eight-step deterministic loop:
    load, or if the yield reason was `Syscall`, fire the events due by the
    commit's tick. Then give the stores and that load to the SPU, and
    dispatch the unit's syscall through `Lv2Host`, or its hypercall
-   through CellGov's hypervisor in `cellgov_lv1`.
+   through CellGov's hypervisor in `cellgov_lv1`. While a runnable
+   unit's clock is before the commit's tick, the runtime keeps the
+   hypercall, and also the device lines and SPU interrupts of the step,
+   as events of that tick.
 7. Advance the commit epoch, then fire the due events in the order that
    the **Event order** invariant gives. Settle a finished unit, and run
    the RSX FIFO advance pass.
@@ -40,18 +43,18 @@ The loop with its fault and fast-path exits:
 ```mermaid
 flowchart TD
   sel["1. scheduler selects a runnable unit"] --> allb{"every unit Blocked?"}
-  allb -->|"yes, a wake source is pending"| warp["time-warp to the tick of the next DMA / segment / display / storage / timer event and fire the due events in order"] --> sel
+  allb -->|"yes, a wake source is pending"| warp["time-warp to the tick of the next event and fire the due events in order"] --> sel
   allb -->|"yes, none pending"| stall["StepError::AllBlocked"]
   allb -->|no| budget["2. grant Budget"] --> run["3. run_until_yield, effects into the Vec"]
   run --> fault{"fault?"}
   fault -->|yes| discard["batch discarded: snapshot restored, unit Faulted"] --> sel
-  fault -->|no| triv{"trivial step? (no effects, no syscall, no DMA, no timer wake, no RSX work, no segment, display or storage event due, unit is no SPU with a problem-state window)"}
+  fault -->|no| triv{"trivial step? (no effects, no syscall, no DMA, no timer wake, no RSX work, no segment, display or storage event due, no kept input or mask value, no device action due, unit is no SPU with a problem-state window)"}
   triv -->|yes| fast["advance epoch + notify_yielded only"] --> sel
   triv -->|no| val["4. validate effects, stage SharedWriteIntent"]
   val -->|rejected| discard
   val -->|ok| drain["5. drain staging atomically, apply effects in emission order"]
   drain --> sc{"store to an SPU's area, load of its mailbox, or yield reason Syscall?"}
-  sc -->|yes| lv2["6. fire due events; stores and that load reach the SPU; Lv2Host or hypervisor dispatch of a syscall"] --> epoch
+  sc -->|yes| lv2["6. fire due events; stores and that load reach the SPU; Lv2Host dispatch of a syscall; hypervisor dispatch of a hypercall, or keep it"] --> epoch
   sc -->|no| epoch["7. advance epoch; fire due events in order: DMA completions, external interrupts, look for a segment command, timer wakes; settle finished unit; RSX advance"]
   epoch --> rec["8. emit commit records, notify scheduler"] --> sel
 ```
@@ -97,12 +100,16 @@ of its console progress per guest millisecond.
   its tick, in tick order, and a unit it wakes resumes at its tick. So
   the event applies before any step that starts at or after its tick,
   and after every step that starts before it. The events of one tick
-  fire in this order:
-  1. the DMA completions;
-  2. the external interrupts: the step of a program segment request,
+  fire in this order, after the actions that a device ends at that
+  tick, such as an audio transfer:
+  1. the SPU steps, SPU interrupts and device lines that waited for a
+     runnable clock;
+  2. the DMA completions;
+  3. the external interrupts: the step of a program segment request,
      then the end of a flip timer or the display event, then the
      completion of a disk request, or else of a Blu-ray drive command;
-  3. the timer wakes, after every event of item 2 at that tick.
+  4. the timer wakes, after every event of item 3 at that tick;
+  5. the hypercalls that waited for a runnable clock.
 
   Before the timer wakes, the runtime looks for the next segment command
   of an SPE that waits for one, because a transfer or a sector can queue
@@ -116,7 +123,8 @@ of its console progress per guest millisecond.
 - **Liveness is visible.** When every unit is `Blocked`, the runtime
   warps time to the next pending wake source. It returns
   `StepError::AllBlocked` when no wake source remains, or when only
-  the display event remains and it wakes no unit, and
+  the display event remains, it wakes no unit and no GPU flip can
+  still complete, and
   `StepError::NoRunnableUnit` when no unit can wake at all.
 
 ## Where the mechanics live

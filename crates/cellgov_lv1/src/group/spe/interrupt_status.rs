@@ -67,7 +67,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - r3 names no SPE that the hypervisor holds;
 /// - no read gives the doubleword at +184 of an SPE of that type;
 /// - the SPE runs a request whose steps the state does not hold;
-/// - CellGov does not hold the registers of the physical SPU;
+/// - `storage` holds no registers of the physical SPU. The memory of a kernel
+///   run holds them for each SPU, also after lv1 takes the SPU back;
 /// - CellGov holds no storage for the shadow page of an enabled SPE.
 ///
 /// Facts: `hcall:get_spe_interrupt_status`.

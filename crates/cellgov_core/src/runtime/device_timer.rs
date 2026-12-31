@@ -4,7 +4,8 @@
 //! ends ([`cellgov_mem::RegisterTimer`]), so a snapshot and the state hash
 //! cover the tick. The end of an action can change the request line of a
 //! device. The runtime gives such a line to the hypervisor at the tick of the
-//! end.
+//! end. lv1 then reads each interrupt mask as it was at that tick; see
+//! [`super::mask_stores`].
 
 use cellgov_event::UnitId;
 use cellgov_mem::RegisterTick;
@@ -40,6 +41,7 @@ impl Runtime {
             return false;
         }
         self.time = tick;
+        self.reach_masks(tick);
         let before = self.hypervisor.device_lines().sample(&self.memory);
         self.memory.end_register_actions(RegisterTick(tick.raw()));
         let after = self.hypervisor.device_lines().sample(&self.memory);

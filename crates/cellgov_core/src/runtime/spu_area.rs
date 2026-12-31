@@ -909,6 +909,7 @@ impl Runtime {
         if self.held_inputs.hides_spu_stop(unit) {
             match register {
                 // On the console, the stop code reads 0 while the SPU runs.
+                // Facts: `hw.spu.stop.code_while_running`.
                 Register::Status => return Some((u64::from(SPU_STATUS_R), u64::MAX)),
                 Register::Npc => return None,
                 _ => {}

@@ -101,7 +101,8 @@ fn status(r3: u64) -> HypercallDisposition {
 /// - the clear leaves a status bit whose mask bit is set, and
 ///   [`after_store`] is a refusal;
 /// - the SPE runs a request whose steps the state does not hold;
-/// - CellGov does not hold the registers of the physical SPU;
+/// - the memory holds no registers of the physical SPU. The memory of a kernel
+///   run holds them for each SPU, also after lv1 takes the SPU back;
 /// - CellGov holds no storage for the SPE's shadow page.
 ///
 /// Facts: `hcall:clear_spe_interrupt_status`, `hcall:destruct_logical_spe`.

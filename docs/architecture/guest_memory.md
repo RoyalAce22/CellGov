@@ -88,7 +88,9 @@ boxes are ranges the boot leaves without a region.
 ```mermaid
 block-beta
   columns 1
-  gpulocal["<b>gpu labels, gpu reports, gpu device 1</b><br/>parts of the GPU's local memory at 0x280_8000_0000"]
+  gpukept["<b>gpu labels, gpu reports, gpu device 8, gpu device 1</b><br/>parts of 0x280_8FE0_0000 - 0x280_8FFF_FFFF<br/>the 2 MB of the GPU's local memory that lv1 keeps"]
+  gpulocal["<b>gpu local memory</b><br/>0x280_8000_0000 - 0x280_8FDF_FFFF<br/>254 MB"]
+  gpufifo["<b>gpu fifo words</b><br/>from 0x280_00C0_0040<br/>12 bytes for each context slot"]
   priv1["<b>spu_privilege_1</b><br/>from 0x200_0040_0000<br/>windows of each physical SPU"]
   area["<b>spu_area</b><br/>from 0x200_0000_0000<br/>windows of each physical SPU"]
   alloc["<b>lv1 allocated memory</b><br/>0x12000000 - 0x1999FFFF<br/>the partition's memory past the real mode region at 4.93"]
@@ -103,7 +105,7 @@ block-beta
 
   classDef rw fill:#b7e4c7,stroke:#2d6a4f,color:#000
   classDef gap fill:none,stroke:#888,stroke-dasharray:5 5,color:#888
-  class gpulocal,priv1,area,alloc,shadow,gpuinfo,htab,real rw
+  class gpukept,gpulocal,gpufifo,priv1,area,alloc,shadow,gpuinfo,htab,real rw
   class gap1,gap2,gap3,gap4 gap
 ```
 
@@ -114,9 +116,11 @@ block-beta
 | `lv1 shadow pages`     | `0x1100_0000` | The shadow pages of the logical SPEs.                                                                                   |
 | `lv1 allocated memory` | `0x1200_0000` | The pages of the regions that `allocate_memory` creates.                                                               |
 | `lv1 gpu driver info`  | `0x1080_0000` | lv1's area of the GPU open, which holds the driver info blocks.                                                         |
-| `gpu labels`, `gpu reports`, `gpu device 1` | in `0x280_8000_0000 - 0x280_8FFF_FFFF` | The parts of the GPU's local memory that lv1 writes, caching-inhibited: the labels, notifiers and reports of each context slot, and the start of the region of device 1. Each other byte of the GPU's local memory, and of its registers apart from the register words of the audio device, is an unmodelled span. |
+| `gpu fifo words`       | from `0x280_00C0_0040` | The words `PUT`, `GET` and `REF` of the channel of each context slot, caching-inhibited. They are registers of the GPU. Each other byte of the GPU's registers, `0x280_0000_0000 - 0x280_01FF_FFFF`, is an unmodelled span, apart from the register words of the audio device. |
+| `gpu local memory`     | `0x280_8000_0000` | The 254 MB of the GPU's local memory that `gpu_memory_allocate` can give, caching-inhibited. A load gets the bytes that the CPU stored last. |
+| `gpu labels`, `gpu reports`, `gpu device 8`, `gpu device 1` | in `0x280_8FE0_0000 - 0x280_8FFF_FFFF` | The parts that CellGov holds of the 2 MB of local memory that lv1 keeps, caching-inhibited: the labels, notifiers and reports of each context slot, the page of device 8, and the start of the region of device 1. Each other byte of the 2 MB is an unmodelled span. |
 | `spu_area`             | from `0x200_0000_0000` | The local store and the registers that the model answers, in the area of each physical SPU. An SPU unit stands behind each area, stopped until the kernel starts it: a committed store reaches it, and the run stops at an access that the model does not answer. The rest of each area is an unmodelled span. |
-| `spu_privilege_1`      | from `0x200_0040_0000` | The interrupt status registers and `MFC_DSISR` of each physical SPU, which only the hypervisor reads and stores to. A store clears bits of a status register, and replaces the word of `MFC_DSISR`. They are unmapped once lv1 takes the SPU back. |
+| `spu_privilege_1`      | from `0x200_0040_0000` | The interrupt status registers, `MFC_DSISR` and `MFC_DAR` of each physical SPU, which only the hypervisor accesses. A store clears bits of a status register, and replaces the word of `MFC_DSISR`. The window of `MFC_DAR` is mapped from the first MFC command of the SPU. Each mapped window of the two areas stays mapped when lv1 takes the SPU back. |
 
 ### The real mode region
 
@@ -181,7 +185,7 @@ accident.
 
 | Variant                    | Reads                                                                                                                                               | Writes                            | Used for                                                                                                 |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| **`ReadWrite`**            | Go through the region's backing `Vec<u8>`. A read of an unsourced byte, one with no known value, fails.                                             | Go through the backing `Vec<u8>`, except in a read-only span of a protected memory, which faults with `MemError::ReservedWrite`. | Normal user memory.                                                                                      |
+| **`ReadWrite`**            | Go through the region's backing bytes. A read of an unsourced byte, one with no known value, fails.                                                 | Go through the backing bytes, except in a read-only span of a protected memory, which faults with `MemError::ReservedWrite`. | Normal user memory.                                                                                      |
 | **`ReservedZeroReadable`** | Return the region's zero-init bytes and bump `GuestMemory::provisional_read_count`.                                                                 | Fault with `MemError::ReservedWrite`. | The default for RSX and SPU-reserved.                                                                |
 | **`ReservedStrict`**       | Via the legacy `GuestMemory::read`, return `None`. Via `GuestMemory::read_checked`, fault with `MemError::ReservedStrictRead { addr, region }`.       | Fault with `MemError::ReservedWrite`. | Opted into with the CLI's `--strict-reserved`; used by tests asserting no code path touches the region. |
 

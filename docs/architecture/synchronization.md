@@ -215,6 +215,7 @@ The host writes through `Runtime::host_write` are:
 - wake and out-parameter payloads;
 - DMA completion;
 - the RSX control-register and flip-status mirrors;
+- the words that the walk of a kernel boot's GPU contexts writes;
 - the projections of the Raw SPU problem-state window and of the
   physical SPUs' areas;
 - the writes of CellGov's hypervisor;

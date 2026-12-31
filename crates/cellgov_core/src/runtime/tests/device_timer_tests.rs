@@ -7,6 +7,12 @@ use cellgov_time::GuestTicks;
 
 use super::*;
 
+#[path = "device_timer_held_call_tests.rs"]
+mod held_call;
+
+#[path = "device_timer_mask_tests.rs"]
+mod mask;
+
 /// The guest time at which the action of the test device ends.
 const END: u64 = 40;
 
