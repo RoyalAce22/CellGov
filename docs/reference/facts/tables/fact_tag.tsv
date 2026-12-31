@@ -197,6 +197,9 @@ hw.audio_output.driver_functions.8	unit:audio_output
 hw.audio_output.driver_functions.9	image:lv2_kernel
 hw.audio_output.driver_functions.9	topic:hw.audio_output.driver_functions
 hw.audio_output.driver_functions.9	unit:audio_output
+hw.audio_output.driver_functions.access_size	image:lv2_kernel
+hw.audio_output.driver_functions.access_size	topic:hw.audio_output.driver_functions
+hw.audio_output.driver_functions.access_size	unit:audio_output
 hw.audio_output.hypercalls.1	image:lv2_kernel
 hw.audio_output.hypercalls.1	topic:hw.audio_output.hypercalls
 hw.audio_output.hypercalls.1	unit:audio_output
@@ -576,6 +579,13 @@ hw.ehci.register_space.6	topic:hw.ehci.register_space
 hw.ehci.register_space.6	unit:ehci
 hw.ehci.register_space.7	topic:hw.ehci.register_space
 hw.ehci.register_space.7	unit:ehci
+hw.ehci.register_space.access_size	image:lv2_kernel
+hw.ehci.register_space.access_size	topic:hw.ehci.register_space
+hw.ehci.register_space.access_size	unit:ehci
+hw.ehci.register_space.dword_only	topic:hw.ehci.register_space
+hw.ehci.register_space.dword_only	unit:ehci
+hw.ehci.register_space.exclusive_access	topic:hw.ehci.register_space
+hw.ehci.register_space.exclusive_access	unit:ehci
 hw.ehci.schedule_address_registers.1	image:lv2_kernel
 hw.ehci.schedule_address_registers.1	topic:hw.ehci.schedule_address_registers
 hw.ehci.schedule_address_registers.1	unit:ehci
@@ -963,6 +973,11 @@ hw.ohci.register_space.4	topic:hw.ohci.register_space
 hw.ohci.register_space.4	unit:ohci
 hw.ohci.register_space.5	topic:hw.ohci.register_space
 hw.ohci.register_space.5	unit:ohci
+hw.ohci.register_space.access_size	image:lv2_kernel
+hw.ohci.register_space.access_size	topic:hw.ohci.register_space
+hw.ohci.register_space.access_size	unit:ohci
+hw.ohci.register_space.dword_only	topic:hw.ohci.register_space
+hw.ohci.register_space.dword_only	unit:ohci
 hw.ppu.access.low_load	unit:ppu_storage
 hw.ppu.access.null_load	unit:ppu_storage
 hw.ppu.address.real_mode_range	unit:ppu_translation

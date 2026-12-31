@@ -601,10 +601,10 @@ fn a_refused_call_gets_its_r3_and_changes_nothing() {
     let resume = [0, 3, 0, 0, 0, 0];
     assert_eq!(run(&mut closed, resume), GPU_CONTEXT_ATTRIBUTE_R3);
     assert_eq!(closed, GpuState::default());
-    // A region of no size at the start of the GPU's zcull memory: its last
-    // unit wraps to 0xFFFFFFFF [OFW-4.93 lv1 a:0x216104-0x216120].
-    // A compression tag whose 256 bytes start at the end of the compression
-    // tags. lv1 compares 32 bits, so the high word of their amount does not
+    // A region of no size at the start of the GPU's zcull memory has a last
+    // unit that wraps to 0xFFFFFFFF [OFW-4.93 lv1 a:0x216104-0x216120].
+    // Compression tag 1 starts at the end of the 256 bytes of compression
+    // tags. lv1 compares 32 bits, so the high word of that amount does not
     // count [OFW-4.93 lv1 a:0x216634-0x216660].
     let mut at_0 = two_contexts();
     let one = |amount| GpuMemoryShare {

@@ -107,6 +107,7 @@ hw.audio_output.driver_functions.6	4.93	lv2_kernel	0x8000000000119e18-0x80000000
 hw.audio_output.driver_functions.7	4.93	lv2_kernel	0x8000000000119578-0x8000000000119584	disasm	current	none	The set-up of the device's DMA base calls `gpu_attribute` with 0x100 and 7.
 hw.audio_output.driver_functions.8	none	none	none	outside	current	none	Linux makes the same `gpu_attribute` call with 0x100 and 7.
 hw.audio_output.driver_functions.9	4.93	lv2_kernel	0x8000000000119670	disasm	current	none	The interrupt set-up connects the outlet.
+hw.audio_output.driver_functions.access_size	4.93	lv2_kernel	0x80000000001190e8-0x8000000000119a80	disasm	current	none	The driver makes each access to an audio register with `lwz`, `stw` or `lwzx`.
 hw.audio_output.hypercalls.1	4.93	lv2_kernel	0x8000000000119ffc	disasm	current	none	The open maps page 2 with `gpu_device_map` at this site.
 hw.audio_output.hypercalls.2	4.93	lv2_kernel	0x800000000011a108-0x800000000011a118	disasm	current	none	The open passes `allocate_io_segment` the size 0x20000 and the flag of pages of 4 KB.
 hw.audio_output.hypercalls.3	4.93	lv2_kernel	0x800000000007d188-0x800000000007d1a4	disasm	current	none	The flag of pages of 4 KB selects page shift 12.
@@ -246,6 +247,9 @@ hw.ehci.register_space.4	none	none	none	census	current	none	The low 4 bits of th
 hw.ehci.register_space.5	none	none	none	census	current	none	The kernel accesses the registers at the capability length in the order of an EHCI halt and reset.
 hw.ehci.register_space.6	none	none	none	document	current	none	The operational registers start at the region base plus the capability length.
 hw.ehci.register_space.7	none	none	none	outside	current	none	Linux sets `big_endian_mmio` for these controllers.
+hw.ehci.register_space.access_size	4.93	lv2_kernel	0x8000000000241f48-0x8000000000249b48	disasm	current	none	The driver makes each access through the operational base at +128 of the controller's record with `lwz` or `stw`.
+hw.ehci.register_space.dword_only	none	none	none	document	current	none	Software should read and write the operational registers with DWord accesses only.
+hw.ehci.register_space.exclusive_access	none	none	none	document	current	none	The result of an exclusive-access mechanism on the memory-mapped register space is undefined.
 hw.ehci.schedule_address_registers.1	4.93	lv2_kernel	0x80000000002400e0	disasm	current	none	The address function takes a structure of the kernel's DMA pool.
 hw.ehci.schedule_address_registers.10	none	none	none	outside	current	none	Linux writes the DMA address of the periodic frame list to PERIODICLISTBASE, and the DMA address of the first queue head of the asynchronous list to ASYNCLISTADDR.
 hw.ehci.schedule_address_registers.2	4.93	lv2_kernel	0x8000000000240104-0x8000000000240130	disasm	current	none	With r5 = 0, the address function returns the structure's offset in the pool plus the pool's bus address.
@@ -398,6 +402,8 @@ hw.ohci.register_space.2	none	none	none	outside	current	none	Linux names the reg
 hw.ohci.register_space.3	4.93	lv2_kernel	0x800000000024a818-0x800000000024a820	disasm	current	none	The kernel stores to the offsets of HcInterruptDisable, HcCommandStatus and HcControl from the region base in the order of a controller halt.
 hw.ohci.register_space.4	4.93	lv2_kernel	0x800000000024a824	disasm	current	none	The kernel accesses each register as a big-endian word.
 hw.ohci.register_space.5	none	none	none	outside	current	none	Linux sets the big-endian MMIO quirk for these controllers.
+hw.ohci.register_space.access_size	4.93	lv2_kernel	0x800000000024a39c-0x800000000024f9e4	disasm	current	none	The driver makes each access through the register base at +136 of the controller's record with `lwz` or `stw`.
+hw.ohci.register_space.dword_only	none	none	none	document	current	none	Software should read and write every operational register as a Dword.
 hw.ppu.access.low_load	none	none	none	capture	current	none	The reference console probe records progress before a load from 0x8000 and records no completion.
 hw.ppu.access.null_load	none	none	none	capture	current	none	The reference console probe records progress before a load from 0x0 and records no completion.
 hw.ppu.address.real_mode_range	none	none	none	document	current	none	The real-mode storage attribute diagram shows the PPE real-address space ending at 2^42 - 1.

@@ -103,8 +103,8 @@ fn read_ranges() -> Vec<(u64, u64)> {
 #[test]
 fn a_fact_starts_at_each_kernel_call_site_of_an_answered_service() {
     let sites = kernel_sites();
-    // `UNRESOLVED_SITES` alone makes the list non-empty, so each row needs
-    // its own check.
+    // `UNRESOLVED_SITES` alone makes `sites` non-empty, so each row of
+    // `SERVICE_REPLIES` needs its own check.
     let siteless: Vec<u64> = SERVICE_REPLIES
         .iter()
         .map(|row| row.number)

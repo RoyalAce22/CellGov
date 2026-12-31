@@ -76,8 +76,7 @@ fn mode_3_gives_the_values_that_lv1_wrote_in_the_console_s_driver_info_block() {
 
 /// - [OFW-4.93 lv1 a:0x20E564-0x20E58C] checks for the GPU open first.
 /// - [OFW-4.93 lv1 a:0x20E6E4-0x20E708] compares the low word of r3.
-/// - [OFW-4.93 lv1 a:0x20E70C-0x20E800] returns rows of the GPU chip for
-///   modes 1 and 2, with 0 in r6 and r7 for mode 2.
+/// - [OFW-4.93 lv1 a:0x20E70C-0x20E800] returns chip rows in modes 1 and 2.
 #[test]
 fn the_low_word_of_r3_is_checked_after_the_open() {
     const ILLEGAL: u64 = 0xFFFF_FFEF;

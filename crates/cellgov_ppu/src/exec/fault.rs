@@ -93,7 +93,25 @@ pub enum PpuFault {
     ///   conditional store, or that the memory does not accept for the
     ///   word ([`cellgov_mem::GuestMemory::register_store_accepted`]).
     ///
-    /// The PPE performs the access, so it takes no interrupt.
+    /// Each refusal is a stop of CellGov's own. On the console, an
+    /// instruction that the PPE does not run in caching-inhibited storage,
+    /// such as `lwarx`, takes the alignment interrupt instead. lv1 maps
+    /// each register page as caching-inhibited, so only a cacheable mapping
+    /// leads to this stop for such an instruction. For each other refused
+    /// access, CellGov does not model the console's result. Among these, an
+    /// access of another size than the word is one that the 4.93 kernel's
+    /// drivers never make, and that the USB controller specifications tell
+    /// software not to make.
+    ///
+    /// [CBE-Handbook p:208 s:8.4.1.1] The instruction defines the length of a caching-inhibited load or store on the bus.
+    /// [OHCI p:108 s:7] Software should read and write each OHCI register as a Dword.
+    /// [EHCI p:17 s:2.3] Software should read and write the EHCI operational registers with DWord accesses only.
+    /// [CBE-Handbook p:253 s:9.5.8] A conditional store, `lwarx` or `lwa` in caching-inhibited storage takes the alignment interrupt.
+    ///
+    /// Facts: `hw.ohci.register_space.access_size`,
+    /// `hw.ehci.register_space.access_size`,
+    /// `hw.audio_output.driver_functions.access_size`,
+    /// `lv1.memory.write_htab_io_default_wimg`.
     #[error("PPU access that a register word's model refuses: EA 0x{ea:016x}, real 0x{ra:x}")]
     RefusedRegister {
         /// The effective address of the first byte of the access in the

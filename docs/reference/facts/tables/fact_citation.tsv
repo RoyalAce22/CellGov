@@ -120,6 +120,7 @@ hw.audio_output.driver_functions.6	[OFW-4.93 lv2_kernel a:0x8000000000119E18-0x8
 hw.audio_output.driver_functions.7	[OFW-4.93 lv2_kernel a:0x8000000000119578-0x8000000000119584]
 hw.audio_output.driver_functions.8	Linux `sound/ppc/snd_ps3.c`, `snd_ps3_audio_set_base_addr`
 hw.audio_output.driver_functions.9	[OFW-4.93 lv2_kernel a:0x8000000000119670]
+hw.audio_output.driver_functions.access_size	[OFW-4.93 lv2_kernel a:0x80000000001190E8-0x8000000000119A80]
 hw.audio_output.hypercalls.1	[OFW-4.93 lv2_kernel a:0x8000000000119FFC]
 hw.audio_output.hypercalls.2	[OFW-4.93 lv2_kernel a:0x800000000011A108-0x800000000011A118]
 hw.audio_output.hypercalls.3	[OFW-4.93 lv2_kernel a:0x800000000007D188-0x800000000007D1A4]
@@ -275,6 +276,9 @@ hw.ehci.register_space.4	`DEVICE_REGISTER_READS`
 hw.ehci.register_space.5	`EHCI_RESET_READERS`
 hw.ehci.register_space.6	[EHCI p:17 s:2.3]
 hw.ehci.register_space.7	Linux `drivers/usb/host/ehci-ps3.c`, `ps3_ehci_hc_reset`
+hw.ehci.register_space.access_size	[OFW-4.93 lv2_kernel a:0x8000000000241F48-0x8000000000249B48]
+hw.ehci.register_space.dword_only	[EHCI p:17 s:2.3]
+hw.ehci.register_space.exclusive_access	[EHCI p:7 s:2]
 hw.ehci.schedule_address_registers.1	[OFW-4.93 lv2_kernel a:0x80000000002400E0]
 hw.ehci.schedule_address_registers.10	Linux `drivers/usb/host/ehci-hcd.c`, `ehci_run`
 hw.ehci.schedule_address_registers.2	[OFW-4.93 lv2_kernel a:0x8000000000240104-0x8000000000240130]
@@ -463,6 +467,8 @@ hw.ohci.register_space.3	[OFW-4.93 lv2_kernel a:0x800000000024A83C]
 hw.ohci.register_space.4	[OFW-4.93 lv2_kernel a:0x800000000024A824]
 hw.ohci.register_space.4	[OFW-4.93 lv2_kernel a:0x800000000024A830]
 hw.ohci.register_space.5	Linux `drivers/usb/host/ohci-ps3.c`, `ps3_ohci_hc_reset`
+hw.ohci.register_space.access_size	[OFW-4.93 lv2_kernel a:0x800000000024A39C-0x800000000024F9E4]
+hw.ohci.register_space.dword_only	[OHCI p:108 s:7]
 hw.ppu.access.low_load	`tests/micro/ppu/ppu_may_trap/ps3/cech20-cex-493/ppu_may_trap_lwz_low/observation.json`
 hw.ppu.access.null_load	`tests/micro/ppu/ppu_may_trap/ps3/cech20-cex-493/ppu_may_trap_lwz_null/observation.json`
 hw.ppu.address.real_mode_range	[CBE-Handbook p:100]
