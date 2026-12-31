@@ -3,8 +3,13 @@
 //! lv1's live 4.93 table sends some hypercall numbers to a service
 //! through one thunk. The service writes its results to reply words, and
 //! the thunk copies seven of these words to r4 to r10. A word that the
-//! service does not write holds data that lv1 left on its stack. No
-//! source gives that data, so the register is unsourced.
+//! service does not write holds what earlier hypercalls of the hardware
+//! thread left on lv1's stack. That word has no fixed value, so the
+//! register is unsourced. CellGov gives 0 in it. The 4.93 kernel computes
+//! nothing from an unsourced register at any call site of a number in
+//! [`SERVICE_REPLIES`].
+//!
+//! Facts: `topic:lv1.dispatch.service_reply`.
 
 use super::call;
 use super::status::{zero_extended, LV1_SUCCESS};
@@ -37,6 +42,9 @@ const fn reply(number: u64, success: u8, failure: u8) -> ServiceReply {
 /// The rows of the console calls (105 to 107, 109 and 231) hold with the
 /// console gate off, where each call returns `LV1_SUCCESS`; see
 /// [`super::console`].
+///
+/// A new row needs a fact for each call site of its number in the 4.93
+/// kernel. The fact says which of r4 to r10 the kernel reads after the call.
 ///
 /// Facts: `topic:lv1.dispatch.service_reply`.
 pub const SERVICE_REPLIES: &[ServiceReply] = &[
