@@ -462,27 +462,6 @@ fn signalled(
     }
 }
 
-/// The irq outlets and the ports that a step due by `tick` can signal: for
-/// each such step, the ones of both kinds of report.
-///
-/// An outlet that no source gives is left out, because the step then refuses.
-pub(crate) fn signalled_by_due_steps(
-    tick: GuestTicks,
-    firmware: Option<&str>,
-    groups: &GroupStates,
-) -> Vec<u64> {
-    let loads = groups.spe().segments().loads().values();
-    loads
-        .filter(|load| load.due().is_some_and(|due| due <= tick))
-        .flat_map(|load| {
-            let spe = load.request().spe;
-            [Report::Mailbox(0), Report::End(0)]
-                .map(|report| signalled(spe, report, firmware, groups).ok().flatten())
-        })
-        .flatten()
-        .collect()
-}
-
 /// Whether `writes` reach the interrupt state bitmap of a thread, whose mask
 /// lv1's event reads.
 fn reaches_bitmap(groups: &GroupStates, writes: &[RealWrite]) -> bool {

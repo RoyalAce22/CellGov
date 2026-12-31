@@ -4,6 +4,7 @@
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
 use cellgov_lv1::ThreadInterrupt;
 use cellgov_mem::RegisterRule;
+use cellgov_ps3_abi::lv1::call::GET_LOGICAL_PPE_ID;
 use cellgov_time::GuestTicks;
 
 use super::super::spu_interrupt_order::{
@@ -267,30 +268,94 @@ fn a_kept_line_goes_before_the_interrupt_of_an_spu_step_that_commits_at_its_tick
 }
 
 #[test]
-fn no_transfer_lands_after_a_kept_line_of_its_tick_stops_the_run() {
-    let mut rt = runtime(PLUG_BIT);
-    let bitmap = InterruptChange::BitmapRegistered(IrqStateBitmapRegistration {
-        key: key(),
-        lpar_address: BITMAP,
-    });
-    rt.hypervisor.apply_change_unchecked(bitmap.into());
-    add_line_that_a_store_loses(&mut rt);
-    let script = vec![Step::Idle(1), Step::Idle(50)];
-    let (behind, _) = spawn(&mut rt, BEHIND, script, None, KERNEL_MSR, 0);
-    let (raiser, _) = spawn(&mut rt, 0, vec![Step::Idle(20)], None, KERNEL_MSR, 0);
-    assert_eq!(step(&mut rt), behind);
-    step_with_store(&mut rt, raiser, 1);
-    let range = |at| ByteRange::new(GuestAddr::new(at), 8).expect("a doubleword");
-    let put = DmaRequest::new(DmaDirection::Put, range(0x100), range(0x200), raiser)
-        .expect("equal-length ends");
-    let landing = DmaCompletion::new(put, GuestTicks::new(20));
-    rt.dma_queue.enqueue(landing, Some(vec![0x5A; 8]));
+fn no_transfer_or_call_of_a_tick_follows_a_kept_line_of_that_tick_that_stops_the_run() {
+    // All at 20: a kept line with no outlet, the kept line that stops the run,
+    // a kept hypercall and, in one row, a transfer. The runtime gives both
+    // lines, and then neither the transfer nor the call. With no transfer, no
+    // other event of the tick holds the call back.
+    for transfer in [true, false] {
+        let mut rt = runtime(PLUG_BIT);
+        let bitmap = InterruptChange::BitmapRegistered(IrqStateBitmapRegistration {
+            key: key(),
+            lpar_address: BITMAP,
+        });
+        rt.hypervisor.apply_change_unchecked(bitmap.into());
+        add_line_that_a_store_loses(&mut rt);
+        rt.memory
+            .declare_registers_with_line(&[(DEVICE + 4, LOW)], 0, store_word, None, bit_0)
+            .expect("the register file");
+        rt.route_register_line(DEVICE + 4, OTHER_INTERRUPT);
+        let script = vec![Step::Idle(1), Step::Idle(50)];
+        let (behind, _) = spawn(&mut rt, BEHIND, script, None, KERNEL_MSR, 0);
+        let (first, _) = spawn(&mut rt, 3, vec![Step::Idle(20)], None, KERNEL_MSR, 0);
+        let (raiser, _) = spawn(&mut rt, 0, vec![Step::Idle(20)], None, KERNEL_MSR, 0);
+        let plain = [GET_LOGICAL_PPE_ID, 0, 0, 0, 0, 0, 0, 0, 0];
+        let script = vec![Step::CallCosting(20, SEND_SC, plain)];
+        let (caller, _) = spawn(&mut rt, 1, script, None, KERNEL_MSR, 0);
+        assert_eq!(step(&mut rt), behind);
+        step_with_store_at(&mut rt, first, DEVICE + 4, 1);
+        step_with_store(&mut rt, raiser, 1);
+        assert_eq!(step(&mut rt), caller);
+        let range = |at| ByteRange::new(GuestAddr::new(at), 8).expect("a doubleword");
+        if transfer {
+            let put = DmaRequest::new(DmaDirection::Put, range(0x100), range(0x200), raiser)
+                .expect("equal-length ends");
+            let landing = DmaCompletion::new(put, GuestTicks::new(20));
+            rt.dma_queue.enqueue(landing, Some(vec![0x5A; 8]));
+        }
 
-    assert_eq!(step(&mut rt), behind);
+        assert_eq!(step(&mut rt), behind, "transfer {transfer}");
 
-    assert_eq!(rt.hypervisor().refusal(), Some(LINE_REFUSED));
-    let bytes = rt.memory.read(range(0x200)).expect("the bytes");
-    assert_eq!(bytes.as_ref(), [0; 8]);
+        let refusal = rt.hypervisor().refusal();
+        assert_eq!(refusal, Some(LINE_REFUSED), "transfer {transfer}");
+        let bytes = rt.memory.read(range(0x200)).expect("the bytes");
+        assert_eq!(bytes.as_ref(), [0; 8], "transfer {transfer}");
+        let answered = rt.registry.has_syscall_return(caller);
+        assert!(!answered, "transfer {transfer}");
+    }
+}
+
+#[test]
+fn an_spu_interrupt_waits_only_behind_a_clock_and_takes_no_kept_line_of_a_later_tick_along() {
+    // The line rises at 10 while a thread is at 1, so the runtime keeps it. A
+    // commit at 20 then has the SPU interrupts of each row due. Each row gives
+    // whether a thread is behind 20, and those interrupts.
+    const INTERRUPTS: (u64, usize) = (7, 2);
+    let rows: [(bool, &[(u64, usize)]); 3] =
+        [(true, &[INTERRUPTS]), (true, &[]), (false, &[INTERRUPTS])];
+    for (behind, due) in rows {
+        let row = format!("behind {behind}, due {due:?}");
+        let mut rt = runtime_with_low_line(Some(THREAD_1_PLUG));
+        // Thread 1 takes the line's interrupt, and is at 20 already.
+        let script = vec![Step::Idle(20), Step::Idle(50)];
+        let (running, _) = spawn(&mut rt, 1, script, None, KERNEL_MSR, 0);
+        let script = vec![Step::Idle(1), Step::Idle(50)];
+        let other = behind.then(|| spawn(&mut rt, BEHIND, script, None, KERNEL_MSR, 0).0);
+        let (raiser, _) = spawn(&mut rt, 0, vec![Step::Idle(10)], None, KERNEL_MSR, 0);
+        assert_eq!(step(&mut rt), running, "{row}");
+        if let Some(other) = other {
+            assert_eq!(step(&mut rt), other, "{row}");
+        }
+        step_with_store(&mut rt, raiser, 1);
+        // The raiser is at 20 too.
+        rt.time = GuestTicks::new(20);
+        rt.registry.set_clock(raiser, rt.time);
+        let lines = rt.held_inputs.sync_term();
+
+        let kept = rt.keep_spu_interrupts_behind_earlier_events(
+            raiser,
+            due.to_vec(),
+            &mut Default::default(),
+        );
+
+        assert_eq!(kept, behind, "{row}");
+        let holds = rt.held_inputs.holds_spu_interrupt(7, 2);
+        assert_eq!(holds, behind && !due.is_empty(), "{row}");
+        assert_eq!(pending(&rt, OUTLET), !behind, "{row}");
+        if due.is_empty() {
+            assert_eq!(rt.held_inputs.sync_term(), lines, "{row}");
+        }
+    }
 }
 
 /// The expiry of a test register file: each write into a DMA window makes the

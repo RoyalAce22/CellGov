@@ -7,8 +7,8 @@ use cellgov_lv1::{
     IrqStateBitmapRegistration, LogicalSpe, SpeChange, SpeInterruptClass, StateChange,
 };
 use cellgov_ps3_abi::hw::spu::{
-    SPU_IN_MBOX_OFFSET, SPU_LSLR_FULL, SPU_MBOX_STAT_OFFSET, SPU_NPC_OFFSET, SPU_RUN_CNTL_OFFSET,
-    SPU_RUN_CNTL_RUN_REQUEST, SPU_STATUS_OFFSET, SPU_STATUS_P, SPU_STATUS_R,
+    SPU_IN_MBOX_OFFSET, SPU_LSLR_FULL, SPU_MBOX_STAT_OFFSET, SPU_NPC_OFFSET, SPU_OUT_MBOX_OFFSET,
+    SPU_RUN_CNTL_OFFSET, SPU_RUN_CNTL_RUN_REQUEST, SPU_STATUS_OFFSET, SPU_STATUS_P, SPU_STATUS_R,
 };
 use cellgov_ps3_abi::hw::spu_area::SPU_LSLR_OFFSET;
 use cellgov_ps3_abi::lv1::call::{DESTRUCT_LOGICAL_SPE, GET_LOGICAL_PPE_ID};
@@ -25,6 +25,8 @@ use super::*;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::spu_area::SpuAreaRefusal;
 
+#[path = "spu_kept_view_tests.rs"]
+mod kept_view;
 #[path = "spu_stop_request_tests.rs"]
 mod stop_request;
 
@@ -46,6 +48,8 @@ struct StopsAfter {
     ticks: u64,
     /// What the step writes to each outbound mailbox.
     message: Option<u32>,
+    /// A read took the message of `SPU_Out_Mbox`.
+    message_read: bool,
     npc: u32,
     stopped: bool,
     /// The quadword of the local store at [`STORED_AT`]. The step stores
@@ -88,9 +92,14 @@ impl ExecutionUnit for StopsAfter {
     }
     fn out_mailboxes(&self) -> Option<OutMailboxes> {
         Some(OutMailboxes {
-            out_mbox: self.message.filter(|_| self.stopped),
+            out_mbox: self.message.filter(|_| self.stopped && !self.message_read),
             out_intr_mbox: self.message.filter(|_| self.stopped),
         })
+    }
+    fn read_out_mbox(&mut self) -> Result<Option<u32>, ProblemStateError> {
+        let held = self.out_mailboxes().and_then(|held| held.out_mbox);
+        self.message_read = true;
+        Ok(held)
     }
     fn spu_status(&self) -> Option<u32> {
         Some(if self.stopped {
@@ -216,6 +225,7 @@ fn start_spu_that_writes(rt: &mut Runtime, ticks: u64, message: Option<u32>) -> 
         id,
         ticks,
         message,
+        message_read: false,
         npc: 0,
         stopped: false,
         local_store: [0; 16],
@@ -574,6 +584,19 @@ fn the_area_hides_a_kept_spu_step_from_the_commits_and_the_stores_before_its_end
             rt.registry.effective_status(spu),
             Some(UnitStatus::Finished)
         );
+
+        // A load after the step takes the message that the area now shows.
+        let mut load = rt.step().expect("a step");
+        assert_eq!(load.unit, behind, "{row}");
+        let out = AT.area + LOGICAL_SPE_PROBLEM_OFFSET + u64::from(SPU_OUT_MBOX_OFFSET);
+        load.effects.push(Effect::SharedReadIntent {
+            range: ByteRange::new(GuestAddr::new(out), 4).expect("a word"),
+            source: behind,
+        });
+        assert_eq!(rt.refused_spu_area_access(&load), None, "{row}");
+        rt.commit_step(&mut load).expect("commit");
+        let counts = problem_word(&rt, SPU_MBOX_STAT_OFFSET);
+        assert_eq!(counts, 0x0001_0400, "{row}");
     }
 }
 

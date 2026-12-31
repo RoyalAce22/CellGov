@@ -18,7 +18,7 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::bitmap::IrqStateBitmapKey;
 use super::raise::unmasked;
-use super::{held_back, InterruptChange, InterruptGroupState};
+use super::{InterruptChange, InterruptGroupState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
@@ -29,10 +29,8 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "did_update_interrupt_mask",
     cost: None,
     handler: |request, input| {
-        held_back::mask_update(request, input).unwrap_or_else(|| {
-            let interrupt = input.groups.interrupt();
-            update_mask(request, input.firmware, interrupt, input.storage)
-        })
+        let interrupt = input.groups.interrupt();
+        update_mask(request, input.firmware, interrupt, input.storage)
     },
 }];
 
@@ -64,8 +62,7 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// r10 cleared. See [`INTERRUPT_MASK_PPE_ID_R3`] for the checks and their
 /// order.
 ///
-/// The registered handler also refuses some calls while an event is due; see
-/// [`held_back::mask_update`]. This function is a refusal in these cases:
+/// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the logical PPE id for `firmware`;
 /// - the request names no hardware thread;

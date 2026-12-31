@@ -431,20 +431,6 @@ impl StorageState {
         disk.into_iter().chain(drive).min()
     }
 
-    /// The device id of each request and command that waits and is due by
-    /// `tick`. An id can come more than once.
-    pub(crate) fn devices_due(&self, tick: GuestTicks) -> impl Iterator<Item = u64> + '_ {
-        let disk = self
-            .waiting_disk_requests()
-            .map(|request| (request.device, request.due));
-        let drive = self
-            .waiting_commands()
-            .map(|command| (command.device, command.due));
-        disk.chain(drive)
-            .filter(move |&(_, due)| due <= tick)
-            .map(|(device, _)| device)
-    }
-
     /// Each request that the disk holds, in tag order.
     pub fn disk_requests(&self) -> impl Iterator<Item = StorageRequest> + '_ {
         self.disk_requests.values().copied()

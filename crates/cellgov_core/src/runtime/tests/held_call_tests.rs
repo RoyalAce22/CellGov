@@ -83,34 +83,39 @@ fn a_decrementer_ends_the_pause_at_its_deadline_before_a_later_call_that_a_third
 
 #[test]
 fn kept_calls_reach_the_hypervisor_by_tick_and_then_by_unit() {
-    // Each row gives the scripts of units 1 and 2. In both rows, unit 0 stays
-    // behind until the two calls are kept.
+    // Each row gives the scripts of the units from 1 on. In each row, unit 0
+    // stays behind until the calls are kept.
     let rows = [
         // Unit 1 calls first, at the later tick.
         (
-            vec![plain_call(20)],
-            vec![plain_call(15)],
+            vec![vec![plain_call(20)], vec![plain_call(15)]],
             3,
-            [(2, 15), (1, 20)],
+            vec![(2, 15), (1, 20)],
         ),
         // Unit 2 calls first, and both calls are at one tick.
         (
-            vec![Step::Idle(2), plain_call(18)],
-            vec![plain_call(20)],
+            vec![vec![Step::Idle(2), plain_call(18)], vec![plain_call(20)]],
             5,
-            [(1, 20), (2, 20)],
+            vec![(1, 20), (2, 20)],
+        ),
+        // Three calls at one tick take three firing passes there.
+        (
+            vec![vec![plain_call(20)]; 3],
+            4,
+            vec![(1, 20), (2, 20), (3, 20)],
         ),
     ];
-    for (one, two, steps, order) in rows {
+    for (scripts, steps, order) in rows {
         let mut rt = runtime(0);
         let behind = vec![Step::Idle(1), Step::Idle(2), Step::Idle(100)];
         register(&mut rt, BEHIND, behind, None);
-        register(&mut rt, 0, one, None);
-        register(&mut rt, 1, two, None);
+        for (thread, script) in (0..).zip(scripts) {
+            register(&mut rt, thread, script, None);
+        }
         for _ in 0..steps {
             step(&mut rt);
         }
-        assert_eq!(calls(&rt), [], "{steps} steps keep both calls");
+        assert_eq!(calls(&rt), [], "{steps} steps keep the calls");
         for _ in 0..STEP_CAP {
             if calls(&rt).len() == order.len() {
                 break;

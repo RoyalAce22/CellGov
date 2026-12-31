@@ -27,7 +27,7 @@ use super::bitmap::{IrqStateBitmapKey, IrqStateBitmapState};
 use super::event_port::{EventReceivePort, EventReceivePortState};
 use super::pause::PausedThreadState;
 use super::raise::{self, RaiseState};
-use super::{held_back, InterruptChange};
+use super::InterruptChange;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::{HandlerInput, Hypercall};
 use crate::group::memory::address_space::AddressSpaceState;
@@ -53,10 +53,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         number: DISCONNECT_IRQ_PLUG_EXT,
         name: "disconnect_irq_plug_ext",
         cost: None,
-        handler: |request, input| {
-            held_back::disconnect(request, input)
-                .unwrap_or_else(|| disconnect_plug(request, input.firmware, &PlugState::of(input)))
-        },
+        handler: |request, input| disconnect_plug(request, input.firmware, &PlugState::of(input)),
     },
 ];
 
@@ -284,8 +281,7 @@ fn plug_args(
 /// [`IRQ_PLUG_FREE_R3`]. See [`cellgov_ps3_abi::lv1::irq_plug`] for the
 /// checks and their order.
 ///
-/// The registered handler also refuses some calls while an event is due; see
-/// [`held_back::disconnect`]. This function is a refusal in these cases:
+/// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the logical PPE id for `firmware`;
 /// - no storage holds the status doubleword of the plug.

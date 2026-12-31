@@ -544,12 +544,14 @@ impl Runtime {
     }
 
     /// Checks in a debug build that no event is due before the hypercall of
-    /// the runtime's time.
+    /// the runtime's time. No handler of an interrupt call makes this test: an
+    /// event that comes after the call would find another plug, bitmap or
+    /// pending byte than lv1's event does.
     ///
     /// # Panics
     ///
     /// Panics in a debug build when an event is due.
-    fn assert_no_event_before_call(&self) {
+    pub(super) fn assert_no_event_before_call(&self) {
         debug_assert!(
             self.next_guest_event_time()
                 .is_none_or(|event| event > self.time),
