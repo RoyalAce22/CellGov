@@ -1,0 +1,24 @@
+[test]
+name = "spu_mfc_error_behind_fault"
+
+# A hardware probe: an SPU thread queues a put, and then a command with
+# bad parameters that depends on the put, or does not. The put faults on
+# its translation, or lands. Each case runs in a fresh group whose
+# exception event goes to a PPU event queue. The capture holds each event
+# that the kernel sends, how the group ends, what the SPU reports about
+# its queue, and how much of the put landed.
+
+[observe]
+# The failed step, its return code, the case count and the address of the
+# page after the program's data, then 24 case records of 116 bytes: 2800 bytes. The
+# header comment of ppu/main.c gives the words of a record.
+memory_regions = [
+  { name = "result", addr = 0, size = 2800 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 60000

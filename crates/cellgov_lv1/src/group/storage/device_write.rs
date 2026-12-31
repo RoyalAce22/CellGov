@@ -70,8 +70,12 @@ pub(crate) enum UntakenSectors {
 /// `memory` holds.
 ///
 /// lv1 gives the buffer to the controller, which reads it between the call
-/// and the completion. No source gives the time of that read. CellGov
-/// declares that the controller reads the buffer at the completion.
+/// and the completion. No source gives the time of that read. A program that
+/// writes a file with `sys_fs_write` cannot see it, because the kernel first
+/// copies the bytes of the program to a buffer of its own. CellGov chose the
+/// completion, the latest time at which the controller can read the buffer.
+///
+/// Facts: `topic:lv2.fs.write`, `lv2.fs.write_buffer.block_read`.
 ///
 /// # Errors
 ///

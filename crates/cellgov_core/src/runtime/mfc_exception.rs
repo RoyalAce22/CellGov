@@ -9,7 +9,7 @@
 //! - class 1 for an address that does not translate.
 //!
 //! An SPU thread whose group has an exception queue gets the kernel's
-//! answer for the three causes a console capture reads:
+//! answer for three causes that a console capture reads:
 //!
 //! - a DMA alignment fault;
 //! - a data-segment fault;
@@ -20,7 +20,10 @@
 //! The kernel stops the group's SPUs and sends the queue the exception
 //! event, and the process carries on (see
 //! `cellgov_lv2::host::spu_exception`). CellGov keeps the first of every
-//! other exception for the host, which ends the run on it.
+//! other exception for the host, which ends the run on it. One of these is
+//! an invalid DMA command, although the console sends an event for it.
+//!
+//! Facts: `lv2.spu.exception.command_cause`.
 //!
 //! [CBEA p:263 s:21.4 Table 21-3] the DMA alignment and invalid DMA command interrupts are class 0; the MFC data-segment and data-storage interrupts are class 1.
 
@@ -66,8 +69,8 @@ impl core::fmt::Display for MfcException {
 }
 
 /// The cause and the MFC_DAR word of the exception event that the kernel
-/// sends for the refused `command`, or `None` when no capture reads the
-/// cause. `slot_of` gives the issuer's thread-window slot of an address.
+/// sends for the refused `command`, or `None` when CellGov sends no event
+/// for it. `slot_of` gives the issuer's thread-window slot of an address.
 /// `read_only` gives the first byte of a range that a read-only page
 /// holds, if one does.
 ///
@@ -212,7 +215,7 @@ impl Runtime {
     /// Stop the group of the issuing SPU thread and send its exception
     /// queue the event, which wakes a receiver parked on it. Returns
     /// `false` and changes nothing when the issuer's group has no
-    /// exception queue or no capture reads the event's cause.
+    /// exception queue or [`group_exception_cause`] gives no cause.
     ///
     /// The kernel sends one event for each interrupt, also for a thread
     /// with an earlier exception. If the MFC raises an alignment error behind
@@ -296,6 +299,10 @@ mod mfc_exception_console_tests;
 #[cfg(test)]
 #[path = "tests/mfc_exception_second_tests.rs"]
 mod mfc_exception_second_tests;
+
+#[cfg(test)]
+#[path = "tests/mfc_error_behind_fault_console_tests.rs"]
+mod mfc_error_behind_fault_console_tests;
 
 #[cfg(test)]
 #[path = "tests/mfc_segment_edges_console_tests.rs"]

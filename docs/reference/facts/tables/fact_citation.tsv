@@ -300,6 +300,9 @@ hw.mfc.barriers.mfceieio	[CBEA p:72 s:7.9.2]
 hw.mfc.barriers.mfcsync	[CBEA p:71 s:7.9.1]
 hw.mfc.barriers.queue_order	[CBEA p:72 s:7.9.3]
 hw.mfc.barriers.tag_order	[CBEA p:69 s:7.9]
+hw.mfc.command_error.behind_fault	`tests/micro/spu/spu_mfc_error_behind_fault/ps3/cech20-cex-493/observation.json`
+hw.mfc.command_error.earlier_put	`tests/micro/spu/spu_mfc_error_behind_fault/ps3/cech20-cex-493/observation.json`
+hw.mfc.command_error.raised_first	`tests/micro/spu/spu_mfc_error_behind_fault/ps3/cech20-cex-493/observation.json`
 hw.mfc.list_fault.bad_ea	`tests/micro/spu/spu_list_bad_ea/ps3/cech20-cex-493/observation.json`
 hw.mfc.list_fault.bad_size	`tests/micro/spu/spu_list_bad_size/ps3/cech20-cex-493/observation.json`
 hw.mfc.mfc_commands.1	`spu_tables`
@@ -9122,6 +9125,15 @@ lv2.fs.retail_app_home	`lv2_fs_unmounted_paths`
 lv2.fs.root_open	`lv2_fs_unmounted_paths`
 lv2.fs.root_opendir	`lv2_fs_unmounted_paths`
 lv2.fs.unmounted_absolute_path	`lv2_fs_unmounted_paths`
+lv2.fs.write.copy_in	[OFW-4.93 lv2_kernel a:0x800000000029A4A4-0x800000000029A528]
+lv2.fs.write.fat_whole_sectors	[OFW-4.93 lv2_kernel a:0x80000000001DCE70-0x80000000001DCF30]
+lv2.fs.write.ufs_block_buffer	[OFW-4.93 lv2_kernel a:0x8000000000209928-0x800000000020993C]
+lv2.fs.write.ufs_paths	[OFW-4.93 lv2_kernel a:0x80000000002B90E8-0x80000000002B91A4]
+lv2.fs.write.ufs_user_copy	[OFW-4.93 lv2_kernel a:0x80000000002B4A9C-0x80000000002B4B2C]
+lv2.fs.write.ufs_user_uio	[OFW-4.93 lv2_kernel a:0x80000000002B9010-0x80000000002B9058]
+lv2.fs.write_buffer.block_read	`tests/micro/lv2/lv2_fs_write_buffer_reads/ps3/cech20-cex-493/observation.json`
+lv2.fs.write_buffer.close_time	`tests/micro/lv2/lv2_fs_write_buffer_reads/ps3/cech20-cex-493/observation.json`
+lv2.fs.write_buffer.read_before_return	`tests/micro/lv2/lv2_fs_write_buffer_reads/ps3/cech20-cex-493/observation.json`
 lv2.kernel.construct_event_receive_port.second_boot_id	`RECORD_PORT_CAPTURE`
 lv2.kernel.construct_virtual_address_space.boot_status	`VAS_BOOT_RECORD_CAPTURE`
 lv2.kernel.construct_virtual_address_space.boot_table_bytes	`VAS_BOOT_RECORD_CAPTURE`
@@ -9263,6 +9275,7 @@ lv2.semaphore.post_wake_keeps_negative_count	`tests/micro/lv2/lv2_semaphore_nega
 lv2.semaphore.post_without_waiters_raises_negative_count	`tests/micro/lv2/lv2_semaphore_negative_initial_wake`
 lv2.spu.exception.class_0_call	[OFW-4.93 lv2_kernel a:0x8000000000045DF8-0x8000000000045E58]
 lv2.spu.exception.class_1_call	[OFW-4.93 lv2_kernel a:0x8000000000045E5C-0x8000000000045EB0]
+lv2.spu.exception.command_cause	`tests/micro/spu/spu_mfc_error_behind_fault/ps3/cech20-cex-493/observation.json`
 lv2.spu.exception.data_segment	`spu_ea_bound`
 lv2.spu.exception.event_after_earlier	[OFW-4.93 lv2_kernel a:0x800000000003B2DC-0x800000000003B31C]
 lv2.spu.exception.event_each_call	[OFW-4.93 lv2_kernel a:0x800000000003B34C-0x800000000003B544]

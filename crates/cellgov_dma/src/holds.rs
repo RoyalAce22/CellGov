@@ -3,10 +3,13 @@
 //! A faulted command does not suspend its queue. The queue holds only the
 //! commands that depend on it, and runs the others.
 //!
-//! A refused command that depends on the faulted one is held too, and raises
-//! nothing. CellGov chose this, because the documents do not say whether the
-//! MFC checks the parameters of a command before the commands ahead of it
-//! complete.
+//! The queue does not hold a command with an error in its opcode, tag, size
+//! or addresses. The MFC raises that error while the commands ahead of it
+//! wait. The console shows this for the addresses and the tag, and CellGov
+//! does the same for the opcode and the size. A bad list element is
+//! different: it waits for the elements ahead of it.
+//!
+//! Facts: `hw.mfc.command_error.behind_fault`, `hw.mfc.list_fault.bad_size`.
 //!
 //! [CBEA p:226 s:15.9] while a translation fault is outstanding, the MFC can go on with other commands, but not with one that depends on the command that waits.
 //! [CBE-Handbook p:117 s:4.3.7.1] the MFC serves hits while one translation fault is outstanding, and stalls each command that misses.
@@ -27,6 +30,8 @@ pub(crate) struct Entry {
     /// It is a refused storage control command
     /// ([`crate::command::InvalidMfcCommand::is_storage_control`]).
     pub(crate) storage_control: bool,
+    /// It is a refused command whose error is no translation fault.
+    pub(crate) command_error: bool,
 }
 
 impl Entry {
@@ -109,9 +114,12 @@ impl Holds {
             let mut own = Vec::new();
             let mut faulted = false;
             for (&seq, entry) in entries.by_ref() {
+                // A bad list element raises only after the elements ahead
+                // of it.
+                let raises = entry.command_error && own.is_empty();
                 if entry.faulted {
                     faulted = true;
-                } else if held || faulted {
+                } else if faulted || (held && !raises) {
                     self.held.insert(seq);
                 }
                 own.push(seq);

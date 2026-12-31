@@ -1,0 +1,20 @@
+[test]
+name = "lv2_fs_write_buffer_reads"
+
+# A hardware probe: when sys_fs_write to the hard disk reads the caller's
+# buffer. A second thread stamps the buffer with the time base during the
+# write, and the file then holds the time of each read. The capture is
+# the answer; no emulator runs it.
+
+[observe]
+# A 4-word head and three cases of 1040 words, big-endian u32: 12496
+# bytes. The header comment of ppu/main.c gives the words of a case.
+memory_regions = [
+  { name = "result", addr = 0, size = 12496 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

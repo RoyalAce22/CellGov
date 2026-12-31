@@ -665,6 +665,7 @@ topic:lv2.fat.entry_write	how the kernel's FAT driver writes the directory entri
 topic:lv2.fat.format	the layout that the kernel's FAT formatter gives a volume
 topic:lv2.fat.mount	what the kernel's volume probe and FAT driver check at a mount
 topic:lv2.fat_update	what the kernel's FAT driver writes before the first write of a volume
+topic:lv2.fs.write	where the kernel copies the bytes of a file write before a device gets them
 topic:lv2.ppu_thread	LV2 facts about ppu thread.
 topic:lv2.process_spawn_wrappers	VSH wrappers for LV2 process spawn.
 topic:lv2.prx	LV2 facts about prx.

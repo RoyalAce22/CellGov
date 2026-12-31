@@ -397,6 +397,7 @@ impl DmaQueue {
                     last: r.holds_slot() || r.stall_notify(),
                     faulted: false,
                     storage_control: false,
+                    command_error: false,
                 };
                 queue.insert(seq, entry);
             }
@@ -412,6 +413,7 @@ impl DmaQueue {
                     last: e.holds_slot || e.stall_notify,
                     faulted: e.awaits_translation(),
                     storage_control: e.command.is_storage_control(),
+                    command_error: !e.command.error.is_translation_exception(),
                 };
                 queue.insert(seq, entry);
             }
@@ -743,7 +745,8 @@ impl DmaQueue {
     ///   later command of its issuer stays queued.
     /// - A translation fault raises the command when its MFC has no other
     ///   one outstanding. Otherwise the command stalls and raises nothing.
-    ///   Only the commands that depend on it stay queued.
+    ///   Only the commands that depend on it stay queued. A command error
+    ///   among them still raises.
     ///
     /// The queue calls `translate` on each transfer it reaches, with a
     /// flag that is `true` when an inline payload carries the bytes.

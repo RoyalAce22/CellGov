@@ -280,13 +280,52 @@ fn behind_a_page_fault_an_inhibited_atomic_stalls_and_a_command_error_suspends()
 
 /// [CBEA p:226 s:15.9] the MFC does not process a command that depends on one that waits for a translation fault.
 #[test]
-fn a_refused_command_that_depends_on_a_fault_raises_nothing() {
-    for (word, raised) in [(MFC_GET, 2), (MFC_GETF, 1), (MFC_PUTB, 1)] {
-        let (mut q, misses) = queue(&[(Spu, 1, Plain, &[Miss])]);
-        let command = refused(word, 1, MfcCommandError::SizeUnaligned(3));
-        q.enqueue_invalid(GuestTicks::new(2), A, command);
-        assert_eq!(drain(&mut q, &misses).raised.len(), raised, "{word:#x}");
-        assert_eq!(q.next_event_time(), None, "{word:#x}");
+fn a_command_error_that_depends_on_a_fault_raises_and_a_second_fault_does_not() {
+    const UNALIGNED: MfcCommandError = MfcCommandError::SizeUnaligned(3);
+    const BAD_TAG: MfcCommandError = MfcCommandError::ReservedTagBits(0x21);
+    let fault: &[Command] = &[(Spu, 1, Plain, &[Miss])];
+    let barrier: &[Command] = &[(Spu, 1, Plain, &[Miss]), (Spu, 2, QueueBarrier, &[Hit])];
+    // (commands ahead, word, tag, error, whether it raises too)
+    for (ahead, word, tag, error, raises) in [
+        (fault, MFC_GET, 1, UNALIGNED, true),
+        (fault, MFC_GETF, 1, UNALIGNED, true),
+        (fault, MFC_GETF, 1, PAGE_FAULT, false),
+        (fault, MFC_PUTB, 1, UNALIGNED, true),
+        (fault, MFC_PUTB, 1, PAGE_FAULT, false),
+        (barrier, MFC_GET, 2, UNALIGNED, true),
+        (barrier, MFC_GET, 2, PAGE_FAULT, false),
+        (barrier, MFC_GET, 0x21, BAD_TAG, true),
+    ] {
+        let case = format!("{word:#x} tag {tag:#x} {error:?}");
+        let (mut q, misses) = queue(ahead);
+        q.enqueue_invalid(GuestTicks::new(9), A, refused(word, tag, error));
+        let due = drain(&mut q, &misses);
+        let raised: Vec<_> = due.raised.iter().map(|r| r.command.error).collect();
+        let second = raises.then_some(error);
+        let want: Vec<_> = [PAGE_FAULT].into_iter().chain(second).collect();
+        assert_eq!(raised, want, "{case}");
+        assert_eq!((due.stalled.len(), ticks(&due)), (0, vec![]), "{case}");
+        assert_eq!(q.suspended(A), raises, "{case}");
+        assert_eq!(q.next_event_time(), None, "{case}");
+    }
+
+    // The bad element of a list behind an element that faults, and behind
+    // one that a held barrier holds. A list is behind such a barrier when it
+    // restarts after a stall during which the SPU issued the barrier.
+    let none: &[Command] = &[];
+    let held_barrier: &[Command] = &[(Spu, 1, Plain, &[Miss]), (Spu, 1, TagBarrier, &[Hit])];
+    for (case, ahead, miss) in [
+        ("behind a faulted element", none, 8),
+        ("behind a held element", held_barrier, 1),
+    ] {
+        let (mut q, _) = queue(ahead);
+        let element = request((Spu, 1, Plain, &[])).without_slot();
+        q.enqueue(DmaCompletion::new(element, GuestTicks::new(8)), None);
+        q.enqueue_invalid(GuestTicks::new(9), A, refused(MFC_GET, 1, UNALIGNED));
+        let due = drain(&mut q, &[miss]);
+        let raised: Vec<_> = due.raised.iter().map(|r| r.command.error).collect();
+        assert_eq!((raised, ticks(&due)), (vec![PAGE_FAULT], vec![]), "{case}");
+        assert!(!q.suspended(A), "{case}");
     }
 }
 

@@ -629,6 +629,9 @@ hw.mfc.barriers.mfceieio	unit:mfc
 hw.mfc.barriers.mfcsync	unit:mfc
 hw.mfc.barriers.queue_order	unit:mfc
 hw.mfc.barriers.tag_order	unit:mfc
+hw.mfc.command_error.behind_fault	unit:mfc
+hw.mfc.command_error.earlier_put	unit:mfc
+hw.mfc.command_error.raised_first	unit:mfc
 hw.mfc.list_fault.bad_ea	unit:mfc
 hw.mfc.list_fault.bad_size	unit:mfc
 hw.mfc.mfc_commands.1	topic:hw.mfc.mfc_commands
@@ -17160,6 +17163,18 @@ lv2.fs.flash_root_mode	topic:lv2.fat.directory
 lv2.fs.flash_root_size	topic:lv2.fat.directory
 lv2.fs.no_disc	topic:lv2_file_descriptors
 lv2.fs.unmounted_absolute_path	topic:lv2_file_descriptors
+lv2.fs.write.copy_in	image:lv2_kernel
+lv2.fs.write.copy_in	topic:lv2.fs.write
+lv2.fs.write.fat_whole_sectors	image:lv2_kernel
+lv2.fs.write.fat_whole_sectors	topic:lv2.fs.write
+lv2.fs.write.ufs_block_buffer	image:lv2_kernel
+lv2.fs.write.ufs_block_buffer	topic:lv2.fs.write
+lv2.fs.write.ufs_paths	image:lv2_kernel
+lv2.fs.write.ufs_paths	topic:lv2.fs.write
+lv2.fs.write.ufs_user_copy	image:lv2_kernel
+lv2.fs.write.ufs_user_copy	topic:lv2.fs.write
+lv2.fs.write.ufs_user_uio	image:lv2_kernel
+lv2.fs.write.ufs_user_uio	topic:lv2.fs.write
 lv2.ipc.system_event_queue_key	syscall:128
 lv2.kernel.allocate_memory.r5_overwrite	hcall:allocate_memory
 lv2.kernel.construct_event_receive_port.second_boot_id	hcall:construct_event_receive_port
@@ -17287,6 +17302,8 @@ lv2.spu.exception.class_0_call	unit:spu
 lv2.spu.exception.class_1_call	image:lv2_kernel
 lv2.spu.exception.class_1_call	unit:mfc
 lv2.spu.exception.class_1_call	unit:spu
+lv2.spu.exception.command_cause	unit:mfc
+lv2.spu.exception.command_cause	unit:spu
 lv2.spu.exception.data_segment	unit:mfc
 lv2.spu.exception.data_segment	unit:spu
 lv2.spu.exception.event_after_earlier	image:lv2_kernel
