@@ -166,6 +166,8 @@ hw.audio_output.syscalls.6	4.93	lv2_kernel	0x80000000000ecd88-0x80000000000ece10
 hw.audio_output.syscalls.7	4.93	lv2_kernel	0x80000000000ecca0	disasm	current	none	`sys_rsxaudio_close_connection` removes the device interrupt.
 hw.audio_output.syscalls.8	4.93	lv2_kernel	0x80000000000ecbd0	disasm	current	none	`sys_rsxaudio_prepare_process` sets up the device interrupt.
 hw.audio_output.syscalls.9	4.93	lv2_kernel	0x80000000000ec63c	disasm	current	none	`sys_rsxaudio_start_process` starts the DMA channels.
+hw.av.cech_2000_cec	none	none	none	outside	current	none	A CECH-2000 console controls a television with BRAVIA Sync over HDMI, which the hardware of the earlier models does not have.
+hw.av.cech_2000_connectors	none	none	none	outside	current	none	A CECH-2000A console has one HDMI output connector, one AV multi output connector and one optical digital output connector.
 hw.controller_input.controller_path.1	none	none	none	census	current	none	`sys/external/libio.sprx` calls syscalls 500 and 502, and no syscall of the USB driver interface (530 to 559).
 hw.controller_input.controller_path.2	none	none	none	census	current	none	The HID manager keeps one class object for each device type, and the pad class reads a table of 16 controller slots.
 hw.controller_input.controller_path.3	none	none	none	census	current	none	A module can register a controller and insert its data with syscalls 570 to 575.
@@ -5899,6 +5901,8 @@ lv1.uart.av_manager.bksv_status	4.93	lv1	0x446d70-0x446e20	disasm	current	none	T
 lv1.uart.av_manager.bksv_unset	4.93	lv1	0x446fc0-0x447048	disasm	current	none	The run method of the command 5 does not set the bytes at +2 and +3 of the body of its reply.
 lv1.uart.av_manager.cec_config	4.93	lv1	0x449b04-0x449b88	disasm	current	none	The reply to command 0x000A0002 holds 1 for an HDMI controller of a version above 7, and 0 otherwise.
 lv1.uart.av_manager.cec_send	4.93	lv1	0x449d50-0x449e28	disasm	current	none	The command 0x000A0003 gives its message to the HDMI controller, and the reply waits for the controller.
+lv1.uart.av_manager.cec_send_status	4.93	lv1	0x449d50-0x449e28	disasm	current	none	The command 0x000A0003 replies with status 13 when the reply buffer has at most 11 free bytes, with status 4 when the halfword at +8 is not 0, and with status 22 when twice the byte at +13 is above 0x1FC.
+lv1.uart.av_manager.cec_send_unqueued	4.93	lv1	0x449d50-0x449e28	disasm	current	none	The command 0x000A0003 puts its reply with status 0 in the reply buffer when it runs, and returns 0, so the AV manager counts its controller message but does not put the command in its queue.
 lv1.uart.av_manager.cgms_length	4.93	lv1	0x4465a4	disasm	current	none	The command 0x00030003 has 16 bytes.
 lv1.uart.av_manager.cgms_port	4.93	lv1	0x446754-0x4467a0	disasm	current	none	The command 0x00030003 replies at once with no body, with status 0 for the AV port 0x10 in the halfword at +8 and with status 4 for another port.
 lv1.uart.av_manager.command_classes	4.93	lv1	0x43f1a0-0x43f594	disasm	current	none	The AV manager selects the class of a command by the command id.
@@ -5939,6 +5943,7 @@ lv1.uart.av_manager.one_reply_write	4.93	lv1	0x43a7f4-0x43a80c	disasm	current	no
 lv1.uart.av_manager.output_counts	4.93	lv1	0x438860-0x438910	disasm	current	none	The AV manager takes the counts of HDMI and AV multi outputs from the HDMI controller, and sets the count of S/PDIF outputs to 1.
 lv1.uart.av_manager.partition_flag	4.93	lv1	0x439108-0x4392e0	disasm	current	none	The AV manager sets its partition flag to 1 for the partition names `PS3_LPAR`, `PS2_LPAR`, `PS2_GX_LPAR` and `PS2_SW_LPAR`, and to 0 for another name.
 lv1.uart.av_manager.partition_mode	4.93	lv1	0x4390f8-0x4392e0	disasm	current	none	The mode of the partition is 3 only when its name is `PS2_GX_LPAR`.
+lv1.uart.av_manager.queue_pop	4.93	lv1	0x439870-0x4398a0	disasm	current	none	For an answer of the HDMI controller, the AV manager takes the command id at the read index of its queue with no check that the queue holds a command.
 lv1.uart.av_manager.read_size	4.93	lv1	0x439c2c-0x439c64	disasm	current	none	The AV manager reads its port again after a read of more than 2047 bytes.
 lv1.uart.av_manager.read_while_waiting	4.93	lv1	0x439be4-0x439c98	disasm	current	none	When the AV manager reads its port while a command of an earlier read waits, it drops the replies that it holds, writes one reply with status 11 and the low halfword of the first command id of the new read, and clears its queue and its counts.
 lv1.uart.av_manager.reply_buffer_kept	4.93	lv1	0x439b9c-0x439bc8	disasm	current	none	The AV manager sets the pointers of its reply buffer back to the start when it reads its port and after it writes its replies, and does not clear the bytes of the buffer.
@@ -5949,6 +5954,7 @@ lv1.uart.av_manager.signal_ctl_length	4.93	lv1	0x4453f4	disasm	current	none	The 
 lv1.uart.av_manager.signal_ctl_port	4.93	lv1	0x445580-0x4455b4	disasm	current	none	The command 0x00030001 replies at once with no body, with status 0 for the AV port 0x10 in the halfword at +8 and with status 4 for another port.
 lv1.uart.av_manager.ungated_events	4.93	lv1	0x439ec4-0x439f14	disasm	current	none	The AV manager writes the events 7, 8 and 9 to the port with no test of the enabled events.
 lv1.uart.av_manager.unknown_command	4.93	lv1	0x43a84c-0x43a85c	disasm	current	none	The AV manager gives no reply to a command id with no class, and goes on with the next command.
+lv1.uart.av_manager.version_compares	4.93	lv1	0x438994-0x44a480	disasm	current	none	Each compare of the HDMI controller version in the AV manager tests for above 6, for above 7 or for equal to 7, so each version above 7 takes the same paths.
 lv1.uart.av_manager.version_error	4.93	lv1	0x43a604-0x43a62c	disasm	current	none	For a version other than 0x205, the AV manager replies with status 3 and the low halfword of the command id, and drops the bytes after the command.
 lv1.uart.av_manager.video_format	4.93	lv1	0x43e9b0-0x43ea7c	disasm	current	none	The command 0x01000004 replies with status 0 when both of its checks pass and with status 14 otherwise, and has no reply body.
 lv1.uart.av_manager.video_format_check	4.93	lv1	0x457878-0x4578c4	disasm	current	none	The first check of the command 0x01000004 fails when the word at +8, the head, is above 1.
@@ -6581,7 +6587,11 @@ lv2.fat.directory.sequence_number	4.93	lv2_kernel	0x8000000000169c90-0x800000000
 lv2.fat.directory.short_compare	4.93	lv2_kernel	0x8000000000168df4-0x8000000000168e10	disasm	current	none	The path lookup compares a short name only when the conversion of the path to a short name returned 1 or 2.
 lv2.fat.directory.short_extension	4.93	lv2_kernel	0x8000000000169c4c-0x8000000000169f00	disasm	current	none	The short name compare tests the 3 bytes of the extension before the 8 bytes of the base.
 lv2.fat.directory.start_cluster	4.93	lv2_kernel	0x800000000016ecc0-0x800000000016ecd8	disasm	current	none	The status of a directory takes the start cluster from the u16 at byte 20 as the high half and the u16 at byte 26 as the low half, with no test of the FAT type.
+lv2.fat.directory.stat_directory_mode	4.93	lv2_kernel	0x800000000016e618-0x800000000016e624	disasm	current	none	The status routine at 0x800000000016e554 starts the mode of a directory from 0x4049.
+lv2.fat.directory.stat_directory_size	4.93	lv2_kernel	0x800000000016e5c8-0x800000000016e62c	disasm	current	none	The status routine at 0x800000000016e554 gives the clusters in the chain of a directory times the bytes of a cluster as its size.
 lv2.fat.directory.stat_file_mode	4.93	lv2_kernel	0x800000000016e99c-0x800000000016e9b0	disasm	current	none	The status routine at 0x800000000016e554 starts the mode of a file from 0x8000.
+lv2.fat.directory.stat_hidden_mode	4.93	lv2_kernel	0x800000000016e9d4-0x800000000016eabc	disasm	current	none	The status routine at 0x800000000016e554 adds 0x180 to the mode of an entry with the attribute bits 0x04 and 0x02 and without 0x01.
+lv2.fat.directory.stat_owner	4.93	lv2_kernel	0x800000000016e630-0x800000000016e9d0	disasm	current	none	The status routine at 0x800000000016e554 gives the owner and the group 0 for an entry with attribute bit 0x04, and 0xFFFFFFFF for another entry.
 lv2.fat.directory.stat_root_size	4.93	lv2_kernel	0x800000000016ead4-0x800000000016eae0	disasm	current	none	The status routine at 0x800000000016e554 gives a directory with start cluster 0 the bytes of the root entries, rounded down to whole clusters.
 lv2.fat.directory.stat_system_mode	4.93	lv2_kernel	0x800000000016e9d4-0x800000000016e9fc	disasm	current	none	The status routine at 0x800000000016e554 adds 0x1A4 to the mode of an entry with attribute bit 0x04 and neither 0x02 nor 0x01.
 lv2.fat.directory.stat_user_mode	4.93	lv2_kernel	0x800000000016eab4-0x800000000016eabc	disasm	current	none	The status routine at 0x800000000016e554 adds 0x180 to the mode of an entry with neither attribute bit 0x04 nor 0x01.
@@ -6593,6 +6603,8 @@ lv2.fat.entry_write.chain_end	4.93	lv2_kernel	0x800000000017c8b0-0x800000000017c
 lv2.fat.entry_write.changed_case	4.93	lv2_kernel	0x800000000017a880-0x800000000017a8bc	disasm	current	none	For the result 2, the writer makes long name entries and keeps the converted name as the short name.
 lv2.fat.entry_write.character_table	4.93	lv2_kernel	0x8000000000359370-0x800000000035946f	disasm	current	none	The table of the short name conversion holds 0 for the bytes 0x00 to 0x1F and for " * / : < > ? \ | and 0x7F, 1 for + , ; = [ ], 2 for the space and the full stop, and the upper case letter for a lower case letter.
 lv2.fat.entry_write.directory_attribute	4.93	lv2_kernel	0x800000000017ca50-0x800000000017ca70	disasm	current	none	A new directory gets the attribute 0x10 when its mode has bit 0x80, and 0x11 without it.
+lv2.fat.entry_write.directory_system_attribute	4.93	lv2_kernel	0x800000000017ca74-0x800000000017caac	disasm	current	none	When the check at 0x80000000001d3f5c passes for the caller and the mode does not have both of the bits 0x06, a new directory also gets attribute bit 0x04 when the mode has the bit 0x04, and the bits 0x06 when it does not.
+lv2.fat.entry_write.dot_attribute	4.93	lv2_kernel	0x800000000017cb54-0x800000000017cc0c	disasm	current	none	A new directory gets the entry ".." with the attribute byte of its entry ".".
 lv2.fat.entry_write.dot_entries	4.93	lv2_kernel	0x800000000017cbf4-0x800000000017cc34	disasm	current	none	A new directory gets the entries "." and "..", and the start cluster of ".." is 0 when the parent is the root.
 lv2.fat.entry_write.exact_short_name	4.93	lv2_kernel	0x800000000017a3ac-0x800000000017a3b8	disasm	current	none	For the result 1, the writer asks for one free entry, so a name that is its own short name gets no long name entry.
 lv2.fat.entry_write.fat12_value	4.93	lv2_kernel	0x8000000000173670-0x80000000001736c0	disasm	current	none	The driver writes a FAT12 entry into the low 12 bits of its 2 bytes for an even cluster and into the high 12 bits for an odd one, and keeps the other 4 bits.
@@ -6601,6 +6613,7 @@ lv2.fat.entry_write.file_attribute	4.93	lv2_kernel	0x800000000017bf70-0x80000000
 lv2.fat.entry_write.fill	4.93	lv2_kernel	0x800000000017a658-0x800000000017a674	disasm	current	none	The writer fills a long name entry after the last character with one word of 0 and then with words of 0xFFFF.
 lv2.fat.entry_write.first_free_cluster	4.93	lv2_kernel	0x800000000017c630-0x800000000017c668	disasm	current	none	A new directory takes the first free cluster in rising order from a kept start.
 lv2.fat.entry_write.full_last_entry	4.93	lv2_kernel	0x800000000017a5ec-0x800000000017a5f4	disasm	current	none	The writer makes no further long name entry when the name ends with the thirteenth character of an entry.
+lv2.fat.entry_write.hidden_attribute	4.93	lv2_kernel	0x800000000017bfa8-0x800000000017bfc4	disasm	current	none	A new file that gets attribute bit 0x04 also gets the bit 0x02 when its mode does not have the bit 0x04.
 lv2.fat.entry_write.kinds	4.93	lv2_kernel	0x800000000017a274-0x800000000017a290	disasm	current	none	The writer of a new entry converts the name to a short name and selects one of three paths by the results 1, 2 and 3.
 lv2.fat.entry_write.last_entry_bit	4.93	lv2_kernel	0x800000000017ad48-0x800000000017ad7c	disasm	current	none	The writer puts the long name entries in falling order of their number, with bit 0x40 on the first, 0x0F as the attribute and the checksum of the short name at byte 13.
 lv2.fat.entry_write.one_time	4.93	lv2_kernel	0x800000000017bfc8-0x800000000017c008	disasm	current	none	A new file gets its creation time, access date and write time from one read of the clock.
@@ -6678,7 +6691,11 @@ lv2.fs.created_file_permissions	none	none	none	capture	current	none	The console 
 lv2.fs.descriptor_reuse	none	none	none	capture	current	none	The console reuses a descriptor after a file closes.
 lv2.fs.descriptor_sequence	none	none	none	capture	current	none	A directory open after four file opens takes the next descriptor in the same sequence.
 lv2.fs.directory_entry_order	none	none	none	capture	current	none	The console lists the probed directory's entries after `.` and `..` in creation order.
+lv2.fs.flash3_file_mode	none	none	none	capture	current	none	The console gives the mode 0x8180 and the owner 0 for the files `data-revoke/crl/CRL1` and `data-revoke/drl/DRL1` of `/dev_flash3`.
+lv2.fs.flash_directory_mode	none	none	none	capture	current	none	The console gives the mode 0x41ED and the owner 0 for the directories `sys`, `sys/external`, `vsh`, `vsh/module` and `data` of `/dev_flash`, and for `data-revoke` and `data-revoke/crl` of `/dev_flash3`.
+lv2.fs.flash_directory_sizes	none	none	none	capture	current	none	The console gives 8,192 bytes as the size of the directories `sys`, `vsh` and `data` of `/dev_flash`, 16,384 for `sys/external`, 24,576 for `vsh/module`, and 512 for `data-revoke` and `data-revoke/crl` of `/dev_flash3`.
 lv2.fs.flash_file_mode	none	none	none	capture	current	none	The console gives the mode 0x81A4 for `/dev_flash/sys/external/liblv2.sprx`.
+lv2.fs.flash_root_mode	none	none	none	capture	current	none	The console gives the mode 0x41C9 and the owner 0xFFFFFFFF for the directories `/dev_flash` and `/dev_flash3`.
 lv2.fs.flash_root_size	none	none	none	capture	current	none	The console gives 16,384 bytes as the size of the directory `/dev_flash`.
 lv2.fs.name_limit	none	none	none	capture	current	none	The console accepts a 255-byte filename and refuses a 256-byte filename.
 lv2.fs.no_disc	none	none	none	capture	current	none	Opening a path under `/dev_bdvd` without a disc gives `CELL_ENOTMOUNTED`.

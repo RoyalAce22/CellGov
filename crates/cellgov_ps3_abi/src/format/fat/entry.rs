@@ -15,6 +15,10 @@ pub const ATTRIBUTE_DIRECTORY: u8 = 0x10;
 /// bit 0x01 nor bit 0x02, its mode has the read bit of each class of user.
 pub const ATTRIBUTE_SYSTEM: u8 = 0x04;
 
+/// The attribute bit that takes the read bits of the group and of the other
+/// users out of the mode of a system entry.
+pub const ATTRIBUTE_HIDDEN: u8 = 0x02;
+
 /// The attribute that marks a part of a long name.
 const ATTRIBUTE_LONG_NAME: u8 = 0x0F;
 

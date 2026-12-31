@@ -1,0 +1,19 @@
+[test]
+name = "lv2_flash_status"
+
+# A hardware probe: the status that sys_fs_stat gives for directories of /dev_flash below its
+# root, and for directories and files of /dev_flash3.
+# The console capture is the answer; no emulator runs it.
+#
+# The offline sources leave the values open. The kernel's code gives the mode of each attribute
+# byte, and the attribute of a new directory from its mode. The updater takes the mode from its
+# archives, and the operator's flash dumps hold neither volume.
+
+[observe]
+# 4 big-endian u64 words for each of the 12 paths, in the order ppu/main.c lists: 384 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 384 },
+]
+
+[expect]
+outcome = "completed"

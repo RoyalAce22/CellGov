@@ -239,12 +239,14 @@ impl<'a> FatReader<'a> {
             }
             let short: [u8; 11] = entry[..11].try_into().expect("11 bytes");
             let name = std::mem::take(&mut long).finish(&short);
-            // The lookup skips an entry with bit 0x08. For an entry with bits
-            // 0x04 and 0x02, a caller that is not the system gets another
-            // error.
+            // The lookup skips an entry with bit 0x08.
             // [OFW-4.93 lv2_kernel a:0x8000000000169BDC-0x8000000000169BE4]
+            assert_eq!(entry[11] & 0x08, 0, "the attribute of {name} in {parent:?}");
+            // The reader takes an entry with bit 0x04 as the system does. For
+            // another caller, the path walk sets a negative value, and the
+            // bit 0x02 selects the value.
             // [OFW-4.93 lv2_kernel a:0x800000000016DA20-0x800000000016DA50]
-            assert_eq!(entry[11] & 0x0A, 0, "the attribute of {name} in {parent:?}");
+            // [OFW-4.93 lv2_kernel a:0x800000000016E180-0x800000000016E19C]
             assert!(is_short_name(&short), "the short name {short:?} of {name}");
             // The lookup takes the first entry with the short name of a path.
             // [OFW-4.93 lv2_kernel a:0x8000000000169C30-0x8000000000169C70]
@@ -260,7 +262,11 @@ impl<'a> FatReader<'a> {
             } else if dots_seen < 2 {
                 assert_eq!(name, [".", ".."][dots_seen], "the start of {parent}");
                 assert_eq!(first, dots[dots_seen], "the cluster of {name} in {parent}");
-                assert_eq!(entry[11], 0x10, "the attribute of {name} in {parent}");
+                // The writer sets this bit in "." and copies the attribute of
+                // "." to "..".
+                // [OFW-4.93 lv2_kernel a:0x800000000017CA5C-0x800000000017CA70]
+                // [OFW-4.93 lv2_kernel a:0x800000000017CB54-0x800000000017CB60]
+                assert_ne!(entry[11] & 0x10, 0, "the attribute of {name} in {parent}");
                 dots_seen += 1;
                 continue;
             }

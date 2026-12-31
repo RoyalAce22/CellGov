@@ -23,8 +23,8 @@
 //!
 //! The AV manager also writes events to the port. CellGov models none of
 //! them. The display that CellGov declares is connected before the
-//! partition starts and does not change. So CellGov does not keep the events
-//! that the partition enables.
+//! partition starts, does not change and sends no CEC message. So CellGov
+//! does not keep the events that the partition enables.
 //!
 //! Facts: `topic:lv1.uart.av_manager`.
 
@@ -61,11 +61,17 @@ use crate::answer::HypercallDisposition;
 use crate::request::HypercallRequest;
 
 /// The AV hardware that CellGov declares: one HDMI output, one AV multi
-/// output and an HDMI controller with no CEC.
+/// output and an HDMI controller with CEC.
 ///
-/// The console's HDMI controller gives these values to the AV manager, and
-/// no source gives its answer. The version is the highest one with no CEC,
-/// because CellGov models no CEC device.
+/// The console's HDMI controller gives these values to the AV manager. A
+/// CECH-2000 console, the series of the reference console, has one connector
+/// of each kind and has CEC.
+///
+/// No source gives the version of its controller. A controller with CEC has a
+/// version above [`AV_CONTROLLER_NO_CEC_MAX`], and CellGov chose the lowest
+/// one, 8. The AV manager does the same for each version above 7.
+///
+/// The declared display sends no CEC message.
 ///
 /// CellGov also declares that the controller accepts these messages of the AV
 /// manager, because it models no fault of the controller:
@@ -73,10 +79,13 @@ use crate::request::HypercallRequest;
 /// - the normal mode of `AV_HDMI_MODE`;
 /// - the mute of a declared output by `AV_AUDIO_MUTE`;
 /// - the parts of `AVB_PARAM` for the declared outputs.
+///
+/// Facts: `hw.av.cech_2000_connectors`, `hw.av.cech_2000_cec`,
+/// `lv1.uart.av_manager.version_compares`.
 const DECLARED_HARDWARE: AvHardware = AvHardware {
     hdmi_outputs: 1,
     av_multi_outputs: 1,
-    controller_version: AV_CONTROLLER_NO_CEC_MAX,
+    controller_version: AV_CONTROLLER_NO_CEC_MAX + 1,
     display: DECLARED_DISPLAY,
 };
 

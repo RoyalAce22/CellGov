@@ -121,15 +121,15 @@ fn files_and_directories_take_rising_clusters_depth_first_in_the_order_of_their_
     assert_eq!(clusters[1], long[..4096]);
     assert_eq!(clusters[2], long[4096..]);
     let b = [
-        entry(b".          ", 0x10, 5, 0),
-        entry(b"..         ", 0x10, 0, 0),
-        entry(b"INNER      ", 0x10, 6, 0),
+        entry(b".          ", 0x14, 5, 0),
+        entry(b"..         ", 0x14, 0, 0),
+        entry(b"INNER      ", 0x14, 6, 0),
         entry(b"Y          ", 0x24, 8, 1),
     ];
     assert_eq!(clusters[3], trimmed(&b));
     let inner = [
-        entry(b".          ", 0x10, 6, 0),
-        entry(b"..         ", 0x10, 5, 0),
+        entry(b".          ", 0x14, 6, 0),
+        entry(b"..         ", 0x14, 5, 0),
         entry(b"X          ", 0x24, 7, 1),
     ];
     assert_eq!(clusters[4], trimmed(&inner));

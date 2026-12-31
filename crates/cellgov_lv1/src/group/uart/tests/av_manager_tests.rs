@@ -272,8 +272,9 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         // The body depends on bit 31 of the event word
         // [OFW-4.93 lv1 a:0x445DB4-0x445DE0].
         (with_word(1, 3), reply(1, 0, &[])),
-        // One HDMI output, one AV multi output, one S/PDIF output, no CEC.
-        (short(3), reply(3, 0, &[0, 1, 0, 1, 0, 1, 0, 0])),
+        // One HDMI output, one AV multi output, one S/PDIF output and CEC, as
+        // a CECH-2000 console has them.
+        (short(3), reply(3, 0, &[0, 1, 0, 1, 0, 1, 0, 1])),
         // Only the command for the HDMI output waits
         // [OFW-4.93 lv1 a:0x4488AC-0x448908].
         (
@@ -319,7 +320,7 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         (with_word(5, 0x0002_0000), reply(5, 4, &[])),
         (with_word(5, 0x0010_0000), reply(5, 4, &[])),
         (with_word(6, 0x3F), reply(6, 0, &[])),
-        (short(0x000A_0002), reply(0x000A_0002, 0, &[0; 4])),
+        (short(0x000A_0002), reply(0x000A_0002, 0, &[0, 0, 0, 1])),
         (short(0x0100_0006), reply(0x0100_0006, 0, &[0; 4])),
         (acp_packet(0, 5), reply(0x0002_0004, 0, &[])),
         // Only the video modes 0 and 5 wait
@@ -485,7 +486,7 @@ fn each_write_queues_the_replies_that_lv1_gives_for_its_commands_in_order() {
         // halfword of the id [OFW-4.93 lv1 a:0x43A604-0x43A62C].
         (
             [short(3), version_3, short(3)].concat(),
-            [reply(3, 0, &[0, 1, 0, 1, 0, 1, 0, 0]), reply(2, 3, &[])].concat(),
+            [reply(3, 0, &[0, 1, 0, 1, 0, 1, 0, 1]), reply(2, 3, &[])].concat(),
         ),
         // lv1 does not compare the length of a command with the bytes that it
         // read, so a wrong version gets its reply when the command is not

@@ -1,7 +1,7 @@
 //! The trees that give no volume.
 
 use super::geometry::{Geometry, DEV_FLASH, DEV_FLASH3};
-use super::place::Placed;
+use super::place::{Placed, DEV_FLASH_FILE};
 use super::support::tree;
 
 use super::{FlashVolume, FlashVolumeError};
@@ -14,7 +14,12 @@ mod held;
 
 /// The place of each node of `root` in the `/dev_flash` volume.
 fn place(root: &[Node]) -> Result<Placed, FlashVolumeError> {
-    super::place::place(root, DEV_FLASH)
+    place_in(root, DEV_FLASH)
+}
+
+/// The place of each node of `root` in a volume of `geometry`.
+fn place_in(root: &[Node], geometry: Geometry) -> Result<Placed, FlashVolumeError> {
+    super::place::place(root, geometry, DEV_FLASH_FILE)
 }
 
 /// `count` files of no bytes, each with one directory entry.
@@ -105,7 +110,7 @@ fn a_tree_that_the_volume_cannot_hold_is_refused_by_name() {
     assert_eq!(rows.len(), 12);
     for (geometry, root, message) in rows {
         // Not `expect_err`, which prints a whole volume of a million names.
-        let Err(error) = super::place::place(&root, geometry) else {
+        let Err(error) = place_in(&root, geometry) else {
             panic!("{message}: the tree has a place");
         };
         assert_eq!(error.to_string(), message, "{message}");
@@ -138,8 +143,8 @@ fn a_tree_that_just_fits_has_a_place() {
         ),
     ];
     for (size, geometry, last, entries) in whole_volumes {
-        let whole = super::place::place(&[file("a", size)], geometry)
-            .unwrap_or_else(|e| panic!("{size}: {e}"));
+        let whole =
+            place_in(&[file("a", size)], geometry).unwrap_or_else(|e| panic!("{size}: {e}"));
         assert_eq!(whole.runs.len(), 1, "{size}");
         assert_eq!(whole.head[last..last + 6], entries, "{size}");
     }

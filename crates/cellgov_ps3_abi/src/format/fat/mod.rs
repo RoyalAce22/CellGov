@@ -11,7 +11,7 @@ mod table;
 pub use boot_sector::{BootSector, FAT_COUNT, RESERVED_SECTORS, ROOT_ENTRIES, SECTOR_BYTES};
 pub use entry::{
     long_name_entries, long_name_entry_count, ShortEntry, ATTRIBUTE_ARCHIVE, ATTRIBUTE_DIRECTORY,
-    ATTRIBUTE_SYSTEM, ENTRY_BYTES,
+    ATTRIBUTE_HIDDEN, ATTRIBUTE_SYSTEM, ENTRY_BYTES,
 };
 pub use fat32::{
     fat32_info_sector, Fat32BootSector, FAT32_BOOT_COPY_SECTOR, FAT32_CLUSTER_SECTORS,

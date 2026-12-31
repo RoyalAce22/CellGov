@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_ps3_abi::format::fat::{
     long_name_entries, long_name_entry_count, NameChange, ShortEntry, ShortName, ATTRIBUTE_ARCHIVE,
-    ATTRIBUTE_DIRECTORY, ATTRIBUTE_SYSTEM, CHAIN_END, ENTRY_BYTES, FAT_COUNT, FIRST_CLUSTER,
-    LONG_NAME_LIMIT, ROOT_ENTRIES,
+    ATTRIBUTE_DIRECTORY, ATTRIBUTE_HIDDEN, ATTRIBUTE_SYSTEM, CHAIN_END, ENTRY_BYTES, FAT_COUNT,
+    FIRST_CLUSTER, LONG_NAME_LIMIT, ROOT_ENTRIES,
 };
 
 use super::geometry::{Geometry, ROOT_BYTES};
@@ -23,9 +23,16 @@ use crate::kernel::host_tree::{join, Node, NodeKind};
 /// The date of each entry, 1980-01-01: the first that the format holds.
 const ENTRY_DATE: u16 = 0x0021;
 
-/// The attribute of each file. The console gives the mode of a system file
-/// for the one file of `/dev_flash` whose status a capture holds.
-const FILE_ATTRIBUTE: u8 = ATTRIBUTE_ARCHIVE | ATTRIBUTE_SYSTEM;
+/// The attribute of each directory, and of its entries `.` and `..`.
+///
+/// Facts: `lv2.fs.flash_directory_mode`, `lv2.fat.entry_write.dot_attribute`.
+const DIRECTORY: u8 = ATTRIBUTE_DIRECTORY | ATTRIBUTE_SYSTEM;
+
+/// The attribute of each file of `/dev_flash`.
+pub(super) const DEV_FLASH_FILE: u8 = ATTRIBUTE_ARCHIVE | ATTRIBUTE_SYSTEM;
+
+/// The attribute of each file of `/dev_flash3`.
+pub(super) const DEV_FLASH3_FILE: u8 = ATTRIBUTE_ARCHIVE | ATTRIBUTE_SYSTEM | ATTRIBUTE_HIDDEN;
 
 /// A tree with a place for each of its files and directories.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,7 +95,7 @@ pub(super) enum RunContent {
 }
 
 /// Gives each node of the root directory `root` its place in a volume of
-/// `geometry`.
+/// `geometry`. `file_attribute` is the attribute of each file.
 ///
 /// The order of `root` and of each directory below it has no effect.
 ///
@@ -99,7 +106,11 @@ pub(super) enum RunContent {
 /// - the root directory has too many entries;
 /// - a file is too large for its entry;
 /// - the clusters of the volume do not hold the tree.
-pub(super) fn place(root: &[Node], geometry: Geometry) -> Result<Placed, FlashVolumeError> {
+pub(super) fn place(
+    root: &[Node],
+    geometry: Geometry,
+    file_attribute: u8,
+) -> Result<Placed, FlashVolumeError> {
     let names = named(root, "")?;
     let entries = entry_count(&names);
     if entries > usize::from(ROOT_ENTRIES) {
@@ -110,6 +121,7 @@ pub(super) fn place(root: &[Node], geometry: Geometry) -> Result<Placed, FlashVo
     }
     let mut placer = Placer {
         geometry,
+        file_attribute,
         links: Vec::new(),
         runs: Vec::new(),
     };
@@ -201,6 +213,7 @@ fn entry_count(names: &[Named<'_>]) -> usize {
 /// places.
 struct Placer {
     geometry: Geometry,
+    file_attribute: u8,
     /// The FAT entry of each cluster in use, from the first cluster.
     links: Vec<u16>,
     runs: Vec<Run>,
@@ -249,11 +262,11 @@ impl Placer {
             let (attribute, first_cluster, size) = match &name.node.kind {
                 NodeKind::File(size) => {
                     let (first, size) = self.file(&name.path, *size)?;
-                    (FILE_ATTRIBUTE, first, size)
+                    (self.file_attribute, first, size)
                 }
                 NodeKind::Directory(nodes) => {
                     let first = self.directory(&name.path, nodes, own)?;
-                    (ATTRIBUTE_DIRECTORY, first, 0)
+                    (DIRECTORY, first, 0)
                 }
             };
             if name.long {
@@ -316,8 +329,8 @@ impl Placer {
             content: RunContent::Directory(Vec::new()),
         });
         let mut content = Vec::with_capacity(bytes);
-        content.extend_from_slice(&entry(*b".          ", ATTRIBUTE_DIRECTORY, own, 0));
-        content.extend_from_slice(&entry(*b"..         ", ATTRIBUTE_DIRECTORY, parent, 0));
+        content.extend_from_slice(&entry(*b".          ", DIRECTORY, own, 0));
+        content.extend_from_slice(&entry(*b"..         ", DIRECTORY, parent, 0));
         content.extend(self.entries_of(&names, path, own)?);
         // The empty entry that ends the list can have a cluster of its own.
         content.resize(bytes, 0);

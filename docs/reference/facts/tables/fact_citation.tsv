@@ -185,6 +185,9 @@ hw.audio_output.syscalls.6	[OFW-4.93 lv2_kernel a:0x80000000000ECD88-0x800000000
 hw.audio_output.syscalls.7	[OFW-4.93 lv2_kernel a:0x80000000000ECCA0]
 hw.audio_output.syscalls.8	[OFW-4.93 lv2_kernel a:0x80000000000ECBD0]
 hw.audio_output.syscalls.9	[OFW-4.93 lv2_kernel a:0x80000000000EC63C]
+hw.av.cech_2000_cec	AV Watch on the CECH-2000, https://av.watch.impress.co.jp/docs/news/309322.html
+hw.av.cech_2000_cec	Sony Computer Entertainment press release of August 2009 for the CECH-2000A, https://sonyinteractive.com/en/press-releases/2009/new-slimmer-and-lighter-playstation3-to-hit-worldwide-market-this-september/
+hw.av.cech_2000_connectors	Sony Computer Entertainment press release of August 2009 for the CECH-2000A, https://sonyinteractive.com/en/press-releases/2009/new-slimmer-and-lighter-playstation3-to-hit-worldwide-market-this-september/
 hw.controller_input.controller_path.1	`docs/reference/lv2/tables/caller.tsv`
 hw.controller_input.controller_path.2	`CONTROLLER_PATH`
 hw.controller_input.controller_path.3	`CONTROLLER_PATH`
@@ -7977,6 +7980,12 @@ lv1.uart.av_manager.bksv_unset	[OFW-4.93 lv1 a:0x446D70-0x446E08]
 lv1.uart.av_manager.bksv_unset	[OFW-4.93 lv1 a:0x446FC0-0x447048]
 lv1.uart.av_manager.cec_config	[OFW-4.93 lv1 a:0x449B04-0x449B88]
 lv1.uart.av_manager.cec_send	[OFW-4.93 lv1 a:0x449D50-0x449E28]
+lv1.uart.av_manager.cec_send_status	[OFW-4.93 lv1 a:0x449C7C-0x449C98]
+lv1.uart.av_manager.cec_send_status	[OFW-4.93 lv1 a:0x449D70-0x449DE8]
+lv1.uart.av_manager.cec_send_unqueued	[OFW-4.93 lv1 a:0x43A664-0x43A6A8]
+lv1.uart.av_manager.cec_send_unqueued	[OFW-4.93 lv1 a:0x43A750-0x43A758]
+lv1.uart.av_manager.cec_send_unqueued	[OFW-4.93 lv1 a:0x449C9C-0x449CAC]
+lv1.uart.av_manager.cec_send_unqueued	[OFW-4.93 lv1 a:0x449DD0-0x449E10]
 lv1.uart.av_manager.cgms_length	[OFW-4.93 lv1 a:0x4465A4]
 lv1.uart.av_manager.cgms_port	[OFW-4.93 lv1 a:0x446754-0x4467A0]
 lv1.uart.av_manager.command_classes	[OFW-4.93 lv1 a:0x43F1A0-0x43F594]
@@ -8023,6 +8032,8 @@ lv1.uart.av_manager.one_reply_write	[OFW-4.93 lv1 a:0x43A7F4-0x43A80C]
 lv1.uart.av_manager.output_counts	[OFW-4.93 lv1 a:0x438860-0x438910]
 lv1.uart.av_manager.partition_flag	[OFW-4.93 lv1 a:0x439108-0x4392E0]
 lv1.uart.av_manager.partition_mode	[OFW-4.93 lv1 a:0x4390F8-0x4392E0]
+lv1.uart.av_manager.queue_pop	[OFW-4.93 lv1 a:0x439870-0x4398A0]
+lv1.uart.av_manager.queue_pop	[OFW-4.93 lv1 a:0x43A374-0x43A3B0]
 lv1.uart.av_manager.read_size	[OFW-4.93 lv1 a:0x439C2C-0x439C64]
 lv1.uart.av_manager.read_while_waiting	[OFW-4.93 lv1 a:0x439BAC-0x439C04]
 lv1.uart.av_manager.read_while_waiting	[OFW-4.93 lv1 a:0x439C7C-0x439C98]
@@ -8039,6 +8050,14 @@ lv1.uart.av_manager.ungated_events	[OFW-4.93 lv1 a:0x439EC4-0x439F14]
 lv1.uart.av_manager.ungated_events	[OFW-4.93 lv1 a:0x43A288]
 lv1.uart.av_manager.ungated_events	[OFW-4.93 lv1 a:0x449494-0x449504]
 lv1.uart.av_manager.unknown_command	[OFW-4.93 lv1 a:0x43A84C-0x43A85C]
+lv1.uart.av_manager.version_compares	[OFW-4.93 lv1 a:0x438994-0x4389CC]
+lv1.uart.av_manager.version_compares	[OFW-4.93 lv1 a:0x43ED6C-0x43ED74]
+lv1.uart.av_manager.version_compares	[OFW-4.93 lv1 a:0x43F0E4-0x43F0EC]
+lv1.uart.av_manager.version_compares	[OFW-4.93 lv1 a:0x43F148-0x43F150]
+lv1.uart.av_manager.version_compares	[OFW-4.93 lv1 a:0x445B0C-0x445B14]
+lv1.uart.av_manager.version_compares	[OFW-4.93 lv1 a:0x44918C-0x449194]
+lv1.uart.av_manager.version_compares	[OFW-4.93 lv1 a:0x449B5C-0x449B64]
+lv1.uart.av_manager.version_compares	[OFW-4.93 lv1 a:0x44A46C-0x44A480]
 lv1.uart.av_manager.version_error	[OFW-4.93 lv1 a:0x43A604-0x43A62C]
 lv1.uart.av_manager.video_format	[OFW-4.93 lv1 a:0x43E9B0-0x43EA7C]
 lv1.uart.av_manager.video_format_check	[OFW-4.93 lv1 a:0x457878-0x4578C4]
@@ -8922,7 +8941,14 @@ lv2.fat.directory.sequence_number	[OFW-4.93 lv2_kernel a:0x8000000000169C90-0x80
 lv2.fat.directory.short_compare	[OFW-4.93 lv2_kernel a:0x8000000000168DF4-0x8000000000168E10]
 lv2.fat.directory.short_extension	[OFW-4.93 lv2_kernel a:0x8000000000169C4C-0x8000000000169F00]
 lv2.fat.directory.start_cluster	[OFW-4.93 lv2_kernel a:0x800000000016ECC0-0x800000000016ECD8]
+lv2.fat.directory.stat_directory_mode	[OFW-4.93 lv2_kernel a:0x800000000016E618-0x800000000016E624]
+lv2.fat.directory.stat_directory_size	[OFW-4.93 lv2_kernel a:0x800000000016E5C8-0x800000000016E62C]
 lv2.fat.directory.stat_file_mode	[OFW-4.93 lv2_kernel a:0x800000000016E99C-0x800000000016E9B0]
+lv2.fat.directory.stat_hidden_mode	[OFW-4.93 lv2_kernel a:0x800000000016E9D4-0x800000000016E9E0]
+lv2.fat.directory.stat_hidden_mode	[OFW-4.93 lv2_kernel a:0x800000000016EAA8-0x800000000016EABC]
+lv2.fat.directory.stat_owner	[OFW-4.93 lv2_kernel a:0x800000000016E630-0x800000000016E64C]
+lv2.fat.directory.stat_owner	[OFW-4.93 lv2_kernel a:0x800000000016E9B4-0x800000000016E9D0]
+lv2.fat.directory.stat_owner	[OFW-4.93 lv2_kernel a:0x80000000001D0720-0x80000000001D073C]
 lv2.fat.directory.stat_root_size	[OFW-4.93 lv2_kernel a:0x800000000016EAD4-0x800000000016EAE0]
 lv2.fat.directory.stat_system_mode	[OFW-4.93 lv2_kernel a:0x800000000016E9D4-0x800000000016E9FC]
 lv2.fat.directory.stat_user_mode	[OFW-4.93 lv2_kernel a:0x800000000016EAB4-0x800000000016EABC]
@@ -8934,6 +8960,8 @@ lv2.fat.entry_write.chain_end	[OFW-4.93 lv2_kernel a:0x800000000017C8B0-0x800000
 lv2.fat.entry_write.changed_case	[OFW-4.93 lv2_kernel a:0x800000000017A880-0x800000000017A8BC]
 lv2.fat.entry_write.character_table	[OFW-4.93 lv2_kernel a:0x8000000000359370-0x800000000035946F]
 lv2.fat.entry_write.directory_attribute	[OFW-4.93 lv2_kernel a:0x800000000017CA50-0x800000000017CA70]
+lv2.fat.entry_write.directory_system_attribute	[OFW-4.93 lv2_kernel a:0x800000000017CA74-0x800000000017CAAC]
+lv2.fat.entry_write.dot_attribute	[OFW-4.93 lv2_kernel a:0x800000000017CB54-0x800000000017CB60]
 lv2.fat.entry_write.dot_entries	[OFW-4.93 lv2_kernel a:0x800000000017CBF4-0x800000000017CC34]
 lv2.fat.entry_write.exact_short_name	[OFW-4.93 lv2_kernel a:0x800000000017A3AC-0x800000000017A3B8]
 lv2.fat.entry_write.fat12_value	[OFW-4.93 lv2_kernel a:0x8000000000173670-0x80000000001736C0]
@@ -8942,6 +8970,7 @@ lv2.fat.entry_write.file_attribute	[OFW-4.93 lv2_kernel a:0x800000000017BF70-0x8
 lv2.fat.entry_write.fill	[OFW-4.93 lv2_kernel a:0x800000000017A658-0x800000000017A674]
 lv2.fat.entry_write.first_free_cluster	[OFW-4.93 lv2_kernel a:0x800000000017C630-0x800000000017C668]
 lv2.fat.entry_write.full_last_entry	[OFW-4.93 lv2_kernel a:0x800000000017A5EC-0x800000000017A5F4]
+lv2.fat.entry_write.hidden_attribute	[OFW-4.93 lv2_kernel a:0x800000000017BFA8-0x800000000017BFC4]
 lv2.fat.entry_write.kinds	[OFW-4.93 lv2_kernel a:0x800000000017A274-0x800000000017A290]
 lv2.fat.entry_write.last_entry_bit	[OFW-4.93 lv2_kernel a:0x800000000017AD48-0x800000000017AD7C]
 lv2.fat.entry_write.one_time	[OFW-4.93 lv2_kernel a:0x800000000017BFC8-0x800000000017C008]
@@ -9020,8 +9049,12 @@ lv2.fs.created_file_permissions	`lv2_fs_answers`
 lv2.fs.descriptor_reuse	`lv2_fs_answers`
 lv2.fs.descriptor_sequence	`lv2_fs_answers`
 lv2.fs.directory_entry_order	`lv2_fs_answers`
+lv2.fs.flash3_file_mode	`lv2_flash_status`
+lv2.fs.flash_directory_mode	`lv2_flash_status`
+lv2.fs.flash_directory_sizes	`lv2_flash_status`
 lv2.fs.flash_file_mode	`lv2_fs_blksize`
 lv2.fs.flash_file_mode	`lv2_fs_constants`
+lv2.fs.flash_root_mode	`lv2_flash_status`
 lv2.fs.flash_root_size	`lv2_fs_blksize`
 lv2.fs.name_limit	`lv2_fs_constants`
 lv2.fs.no_disc	`lv2_error_codes_fs_more`

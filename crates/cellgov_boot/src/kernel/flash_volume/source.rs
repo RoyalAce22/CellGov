@@ -9,7 +9,7 @@ use cellgov_lv1::{SectorSource, SectorSourceError};
 use cellgov_ps3_abi::format::fat::SECTOR_BYTES;
 
 use super::geometry::{Geometry, DEV_FLASH, DEV_FLASH2, DEV_FLASH3};
-use super::place::{place, Placed, Run, RunContent};
+use super::place::{place, Placed, Run, RunContent, DEV_FLASH3_FILE, DEV_FLASH_FILE};
 use super::FlashVolumeError;
 use crate::kernel::host_tree::{digest_file, holds_file, read_checked, walk, Node};
 
@@ -52,7 +52,7 @@ impl FlashVolume {
         let mut nodes = walk(root)?;
         // CellGov's own manifest is no file of the console.
         nodes.retain(|node| node.name != MANIFEST_FILE);
-        Self::of_nodes(DEV_FLASH, root, &nodes)
+        Self::of_nodes(DEV_FLASH, DEV_FLASH_FILE, root, &nodes)
     }
 
     /// The volume of the `dev_flash3` tree at `root`. Reads each file of the
@@ -75,12 +75,18 @@ impl FlashVolume {
         if !holds_file(&nodes) {
             return Err(absent());
         }
-        Self::of_nodes(DEV_FLASH3, root, &nodes)
+        Self::of_nodes(DEV_FLASH3, DEV_FLASH3_FILE, root, &nodes)
     }
 
     /// The volume of `geometry` with the names `nodes` of the tree at `root`.
-    fn of_nodes(geometry: Geometry, root: &Path, nodes: &[Node]) -> Result<Self, FlashVolumeError> {
-        let placed = place(nodes, geometry)?;
+    /// `file_attribute` is the attribute of each file.
+    fn of_nodes(
+        geometry: Geometry,
+        file_attribute: u8,
+        root: &Path,
+        nodes: &[Node],
+    ) -> Result<Self, FlashVolumeError> {
+        let placed = place(nodes, geometry, file_attribute)?;
         let cluster_bytes = geometry.cluster_bytes();
         let mut digests = Vec::new();
         for run in &placed.runs {
