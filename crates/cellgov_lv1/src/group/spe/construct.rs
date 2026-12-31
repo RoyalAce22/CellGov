@@ -413,7 +413,7 @@ mod hash_tests;
 
 #[cfg(test)]
 #[path = "tests/construct_capture_tests.rs"]
-mod capture_tests;
+pub(super) mod capture_tests;
 
 #[cfg(test)]
 #[path = "tests/construct_shadow_tests.rs"]

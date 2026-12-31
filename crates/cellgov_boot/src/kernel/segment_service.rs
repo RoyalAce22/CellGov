@@ -7,16 +7,26 @@
 //! the reason. A program of another form stops the run by name. No reason
 //! holds a key or a byte of the program.
 //!
-//! The service checks the digest of each segment. No source tells what else
-//! the console's program checks. CellGov declares that it accepts a request
-//! without two checks:
-//! - the signature over the SELF's headers;
-//! - the fields of the parameter block other than the header and the index,
-//!   such as the values of the process that loads.
+//! The service checks the digest of each segment. It does not check the
+//! signature over the SELF's headers, because CellGov holds no key for it.
+//! If the console's program checks that signature, the service can accept
+//! changed headers that the console refuses.
+//!
+//! The service reads two fields of the parameter block: the header and the
+//! index. It does not look at these fields:
+//! - +48 holds 4 in its low 12 bits for an NPDRM SELF, and +96 holds the 16
+//!   bytes that the caller names. The service refuses each NPDRM SELF by its
+//!   header.
+//! - The other bits of +48, and +0, +56 and +64, hold values of the process
+//!   that loads and of the load. No source tells whether the console's
+//!   program refuses one of them. CellGov chose to accept each value. On the
+//!   reference console, which runs custom firmware, a homebrew process loads
+//!   a module of the firmware (the capture `lv2_prx_load_cycle`), so the
+//!   values of such a process are no reason for a refusal.
 //!
 //! Facts: `lv1.spe.self_request_block_0`, `lv1.spe.self_request_block_48`,
 //! `lv1.spe.self_request_block_56`, `lv1.spe.self_request_block_64`,
-//! `lv1.spe.self_request_block_96`.
+//! `lv1.spe.self_request_block_96`, `lv1.spe.self_request_header_signature`.
 
 use cellgov_install::keys::{KeyVault, SelfClass};
 use cellgov_install::manifest::sha256_of;

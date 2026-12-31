@@ -8,9 +8,10 @@
 //! event through the transition notifier. The stop code of the end is then
 //! the value of the event.
 //!
-//! No source tells whether the console's program also writes its mailbox
-//! before it ends. CellGov declares that it does not, so each wait of the
-//! kernel gets exactly one event.
+//! CellGov declares that the program writes no mailbox word between the last
+//! block and its end, so each wait of the kernel gets exactly one event. The
+//! capture `lv2_type_1_spe_event_queue` agrees with this choice, but does not
+//! prove it.
 //!
 //! lv1 does not pass the stop interrupt of a type 1 SPE to the partition.
 //!
@@ -283,13 +284,14 @@ fn next_link(load: &SegmentLoad, request: &SegmentRequest) -> Result<u64, Unmode
 /// and the service accepts or refuses the request.
 ///
 /// The parameter block also names a doubleword, by its address at +112. The
-/// console's program can set its bit 63, and the kernel then checks a footer
-/// of the SELF. The kernel's code does not tell for which SELF the program
-/// sets the bit. CellGov declares that the doubleword stays 0, as the kernel
-/// set it, so the kernel checks no footer.
+/// console's program can set its bit 63, and the kernel then checks the
+/// NPDRM signature in the footer of the SELF. No source tells for which
+/// NPDRM SELF the program sets the bit. CellGov declares that the doubleword
+/// stays 0, as the kernel set it, so the kernel checks no footer.
 ///
 /// Facts: `lv1.spe.self_request_block_112`, `lv1.spe.self_request_footer_bit_blocks`,
-/// `lv1.spe.self_request_footer_bit_check`, `lv1.spe.self_request_footer_bit_header`.
+/// `lv1.spe.self_request_footer_bit_check`, `lv1.spe.self_request_footer_bit_header`,
+/// `lv1.spe.self_request_footer_check_name`.
 fn open(
     load: &SegmentLoad,
     service: &dyn SegmentService,
@@ -764,6 +766,10 @@ pub(crate) mod fixture;
 #[cfg(test)]
 #[path = "tests/segment_completion_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/segment_event_queue_capture_tests.rs"]
+mod event_queue_capture_tests;
 
 #[cfg(test)]
 #[path = "tests/segment_refusal_tests.rs"]

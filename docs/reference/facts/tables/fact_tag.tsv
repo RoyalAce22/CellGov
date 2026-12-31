@@ -12925,6 +12925,9 @@ lv1.spe.self_request_event_class_3	image:lv2_kernel
 lv1.spe.self_request_event_class_3	topic:lv1.spe.self_request
 lv1.spe.self_request_event_class_3_code_1	image:lv2_kernel
 lv1.spe.self_request_event_class_3_code_1	topic:lv1.spe.self_request
+lv1.spe.self_request_event_queue_left	topic:lv1.spe.self_request
+lv1.spe.self_request_event_queue_links	image:lv2_kernel
+lv1.spe.self_request_event_queue_links	topic:lv1.spe.self_request
 lv1.spe.self_request_event_record	image:lv2_kernel
 lv1.spe.self_request_event_record	topic:lv1.spe.self_request
 lv1.spe.self_request_footer_bit_blocks	image:lv2_kernel
@@ -12933,10 +12936,13 @@ lv1.spe.self_request_footer_bit_check	image:lv2_kernel
 lv1.spe.self_request_footer_bit_check	topic:lv1.spe.self_request
 lv1.spe.self_request_footer_bit_header	image:lv2_kernel
 lv1.spe.self_request_footer_bit_header	topic:lv1.spe.self_request
+lv1.spe.self_request_footer_check_name	image:lv2_kernel
+lv1.spe.self_request_footer_check_name	topic:lv1.spe.self_request
 lv1.spe.self_request_header_alignment	image:lv2_kernel
 lv1.spe.self_request_header_alignment	topic:lv1.spe.self_request
 lv1.spe.self_request_header_checks	image:lv2_kernel
 lv1.spe.self_request_header_checks	topic:lv1.spe.self_request
+lv1.spe.self_request_header_signature	topic:lv1.spe.self_request
 lv1.spe.self_request_hypercall_99_failure	image:lv2_kernel
 lv1.spe.self_request_hypercall_99_failure	topic:lv1.spe.self_request
 lv1.spe.self_request_hypercall_99_inputs	image:lv2_kernel
@@ -12947,6 +12953,8 @@ lv1.spe.self_request_hypercall_99_queue	image:lv2_kernel
 lv1.spe.self_request_hypercall_99_queue	topic:lv1.spe.self_request
 lv1.spe.self_request_no_kernel_copy	image:lv2_kernel
 lv1.spe.self_request_no_kernel_copy	topic:lv1.spe.self_request
+lv1.spe.self_request_no_queue	image:lv2_kernel
+lv1.spe.self_request_no_queue	topic:lv1.spe.self_request
 lv1.spe.self_request_npdrm_grant	image:lv2_kernel
 lv1.spe.self_request_npdrm_grant	topic:lv1.spe.self_request
 lv1.spe.self_request_npdrm_mark	image:lv2_kernel

@@ -19,7 +19,7 @@ pub(super) fn captured(field: &str) -> u64 {
 }
 
 /// Checks that both console reads of `field` in `file` agree.
-pub(super) fn peek_field(capture: &str, file: &str, field: &str) -> u64 {
+pub(in crate::group::spe) fn peek_field(capture: &str, file: &str, field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(capture, file);
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
