@@ -1,5 +1,5 @@
 use super::super::storage::tests::{own_word, Machine, FIRST_CONTEXT};
-use super::tests::{block, machine, pause_on, raise, store, OUTLET};
+use super::tests::{block, close_mask, machine, pause_on, raise, store, OUTLET};
 use super::*;
 use crate::answer::HypercallDisposition;
 use crate::GPU_LV1_AREA_BASE;
@@ -67,6 +67,23 @@ fn a_context_s_end_of_interrupt_signals_each_context_with_an_unmasked_cause() {
             let kept = machine.words(block(slot) + 0x12BC, 2);
             assert_eq!(kept, [causes, mask], "{words:x?}");
         }
+    }
+}
+
+#[test]
+fn an_end_of_interrupt_tests_the_cause_mask_from_before_a_later_store() {
+    // [OFW-4.93 lv1 a:0x213C64-0x213CA4] reads the mask at the call.
+    // Each row: whether the step that stored 0 to the masks ends after the
+    // call, and the outlets that the end of interrupt of plug 9 leaves pending.
+    for (later, left) in [(false, [false, true]), (true, [true, true])] {
+        let mut machine = after_an_event();
+        for slot in [0, 1] {
+            close_mask(&mut machine, slot, later);
+        }
+
+        assert_eq!(machine.call(END_OF_INTERRUPT_EXT, &PLUG_9), 0);
+
+        assert_eq!(pending(&machine), left, "later {later}");
     }
 }
 

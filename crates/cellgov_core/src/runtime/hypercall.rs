@@ -821,6 +821,7 @@ pub(in crate::runtime) fn running_threads(
             time_base: PPU_TIME_BASE_ORIGIN
                 .wrapping_add(ticks_to_tb(at.raw()))
                 .max(time_base),
+            tick: at,
         });
     }
     running

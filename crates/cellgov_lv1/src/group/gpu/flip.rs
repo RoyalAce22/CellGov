@@ -486,7 +486,8 @@ fn flip(
     set_status(head, word, state, target.storage, &mut changes)?;
     changes.push(GpuChange::FlipsSet(flips));
     let causes = [GPU_CAUSE_FLIP_REQUEST + head as u32];
-    let signalled = display_event::raise_causes(&causes, state, target.storage, &mut changes)?;
+    let (storage, masks) = (target.storage, target.masks);
+    let signalled = display_event::raise_causes(&causes, state, storage, masks, &mut changes)?;
     let succeeds = matches!(mode, GPU_FLIP_MODE_TIMER | GPU_FLIP_MODE_DISPLAY_EVENT);
     Ok(FlipAnswer {
         r3: if succeeds {

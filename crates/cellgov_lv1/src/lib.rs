@@ -93,6 +93,7 @@ pub use group::interrupt::bitmap::{
 };
 pub use group::interrupt::event_port::{EventReceivePort, EventReceivePortState};
 pub use group::interrupt::io_irq_outlet::{IoIrqBinding, IoIrqBindingState};
+pub use group::interrupt::mask_history::{MaskHistory, MaskStore};
 pub use group::interrupt::pause::{PausedThread, PausedThreadState};
 pub use group::interrupt::{InterruptChange, InterruptGroupState};
 pub use group::memory::address_space::{AddressSpace, AddressSpaceChange, AddressSpaceState};

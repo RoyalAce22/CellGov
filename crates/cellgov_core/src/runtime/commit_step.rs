@@ -108,6 +108,7 @@ impl Runtime {
         // A store of the batch reaches a device at the commit's tick.
         self.memory.set_register_tick(RegisterTick(self.time.raw()));
         let lines_before = self.device_lines_now();
+        let mask_stores = self.mask_stores_of(source_space, effects);
 
         // Snapshot so the post-apply DONE transition fires only for flips
         // pending at entry; a flip queued in this batch must be observable
@@ -192,8 +193,9 @@ impl Runtime {
             // reaches it only from there.
             self.route_raw_spu_window_accesses(source_space, effects);
             // An earlier event that this commit fires must not see a line that
-            // the batch raised.
+            // the batch raised, or a mask that it stored.
             self.note_risen_lines(&lines_before);
+            self.keep_mask_stores(mask_stores);
             fired = self.route_spu_area_stores_after_due_events(source_space, effects);
         }
 
@@ -458,6 +460,7 @@ impl Runtime {
             && self.dma_queue.is_empty()
             && self.timer_wakes.is_empty()
             && self.held_inputs.is_empty()
+            && self.holds_no_mask_store()
             && !self.segment_event_is_due()
             && !self.display_event_is_due()
             && !self.storage_completion_is_due()

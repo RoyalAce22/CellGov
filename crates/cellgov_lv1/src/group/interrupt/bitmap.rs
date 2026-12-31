@@ -21,7 +21,7 @@ use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::call::CONFIGURE_IRQ_STATE_BITMAP;
 use cellgov_ps3_abi::lv1::interrupt::{
-    irq_state_bitmap_handler, region_lookup_base, IRQ_STATE_BITMAP_ALIGN,
+    irq_state_bitmap_handler, region_lookup_base, IRQ_MASK_OFFSET, IRQ_STATE_BITMAP_ALIGN,
     IRQ_STATE_BITMAP_ALIGNMENT_R3, IRQ_STATE_BITMAP_BYTES, IRQ_STATE_BITMAP_NOT_REGISTERED_R3,
     IRQ_STATE_BITMAP_NO_REGION_R3, IRQ_STATE_BITMAP_PPE_ID_R3, IRQ_STATE_BITMAP_REGION_R3,
     IRQ_STATE_BITMAP_THREAD_R3, IRQ_STATUS_BYTES, THREADS_PER_LOGICAL_PPE,
@@ -29,7 +29,9 @@ use cellgov_ps3_abi::lv1::interrupt::{
 use cellgov_ps3_abi::lv1::irq_plug::plug_status_bit;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
+use cellgov_time::GuestTicks;
 
+use super::mask_history::{MaskHistory, MaskStore};
 use super::{
     held_back, InterruptChange, IRQ_STATE_BITMAP_SOURCE, IRQ_STATE_BITMAP_STORAGE_SOURCE,
     IRQ_STATUS_SHADOW_SOURCE,
@@ -145,8 +147,8 @@ impl LaneValue for StatusShadow {
     }
 }
 
-/// The bitmap that each logical PPE thread registered, and the status
-/// shadow of each thread.
+/// The bitmap that each logical PPE thread registered, the status shadow of
+/// each thread, and the history of the mask doublewords.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct IrqStateBitmapState {
     bitmaps: BTreeMap<IrqStateBitmapKey, u64>,
@@ -157,9 +159,34 @@ pub struct IrqStateBitmapState {
     /// of 0, as lv1's context constructor sets it
     /// [OFW-4.93 lv1 a:0x2C3F78-0x2C3F84].
     shadows: BTreeMap<IrqStateBitmapKey, [u64; SHADOW_DOUBLEWORDS]>,
+    masks: MaskHistory,
 }
 
 impl IrqStateBitmapState {
+    /// The history of the mask doublewords that lv1 reads.
+    pub fn mask_history(&self) -> &MaskHistory {
+        &self.masks
+    }
+
+    /// Keeps a store to a mask doubleword; see [`MaskHistory`].
+    pub(super) fn keep_mask_store(&mut self, store: MaskStore) {
+        self.masks.keep(store);
+    }
+
+    /// Makes each mask store up to `tick` visible to a reader.
+    pub(super) fn reach_masks(&mut self, tick: GuestTicks) {
+        self.masks.reach(tick);
+    }
+
+    /// The real address of each mask doubleword of the registered bitmaps.
+    pub(super) fn mask_doublewords(&self) -> impl Iterator<Item = u64> + '_ {
+        let bitmaps = self.bitmaps.keys().filter_map(|&key| self.bitmap(key));
+        bitmaps.flat_map(|bitmap| {
+            let offsets = (0..IRQ_STATUS_BYTES).step_by(size_of::<u64>());
+            offsets.filter_map(move |offset| bitmap.checked_add(IRQ_MASK_OFFSET + offset))
+        })
+    }
+
     /// The logical partition address of each registered bitmap, by its
     /// thread.
     pub fn bitmaps(&self) -> &BTreeMap<IrqStateBitmapKey, u64> {
@@ -216,17 +243,19 @@ impl IrqStateBitmapState {
         }
     }
 
-    /// The sync-state terms of the bitmaps and the shadows.
+    /// The sync-state terms of the bitmaps, the shadows and the mask history.
     ///
     /// The objects are of these lane sources:
     /// - each bitmap is one object of `IRQ_STATE_BITMAP_SOURCE`;
     /// - the real address of each bitmap in an allocated region is one
     ///   object of `IRQ_STATE_BITMAP_STORAGE_SOURCE`;
     /// - each shadow with a set bit is one object of
-    ///   `IRQ_STATUS_SHADOW_SOURCE`.
+    ///   `IRQ_STATUS_SHADOW_SOURCE`;
+    /// - each doubleword of the mask history is one object of
+    ///   `MASK_HISTORY_SOURCE`.
     ///
-    /// Each object's key is its index in key order. A state with no bitmap and no set
-    /// shadow bit adds no term.
+    /// Each object's key is its index in key order. A state with none of these
+    /// objects adds no term.
     pub fn sync_term(&self) -> u128 {
         let bitmaps =
             (0u64..)
@@ -255,6 +284,7 @@ impl IrqStateBitmapState {
                 let shadow = StatusShadow { key, doublewords };
                 sum.wrapping_add(lanes::value_term(IRQ_STATUS_SHADOW_SOURCE, index, &shadow))
             })
+            .wrapping_add(self.masks.sync_term())
     }
 }
 

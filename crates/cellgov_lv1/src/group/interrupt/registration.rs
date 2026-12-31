@@ -2,12 +2,14 @@
 //! answer carries to it.
 
 use cellgov_mem::scheme::{HashedSurface, Stamp};
+use cellgov_time::GuestTicks;
 
 use super::bitmap::{
     self, IrqStateBitmapRegistration, IrqStateBitmapState, IrqStateBitmapStorage, StatusShadowWrite,
 };
 use super::event_port::{self, EventReceivePort, EventReceivePortState};
 use super::io_irq_outlet::{self, IoIrqBinding, IoIrqBindingState};
+use super::mask_history::MaskStore;
 use super::pause::{self, PausedThread, PausedThreadState};
 use super::{end_of_interrupt, irq_plug, mask, send_event};
 use crate::group::state::StateChange;
@@ -28,6 +30,11 @@ pub(crate) const GROUP: Group = Group {
     ],
     lanes: &[81..=82, 144..=159],
     hashed_surfaces: &[
+        HashedSurface {
+            name: "the mask doublewords with stores that guest time did not reach",
+            source: Some(MASK_HISTORY_SOURCE),
+            stamp: Stamp::Pending,
+        },
         HashedSurface {
             name: "the interrupt state bitmaps",
             source: Some(IRQ_STATE_BITMAP_SOURCE),
@@ -148,10 +155,15 @@ pub(crate) const RELEASED_ID_SOURCE: u8 = 149;
 /// in allocated regions, one object per logical PPE thread in key order.
 pub(crate) const IRQ_STATE_BITMAP_STORAGE_SOURCE: u8 = 150;
 
+/// The lane source of the mask doublewords with stores that guest time did
+/// not reach, one object per doubleword in address order.
+pub(crate) const MASK_HISTORY_SOURCE: u8 = 151;
+
 /// The interrupt group's state.
 ///
 /// The state holds:
-/// - the interrupt state bitmaps and the status shadows;
+/// - the interrupt state bitmaps, the status shadows and the history of the
+///   mask doublewords;
 /// - the event receive ports, the irq outlets, the pending events and
 ///   the released ids;
 /// - the irq outlet bound to each device interrupt id;
@@ -210,6 +222,8 @@ impl InterruptGroupState {
             InterruptChange::ThreadWoken(thread) => self.paused.wake(thread),
             // lv1 keeps no record of an interprocessor interrupt.
             InterruptChange::ThreadSignalled(_) => {}
+            InterruptChange::MaskStored(store) => self.bitmaps.keep_mask_store(store),
+            InterruptChange::MasksReached(tick) => self.bitmaps.reach_masks(tick),
         }
     }
 
@@ -236,7 +250,8 @@ impl InterruptGroupState {
     }
 }
 
-/// A change to the partition's interrupt state that an answer carries.
+/// A change to the partition's interrupt state that an answer, a store of the
+/// partition or the advance of guest time gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterruptChange {
     /// The call registered this interrupt state bitmap.
@@ -291,6 +306,12 @@ pub enum InterruptChange {
     /// lv1 sent this running hardware thread an interprocessor interrupt.
     /// The thread then takes the interrupt into lv1's handler.
     ThreadSignalled(u8),
+    /// A step of the partition stored to a doubleword that holds a mask. No
+    /// answer carries this change.
+    MaskStored(MaskStore),
+    /// Guest time reached this tick for each reader of a mask. No answer
+    /// carries this change.
+    MasksReached(GuestTicks),
 }
 
 impl From<InterruptChange> for StateChange {

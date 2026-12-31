@@ -129,6 +129,7 @@ fn running_at(pc: u64, msr: u64) -> RunningThreads {
             msr,
             decrementer: DEC,
             time_base: 0,
+            tick: GuestTicks::ZERO,
         }),
     ])
 }
@@ -343,6 +344,7 @@ fn handler(
         msr,
         decrementer,
         time_base: 0,
+        tick: GuestTicks::ZERO,
     };
     handler_raise(&after, thread_1(), &storage, Some(running))
 }

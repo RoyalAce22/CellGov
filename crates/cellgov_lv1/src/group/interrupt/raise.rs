@@ -120,7 +120,8 @@ pub(crate) fn event(
 /// carries these changes:
 /// 1. the shadow doubleword with the bit set, which it also writes to
 ///    the thread's bitmap;
-/// 2. for a paused thread whose mask holds the bit, the wake;
+/// 2. for a paused thread whose mask holds the bit at the time of the event
+///    (see [`super::mask_history`]), the wake;
 /// 3. for a running thread other than the caller,
 ///    [`InterruptChange::ThreadSignalled`]; see
 ///    [`crate::interprocessor`]. A device interrupt has no caller, so a
@@ -168,7 +169,11 @@ pub(crate) fn raise(
             .and_then(|address| ByteRange::new(GuestAddr::new(address), DOUBLEWORD_BYTES))
     };
     let status = range(0).filter(|range| state.storage.holds(range.start().raw(), range.length()));
-    let mask = range(IRQ_MASK_OFFSET).and_then(|range| state.storage.read(range));
+    let mask = range(IRQ_MASK_OFFSET).and_then(|range| {
+        let stored = read_u64(&state.storage.read(range)?, 0);
+        let masks = state.bitmaps.mask_history();
+        Some(masks.value(range.start().raw(), stored))
+    });
     let (Some(status), Some(mask)) = (status, mask) else {
         return Err(UnmodelledError::new(
             "an event on a plug whose status and mask doublewords CellGov holds no storage for",
@@ -186,7 +191,7 @@ pub(crate) fn raise(
         index,
         value,
     }));
-    if paused && read_u64(&mask, 0) & bit != 0 {
+    if paused && mask & bit != 0 {
         answer.push_change(InterruptChange::ThreadWoken(key.thread));
     }
     if signalled {
@@ -249,7 +254,8 @@ pub(crate) fn clear(
 /// lv1 makes this test in its return, its pause step and its wake check.
 /// The mask doublewords follow the status doublewords of the thread's
 /// bitmap; see [`cellgov_ps3_abi::lv1::interrupt`]. A shadow of 0 holds
-/// no such bit, and the test reads no mask.
+/// no such bit, and the test reads no mask. The test reads each mask as it was
+/// at the tick that guest time reached; see [`super::mask_history`].
 ///
 /// Facts: `topic:lv1.interrupt.test_of_the_shadow_against_the_mask`.
 ///
@@ -264,6 +270,40 @@ pub(crate) fn unmasked(
     key: IrqStateBitmapKey,
     storage: &GuestMemory,
 ) -> Result<bool, UnmodelledError> {
+    let masks = bitmaps.mask_history();
+    shares_a_bit(bitmaps, key, storage, |at, stored| masks.value(at, stored))
+}
+
+/// [`unmasked`] for a test that the thread `key` itself makes at `tick`, after
+/// the event that gave it the interrupt.
+///
+/// The thread can store to its own mask between the event and `tick`. Its
+/// accesses appear to it in program order [PPC-Book2 p:8 s:1.7.1], so the test
+/// sees that store.
+///
+/// # Errors
+///
+/// Returns the refusal text in the cases of [`unmasked`].
+pub(crate) fn unmasked_at(
+    bitmaps: &IrqStateBitmapState,
+    key: IrqStateBitmapKey,
+    storage: &GuestMemory,
+    tick: GuestTicks,
+) -> Result<bool, UnmodelledError> {
+    let masks = bitmaps.mask_history();
+    shares_a_bit(bitmaps, key, storage, |at, stored| {
+        masks.value_at(at, stored, tick)
+    })
+}
+
+/// The test of [`unmasked`]. `mask` gives the mask doubleword of a real address
+/// and of its value in `storage`.
+fn shares_a_bit(
+    bitmaps: &IrqStateBitmapState,
+    key: IrqStateBitmapKey,
+    storage: &GuestMemory,
+    mask: impl Fn(u64, u64) -> u64,
+) -> Result<bool, UnmodelledError> {
     let shadow = bitmaps.shadow(key);
     if shadow == [0; SHADOW_DOUBLEWORDS] {
         return Ok(false);
@@ -274,11 +314,11 @@ pub(crate) fn unmasked(
              whose mask lv1 keeps in its own doublewords",
         ));
     };
-    let mask = bitmap
+    let range = bitmap
         .checked_add(IRQ_MASK_OFFSET)
-        .and_then(|address| ByteRange::new(GuestAddr::new(address), IRQ_STATUS_BYTES))
-        .and_then(|range| storage.read(range));
-    let Some(mask) = mask else {
+        .and_then(|address| ByteRange::new(GuestAddr::new(address), IRQ_STATUS_BYTES));
+    let stored = range.and_then(|range| Some((range.start().raw(), storage.read(range)?)));
+    let Some((at, stored)) = stored else {
         return Err(UnmodelledError::new(
             "a raised status shadow bit of a thread whose mask doublewords CellGov holds no \
              storage for",
@@ -286,7 +326,10 @@ pub(crate) fn unmasked(
     };
     Ok((0..SHADOW_DOUBLEWORDS)
         .zip(shadow)
-        .any(|(index, doubleword)| doubleword & read_u64(&mask, index * 8) != 0))
+        .any(|(index, doubleword)| {
+            let offset = index * DOUBLEWORD_BYTES as usize;
+            doubleword & mask(at + offset as u64, read_u64(&stored, offset)) != 0
+        }))
 }
 
 #[cfg(test)]

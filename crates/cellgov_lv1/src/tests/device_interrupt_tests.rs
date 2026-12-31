@@ -72,6 +72,7 @@ fn a_high_line_sets_the_pending_byte_raises_the_plug_bit_and_wakes_the_paused_th
             msr: KERNEL_MSR,
             decrementer,
             time_base: wake,
+            tick: TICK,
         };
         let pause = InterruptChange::ThreadPaused(PausedThread {
             thread: 1,
@@ -120,6 +121,7 @@ fn a_high_line_signals_a_running_plug_thread_which_takes_the_interrupt() {
             msr: KERNEL_MSR,
             decrementer: 0x1000,
             time_base: 0,
+            tick: TICK,
         }),
     ]);
     let event = entry(
@@ -272,6 +274,7 @@ fn a_signal_at_a_firmware_with_no_logical_ppe_id_is_a_refusal() {
             msr: KERNEL_MSR,
             decrementer: 0x1000,
             time_base: 0,
+            tick: TICK,
         }),
     ]);
     let event = device_entry(

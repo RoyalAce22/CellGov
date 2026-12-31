@@ -23,6 +23,7 @@ mod held_inputs;
 mod host_write;
 mod hypercall;
 mod lv2_dispatch;
+mod mask_stores;
 mod mem_helpers;
 mod mfc_exception;
 mod observations;

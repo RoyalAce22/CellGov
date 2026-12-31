@@ -618,6 +618,7 @@ impl Runtime {
         };
         let now = self.time;
         self.time = key.0;
+        self.reach_masks_of_choice(key.0);
         self.input_ahead = true;
         self.hand_over_call_of(key);
         self.input_ahead = false;

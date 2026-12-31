@@ -2,6 +2,7 @@
 
 use cellgov_ps3_abi::lv1::call::{GET_LOGICAL_PPE_ID, PAUSE};
 use cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_ENTRIES;
+use cellgov_time::GuestTicks;
 
 use super::{answered, booted, call, msrs, storage, KERNEL_MSR};
 use crate::{CallerTranslation, Compare, HypercallRequest, RunningThread, RunningThreads};
@@ -15,6 +16,7 @@ pub(super) fn running(decrementer: u32) -> RunningThreads {
             msr: KERNEL_MSR,
             decrementer,
             time_base: 0x100,
+            tick: GuestTicks::ZERO,
         }),
     ])
 }

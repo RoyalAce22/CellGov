@@ -147,6 +147,7 @@ fn a_pause_keeps_the_time_base_at_which_the_caller_s_decrementer_becomes_negativ
                 msr: 0,
                 decrementer,
                 time_base: 0x100,
+                tick: GuestTicks::ZERO,
             };
             let disposition = super::pause(
                 &request(Some(1), mode),

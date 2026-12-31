@@ -19,10 +19,11 @@ use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_HV};
 use cellgov_ps3_abi::lv1::interrupt::THREADS_PER_LOGICAL_PPE;
 use cellgov_ps3_abi::lv1::interrupt_mask::MEDIATED_UNDELIVERED_PC;
+use cellgov_time::GuestTicks;
 
 use crate::answer::{ThreadInterrupt, UnmodelledError};
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
-use crate::group::interrupt::raise::unmasked;
+use crate::group::interrupt::raise::unmasked_at;
 use crate::group::interrupt::InterruptGroupState;
 use crate::return_path::external_raise;
 
@@ -41,6 +42,9 @@ pub struct RunningThread {
     /// The time base that the thread's next read gives at the time of the
     /// call.
     pub time_base: u64,
+    /// The tick of `pc`: the thread's clock, or the tick of the event when that
+    /// is later. The thread takes an interrupt of the event at this tick.
+    pub tick: GuestTicks,
 }
 
 impl RunningThread {
@@ -95,14 +99,15 @@ pub(crate) fn clears_decrementer(decrementer: u32) -> bool {
 /// Pass the interrupt state `after` with the plug raise already included.
 /// If the status shadow and mask share no bit, the handler raises no
 /// external interrupt. See [`external_raise`] for the result when they
-/// share a bit.
+/// share a bit. The handler runs on the thread itself, so it reads the mask at
+/// [`RunningThread::tick`], which can be later than the event's tick.
 ///
 /// # Errors
 ///
 /// Returns the refusal text in these cases:
 /// - `running` is `None`.
 /// - The thread is in hypervisor state.
-/// - The shadow test refuses. See [`unmasked`].
+/// - The shadow test refuses. See [`unmasked_at`].
 /// - `MSR[EE]` is set and the PC is [`MEDIATED_UNDELIVERED_PC`].
 /// - [`external_raise`] refuses the MSR.
 ///
@@ -128,7 +133,7 @@ pub(crate) fn handler_raise(
         external,
         clears_decrementer: clears_decrementer(running.decrementer),
     };
-    if !unmasked(after.bitmaps(), key, storage)? {
+    if !unmasked_at(after.bitmaps(), key, storage, running.tick)? {
         return Ok(interrupt(None));
     }
     if running.msr & MSR_EE != 0 && running.pc == MEDIATED_UNDELIVERED_PC {

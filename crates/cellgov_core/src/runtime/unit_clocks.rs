@@ -135,6 +135,11 @@ impl Runtime {
     /// completion, search for a segment command, timer wake and kept hypercall.
     /// Restores the runtime's time on return.
     ///
+    /// Each event reads the masks of its own tick, and lv1's handler on a thread
+    /// that the event interrupts reads the masks of that thread's clock. After
+    /// the last event, the input of the commit itself reads the masks of the
+    /// runtime's time.
+    ///
     /// # Panics
     ///
     /// Panics in a debug build in these cases:
@@ -161,6 +166,7 @@ impl Runtime {
             last = Some(tick);
             self.assert_passes_end(tick, passes);
             self.time = tick;
+            self.reach_masks(tick);
             let lines = cfg!(debug_assertions).then(|| self.device_lines_now());
             self.hand_over_held_interrupts();
             // No transfer lands after a refusal of a kept input.
@@ -189,6 +195,7 @@ impl Runtime {
         if handed_over {
             self.memory.set_register_tick(RegisterTick(now.raw()));
         }
+        self.reach_masks_of_commit();
         (due, timer_due)
     }
 

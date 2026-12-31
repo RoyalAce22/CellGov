@@ -77,7 +77,14 @@ fn signalled_by_due_events(
     let gpu = groups.gpu();
     let causes = due_causes(tick, gpu, input.storage);
     if !causes.is_empty() {
-        ids.extend(raise_causes(&causes, gpu, input.storage, &mut Vec::new())?);
+        let masks = groups.interrupt().bitmaps().mask_history();
+        ids.extend(raise_causes(
+            &causes,
+            gpu,
+            input.storage,
+            masks,
+            &mut Vec::new(),
+        )?);
     }
     Ok(ids)
 }

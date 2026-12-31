@@ -22,6 +22,7 @@ use super::{
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
+use crate::group::interrupt::mask_history::MaskHistory;
 use crate::group::memory::region::MemoryState;
 use crate::request::HypercallRequest;
 
@@ -32,7 +33,9 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     cost: None,
     handler: |request, input| {
         let (gpu, regions) = (input.groups.gpu(), input.groups.memory().regions());
-        let (run, signalled) = attribute_with(request, input.firmware, gpu, regions, input.storage);
+        let masks = input.groups.interrupt().bitmaps().mask_history();
+        let memory = (input.storage, masks);
+        let (run, signalled) = attribute_with(request, input.firmware, gpu, regions, memory);
         let mut run = storage::with_writes(run, None, request, input.storage);
         if let HypercallDisposition::Answered(answer) = &mut run {
             let origin = input.origin(request);
@@ -153,6 +156,8 @@ pub(super) struct Target<'a> {
     /// The partition's memory regions.
     regions: &'a MemoryState,
     pub(super) storage: &'a GuestMemory,
+    /// The history of the cause masks in `storage`.
+    pub(super) masks: &'a MaskHistory,
 }
 
 impl<'a> Target<'a> {
@@ -518,7 +523,8 @@ pub(crate) fn attribute(
     state: &GpuState,
 ) -> HypercallDisposition {
     let (regions, storage) = (MemoryState::default(), GuestMemory::new(0));
-    attribute_with(request, firmware, state, &regions, &storage).0
+    let memory = (&storage, &MaskHistory::default());
+    attribute_with(request, firmware, state, &regions, memory).0
 }
 
 /// Runs one operation of a GPU context (hypercall 225). The second value
@@ -584,7 +590,7 @@ fn attribute_with(
     firmware: Option<&str>,
     state: &GpuState,
     regions: &MemoryState,
-    storage: &GuestMemory,
+    (storage, masks): (&GuestMemory, &MaskHistory),
 ) -> (HypercallDisposition, Vec<u64>) {
     let Some(firmware) = firmware.filter(|fw| gpu_context_attribute_handler(fw).is_some()) else {
         return (UNREAD_FIRMWARE.refusal(request), Vec::new());
@@ -611,6 +617,7 @@ fn attribute_with(
             state,
             regions,
             storage,
+            masks,
         };
         if matches!(operation, GPU_ATTRIBUTE_FLIP | GPU_ATTRIBUTE_QUEUE_FLIP) {
             let done = match flip::operation(operation, request, &target, device) {

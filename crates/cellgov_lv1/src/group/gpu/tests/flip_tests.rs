@@ -1,4 +1,4 @@
-use super::super::display_event::tests::{block, pause_on, raise, store, OUTLET};
+use super::super::display_event::tests::{block, close_mask, pause_on, raise, store, OUTLET};
 use super::super::storage::tests::{Machine, FIRST_CONTEXT};
 use super::*;
 use crate::{HypercallDisposition, HypercallRefusal};
@@ -348,6 +348,23 @@ fn a_flip_signals_the_outlets_of_the_contexts() {
         let pending = [OUTLET, OUTLET + 1].map(|id| ports.is_pending(id));
         assert_eq!(pending, [true; 2], "mode {mode}");
     }
+}
+
+#[test]
+fn a_flip_tests_the_cause_mask_from_before_a_later_store() {
+    // [OFW-4.93 lv1 a:0x21678C-0x2167A4] reads the mask at the flip. A step
+    // stored 0 to the mask of slot 0 already, and ends after the flip. The store
+    // of 0 to the mask of slot 1 came before the flip.
+    let mut machine = flip_machine();
+    flip_mode(&mut machine, 1, 2);
+    close_mask(&mut machine, 0, true);
+    close_mask(&mut machine, 1, false);
+
+    assert_eq!(flip(&mut machine, 1, 0), 0);
+
+    let ports = machine.hv.groups().interrupt().ports();
+    let pending = [OUTLET, OUTLET + 1].map(|id| ports.is_pending(id));
+    assert_eq!(pending, [true, false]);
 }
 
 #[test]

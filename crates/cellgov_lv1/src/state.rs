@@ -362,6 +362,11 @@ impl Hypervisor {
         &self.groups
     }
 
+    /// Applies an interrupt change that no answer carries.
+    pub(crate) fn apply_interrupt_change(&mut self, change: InterruptChange) {
+        self.groups.apply(change.into());
+    }
+
     /// The partition's memory regions and its region counter.
     pub fn memory(&self) -> &MemoryState {
         self.groups.memory().regions()

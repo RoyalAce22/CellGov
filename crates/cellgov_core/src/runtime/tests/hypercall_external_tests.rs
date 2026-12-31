@@ -134,8 +134,9 @@ enum Step {
     AwaitPause,
     /// A step that takes the decrementer interrupt.
     Decrementer,
-    /// A step that stores the doubleword at the real address.
-    Store(u64, u64),
+    /// A step that costs the given number of ticks and stores the doubleword at
+    /// the real address.
+    Store(u64, u64, u64),
     /// A step with no effect that costs the given number of ticks.
     Idle(u64),
 }
@@ -360,7 +361,7 @@ impl ExecutionUnit for Thread {
                 self.next += 1;
                 interrupt(VECTOR_DECREMENTER, 0, KERNEL_MSR)
             }
-            Some(Step::Store(at, value)) => {
+            Some(Step::Store(ticks, at, value)) => {
                 self.next += 1;
                 effects.push(Effect::SharedWriteIntent {
                     range: ByteRange::new(GuestAddr::new(at), 8).expect("a doubleword"),
@@ -368,11 +369,14 @@ impl ExecutionUnit for Thread {
                     source: self.id,
                     source_time: cellgov_time::GuestTicks::ZERO,
                 });
-                result(
-                    YieldReason::BudgetExhausted,
-                    LocalDiagnostics::empty(),
-                    None,
-                )
+                ExecutionStepResult {
+                    consumed_cost: InstructionCost::new(ticks),
+                    ..result(
+                        YieldReason::BudgetExhausted,
+                        LocalDiagnostics::empty(),
+                        None,
+                    )
+                }
             }
             Some(Step::Idle(ticks)) => {
                 self.next += 1;

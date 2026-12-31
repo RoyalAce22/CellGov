@@ -143,6 +143,8 @@ impl Runtime {
             }
         };
         let start = self.registry.clock(unit_id);
+        // The unit can take a mediated interrupt, for which lv1 tests a mask.
+        self.reach_masks_of_choice(start);
         // A clock that cannot advance by the whole budget refuses here,
         // before the unit or its inputs change. The budget counts
         // instructions and the cost counts ticks, so a step can still

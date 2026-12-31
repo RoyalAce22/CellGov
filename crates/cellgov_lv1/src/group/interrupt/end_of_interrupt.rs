@@ -233,7 +233,8 @@ fn node_list_raises(
     }
     let mut contexts = state.gpu.context_outlets().values();
     if contexts.any(|&outlet| outlet == id) {
-        return outlets_with_a_cause(state.gpu, state.storage).map_err(|error| error.what);
+        let masks = state.interrupt.bitmaps().mask_history();
+        return outlets_with_a_cause(state.gpu, state.storage, masks).map_err(|error| error.what);
     }
     let open = state.gpu.open_outlets();
     if open.is_some_and(|outlets| outlets.contains(&id)) {

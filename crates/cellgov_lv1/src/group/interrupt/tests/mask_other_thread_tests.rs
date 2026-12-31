@@ -153,6 +153,7 @@ fn an_update_for_a_paused_thread_wakes_it_only_for_a_bit_that_its_shadow_and_mas
                 msr,
                 decrementer: 0x8000_0000,
                 time_base: 0,
+                tick: GuestTicks::ZERO,
             });
             let disposition =
                 dispatch(&mut hv, &update_of(thread), &storage(mask), msr, &registers);
@@ -198,6 +199,7 @@ fn an_update_for_a_running_thread_signals_it_and_its_handler_tests_the_new_mask(
                 msr,
                 decrementer: 0x7FFF_0000,
                 time_base: 0,
+                tick: GuestTicks::ZERO,
             });
             let disposition = dispatch(
                 &mut hypervisor(thread, shadow),

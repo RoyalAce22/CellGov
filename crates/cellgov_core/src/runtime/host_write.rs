@@ -323,6 +323,7 @@ impl Runtime {
             });
         }
         mem.apply_commit(range, bytes)?;
+        self.keep_host_mask_write(space, range);
         let cleared = self.record_host_write(writer, space, range, exempt);
         if let Some(tap) = self.tap.as_deref_mut() {
             tap.write(space.raw(), range.start().raw(), bytes);

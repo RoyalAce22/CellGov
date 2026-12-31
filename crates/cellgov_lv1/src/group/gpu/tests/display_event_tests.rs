@@ -1,10 +1,10 @@
-use super::super::storage::tests::{Machine, FIRST_CONTEXT};
+use super::super::storage::tests::{own_word, Machine, FIRST_CONTEXT};
 use super::*;
 use crate::answer::HypercallDisposition;
 use crate::group::interrupt::pause::PausedThread;
 use crate::{
     EventReceivePort, GpuEventSource, GpuFlips, IrqStateBitmapKey, IrqStateBitmapRegistration,
-    RunningThread, GPU_LV1_AREA_BASE,
+    MaskStore, RunningThread, GPU_LV1_AREA_BASE,
 };
 use cellgov_effects::Effect;
 use cellgov_mem::{ByteRange, DmaView, GuestAddr, OwnedBytes, RegisterStore, RegisterWord};
@@ -45,6 +45,23 @@ pub(in crate::group::gpu) fn store(machine: &mut Machine, at: u64, bytes: &[u8])
     machine.mem.apply_commit(range, bytes).expect("a store");
 }
 
+/// Stores 0 to the open cause mask of slot `slot`. If `later`, the step of the
+/// store ends after each call of a [`Machine`].
+pub(in crate::group::gpu) fn close_mask(machine: &mut Machine, slot: u64, later: bool) {
+    let address = block(slot) + 0x12C0;
+    assert_eq!(machine.words(address, 1), [u32::MAX]);
+    store(machine, address, &[0; 4]);
+    if later {
+        machine.hv.keep_mask_store(MaskStore {
+            address,
+            before: u64::MAX << 32,
+            tick: GuestTicks::new(CALL_TICK + 1),
+            written: u64::MAX << 32,
+            value: 0,
+        });
+    }
+}
+
 fn next(machine: &Machine) -> Option<u64> {
     let gpu = machine.hv.groups().gpu();
     gpu.next_display_event().map(GuestTicks::raw)
@@ -73,6 +90,7 @@ pub(in crate::group::gpu) fn raise(
             msr: KERNEL_MSR,
             decrementer: 0x1000,
             time_base: 0,
+            tick: event.tick,
         }),
     ]);
     let answer = machine
@@ -501,11 +519,18 @@ fn a_refused_event_keeps_the_state_and_the_first_refusal() {
         panic!("not refused: {called:?}");
     };
 
+    // A register file owns the cause mask of slot 0, which the event reads
+    // before it signals an outlet.
+    let mut unread = machine(&[0x200]);
+    own_word(&mut unread.mem, 0x12C0);
+
     let unheld = "an event on a plug whose status and mask doublewords CellGov holds no \
                   storage for";
     let unsettled = "a memory write that a device register file cannot settle";
+    let no_value = "a word of a driver info block with a byte whose value a device owns";
     let rows = [
         (checked, 0, NO_SCAN, None),
+        (unread, 0, no_value, None),
         (owned, OUTLET, unsettled, None),
         (earlier, OUTLET, unheld, Some(first)),
     ];

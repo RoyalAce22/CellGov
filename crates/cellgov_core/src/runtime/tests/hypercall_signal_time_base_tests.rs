@@ -6,7 +6,7 @@ use std::rc::Rc;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
-use cellgov_lv1::{PausedThreadState, RunningThreads};
+use cellgov_lv1::{PausedThreadState, RunningThread, RunningThreads};
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT,
     SEND_EVENT_LOCALLY,
@@ -28,9 +28,14 @@ const RUN_TIME_BASE: u64 = 0x40;
 #[test]
 fn a_thread_reads_its_decrementer_at_the_run_s_time_base_where_that_one_is_later() {
     // A thread's next read gets no less than the run's time base, so its
-    // decrementer in the snapshot reads that time base.
+    // decrementer in the snapshot reads that time base. The tick of the
+    // snapshot stays the one of the call.
     let (registry, _) = registry();
-    let at_run_time_base = registers_at(RUN_TIME_BASE as u32, RUN_TIME_BASE);
+    let at_run_time_base =
+        registers_at(RUN_TIME_BASE as u32, RUN_TIME_BASE).map(|registers| RunningThread {
+            tick: GuestTicks::new(CALL_TICK),
+            ..registers
+        });
     assert_eq!(
         running_threads(
             &registry,

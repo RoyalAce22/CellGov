@@ -155,10 +155,10 @@ fn queue(index: u64, last: bool) -> Vec<Step> {
     let link = if index == 0 { QUEUE } else { command - 8 };
     let last = if last { 0xFF } else { 0 };
     vec![
-        Step::Store(command, 1 << 32 | BYTES),
-        Step::Store(command + 8, EA | (DATA + index * BYTES)),
-        Step::Store(command + 16, 1 << 48 | 1 << 40 | last << 32 | 0x1000),
-        Step::Store(link, EA | command),
+        Step::Store(1, command, 1 << 32 | BYTES),
+        Step::Store(1, command + 8, EA | (DATA + index * BYTES)),
+        Step::Store(1, command + 16, 1 << 48 | 1 << 40 | last << 32 | 0x1000),
+        Step::Store(1, link, EA | command),
     ]
 }
 

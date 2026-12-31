@@ -467,6 +467,7 @@ fn registers_at(tick: u32, time_base: u64) -> Option<RunningThread> {
         msr: EE_CLEAR_MSR,
         decrementer: DEC_AT_ZERO - tick,
         time_base,
+        tick: GuestTicks::new(tick.into()),
     })
 }
 
@@ -515,6 +516,7 @@ fn a_thread_gives_the_pc_and_msr_that_its_return_or_its_raised_interrupt_leaves(
                 msr,
                 decrementer: DEC_AT_ZERO,
                 time_base: 0,
+                tick: GuestTicks::ZERO,
             })
         };
         assert_eq!(

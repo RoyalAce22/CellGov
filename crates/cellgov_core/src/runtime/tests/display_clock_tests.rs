@@ -17,6 +17,9 @@ use crate::runtime::UnsettledHostWrite;
 #[path = "display_event_held_back_tests.rs"]
 mod held_back;
 
+#[path = "mask_stores_tests.rs"]
+mod mask_stores;
+
 const OUTLET: u64 = 28;
 
 /// The time of the first event. A scripted step costs less.
