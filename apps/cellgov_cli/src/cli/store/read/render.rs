@@ -1,22 +1,29 @@
 //! How a read command renders its report.
 
+use std::path::Path;
+
 use crate::cli::exit::CommandError;
 use crate::cli::parse::OutputFormat;
 
-fn emit_json<T: serde::Serialize>(doc: &T) -> Result<(), CommandError> {
-    let text = serde_json::to_string_pretty(doc)
+use super::host_text::{to_json, StoreDoc};
+
+fn emit_json<T: StoreDoc>(store: &Path, doc: &T) -> Result<(), CommandError> {
+    let text = to_json(store, doc)
         .map_err(|error| CommandError::failed(format!("rendering the report as JSON: {error}")))?;
     println!("{text}");
     Ok(())
 }
 
-pub(super) fn emit<T: serde::Serialize>(
+/// Prints `doc` as JSON, or runs `human`. `store` is the root of the store
+/// that `doc` describes.
+pub(super) fn emit<T: StoreDoc>(
     format: OutputFormat,
+    store: &Path,
     doc: &T,
     human: impl FnOnce(),
 ) -> Result<(), CommandError> {
     match format {
-        OutputFormat::Json => emit_json(doc),
+        OutputFormat::Json => emit_json(store, doc),
         OutputFormat::Human => {
             human();
             Ok(())

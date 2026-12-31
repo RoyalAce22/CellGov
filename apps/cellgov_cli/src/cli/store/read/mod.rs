@@ -7,6 +7,7 @@
 //! artefact. Warnings and hints go to stderr.
 
 mod collect;
+mod host_text;
 mod kernels;
 mod list;
 pub(crate) mod model;

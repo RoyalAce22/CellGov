@@ -107,12 +107,13 @@ pub(crate) fn firmware_kernels(
     let doc = KernelCoverageDoc {
         format_version: view.format_version(),
         store: view.store_label(),
+        store_moved: view.store_moved(),
         vault: location.display().to_string(),
         entries,
     };
     let report =
         write_report(root, &doc).map_err(|error| CommandError::failed(error.to_string()))?;
-    emit(format, &doc, || print!("{}", render(&doc, &report)))?;
+    emit(format, root, &doc, || print!("{}", render(&doc, &report)))?;
     Ok(CommandExitCode::new(exit_status(&doc)))
 }
 
@@ -173,9 +174,9 @@ fn write_report(
     let dir = root.join(".cellgov");
     std::fs::create_dir_all(&dir)
         .map_err(|source| StoreCliError::KernelCoverageDirCreateFailed { path: dir, source })?;
-    let mut json = serde_json::to_vec_pretty(doc)
+    let mut json = super::host_text::to_json(root, doc)
         .map_err(|source| StoreCliError::KernelCoverageSerializeFailed { source })?;
-    json.push(b'\n');
+    json.push('\n');
     std::fs::write(&path, json).map_err(|source| StoreCliError::KernelCoverageWriteFailed {
         path: path.clone(),
         source,

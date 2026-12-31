@@ -28,9 +28,12 @@ pub(crate) fn firmware_list(
     let doc = FirmwareListDoc {
         format_version: view.format_version(),
         store: view.store_label(),
+        store_moved: view.store_moved(),
         firmware: view.firmware_docs(),
     };
-    emit(format, &doc, || print!("{}", render_firmware_list(&doc)))?;
+    emit(format, root, &doc, || {
+        print!("{}", render_firmware_list(&doc))
+    })?;
     Ok(CommandExitCode::SUCCESS)
 }
 
@@ -45,9 +48,10 @@ pub(crate) fn firmware_show(
     let doc = FirmwareListDoc {
         format_version: view.format_version(),
         store: view.store_label(),
+        store_moved: view.store_moved(),
         firmware: vec![view.firmware_doc(entry)],
     };
-    emit(format, &doc, || {
+    emit(format, root, &doc, || {
         for entry in &doc.firmware {
             print!("{}", render_firmware_detail(entry));
         }
@@ -64,9 +68,10 @@ pub(crate) fn title_list(
     let doc = TitleListDoc {
         format_version: view.format_version(),
         store: view.store_label(),
+        store_moved: view.store_moved(),
         titles: view.title_docs(),
     };
-    emit(format, &doc, || print!("{}", render_title_list(&doc)))?;
+    emit(format, root, &doc, || print!("{}", render_title_list(&doc)))?;
     Ok(CommandExitCode::SUCCESS)
 }
 
@@ -81,9 +86,10 @@ pub(crate) fn title_show(
     let doc = TitleListDoc {
         format_version: view.format_version(),
         store: view.store_label(),
+        store_moved: view.store_moved(),
         titles: vec![view.title_doc(entry)],
     };
-    emit(format, &doc, || {
+    emit(format, root, &doc, || {
         for title in &doc.titles {
             print!("{}", render_title_detail(title));
         }

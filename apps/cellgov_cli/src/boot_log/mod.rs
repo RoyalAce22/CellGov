@@ -27,5 +27,6 @@ pub(crate) use lines::{
     copy, err_block, err_line, err_line_as, hold, open, out_block, out_line, stopped, warn_line,
     TtyLog,
 };
+pub(crate) use mask::Mask;
 pub(crate) use record::Level;
 pub(crate) use share::share;

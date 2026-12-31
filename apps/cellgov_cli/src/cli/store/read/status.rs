@@ -27,12 +27,13 @@ pub(crate) fn status(root: &Path, format: OutputFormat, quiet: bool) -> Result<(
     let doc = StatusDoc {
         format_version: view.format_version(),
         store: view.store_label(),
+        store_moved: view.store_moved(),
         store_bytes: size.bytes,
         unreadable_paths: size.unreadable,
         firmware: view.firmware_docs(),
         titles,
     };
-    emit(format, &doc, || {
+    emit(format, root, &doc, || {
         print!("{}", render(&doc));
         if !quiet {
             hint(&doc);

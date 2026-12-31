@@ -1,5 +1,5 @@
 //! Masks host paths, the name of the user and console identifiers in the text
-//! that enters a log.
+//! that enters a log or a JSON document of the store.
 //!
 //! A path below a known directory keeps the part below it. Any other
 //! absolute host path, and a relative path that leaves the working directory,
@@ -9,7 +9,7 @@
 //! The name of the user is masked last, in each place where it is a whole
 //! word. That rule does not look at the path around the name.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use cellgov_boot::{guest_bytes, message_parts, MessagePart};
 use cellgov_compare::ConsoleIdentityOverride;
@@ -90,9 +90,9 @@ impl Names {
     }
 }
 
-/// What the log of one process hides.
+/// What the log or the document of one process hides.
 #[derive(Debug)]
-pub(super) struct Mask {
+pub(crate) struct Mask {
     roots: Vec<Root>,
     /// Each path that the command line, a variable or the title gives, and its
     /// directory. Their names are known, so a line does not have to mark where
@@ -108,7 +108,7 @@ pub(super) struct Mask {
 impl Mask {
     /// The mask for this process. `store` encloses the PS3 VFS root. `paths`
     /// are host paths that the command line does not have.
-    pub(super) fn of_process(store: &Path, paths: &[PathBuf]) -> Self {
+    pub(crate) fn of_process(store: &Path, paths: &[PathBuf]) -> Self {
         // The second form has no link and no 8.3 short name.
         let forms = |path: &Path| {
             let forms = [std::path::absolute(path), std::fs::canonicalize(path)];
@@ -188,7 +188,7 @@ impl Mask {
                     [Some(path.clone()), quoted]
                 })
                 .flatten()
-                .filter_map(|path| Root::given(&path))
+                .filter_map(|path| Root::given(&path, windows))
                 .flat_map(|path| [path.directory(), Some(path)])
                 .flatten()
                 .collect(),
@@ -210,7 +210,7 @@ impl Mask {
 
     /// `text` as the log holds it. It keeps the marks of
     /// [`cellgov_boot::guest_bytes`].
-    pub(super) fn line(&self, text: &str) -> String {
+    pub(crate) fn line(&self, text: &str) -> String {
         let parts = message_parts(text).into_iter().map(|part| match part {
             MessagePart::Text(text) => self.unmarked(text),
             MessagePart::GuestBytes { count, shown } => guest_bytes(count, &self.unmarked(shown)),
@@ -227,6 +227,28 @@ impl Mask {
     /// masked. It can still have a name of the user outside of a path.
     pub(super) fn directories(&self, text: &str) -> String {
         self.paths_and_identities(text, false)
+    }
+
+    /// `path`, which is one path of the host, with its directories masked.
+    ///
+    /// A text can hold guest paths, so [`Self::line`] keeps some absolute
+    /// paths. This keeps none.
+    pub(crate) fn host_path(&self, path: &str) -> String {
+        let masked = self.mask(path, true);
+        let is_absolute = Path::new(&masked)
+            .components()
+            .any(|part| matches!(part, Component::Prefix(_) | Component::RootDir));
+        if is_absolute {
+            let last = last_name(&masked).unwrap_or_default();
+            // `C:a` is the name `a` in the working directory of a drive.
+            let name = match last.rsplit_once(':') {
+                Some((_, name)) if cfg!(windows) => name,
+                _ => last.as_str(),
+            };
+            format!("{OTHER}/{name}")
+        } else {
+            masked
+        }
     }
 
     /// The command line `args` as the log holds it.
@@ -531,11 +553,16 @@ impl Root {
 
     /// The path `path` for [`Mask::given`], or `None` for a relative path
     /// that does not leave the working directory. Such a path is no secret.
-    fn given(path: &str) -> Option<Self> {
+    fn given(path: &str, windows: bool) -> Option<Self> {
         let root = Self::parse(OTHER, path)?;
         let names: Vec<String> = root.names.iter().map(String::from_iter).collect();
-        let is_hidden =
-            root.kind != Kind::Relative || leaves_directory(names.iter().map(String::as_str));
+        // `C:a\b` starts at the working directory of the drive, which can be
+        // another one than that of the process.
+        let has_drive = windows
+            && matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+        let is_hidden = has_drive
+            || root.kind != Kind::Relative
+            || leaves_directory(names.iter().map(String::as_str));
         is_hidden.then_some(root)
     }
 

@@ -640,8 +640,8 @@ store_summary() {
     python3 -c '
 import json, sys
 doc = json.loads(sys.stdin.buffer.read())
-if doc.get("format_version") != 2:
-    sys.exit("ci.sh: data: cellgov status wrote format_version %r; the ledger reads 2" % doc.get("format_version"))
+if doc.get("format_version") != 3:
+    sys.exit("ci.sh: data: cellgov status wrote format_version %r; the ledger reads 3" % doc.get("format_version"))
 firmware = [f["version"] for f in doc["firmware"]]
 titles = [t["title_id"] for t in doc["titles"]
           if "base" in t or t["updates"] or t["ships_in_firmware"]]

@@ -5,7 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use cellgov_install::store::{render_installed, Artifact, StoreLayout, TitleId, VersionKey};
+use cellgov_install::store::{
+    render_installed, Artifact, StoreLayout, TitleId, VersionKey, DEFAULT_VFS_ROOT,
+};
 
 use cellgov_boot::compose::tree_app_version;
 use cellgov_boot::manifest::{CellKey, TitleManifest, TitleRegistry};
@@ -38,9 +40,14 @@ impl StoreView {
         STORE_FORMAT_VERSION
     }
 
-    /// The store root, as a document names it.
+    /// The store root as the command got it.
     pub(crate) fn store_label(&self) -> String {
         self.root.display().to_string()
+    }
+
+    /// Whether the store is in another directory than the default one.
+    pub(crate) fn store_moved(&self) -> bool {
+        !is_same_directory(&self.root, Path::new(DEFAULT_VFS_ROOT))
     }
 
     /// A path, relative to this store root.
@@ -256,6 +263,13 @@ impl StoreView {
             (Some(v), Some(entry)) => game_version_is_installed(v, entry),
         }
     }
+}
+
+/// Whether `a` and `b` name one directory. A directory that does not exist
+/// is the same only as a path with the same names.
+fn is_same_directory(a: &Path, b: &Path) -> bool {
+    let is_same = |form: fn(&Path) -> std::io::Result<PathBuf>| matches!((form(a), form(b)), (Ok(a), Ok(b)) if a == b);
+    is_same(|path| std::path::absolute(path)) || is_same(|path| std::fs::canonicalize(path))
 }
 
 /// The `version_key` and `param_sfo_error` pair of a base or update

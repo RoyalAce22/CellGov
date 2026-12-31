@@ -28,6 +28,7 @@ fn doc(entries: Vec<VerifiedEntryDoc>) -> VerifyDoc {
     VerifyDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         subject: "TEST00000".to_string(),
         entries,
         clean,

@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use cellgov_ps3_abi::hw::address_space::{PS3_RSX_IOMAP_BASE, PS3_RSX_IOMAP_SIZE};
 use cellgov_ps3_abi::lv2::syscall;
 use cellgov_testkit::paths::workspace_root;
 
@@ -111,6 +112,24 @@ fn printer() -> Vec<u8> {
     };
     let bytes = 4 * code(TEXT).len() as u32;
     program(&code(TEXT + bytes), &data)
+}
+
+/// A PPU executable that writes text of which only the first 4 bytes are in
+/// memory, calls the HLE function 0, and then makes a hypercall.
+fn caller_of_each_kind() -> Vec<u8> {
+    // No memory of a boot follows this region.
+    let end = PS3_RSX_IOMAP_BASE + PS3_RSX_IOMAP_SIZE as u64;
+    let last_word = u32::try_from(end - 4).expect("a 32-bit address");
+    let mut code = system_call(syscall::TTY_WRITE, &[0, last_word, 8, 0]);
+    code.extend([
+        // [PPC-Book1 p:51 s:3.3.8] addis D-form: r11 = 1 << 16.
+        0x3d60_0001,
+        // [PPC-Book1 p:26 s:2.4.2] sc SC-form: LEV 0.
+        0x4400_0002,
+        // [PPC-Book1 p:26 s:2.4.2] sc SC-form: LEV 1.
+        0x4400_0022,
+    ]);
+    program(&code, b"")
 }
 
 /// `line` with `label` in place of `directory`, as the log spells the path.
@@ -343,8 +362,10 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
     let traced = [
         "--trace",
         "--dump-mem-boot",
-        "10000",
+        "10000,7fff0000,ffffffffffffffff",
         "--profile",
+        "--profile-pairs",
+        "--state-hash-census",
         "--prescan",
         "--budget",
         "1",
@@ -354,7 +375,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
         "prescan: walked ",
         "rungame_profile_shadow: ",
     ];
-    let rows: [LevelRow<'_>; 5] = [
+    let rows: [LevelRow<'_>; 6] = [
         (
             "an executable that the boot refuses",
             b"\x7fELF",
@@ -379,7 +400,14 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("INFO", "steps: 1"),
                 ("INFO", "outcome: "),
                 ("DEBUG", "mem[0x10000]"),
+                ("DEBUG", "mem[0x7fff0000]: unmapped"),
+                ("DEBUG", "mem[0xffffffffffffffff]: invalid address range"),
                 ("DEBUG", "startup timing:\n  file read"),
+                ("DEBUG", "profile:\n"),
+                ("DEBUG", "--- unit 0: instruction frequency "),
+                ("DEBUG", "--- unit 0: adjacent pair frequency "),
+                ("DEBUG", "state-hash census:\n"),
+                ("DEBUG", "rungame_profile: prepare="),
                 ("DEBUG", "[cellgov] hle-return-watch active: "),
                 ("DEBUG", "[cellgov] store-watch active: "),
                 ("DEBUG", "[cellgov] value-sample active: "),
@@ -404,7 +432,24 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             &["--max-steps", "4096"],
             0,
             "process exit, 5 steps",
-            &[("INFO", "steps: 5"), ("INFO", "outcome: ")],
+            &[
+                ("INFO", "steps: 5"),
+                ("INFO", "outcome: "),
+                ("WARN", "tty_oob_captures_dropped: 1 "),
+            ],
+        ),
+        (
+            "a traced guest that calls HLE and the hypervisor",
+            &caller_of_each_kind(),
+            &["--trace", "--max-steps", "4096"],
+            10,
+            "guest fault, 3 steps",
+            &[
+                ("TRACE", "       -> tty (partial 4/8): "),
+                ("TRACE", "       -> HLE #0: "),
+                ("TRACE", "       -> hypercall 65536"),
+                ("ERROR", "outcome: "),
+            ],
         ),
         (
             "a traced guest that ends its process",

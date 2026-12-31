@@ -12,7 +12,7 @@ use serde::Serialize;
 ///
 /// Bump it only for a change a reader of the previous version could not
 /// survive; a new field is additive and leaves it alone.
-pub(crate) const STORE_FORMAT_VERSION: u32 = 2;
+pub(crate) const STORE_FORMAT_VERSION: u32 = 3;
 
 /// A path as a document names it: relative to the store root and
 /// `/`-separated, the form an install record's `store_path` takes.
@@ -33,7 +33,7 @@ pub(crate) fn store_rel(root: &Path, path: &Path) -> String {
 }
 
 /// One installed firmware version.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct FirmwareDoc {
     /// The version key the entry is filed under.
     pub version: String,
@@ -62,7 +62,7 @@ pub(crate) struct FirmwareDoc {
 
 /// One firmware entry's CoreOS block: the stored kernel or why there is
 /// none, and the file table the package held.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct CoreOsDoc {
     /// The kernel stored beside `dev_flash/`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -76,7 +76,7 @@ pub(crate) struct CoreOsDoc {
 }
 
 /// The stored LV2 kernel.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct KernelDoc {
     /// Entry-relative path of the file, SCE-wrapped as shipped.
     pub path: String,
@@ -85,7 +85,7 @@ pub(crate) struct KernelDoc {
 }
 
 /// One file the CoreOS package's table named.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct CoreOsFileDoc {
     /// The name the table spells.
     pub name: String,
@@ -158,7 +158,7 @@ fn version_label(version: &str, key: Option<&str>) -> String {
 }
 
 /// A title's base install.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct BaseDoc {
     /// The version the record names the base by, verbatim: PARAM.SFO
     /// `APP_VER`, or `VERSION` when the tree's table carries no
@@ -214,7 +214,7 @@ impl BaseDoc {
 }
 
 /// One installed update version.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct UpdateDoc {
     /// The store key, verbatim from the update PKG's PARAM.SFO:
     /// `APP_VER`, or `VERSION` when the table carries no `APP_VER`.
@@ -254,7 +254,7 @@ impl UpdateDoc {
 }
 
 /// One cell of a title's declared matrix, and whether it has an anchor.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct AnchorDoc {
     /// Firmware version key of the cell.
     pub fw: String,
@@ -276,7 +276,7 @@ pub(crate) struct AnchorDoc {
 }
 
 /// Everything the store and the registry hold about one title.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct TitleDoc {
     /// The store key, and the guest directory name.
     pub title_id: String,
@@ -300,34 +300,40 @@ pub(crate) struct TitleDoc {
 }
 
 /// `firmware list` and `firmware show`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct FirmwareListDoc {
     /// See [`STORE_FORMAT_VERSION`].
     pub format_version: u32,
     /// The store root the entries were read under.
     pub store: String,
+    /// See [`super::collect::StoreView::store_moved`].
+    pub store_moved: bool,
     /// The installed versions, ascending.
     pub firmware: Vec<FirmwareDoc>,
 }
 
 /// `title list` and `title show`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct TitleListDoc {
     /// See [`STORE_FORMAT_VERSION`].
     pub format_version: u32,
     /// The store root the entries were read under.
     pub store: String,
+    /// See [`super::collect::StoreView::store_moved`].
+    pub store_moved: bool,
     /// The installed titles, ascending by title id.
     pub titles: Vec<TitleDoc>,
 }
 
 /// `status`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct StatusDoc {
     /// See [`STORE_FORMAT_VERSION`].
     pub format_version: u32,
     /// The store root the entries were read under.
     pub store: String,
+    /// See [`super::collect::StoreView::store_moved`].
+    pub store_moved: bool,
     /// Bytes the store holds, summed over its entry trees; a floor when
     /// [`Self::unreadable_paths`] is non-zero.
     pub store_bytes: u64,
@@ -340,7 +346,7 @@ pub(crate) struct StatusDoc {
 }
 
 /// One artefact a verification found did not match.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct DivergenceDoc {
     /// The artefact, as a store path.
     pub path: String,
@@ -358,7 +364,7 @@ pub(crate) struct DivergenceDoc {
 }
 
 /// One entry a verification pass examined.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct VerifiedEntryDoc {
     /// Which entry this was: a firmware version, `base`, or an update
     /// version key.
@@ -380,12 +386,14 @@ pub(crate) struct VerifiedEntryDoc {
 }
 
 /// `firmware verify` and `title verify`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct VerifyDoc {
     /// See [`STORE_FORMAT_VERSION`].
     pub format_version: u32,
     /// The store root the entries were read under.
     pub store: String,
+    /// See [`super::collect::StoreView::store_moved`].
+    pub store_moved: bool,
     /// What was verified: a firmware version key, or a title id.
     pub subject: String,
     /// One report per entry the pass covered.
@@ -407,7 +415,7 @@ impl VerifyDoc {
 }
 
 /// One archive PUP row found in or missing from the input directory.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct PupEntryDoc {
     /// Firmware version the row names.
     pub fw: String,
@@ -423,7 +431,7 @@ pub(crate) struct PupEntryDoc {
 }
 
 /// One PUP-set or installed-identity mismatch.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct PupMismatchDoc {
     /// File or installed entry that disagreed.
     pub subject: String,
@@ -443,7 +451,7 @@ pub(crate) struct PupMismatchDoc {
 }
 
 /// `firmware verify-pups`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct PupVerifyDoc {
     /// See [`STORE_FORMAT_VERSION`].
     pub format_version: u32,
@@ -462,7 +470,7 @@ pub(crate) struct PupVerifyDoc {
 }
 
 /// One installed firmware version's row of `firmware kernels`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct KernelCoverageEntryDoc {
     /// The version key the entry is filed under.
     pub version: String,
@@ -485,12 +493,14 @@ pub(crate) struct KernelCoverageEntryDoc {
 }
 
 /// `firmware kernels`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct KernelCoverageDoc {
     /// See [`STORE_FORMAT_VERSION`].
     pub format_version: u32,
     /// The store root the entries were read under.
     pub store: String,
+    /// See [`super::collect::StoreView::store_moved`].
+    pub store_moved: bool,
     /// The vault the run decrypted with.
     pub vault: String,
     /// One row per archive firmware version, in archive order. Installed

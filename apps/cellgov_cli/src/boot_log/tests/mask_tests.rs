@@ -20,6 +20,8 @@ pub(super) fn windows() -> Mask {
     let given = [
         r"E:\dev_hdd0\game\X\EBOOT.BIN",
         r"\\dev_nas\media\my a=b\x.iso",
+        r"C:old\store\dev_hdd0",
+        r"old\store\dev_hdd0",
     ];
     let given = host_paths(given.iter().map(|path| path.to_string()));
     let users = ["Ada Example", "adaex"].map(str::to_string);
@@ -163,6 +165,14 @@ fn a_line_of_a_windows_host_keeps_only_the_part_below_a_known_directory() {
         (r"elf=a\.\..\../Bob/x.iso n=1", "elf=<path>/x.iso n=1"),
         (r#""a b\\..\\..\\Bob\\x.iso""#, r#""<path>/x.iso""#),
         (r"C:..\Bob\a", "C:<path>/a"),
+        (
+            r"read C:old\store\sub\a.toml: gone",
+            "read <path>/a.toml: gone",
+        ),
+        (
+            r"read old\store\sub\a.toml: gone",
+            r"read old\store\sub\a.toml: gone",
+        ),
         (
             r"C:\Users\Ada Example\a.txt to ..\Bob\x",
             "<home>/a.txt to <path>/x",
@@ -392,6 +402,37 @@ fn the_name_of_a_home_directory_is_its_last_name() {
     ];
     for (path, name) in rows {
         assert_eq!(last_name(path).as_deref(), name, "{path}");
+    }
+}
+
+#[test]
+fn a_host_path_never_stays_absolute() {
+    let rows = [
+        ("/", "<path>/"),
+        ("/discs", "<path>/discs"),
+        ("/dev_disk/my discs", "<path>/my discs"),
+        ("/home/ada/store", "<vfs>"),
+        ("/home/ada/store/a b/keys.toml", "<vfs>/a b/keys.toml"),
+        ("/srv/my discs", "<path>/my discs"),
+        ("/srv/ada", "<path>/<user>"),
+        ("dumps/my discs", "dumps/my discs"),
+        ("../my discs", "<path>/my discs"),
+    ];
+    let mask = unix();
+    for (path, masked) in rows {
+        assert_eq!(mask.host_path(path), masked, "{path}");
+    }
+    let windows_rows = [
+        ("//dev_nas/my discs", "<path>/my discs"),
+        ("C:", "<path>/"),
+        (r"C:\", "<path>/"),
+        ("C:my discs", "<path>/my discs"),
+        (r"C:old\my discs", "<path>/my discs"),
+        (r"\discs", "<path>/discs"),
+    ];
+    let mask = windows();
+    for (path, masked) in windows_rows.into_iter().filter(|_| cfg!(windows)) {
+        assert_eq!(mask.host_path(path), masked, "{path}");
     }
 }
 

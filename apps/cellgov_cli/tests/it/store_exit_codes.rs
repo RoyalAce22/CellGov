@@ -121,7 +121,7 @@ fn an_intact_store_verifies_clean() {
     let store = Store::new("clean");
     let (code, document, stderr) = store.run_json(&["title", "verify", TITLE_ID]);
     assert_eq!(code, 0, "{stderr}");
-    assert_eq!(document["format_version"], 2);
+    assert_eq!(document["format_version"], 3);
     assert_eq!(document["subject"], TITLE_ID);
     assert_eq!(document["clean"], true);
     assert_eq!(document["entries"][0]["matched"], 2);
@@ -406,7 +406,9 @@ fn every_read_command_emits_one_json_document_carrying_its_schema_version() {
         assert_eq!(code, 0, "{args:?}: stdout:\n{stdout}stderr:\n{stderr}");
         let doc: serde_json::Value =
             serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("{args:?}: {e}\n{stdout}"));
-        assert_eq!(doc["format_version"], 2, "{args:?}: {doc}");
+        assert_eq!(doc["format_version"], 3, "{args:?}: {doc}");
+        assert_eq!(doc["store"], "<vfs>", "{args:?}: {doc}");
+        assert_eq!(doc["store_moved"], true, "{args:?}: {doc}");
         assert!(
             !stdout.contains('\u{1b}'),
             "{args:?}: JSON output carries no ANSI:\n{stdout}"

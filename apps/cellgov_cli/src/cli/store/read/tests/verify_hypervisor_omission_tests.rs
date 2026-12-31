@@ -16,6 +16,7 @@ fn doc(entry: VerifiedEntryDoc) -> VerifyDoc {
     VerifyDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         subject: "4.93".to_string(),
         clean: entry.divergences.is_empty(),
         entries: vec![entry],

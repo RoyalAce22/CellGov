@@ -47,13 +47,14 @@ fn the_json_document_keeps_the_fields_the_data_ledger_reads() {
     let doc = StatusDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         store_bytes: 0,
         unreadable_paths: 0,
         firmware: vec![firmware],
         titles: vec![declared, installed],
     };
     let json = serde_json::to_value(&doc).unwrap();
-    assert_eq!(json["format_version"], 2);
+    assert_eq!(json["format_version"], 3);
     assert_eq!(json["firmware"][0]["version"], "4.93");
     let title = &json["titles"][0];
     assert_eq!(title["title_id"], "TEST00000");

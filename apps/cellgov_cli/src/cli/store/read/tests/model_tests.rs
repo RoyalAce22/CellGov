@@ -34,6 +34,7 @@ fn a_verify_document_totals_every_entry_it_covered() {
     let doc = VerifyDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         subject: "TEST00000".to_string(),
         clean: false,
         entries: vec![
@@ -68,6 +69,7 @@ fn a_title_document_serializes_under_the_names_the_schema_declares() {
     let doc = TitleListDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         titles: vec![TitleDoc {
             title_id: "TEST00000".to_string(),
             short_name: Some("synthetic".to_string()),

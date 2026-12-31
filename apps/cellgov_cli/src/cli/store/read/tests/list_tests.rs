@@ -55,6 +55,7 @@ fn title_doc(titles: Vec<TitleDoc>) -> TitleListDoc {
     TitleListDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         titles,
     }
 }
@@ -71,6 +72,7 @@ fn an_empty_store_says_so_rather_than_printing_a_bare_header() {
     let rendered = render_firmware_list(&FirmwareListDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         firmware: Vec::new(),
     });
     assert!(
@@ -307,6 +309,7 @@ fn the_list_marks_which_versions_store_a_kernel() {
     let rendered = render_firmware_list(&FirmwareListDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         firmware: vec![with, without, firmware(None, None)],
     });
     assert!(rendered.contains("KERNEL"), "{rendered}");

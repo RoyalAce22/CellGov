@@ -90,6 +90,28 @@ fn every_path_a_document_names_is_relative_to_the_store_root() {
 }
 
 #[test]
+fn a_store_is_moved_only_when_it_is_in_another_directory_than_the_default() {
+    let default = Path::new(DEFAULT_VFS_ROOT);
+    let full = std::path::absolute(default).expect("a working directory");
+    let rows = [
+        (default.to_path_buf(), false),
+        (full.clone(), false),
+        (full.join("elsewhere"), true),
+        (PathBuf::from("elsewhere"), true),
+    ];
+    for (root, is_moved) in rows {
+        let view = StoreView { root, ..view() };
+        assert_eq!(view.store_moved(), is_moved, "{}", view.root.display());
+    }
+    let store = cellgov_testkit::scratch::scratch_labeled("store_moved");
+    let below = store.join("below");
+    std::fs::create_dir(&below).expect("a new directory");
+    let resolved = std::fs::canonicalize(&below).expect("a directory");
+    assert!(is_same_directory(&store, &resolved.join("..")));
+    assert!(!is_same_directory(&store, &below));
+}
+
+#[test]
 fn a_title_no_manifest_declares_carries_no_short_name_and_no_cells() {
     let doc = view().title_doc(&title_entry(Some(base_entry()), &[]));
     assert!(doc.short_name.is_none());

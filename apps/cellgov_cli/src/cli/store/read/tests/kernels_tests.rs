@@ -17,6 +17,7 @@ fn doc(entries: Vec<KernelCoverageEntryDoc>) -> KernelCoverageDoc {
     KernelCoverageDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         vault: "store/keys.toml".to_string(),
         entries,
     }
@@ -185,9 +186,12 @@ fn regenerating_an_unchanged_report_is_byte_identical() {
     use cellgov_testkit::scratch::scratch_labeled;
 
     let root = scratch_labeled("kernel_coverage_report");
-    let report = doc(vec![row("1.00", "not_installed", None)]);
+    let mut report = doc(vec![row("1.00", "not_installed", None)]);
+    report.vault = root.join("keys.toml").display().to_string();
     let path = write_report(&root, &report).expect("write first report");
     let first = std::fs::read(&path).expect("read first report");
+    let written: serde_json::Value = serde_json::from_slice(&first).expect("JSON");
+    assert_eq!(written["vault"], "<vfs>/keys.toml");
     let second_path = write_report(&root, &report).expect("write second report");
     let second = std::fs::read(&second_path).expect("read second report");
 

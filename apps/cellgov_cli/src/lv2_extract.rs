@@ -9,10 +9,12 @@ use cellgov_install::store::{KernelAbsence, KernelRecord};
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::parse::{Lv2ExtractArgs, OutputFormat};
-use crate::cli::store::read::model::STORE_FORMAT_VERSION;
 use crate::composition::refusal::firmware_refusal;
 use cellgov_install::store::inventory::{FirmwareEntry, InventoryError, StoreInventory};
 use cellgov_install::store::select::{select_firmware, FirmwareSelectError};
+
+/// The schema version of [`Lv2ExtractDoc`].
+const FORMAT_VERSION: u32 = 2;
 
 #[derive(Debug, serde::Serialize)]
 struct Lv2ExtractDoc {
@@ -156,7 +158,7 @@ fn write_output(
         source,
     })?;
     Ok(Lv2ExtractDoc {
-        format_version: STORE_FORMAT_VERSION,
+        format_version: FORMAT_VERSION,
         firmware: firmware.to_string(),
         kernel_version: version_label(kernel.version),
         source: source.display().to_string(),

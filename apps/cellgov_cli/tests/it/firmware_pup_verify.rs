@@ -108,11 +108,8 @@ fn an_empty_partial_data_reports_missing_without_mismatch() {
     let output = fixture.run();
     assert_eq!(output.status.code(), Some(EXIT_DIVERGED));
     let doc = json(&output);
-    assert_eq!(doc["format_version"], 2);
-    assert_eq!(
-        doc["pup_directory"],
-        fixture.pup_directory.display().to_string()
-    );
+    assert_eq!(doc["format_version"], 3);
+    assert_eq!(doc["pup_directory"], "<vfs>/pups");
     assert_eq!(doc["present"].as_array().map(Vec::len), Some(0));
     assert!(doc["missing"]
         .as_array()

@@ -190,7 +190,7 @@ pub(crate) fn firmware_verify_pups(
         installed,
         clean,
     };
-    emit(format, &doc, || print!("{}", render(&doc)))?;
+    emit(format, root, &doc, || print!("{}", render(&doc)))?;
     Ok(CommandExitCode::new(if doc.clean {
         0
     } else {

@@ -60,6 +60,7 @@ fn doc(firmware: Vec<FirmwareDoc>, titles: Vec<TitleDoc>) -> StatusDoc {
     StatusDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         store_bytes: 13_314_398_617,
         unreadable_paths: 0,
         firmware,

@@ -185,6 +185,7 @@ fn status_doc(
     StatusDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         store_bytes: 21_474_836_480,
         unreadable_paths: 0,
         firmware: vec![firmware_doc(firmware_version)],
@@ -196,6 +197,7 @@ fn firmware_list_doc(firmware_version: &VersionKey) -> FirmwareListDoc {
     FirmwareListDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         firmware: vec![firmware_doc(firmware_version)],
     }
 }
@@ -204,6 +206,7 @@ fn title_list_doc(title_id: &TitleId, update_version: &VersionKey) -> TitleListD
     TitleListDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         titles: vec![title_doc(title_id, update_version)],
     }
 }
@@ -212,6 +215,7 @@ fn kernel_coverage_doc() -> KernelCoverageDoc {
     KernelCoverageDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         vault: "vfs/.cellgov/keys/keys.toml".to_string(),
         entries: vec![
             KernelCoverageEntryDoc {
@@ -254,6 +258,7 @@ fn verify_doc() -> VerifyDoc {
     VerifyDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         subject: "NPUA80001".to_string(),
         entries: vec![VerifiedEntryDoc {
             entry: "base".to_string(),

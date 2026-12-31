@@ -49,6 +49,7 @@ fn list_of(title: TitleDoc) -> String {
     render_title_list(&TitleListDoc {
         format_version: STORE_FORMAT_VERSION,
         store: "vfs".to_string(),
+        store_moved: false,
         titles: vec![title],
     })
 }

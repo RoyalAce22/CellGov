@@ -40,11 +40,12 @@ pub(crate) fn firmware_verify(
     let doc = VerifyDoc {
         format_version: view.format_version(),
         store: view.store_label(),
+        store_moved: view.store_moved(),
         subject: version.to_string(),
         clean: entry.divergences.is_empty(),
         entries: vec![entry],
     };
-    finish(&doc, format, &format!("firmware {version}"))
+    finish(root, &doc, format, &format!("firmware {version}"))
 }
 
 /// Verify one installed firmware entry: its modules and its stored CoreOS SELFs.
@@ -172,11 +173,12 @@ pub(crate) fn title_verify(
     let doc = VerifyDoc {
         format_version: view.format_version(),
         store: view.store_label(),
+        store_moved: view.store_moved(),
         subject: title_id.to_string(),
         clean: entries.iter().all(|e| e.divergences.is_empty()),
         entries,
     };
-    finish(&doc, format, &format!("title {title_id}"))
+    finish(root, &doc, format, &format!("title {title_id}"))
 }
 
 fn update_artifact(title_id: &TitleId, version: &str) -> Result<Artifact, CommandError> {
@@ -255,6 +257,7 @@ fn checked_nothing(doc: &VerifyDoc) -> bool {
 }
 
 fn finish(
+    root: &Path,
     doc: &VerifyDoc,
     format: OutputFormat,
     subject: &str,
@@ -265,7 +268,7 @@ fn finish(
              reinstall the entry to write a record that covers its tree"
         )));
     }
-    emit(format, doc, || print!("{}", render(doc, subject)))?;
+    emit(format, root, doc, || print!("{}", render(doc, subject)))?;
     Ok(CommandExitCode::new(if doc.clean {
         0
     } else {
