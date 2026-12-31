@@ -44,6 +44,12 @@ Three `dev` commands print a document with paths. They use the same marks:
 In `format_version` 2, `input`, `source` and `output` showed the
 directories as you gave them.
 
+`ps3 capture` and `ps3 peek` print the directory or file that they wrote as
+`out`. The default directory of a capture with `--case` starts at the root
+of the CellGov checkout. Another full path uses the same marks. A relative
+path that does not leave the working directory stays as it is, and starts
+there. These documents have no `format_version`.
+
 `diff compare`, `diff observations` and `explore` also accept
 `--format json`. Those documents are the runtime's own observation and
 comparison records rather than a published API: they carry no
