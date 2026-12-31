@@ -35,6 +35,30 @@ fn sample_discovery() -> Lv2TableDiscovery {
 }
 
 #[test]
+fn the_json_names_no_directory_of_the_host_in_its_input() {
+    let invented = std::path::Path::new(if cfg!(windows) {
+        r"Q:\invented owner"
+    } else {
+        "/invented owner"
+    });
+    let store = invented.join("my store");
+    let rows = [
+        (
+            store.join("core_os").join("kernel.self"),
+            "<vfs>/core_os/kernel.self",
+        ),
+        (invented.join("kernel.elf"), "<path>/kernel.elf"),
+        ("kernel.elf".into(), "kernel.elf"),
+    ];
+    for (input, expected) in rows {
+        let doc = document(&input.display().to_string(), sample_discovery(), None);
+        let text = to_json(doc, &store).expect("serialize report");
+        let value: serde_json::Value = serde_json::from_str(&text).expect("the report is JSON");
+        assert_eq!(value["input"], expected, "{}", input.display());
+    }
+}
+
+#[test]
 fn classified_document_records_stub_errno_and_each_ordinal() {
     let primary_stub = Lv2StubTarget {
         descriptor: 0x8000_0000_0032_4968,
@@ -84,7 +108,7 @@ fn classified_document_records_stub_errno_and_each_ordinal() {
         Some(classification_document(&classification)),
     ))
     .expect("serialize classified report");
-    assert_eq!(value["format_version"], 2);
+    assert_eq!(value["format_version"], 3);
     assert_eq!(
         value["classification"],
         serde_json::json!({
@@ -153,7 +177,7 @@ fn refused_classification_keeps_the_discovery_and_reason() {
     assert_eq!(
         value,
         serde_json::json!({
-            "format_version": 2,
+            "format_version": 3,
             "input": "kernel.elf",
             "method": "sc_vector_descriptor_array",
             "confidence": "high",

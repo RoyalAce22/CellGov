@@ -9,7 +9,9 @@ use cellgov_install::store::StoreInventory;
 use cellgov_spu::census::SpuCensus;
 use cellgov_spu::disasm::SpuWordClass;
 
+use crate::boot_log::Mask;
 use crate::cli::exit::{CommandError, CommandExitCode};
+use crate::cli::keys::install_root_of;
 use crate::cli::parse::{OutputFormat, SpuCensusArgs};
 use crate::title_images::{census_inputs, read_image, title_files};
 
@@ -54,7 +56,7 @@ pub(crate) fn run(
     }
     match format {
         OutputFormat::Human => print_human(&reports, &total, seen.len()),
-        OutputFormat::Json => print_json(&reports, &total, seen.len())?,
+        OutputFormat::Json => print_json(&reports, &total, seen.len(), &inputs.vfs_root)?,
     }
     Ok(CommandExitCode::SUCCESS)
 }
@@ -142,11 +144,41 @@ fn print_human(reports: &[TitleReport], total: &SpuCensus, images: usize) {
     }
 }
 
+/// `path` as the document holds it, with the directories of the host hidden.
+///
+/// `path` starts with one of `roots`, and it keeps each name below that root.
+/// The mask alone keeps only the last name of a path that it does not know,
+/// so two unread files could have the same text.
+fn unread_path(mask: &Mask, roots: [&Path; 2], path: &Path) -> String {
+    let below = |root| Some((root, path.strip_prefix(root).ok()?));
+    let Some((root, below)) = roots.into_iter().find_map(below) else {
+        return mask.host_path(&path.display().to_string());
+    };
+    // On Windows, the mask knows the store without the `..` parts.
+    let full = root
+        .is_absolute()
+        .then(|| std::path::absolute(root).ok())
+        .flatten();
+    let root = full.as_deref().unwrap_or(root).display().to_string();
+    let names: Vec<_> = below.iter().map(|name| name.to_string_lossy()).collect();
+    format!(
+        "{}/{}",
+        mask.host_path(&root).trim_end_matches('/'),
+        mask.host_path(&names.join("/"))
+    )
+}
+
 fn print_json(
     reports: &[TitleReport],
     total: &SpuCensus,
     images: usize,
+    vfs_root: &Path,
 ) -> Result<(), CommandError> {
+    let store = install_root_of(vfs_root);
+    let mask = Mask::of_process(&store, &[]);
+    // For a VFS root such as `..`, the store is `../..`, and a title with no
+    // install record has a path that starts only with the VFS root.
+    let roots = [store.as_path(), vfs_root];
     let titles: Vec<serde_json::Value> = reports
         .iter()
         .map(|report| {
@@ -157,8 +189,8 @@ fn print_json(
                 "images": report.images,
                 "words": report.words,
                 "unread": report.unreadable.iter().map(|(path, reason)| serde_json::json!({
-                    "path": path.display().to_string(),
-                    "reason": reason,
+                    "path": unread_path(&mask, roots, path),
+                    "reason": mask.line(reason),
                 })).collect::<Vec<_>>(),
             })
         })
@@ -189,3 +221,7 @@ fn print_json(
     println!("{text}");
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/spu_census_tests.rs"]
+mod tests;

@@ -7,14 +7,16 @@ use cellgov_install::keys::{version_label, KeyVault, KeyVaultError};
 use cellgov_install::manifest::{sha256_of, Sha256};
 use cellgov_install::store::{KernelAbsence, KernelRecord};
 
+use crate::boot_log::Mask;
 use crate::cli::exit::{CommandError, CommandExitCode};
+use crate::cli::keys::install_root_of;
 use crate::cli::parse::{Lv2ExtractArgs, OutputFormat};
 use crate::composition::refusal::firmware_refusal;
 use cellgov_install::store::inventory::{FirmwareEntry, InventoryError, StoreInventory};
 use cellgov_install::store::select::{select_firmware, FirmwareSelectError};
 
 /// The schema version of [`Lv2ExtractDoc`].
-const FORMAT_VERSION: u32 = 2;
+const FORMAT_VERSION: u32 = 3;
 
 #[derive(Debug, serde::Serialize)]
 struct Lv2ExtractDoc {
@@ -84,7 +86,8 @@ pub(crate) fn run(
         .map_err(|error| CommandError::failed(format!("lv2-extract: {error}")))?;
     match format {
         OutputFormat::Json => {
-            let json = serde_json::to_string_pretty(&doc).map_err(|error| {
+            let store = install_root_of(&vfs_root);
+            let json = to_json(doc, &store).map_err(|error| {
                 CommandError::failed(Lv2ExtractError::Serialize(error).to_string())
             })?;
             println!("{json}");
@@ -103,8 +106,24 @@ pub(crate) fn run(
     Ok(CommandExitCode::SUCCESS)
 }
 
+/// `doc` as JSON, with the directories of the host hidden. `store` encloses
+/// the PS3 VFS root.
+///
+/// `output` becomes the name of the file. The caller gave its directory, so it
+/// can still open the file.
+fn to_json(mut doc: Lv2ExtractDoc, store: &Path) -> serde_json::Result<String> {
+    doc.source = Mask::of_process(store, &[]).host_path(&doc.source);
+    doc.output = output_name(&doc.firmware);
+    serde_json::to_string_pretty(&doc)
+}
+
+/// The name of the file that receives the kernel of `firmware`.
+fn output_name(firmware: &str) -> String {
+    format!("lv2_kernel-{firmware}.elf")
+}
+
 fn extract(args: &Lv2ExtractArgs, vfs_root: &Path) -> Result<Lv2ExtractDoc, Lv2ExtractError> {
-    let store = crate::cli::keys::install_root_of(vfs_root);
+    let store = install_root_of(vfs_root);
     let inventory = StoreInventory::read(&store)?;
     let managed =
         select_firmware(&inventory, args.fw.as_deref(), None).map_err(|source| match source {
@@ -152,7 +171,7 @@ fn write_output(
         path: output_dir.to_path_buf(),
         source,
     })?;
-    let output = output_dir.join(format!("lv2_kernel-{firmware}.elf"));
+    let output = output_dir.join(output_name(firmware));
     std::fs::write(&output, &kernel.elf).map_err(|source| Lv2ExtractError::WriteOutput {
         path: output.clone(),
         source,

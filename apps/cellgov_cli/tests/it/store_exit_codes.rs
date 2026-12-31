@@ -417,6 +417,27 @@ fn every_read_command_emits_one_json_document_carrying_its_schema_version() {
 }
 
 #[test]
+fn the_spu_census_document_names_an_unread_file_below_the_mark_of_the_store() {
+    let store = Store::new("json_spu_census");
+    let file = "dev_hdd0/game/NPUA80001/USRDIR/locked.self";
+    store.write(file, b"SCE\0 and no container");
+
+    let (code, document, stderr) = store.run_json(&["dev", "spu-census", "--title", "flow"]);
+    assert_eq!(code, 0, "{stderr}");
+    let unread = document["titles"][0]["unread"]
+        .as_array()
+        .unwrap_or_else(|| panic!("the title has a list of unread files: {document}"));
+    assert_eq!(unread.len(), 1, "{document}");
+    assert_eq!(unread[0]["path"], format!("<vfs>/{file}"), "{document}");
+    let reason = unread[0]["reason"].as_str().expect("a reason is a text");
+    let root = store.root.file_name().expect("the scratch root has a name");
+    assert!(
+        !reason.is_empty() && !reason.contains(&*root.to_string_lossy()),
+        "{reason}"
+    );
+}
+
+#[test]
 fn a_base_version_the_record_holds_reaches_every_document_that_carries_titles() {
     let store = Store::new("json_base_version");
     for args in [

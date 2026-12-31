@@ -113,7 +113,14 @@ fn a_decrypted_kernel_is_written_and_described_as_json() {
     assert_eq!(std::fs::read(&output).expect("read output"), elf);
     assert_eq!(doc.kernel_version, "4.93");
     assert_eq!(doc.output, output.display().to_string());
-    let json = serde_json::to_value(&doc).expect("serialize report");
+    let text = to_json(doc, &root).expect("serialize report");
+    let json: serde_json::Value = serde_json::from_str(&text).expect("the report is JSON");
+    assert_eq!(json["format_version"], 3);
+    assert_eq!(
+        json["source"],
+        "<vfs>/firmware/3.60/core_os/lv2_kernel.self"
+    );
+    assert_eq!(json["output"], "lv2_kernel-3.60.elf");
     assert_eq!(json["firmware"], "3.60");
     assert_eq!(json["kernel_version"], "4.93");
     assert_eq!(json["elf_bytes"], 13);

@@ -3,7 +3,9 @@
 use cellgov_ppu::lv2_stub::{self, Lv2StubClassification, Lv2StubClassificationError};
 use cellgov_ppu::lv2_table::{self, Lv2TableDiscovery};
 
+use crate::boot_log::Mask;
 use crate::cli::exit::CommandError;
+use crate::cli::keys::install_root_of;
 use crate::cli::parse::{Lv2DiscoverArgs, OutputFormat};
 use crate::cli::self_load::{decrypt_ppu_self, load_file};
 use crate::cli::title::resolve_ps3_vfs_root;
@@ -103,7 +105,7 @@ pub(crate) fn run(
     match format {
         OutputFormat::Json => println!(
             "{}",
-            serde_json::to_string_pretty(&doc).map_err(|error| {
+            to_json(doc, &install_root_of(&vfs_root)).map_err(|error| {
                 CommandError::failed(format!("lv2-discover: encode JSON: {error}"))
             })?
         ),
@@ -112,13 +114,20 @@ pub(crate) fn run(
     Ok(())
 }
 
+/// `doc` as JSON, with the directories of the host hidden. `store` encloses
+/// the PS3 VFS root.
+fn to_json(mut doc: Lv2DiscoverDoc, store: &std::path::Path) -> serde_json::Result<String> {
+    doc.input = Mask::of_process(store, &[]).host_path(&doc.input);
+    serde_json::to_string_pretty(&doc)
+}
+
 fn document(
     input: &str,
     discovery: Lv2TableDiscovery,
     classification: Option<Lv2ClassificationDoc>,
 ) -> Lv2DiscoverDoc {
     Lv2DiscoverDoc {
-        format_version: if classification.is_some() { 2 } else { 1 },
+        format_version: if classification.is_some() { 3 } else { 1 },
         input: input.to_string(),
         method: discovery.method.as_str(),
         confidence: discovery.confidence.as_str(),
