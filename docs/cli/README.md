@@ -30,6 +30,7 @@ where the spelling nearer the command wins.
 | [`cellgov keys`](keys.md) | The operator's key vault. |
 | [`cellgov self`](self.md) | Operations on a SELF outside the store. |
 | [`cellgov boot`](boot.md) | Boot a title through the deterministic runtime. |
+| [`cellgov log`](log.md) | The logs of the last boots. |
 | [`cellgov diff`](diff.md) | Compare two runs. |
 | [`cellgov explore`](explore.md) | Explore a scenario's schedule space. |
 | [`cellgov scenario`](scenario.md) | Run a synthetic SPU/PPU scenario. |
