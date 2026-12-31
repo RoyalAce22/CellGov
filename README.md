@@ -57,6 +57,10 @@ titles needs the `decrypt` feature:
 cargo build --release -p cellgov_cli --features decrypt
 ```
 
+A release build holds the home directory of the person who built it. Use
+[this script](docs/guides/giving_away_a_build.md) to build a program for
+someone else.
+
 The [guides](docs/guides/) cover the key vault, installing firmware and
 titles, and running a title.
 

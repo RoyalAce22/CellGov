@@ -1,0 +1,14 @@
+# The cargo profile of a program that its builder gives to someone else.
+# `.github/dist.sh build` passes this file to cargo with `--config`.
+#
+# The profile is not in Cargo.toml: the MSRV's cargo refuses a manifest
+# that sets `trim-paths`, and the setting costs a build of every crate.
+# The profile's output is in `<target dir>/dist`, so no other build
+# compiles again because of it.
+[profile.dist]
+inherits = "release"
+# Cargo replaces the registry, toolchain and checkout directories in the
+# program with fixed names.
+trim-paths = "object"
+# A backtrace names the file and the line.
+debug = "line-tables-only"

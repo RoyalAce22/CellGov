@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-/// Resolves the registry from the compiled-in workspace root.
-/// The committed anchors use the same root.
+/// Resolves the registry from [`crate::paths::workspace_root`], as the committed
+/// anchors do.
 pub(crate) fn registry_dir() -> PathBuf {
     crate::paths::workspace_root().join(crate::cli::title::DEFAULT_TITLE_REGISTRY_DIR)
 }

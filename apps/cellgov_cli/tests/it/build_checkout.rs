@@ -1,5 +1,5 @@
-//! What the build script finds out about the sources of a build, for the head
-//! of a boot log.
+//! What the build script learns about a build: its sources, for the head of a
+//! boot log, and whether the program may hold the builder's directories.
 
 use std::path::Path;
 use std::process::Command;
@@ -13,7 +13,22 @@ use cellgov_testkit::scratch::scratch_labeled;
 )]
 #[path = "../../build.rs"]
 mod build_script;
-use build_script::{checkout, SOURCES};
+use build_script::{checkout, trims_paths, SOURCES};
+
+#[test]
+fn a_build_trims_its_paths_only_when_cargo_trims_the_program() {
+    for (scope, trimmed) in [
+        (None, false),
+        (Some(""), false),
+        (Some("none"), false),
+        (Some("diagnostics"), false),
+        (Some("object"), true),
+        (Some("all"), true),
+        (Some("diagnostics,object"), true),
+    ] {
+        assert_eq!(trims_paths(scope), trimmed, "{scope:?}");
+    }
+}
 
 /// Runs git in `root` with no configuration of the user, and returns its output.
 fn git(root: &Path, args: &[&str]) -> String {
@@ -46,6 +61,7 @@ fn a_build_names_its_commit_and_its_changed_sources_only_from_its_own_checkout()
         std::fs::create_dir_all(path.parent().expect("a directory")).expect("create it");
         std::fs::write(path, text).expect("write the file");
     };
+    write(".config/dist.toml", "one");
     write("apps/cellgov_cli/build.rs", "fn main() {}");
     write("crates/a/src/lib.rs", "one");
     write("docs/guide.md", "one");
@@ -84,7 +100,14 @@ fn a_build_names_its_commit_and_its_changed_sources_only_from_its_own_checkout()
     git(&root, &["commit", "--quiet", "-m", "source"]);
     let second = head();
     assert_ne!(first, second);
-    assert_eq!(found(), Some((second, Some(false))), "clean again");
+    assert_eq!(found(), Some((second.clone(), Some(false))), "clean again");
+
+    write(".config/dist.toml", "two");
+    assert_eq!(
+        found(),
+        Some((second, Some(true))),
+        "the profile of a program to give away"
+    );
 }
 
 #[test]

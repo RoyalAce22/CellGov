@@ -53,23 +53,27 @@ fn a_sibling_cells_anchor_does_not_stand_in_for_an_unrecorded_one() {
 
 #[test]
 fn an_unreachable_workspace_root_does_not_read_as_an_unrecorded_cell() {
-    // The gate uses the compiled-in workspace root.
-    let absent = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("no_such_workspace_root");
-    let verdict = check_anchor_under(
-        &absent,
-        "VSH",
-        &test_cell(),
-        &measured_run("BENCH_HOST_INVARIANT_BREAKS_WITNESS: count=0\n"),
-    );
-    let AnchorVerdict::NotComparable(reasons) = verdict else {
-        panic!("expected NotComparable, got {verdict:?}");
-    };
-    assert_eq!(reasons.len(), 1, "got {reasons:?}");
-    assert!(
-        reasons[0].contains("no_such_workspace_root"),
-        "the reason must name the path it looked under: {}",
-        reasons[0]
-    );
+    let package = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for root in [
+        package.join("no_such_workspace_root"),
+        package.to_path_buf(),
+    ] {
+        let verdict = check_anchor_under(
+            &root,
+            "VSH",
+            &test_cell(),
+            &measured_run("BENCH_HOST_INVARIANT_BREAKS_WITNESS: count=0\n"),
+        );
+        let AnchorVerdict::NotComparable(reasons) = verdict else {
+            panic!("expected NotComparable, got {verdict:?}");
+        };
+        assert_eq!(reasons.len(), 1, "got {reasons:?}");
+        assert!(
+            reasons[0].contains(&fixtures_dir(&root).display().to_string()),
+            "the reason must name the path it looked under: {}",
+            reasons[0]
+        );
+    }
 }
 
 #[test]

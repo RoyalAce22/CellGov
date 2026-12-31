@@ -123,8 +123,8 @@ pub(crate) fn firmware(
         Ok(cells) => cells,
         Err(e) => {
             eprintln!(
-                "cellgov: the anchor gate did not run -- title registry: {e}; no committed anchor \
-                 was checked against firmware {}",
+                "cellgov: the anchor gate did not run -- {e}; no committed anchor was checked \
+                 against firmware {}",
                 plan.version
             );
             Vec::new()
@@ -241,18 +241,34 @@ fn verify_before_removal(
 ///
 /// # Errors
 ///
-/// Returns [`ManifestError`] when the registry does not load. An empty
-/// list is a different answer: no cell names the version.
+/// Returns [`ManifestError`] when the registry does not load, or when the
+/// registry or the fixture directory is absent. An empty list is a different
+/// answer: no cell names the version.
 fn cells_anchored_on(version: &str) -> Result<Vec<String>, ManifestError> {
-    let root = crate::paths::workspace_root();
-    let registry = TitleRegistry::scan_dir(&registry_dir())?;
+    cells_anchored_under(&crate::paths::workspace_root(), &registry_dir(), version)
+}
+
+fn cells_anchored_under(
+    root: &Path,
+    registry_dir: &Path,
+    version: &str,
+) -> Result<Vec<String>, ManifestError> {
+    // An absent directory otherwise reads as a registry with no title, or as
+    // titles with no anchor.
+    for dir in [registry_dir, &crate::paths::fixtures_dir(root)] {
+        std::fs::read_dir(dir).map_err(|source| ManifestError::Io {
+            path: dir.to_path_buf(),
+            source,
+        })?;
+    }
+    let registry = TitleRegistry::scan_dir(registry_dir)?;
     let mut out = Vec::new();
     for title in registry.iter() {
         for cell in &title.matrix {
             if cell.key.fw != version {
                 continue;
             }
-            if crate::paths::boot_anchor_path(&root, &title.content_id, &cell.key).is_file() {
+            if crate::paths::boot_anchor_path(root, &title.content_id, &cell.key).is_file() {
                 out.push(format!("{} {}", title.short_name, cell.key.label()));
             }
         }

@@ -6,7 +6,7 @@ use std::path::Path;
 use cellgov_compare::bench::{hold_against_anchor, load_anchor, AnchorVerdict, MeasuredRun};
 
 use super::options::BenchOptions;
-use crate::paths::{boot_anchor_path, workspace_root};
+use crate::paths::{boot_anchor_path, fixtures_dir, workspace_root};
 use cellgov_boot::manifest::CellKey;
 
 /// Gives the reasons why a run cannot be compared with its cell's committed anchor.
@@ -42,7 +42,7 @@ pub(super) fn incomparable_reasons(opts: &BenchOptions<'_>) -> Vec<String> {
 ///
 /// - an absent anchor file is [`AnchorVerdict::NotRecorded`];
 /// - an unreadable or unparseable anchor is [`AnchorVerdict::Drift`];
-/// - a missing compiled-in [`workspace_root`] is
+/// - a missing fixture directory of [`workspace_root`] is
 ///   [`AnchorVerdict::NotComparable`].
 pub(super) fn check_anchor(
     content_id: &str,
@@ -58,11 +58,11 @@ fn check_anchor_under(
     cell: &CellKey,
     run: &MeasuredRun<'_>,
 ) -> AnchorVerdict {
-    if !root.is_dir() {
+    let fixtures = fixtures_dir(root);
+    if !fixtures.is_dir() {
         return AnchorVerdict::NotComparable(vec![format!(
-            "the compiled-in workspace root {} is not present on this machine, so no \
-             committed anchor is reachable",
-            root.display()
+            "the fixture directory {} is not present, so no committed anchor is reachable",
+            fixtures.display()
         )]);
     }
     let baseline = match load_anchor(&boot_anchor_path(root, content_id, cell)) {

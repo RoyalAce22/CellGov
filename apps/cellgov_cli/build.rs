@@ -1,13 +1,15 @@
 //! Gives a release build of the CLI its source commit, and whether its sources
 //! differ from that commit, for the head of a boot log. A debug build names
-//! neither, so that a commit does not build the debug test binaries again.
+//! neither, so that a commit does not build the debug test binaries again. In
+//! each build that trims the builder's paths, it sets `trimmed_paths`.
 
 use std::path::Path;
 use std::process::Command;
 
 /// The files and directories that the program is built from, relative to this
 /// package.
-pub(crate) const SOURCES: [&str; 7] = [
+pub(crate) const SOURCES: [&str; 8] = [
+    "../../.config/dist.toml",
     "../../apps",
     "../../bridges",
     "../../crates",
@@ -65,8 +67,22 @@ pub(crate) fn checkout(package: &Path) -> Option<Checkout> {
     })
 }
 
+/// Whether cargo's `trim-paths` setting, as a build script gets it in
+/// `CARGO_TRIM_PATHS_SCOPE`, keeps the builder's directories out of the program.
+pub(crate) fn trims_paths(scope: Option<&str>) -> bool {
+    scope.is_some_and(|scopes| {
+        scopes
+            .split(',')
+            .any(|scope| matches!(scope, "object" | "all"))
+    })
+}
+
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
+    println!("cargo::rustc-check-cfg=cfg(trimmed_paths)");
+    if trims_paths(std::env::var("CARGO_TRIM_PATHS_SCOPE").ok().as_deref()) {
+        println!("cargo::rustc-cfg=trimmed_paths");
+    }
     let release = std::env::var("PROFILE").as_deref() == Ok("release");
     let checkout = release.then(|| checkout(Path::new("."))).flatten();
     let (mut commit, mut changed) = ("unknown", "unknown");
