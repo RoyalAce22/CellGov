@@ -41,6 +41,15 @@ pub const GPU_INFO_ROWS_0_AND_64: u32 = 2;
 /// [OFW-4.93 lv1 a:0x20E804-0x20E8D0].
 pub const GPU_INFO_CLOCKS_AND_UNITS: u32 = 3;
 
+/// The first doubleword of each row of the GPU chip that modes 1 and 2
+/// return.
+///
+/// CellGov chose 0 for every row, and did not take it from a console. No
+/// source says what the rows hold, and a real row can identify one console.
+///
+/// Facts: `lv1.gpu.chip_values.1`, `lv1.gpu.info.chip_row_readers`.
+pub const GPU_CHIP_ROW: u64 = 0;
+
 /// The memory clock of the GPU in MHz, which mode 3 returns in r4.
 ///
 /// Source: `rsx_driver_info_units`.

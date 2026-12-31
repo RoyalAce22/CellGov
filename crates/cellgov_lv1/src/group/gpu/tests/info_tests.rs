@@ -76,6 +76,8 @@ fn mode_3_gives_the_values_that_lv1_wrote_in_the_console_s_driver_info_block() {
 
 /// - [OFW-4.93 lv1 a:0x20E564-0x20E58C] checks for the GPU open first.
 /// - [OFW-4.93 lv1 a:0x20E6E4-0x20E708] compares the low word of r3.
+/// - [OFW-4.93 lv1 a:0x20E70C-0x20E800] returns rows of the GPU chip for
+///   modes 1 and 2, with 0 in r6 and r7 for mode 2.
 #[test]
 fn the_low_word_of_r3_is_checked_after_the_open() {
     const ILLEGAL: u64 = 0xFFFF_FFEF;
@@ -91,38 +93,24 @@ fn the_low_word_of_r3_is_checked_after_the_open() {
             "{mode:#x}"
         );
     }
+    assert_eq!(answered(3, &state).0, 0);
     assert_eq!(answered(1 << 32 | 3, &state), answered(3, &state));
+    // The rows of modes 1 and 2 are declared as 0.
+    for mode in [1, 2, 1 << 32 | 1, 1 << 32 | 2] {
+        assert_eq!(answered(mode, &state), (0, [0; 7]), "{mode:#x}");
+    }
 }
 
 #[test]
-fn a_call_with_no_sourced_answer_is_refused_by_name() {
+fn a_call_at_an_unread_firmware_is_refused_by_name() {
     let unread = "a gpu_get_info at a firmware whose lv1 handler is not read";
-    let cases = [
-        (None, 3, unread),
-        (Some("4.92"), 3, unread),
-        (
-            Some("4.93"),
-            1,
-            "a gpu_get_info of mode 1, which reads the rows 128, 192, 256 and 320 of the GPU \
-             chip: no source gives their values",
-        ),
-        (
-            Some("4.93"),
-            2,
-            "a gpu_get_info of mode 2, which reads the rows 0 and 64 of the GPU chip: no source \
-             gives their values",
-        ),
-    ];
-    for (firmware, mode, what) in cases {
-        assert_eq!(
-            get_info(&request(mode), firmware, &opened()),
-            refusal(what),
-            "{firmware:?} {mode}"
-        );
-    }
-    // No image read gives the r3 of an unread firmware with no open.
     for firmware in [None, Some("4.92")] {
-        let answer = get_info(&request(3), firmware, &GpuState::default());
-        assert_eq!(answer, refusal(unread), "{firmware:?}, no open");
+        for state in [opened(), GpuState::default()] {
+            assert_eq!(
+                get_info(&request(3), firmware, &state),
+                refusal(unread),
+                "{firmware:?} {state:?}"
+            );
+        }
     }
 }

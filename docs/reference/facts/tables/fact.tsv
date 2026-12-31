@@ -2786,6 +2786,7 @@ lv1.gpu.4_93_kernel_s_context_record.1	4.93	lv2_kernel	0x80000000000ebda0-0x8000
 lv1.gpu.4_93_kernel_s_context_record.2	4.93	lv2_kernel	0x80000000000ebe2c-0x80000000000ebe48	disasm	current	none	The kernel stores the memory handle at +8 and the system mode at +16 of the record, and sends `gpu_context_allocate` with them in r3 and r4.
 lv1.gpu.4_93_kernel_s_context_record.3	4.93	lv2_kernel	0x80000000000ebe4c-0x80000000000ebe64	disasm	current	none	On r3 = 0, the kernel stores r4 at +4 of the record, and r5 to r8 at +24, +40, +56 and +72.
 lv1.gpu.4_93_kernel_s_context_record.4	4.93	lv2_kernel	0x80000000000eb8b0-0x80000000000eb8b8	disasm	current	none	The kernel's free function clears the words at +0 and +8 of the record.
+lv1.gpu.attribute.idle_test	4.93	lv1	0x21d1a8-0x21d220	disasm	current	none	The function at 0x21D1A8 returns 1 when bits 0 to 3 of GPU register 0x400760 equal its bits 4 to 7, bit 26 of 0x400764 is 0, the word 0x400700 is 0 and bit 0 of 0x400300 is 0, and returns 0 for each other state.
 lv1.gpu.attribute_memory.1	4.93	lv1	0x216358-0x2163b8	disasm	current	none	The tile function moves a bound in the local memory by the address of the context's memory allocation less the address of the partition's whole local memory, plus the start of the local memory at +8 of the memory manager less the value that the device's method at +88 gives.
 lv1.gpu.attribute_memory.2	4.93	lv1	0x21250c-0x21253c	disasm	current	none	The function at 0x2124A8 gives the memory manager's constructor the value of the device's method at +88 as the start of the local memory.
 lv1.gpu.attribute_operations.1	4.93	lv1	0x210acc	disasm	current	none	The 4.93 row of `GPU_CONTEXT_ATTRIBUTE_HANDLERS` holds the handler's address.
@@ -3163,6 +3164,7 @@ lv1.gpu.gpu_open.8	4.93	lv1	0x20e974-0x20ead0	disasm	current	none	The handler ta
 lv1.gpu.gpu_open.9	4.93	lv1	0x20c548	disasm	current	none	The handler calls the open function with r3 and a word of the calling partition.
 lv1.gpu.gpu_state_word.1	4.93	lv1	0x20c6ac	disasm	current	none	The function at 0x20C6AC stores 0 in the state word on each of its returns.
 lv1.gpu.gpu_state_word.2	4.93	lv1	0x20e96c-0x20e970	disasm	current	none	The `gpu_open` handler stores 1 in the state word.
+lv1.gpu.info.chip_row_readers	4.93	lv1	0x20e70c-0x20e7f0	image_search	current	none	Each direct call of the function at 0x20B15C is in the modes 1 and 2 of the `gpu_get_info` handler.
 lv1.gpu.initial_reports.1	4.93	lv1	0x214548-0x214590	disasm	current	none	The context constructor fills the first 0x1000 bytes of the reports with the words 0x1337C0D3, 0x1337BABE, 0x1337BEEF and 0x1337F001.
 lv1.gpu.initial_reports.2	4.93	lv1	0x2144b0-0x214534	disasm	current	none	The context constructor stores 0xFFFFFFFFFFFFFFFF, 0 and 0 in each of the 32 entries of 16 bytes from +0x1000 of the reports.
 lv1.gpu.initial_reports.3	4.93	lv1	0x214624-0x214654	disasm	current	none	The context constructor stores 0xFFFFFFFFFFFFFFFF, 0 and 0xFFFFFFFF in each of the 2048 entries of 16 bytes from +0x1400 of the reports.

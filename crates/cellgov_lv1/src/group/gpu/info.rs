@@ -1,12 +1,13 @@
 //! Hypercall 230, `gpu_get_info`: lv1 gives four values that describe the
 //! GPU of the console.
 //!
-//! The handler answers the clocks and the unit masks at 4.93. The two
-//! modes that read rows of the GPU chip are refusals that name them.
+//! The handler answers the call at 4.93. The rows of the GPU chip are
+//! declared values, and the clocks and the unit masks are those of the
+//! reference console.
 
 use cellgov_ps3_abi::lv1::call::GPU_GET_INFO;
 use cellgov_ps3_abi::lv1::gpu::{
-    gpu_get_info_handler, GPU_CORE_CLOCK_MHZ, GPU_GET_INFO_MODE_R3, GPU_GET_INFO_R3,
+    gpu_get_info_handler, GPU_CHIP_ROW, GPU_CORE_CLOCK_MHZ, GPU_GET_INFO_MODE_R3, GPU_GET_INFO_R3,
     GPU_INFO_CLOCKS_AND_UNITS, GPU_INFO_ROWS_0_AND_64, GPU_INFO_ROWS_128_TO_320,
     GPU_MEMORY_CLOCK_MHZ, GPU_UNIT_MASK_BITS_0_TO_7, GPU_UNIT_MASK_BITS_8_TO_16,
 };
@@ -28,26 +29,16 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a gpu_get_info at a firmware whose lv1 handler is not read");
 
-/// The call with mode 1.
-const ROWS_128_TO_320: UnmodelledError = UnmodelledError::new(
-    "a gpu_get_info of mode 1, which reads the rows 128, 192, 256 and 320 of the GPU chip: no \
-     source gives their values",
-);
-
-/// The call with mode 2.
-const ROWS_0_AND_64: UnmodelledError = UnmodelledError::new(
-    "a gpu_get_info of mode 2, which reads the rows 0 and 64 of the GPU chip: no source gives \
-     their values",
-);
-
 /// Gives four values that describe the GPU (hypercall 230).
 ///
-/// The low word of r3 is the mode. For [`GPU_INFO_CLOCKS_AND_UNITS`], r3 is
-/// 0, and the outputs are:
-/// - r4: [`GPU_MEMORY_CLOCK_MHZ`];
-/// - r5: [`GPU_CORE_CLOCK_MHZ`];
-/// - r6: [`GPU_UNIT_MASK_BITS_0_TO_7`];
-/// - r7: [`GPU_UNIT_MASK_BITS_8_TO_16`].
+/// The low word of r3 is the mode. For a mode that lv1 has, r3 is 0, and r4
+/// to r7 are:
+/// - for [`GPU_INFO_ROWS_128_TO_320`], [`GPU_CHIP_ROW`] in each one;
+/// - for [`GPU_INFO_ROWS_0_AND_64`], [`GPU_CHIP_ROW`] in r4 and r5, and 0 in
+///   r6 and r7;
+/// - for [`GPU_INFO_CLOCKS_AND_UNITS`], [`GPU_MEMORY_CLOCK_MHZ`],
+///   [`GPU_CORE_CLOCK_MHZ`], [`GPU_UNIT_MASK_BITS_0_TO_7`] and
+///   [`GPU_UNIT_MASK_BITS_8_TO_16`].
 ///
 /// With no GPU open, r3 is [`GPU_GET_INFO_R3`]. With an open and a mode that
 /// is not 1, 2 or 3, r3 is [`GPU_GET_INFO_MODE_R3`]. A failure clears r4 to
@@ -66,10 +57,8 @@ const ROWS_0_AND_64: UnmodelledError = UnmodelledError::new(
 ///
 /// # Errors
 ///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - the partition holds a GPU open, and the mode is
-///   [`GPU_INFO_ROWS_128_TO_320`] or [`GPU_INFO_ROWS_0_AND_64`].
+/// The call is a refusal when no lv1 image read shows the handler for
+/// `firmware`.
 ///
 /// Facts: `hcall:gpu_get_info`, `topic:lv1.gpu.device_checks`.
 pub(crate) fn get_info(
@@ -84,17 +73,18 @@ pub(crate) fn get_info(
     if state.gpu_open().is_none() {
         return failed(GPU_GET_INFO_R3);
     }
-    match request.r(3) as u32 {
-        GPU_INFO_ROWS_128_TO_320 => ROWS_128_TO_320.refusal(request),
-        GPU_INFO_ROWS_0_AND_64 => ROWS_0_AND_64.refusal(request),
-        GPU_INFO_CLOCKS_AND_UNITS => HypercallDisposition::Answered(HypercallAnswer::success([
+    let outputs = match request.r(3) as u32 {
+        GPU_INFO_ROWS_128_TO_320 => [GPU_CHIP_ROW; 4],
+        GPU_INFO_ROWS_0_AND_64 => [GPU_CHIP_ROW, GPU_CHIP_ROW, 0, 0],
+        GPU_INFO_CLOCKS_AND_UNITS => [
             GPU_MEMORY_CLOCK_MHZ,
             GPU_CORE_CLOCK_MHZ,
             GPU_UNIT_MASK_BITS_0_TO_7,
             GPU_UNIT_MASK_BITS_8_TO_16,
-        ])),
-        _ => failed(GPU_GET_INFO_MODE_R3),
-    }
+        ],
+        _ => return failed(GPU_GET_INFO_MODE_R3),
+    };
+    HypercallDisposition::Answered(HypercallAnswer::success(outputs))
 }
 
 #[cfg(test)]

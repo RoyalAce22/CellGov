@@ -6619,6 +6619,9 @@ lv1.gpu.4_93_kernel_s_context_record.3	topic:lv1.gpu.4_93_kernel_s_context_recor
 lv1.gpu.4_93_kernel_s_context_record.4	image:lv2_kernel
 lv1.gpu.4_93_kernel_s_context_record.4	topic:lv1.gpu
 lv1.gpu.4_93_kernel_s_context_record.4	topic:lv1.gpu.4_93_kernel_s_context_record
+lv1.gpu.attribute.idle_test	hcall:gpu_attribute
+lv1.gpu.attribute.idle_test	image:lv1
+lv1.gpu.attribute.idle_test	topic:lv1.gpu.attribute
 lv1.gpu.attribute_memory.1	hcall:gpu_context_attribute
 lv1.gpu.attribute_memory.1	image:lv1
 lv1.gpu.attribute_memory.1	topic:lv1.gpu
@@ -7824,6 +7827,9 @@ lv1.gpu.gpu_state_word.1	topic:lv1.gpu.gpu_state_word
 lv1.gpu.gpu_state_word.2	image:lv1
 lv1.gpu.gpu_state_word.2	topic:lv1.gpu
 lv1.gpu.gpu_state_word.2	topic:lv1.gpu.gpu_state_word
+lv1.gpu.info.chip_row_readers	hcall:gpu_get_info
+lv1.gpu.info.chip_row_readers	image:lv1
+lv1.gpu.info.chip_row_readers	topic:lv1.gpu.info
 lv1.gpu.initial_reports.1	image:lv1
 lv1.gpu.initial_reports.1	topic:lv1.gpu
 lv1.gpu.initial_reports.1	topic:lv1.gpu.initial_reports
