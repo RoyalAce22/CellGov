@@ -74,7 +74,7 @@ pub use answer::{
 pub use cost::cost;
 pub use decrementer_wake::DecrementerWake;
 pub use device_interrupt::{DeviceInterrupt, DeviceInterruptAnswer};
-pub use device_line::DeviceLines;
+pub use device_line::{DeviceLines, GPU_AUDIO_INTERRUPT, GPU_AUDIO_LINE_BASE};
 pub use group::device_bus::{
     DeviceBusChange, DeviceBusState, DmaMapping, DmaRegion, IoPage, IoPageTableEntry, IoSegment,
     MmioMapping, OpenDevice, StorageBusOpen, StorageDeviceOpen, StorageDevicePort,

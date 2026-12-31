@@ -139,6 +139,11 @@ pub(crate) const GROUP: Group = Group {
             source: None,
             stamp: Stamp::Version(53),
         },
+        HashedSurface {
+            name: "the interrupt status and the transfer ends in the audio device's register file",
+            source: None,
+            stamp: Stamp::Pending,
+        },
     ],
 };
 

@@ -36,6 +36,7 @@ mod registration;
 pub(crate) mod software_method;
 mod storage;
 
+pub(crate) use audio_output::audio_outlet;
 pub use context::GpuContext;
 pub use control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 pub use device::{GpuCursor, GpuDevice, GpuHead, GpuTile};

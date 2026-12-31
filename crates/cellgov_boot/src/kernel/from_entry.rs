@@ -17,7 +17,8 @@ use cellgov_exec::{ExecutionStepResult, UnitStatus};
 use cellgov_lv1::{
     allocated_storage, install_gpu_memory, page_table_storage, real_mode_size, shadow_storage,
     HypercallRefusal, MissingSectors, PausedThread, RefusedSegment, RepositoryRead, SectorSource,
-    SegmentService, ALLOCATED_STORAGE_BASE, PAGE_TABLE_STORAGE_BASE, SHADOW_STORAGE_BASE,
+    SegmentService, ALLOCATED_STORAGE_BASE, GPU_AUDIO_INTERRUPT, GPU_AUDIO_LINE_BASE,
+    PAGE_TABLE_STORAGE_BASE, SHADOW_STORAGE_BASE,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region, UnsourcedOrigin};
 use cellgov_ppu::loader::checked_pt_loads;
@@ -779,12 +780,16 @@ fn run_started_kernel_narrated(
 
 /// Routes the request line of each companion controller's register file at
 /// `firmware` to its device interrupt id in `rt`; see
-/// [`device_interrupt_routes`].
+/// [`device_interrupt_routes`]. It also routes the line of the GPU's audio
+/// device, when the memory of `rt` holds the registers of the device.
 fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunError> {
     let routes = device_interrupt_routes(firmware)
         .map_err(|source| KernelRunError::DeviceMmio { source })?;
     for (base, interrupt) in routes {
         rt.route_register_line(base, interrupt);
+    }
+    if rt.memory().register_word(GPU_AUDIO_LINE_BASE).is_some() {
+        rt.route_register_line(GPU_AUDIO_LINE_BASE, GPU_AUDIO_INTERRUPT);
     }
     Ok(())
 }

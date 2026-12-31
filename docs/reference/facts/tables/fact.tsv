@@ -97,6 +97,8 @@ hw.audio_output.driver_functions.11	4.93	lv2_kernel	0x80000000001194a0-0x8000000
 hw.audio_output.driver_functions.12	4.93	lv2_kernel	0x80000000001193ec-0x8000000000119414	disasm	current	none	The kick of a port's next block polls the channel's busy bit at most 1001 times, with a delay after each busy poll.
 hw.audio_output.driver_functions.13	4.93	lv2_kernel	0x8000000000119464-0x8000000000119468	disasm	current	none	After the polls, the kick writes the source, the destination, the size and the kick, also when the channel stays busy.
 hw.audio_output.driver_functions.14	4.93	lv2_kernel	0x80000000001199d4-0x80000000001199f4	disasm	current	none	The interrupt handler loops until no bit of `AX_IS` or `INTR_0` that it handles is set.
+hw.audio_output.driver_functions.15	4.93	lv2_kernel	0x80000000001199c0-0x80000000001199cc	disasm	current	none	The interrupt handler loads `AX_IS` and then `INTR_0`, and stores each value back to its register.
+hw.audio_output.driver_functions.16	4.93	lv2_kernel	0x8000000000119740-0x80000000001198c4	disasm	current	none	The start of processing programs and kicks its channels with no poll of their busy bits.
 hw.audio_output.driver_functions.2	4.93	lv2_kernel	0x800000000011a108-0x800000000011a118	disasm	current	none	The open allocates an I/O segment of 0x20000 bytes.
 hw.audio_output.driver_functions.3	4.93	lv2_kernel	0x800000000011a140-0x800000000011a154	disasm	current	none	The open keeps the doubleword at offset 0 of page 1 as the interrupt outlet.
 hw.audio_output.driver_functions.4	4.93	lv2_kernel	0x8000000000119ef0	disasm	current	none	The close releases the I/O segment.
@@ -113,7 +115,9 @@ hw.audio_output.hypercalls.5	4.93	lv2_kernel	0x8000000000119578-0x80000000001195
 hw.audio_output.hypercalls.6	4.93	lv2_kernel	0x8000000000013e1c	disasm	current	none	The interrupt set-up reaches the `connect_irq_plug_ext` `sc` through the function at this address.
 hw.audio_output.hypercalls.7	4.93	lv2_kernel	0x8000000000013e48	disasm	current	none	The function that the interrupt set-up calls for `connect_irq_plug_ext` reaches the `sc` through its call at this site.
 hw.audio_output.interrupt.gpu_status	4.93	lv1	0x21a658-0x21a6c4	disasm	current	none	For the bit 0x10 of GPU register 0x88000, lv1's GPU interrupt handler clears the same bit of GPU register 0x88008 and calls the function at 0x21F444.
+hw.audio_output.interrupt.mask_at_start	4.93	lv1	0x219504-0x219514	disasm	current	none	The function at 0x219494, which the constructor of the GPU object calls at 0x20BFB0, sets the bit 0x10 of GPU register 0x88008.
 hw.audio_output.interrupt.outlet	4.93	lv1	0x21f444-0x21f484	disasm	current	none	The function at 0x21F444 signals the irq outlet of the index 5, whose id is in the first doubleword of the region of GPU device 1.
+hw.audio_output.interrupt.status_not_cleared	4.93	lv1	0x21a470-0x21a748	disasm	current	none	lv1's GPU interrupt handler loads GPU register 0x88000 again after each pass, and stores nothing to it.
 hw.audio_output.output_start.av_port	none	none	none	outside	current	none	Linux uses port 0 of the virtual UART for the AV settings when the repository names no port.
 hw.audio_output.output_start.av_port_buffer	4.93	lv1	0x438f8c-0x438f98	disasm	current	none	The AV manager gives process system call 0x10084 the port at +16 of its object and a buffer of 2048 bytes.
 hw.audio_output.output_start.av_port_number	4.93	lv1	0x4393b8-0x4393d4	disasm	current	none	The constructor of the AV manager object stores 0 in the port at +16.
@@ -137,6 +141,7 @@ hw.audio_output.register_fields.reserved	none	none	none	outside	current	none	Lin
 hw.audio_output.register_fields.running	none	none	none	outside	current	none	The running bit of a three-wire output is 0 while its enable bit was not set.
 hw.audio_output.register_fields.spdif_reset	none	none	none	outside	current	none	The buffer reset bit of an S/PDIF control always reads as 0.
 hw.audio_output.register_fields.spdif_source	none	none	none	outside	current	none	An S/PDIF output whose source field is 0 plays the buffer of three-wire output 0, and the enable of that output controls it.
+hw.audio_output.register_fields.status_clear	none	none	none	outside	current	none	A write of 1 to a bit of the interrupt status of the DMA channels clears the bit.
 hw.audio_output.register_fields.targets	none	none	none	outside	current	none	The low two bits of a source are 2 for system memory, and those of a destination are 1 for the buffers of the outputs.
 hw.audio_output.registers_at_start.base	4.93	lv1	0x46b238-0x46b2c7	disasm	current	none	Two tables of the system manager give area 4 the offset 0x80000 in the registers of the GPU and the size 0x8000.
 hw.audio_output.registers_at_start.base_slot	4.93	lv1	0x437790-0x4377bc	disasm	current	none	The constructor of the system manager's audio object keeps the mapping of area 4 as the base of the audio registers.

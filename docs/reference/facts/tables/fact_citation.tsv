@@ -109,6 +109,8 @@ hw.audio_output.driver_functions.11	[OFW-4.93 lv2_kernel a:0x80000000001194A0-0x
 hw.audio_output.driver_functions.12	[OFW-4.93 lv2_kernel a:0x80000000001193EC-0x8000000000119414]
 hw.audio_output.driver_functions.13	[OFW-4.93 lv2_kernel a:0x8000000000119464-0x8000000000119468]
 hw.audio_output.driver_functions.14	[OFW-4.93 lv2_kernel a:0x80000000001199D4-0x80000000001199F4]
+hw.audio_output.driver_functions.15	[OFW-4.93 lv2_kernel a:0x80000000001199C0-0x80000000001199CC]
+hw.audio_output.driver_functions.16	[OFW-4.93 lv2_kernel a:0x8000000000119740-0x80000000001198C4]
 hw.audio_output.driver_functions.2	[OFW-4.93 lv2_kernel a:0x800000000011A108-0x800000000011A118]
 hw.audio_output.driver_functions.3	[OFW-4.93 lv2_kernel a:0x800000000011A140-0x800000000011A154]
 hw.audio_output.driver_functions.4	[OFW-4.93 lv2_kernel a:0x8000000000119EF0]
@@ -126,7 +128,10 @@ hw.audio_output.hypercalls.5	[OFW-4.93 lv2_kernel a:0x8000000000119578-0x8000000
 hw.audio_output.hypercalls.6	[OFW-4.93 lv2_kernel a:0x8000000000013E1C]
 hw.audio_output.hypercalls.7	[OFW-4.93 lv2_kernel a:0x8000000000013E48]
 hw.audio_output.interrupt.gpu_status	[OFW-4.93 lv1 a:0x21A658-0x21A6C4]
+hw.audio_output.interrupt.mask_at_start	[OFW-4.93 lv1 a:0x20BFB0]
+hw.audio_output.interrupt.mask_at_start	[OFW-4.93 lv1 a:0x219504-0x219514]
 hw.audio_output.interrupt.outlet	[OFW-4.93 lv1 a:0x21F444-0x21F484]
+hw.audio_output.interrupt.status_not_cleared	[OFW-4.93 lv1 a:0x21A470-0x21A748]
 hw.audio_output.output_start.av_port	Linux `arch/powerpc/platforms/ps3/device-init.c`
 hw.audio_output.output_start.av_port_buffer	[OFW-4.93 lv1 a:0x438F8C-0x438F98]
 hw.audio_output.output_start.av_port_buffer	[OFW-4.93 lv1 a:0x464BC8-0x464BD8]
@@ -155,6 +160,7 @@ hw.audio_output.register_fields.reserved	Linux `sound/ppc/snd_ps3_reg.h`
 hw.audio_output.register_fields.running	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_AO_3WMCTRL_ASORUN`
 hw.audio_output.register_fields.spdif_reset	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_AO_SPDCTRL_SPOBRST`
 hw.audio_output.register_fields.spdif_source	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_AO_SPDCTRL_SPOSS_MASK`
+hw.audio_output.register_fields.status_clear	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_INTR_0`
 hw.audio_output.register_fields.targets	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_SOURCE_TARGET_MASK` and `PS3_AUDIO_DEST_TARGET_MASK`
 hw.audio_output.registers_at_start.base	[OFW-4.93 lv1 a:0x46B238-0x46B2C7]
 hw.audio_output.registers_at_start.base_slot	[OFW-4.93 lv1 a:0x437790-0x4377BC]

@@ -7,7 +7,14 @@
 //! the hardware thread that the IIC sends it to. So CellGov runs lv1's event
 //! on the bound outlet directly.
 //!
-//! Facts: `topic:lv1.dispatch.device_interrupt`, `topic:lv1.interrupt.a_device_interrupt_s_node`.
+//! The audio device interrupts through the GPU. lv1's GPU interrupt handler
+//! masks the audio interrupt in GPU register 0x88008 and runs the event on the
+//! first outlet of the GPU open. The end of interrupt of the outlet ends the
+//! mask. The outlet's pending byte is set for the same time, so CellGov does
+//! not keep the mask.
+//!
+//! Facts: `topic:lv1.dispatch.device_interrupt`, `topic:lv1.interrupt.a_device_interrupt_s_node`,
+//! `topic:hw.audio_output.interrupt`, `topic:lv1.gpu.outlet_node`.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -17,7 +24,9 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_time::GuestTicks;
 
 use crate::answer::{HypercallAnswer, HypercallRefusal, ThreadInterrupt, ThreadResume};
+use crate::device_line::GPU_AUDIO_INTERRUPT;
 use crate::external::wake_returns;
+use crate::group::gpu::audio_outlet;
 use crate::group::interrupt::raise::{self, Caller, RaiseOrigin, RaiseState};
 use crate::group::state::{GroupStates, StateChange};
 use crate::interprocessor::RunningThreads;
@@ -26,7 +35,8 @@ use crate::return_path::SavedMsrs;
 /// The request line of one device interrupt, as the runtime samples it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeviceInterrupt {
-    /// The device interrupt id, as hypercall 120 takes it in r3.
+    /// The device interrupt id, as hypercall 120 takes it in r3, or
+    /// [`GPU_AUDIO_INTERRUPT`].
     pub interrupt: u64,
     /// The level of the device's request line.
     pub line: Line,
@@ -55,7 +65,8 @@ pub struct DeviceInterruptAnswer {
 ///
 /// The answer is `None` in these cases:
 /// - no outlet is bound to the interrupt id, so nothing reaches a thread,
-///   whatever the line;
+///   whatever the line. The GPU open binds the outlet of
+///   [`GPU_AUDIO_INTERRUPT`];
 /// - the outlet's pending byte is set, so lv1's event returns at once,
 ///   whatever the line;
 /// - the line is low.
@@ -80,7 +91,11 @@ pub(crate) fn device_entry(
         what,
     };
     let interrupt = groups.interrupt();
-    let Some(outlet) = interrupt.bindings().outlet(device.interrupt) else {
+    let outlet = match device.interrupt {
+        GPU_AUDIO_INTERRUPT => audio_outlet(groups.gpu()),
+        id => interrupt.bindings().outlet(id),
+    };
+    let Some(outlet) = outlet else {
         return Ok(None);
     };
     if interrupt.ports().is_pending(outlet) {

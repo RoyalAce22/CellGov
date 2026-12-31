@@ -168,6 +168,12 @@ hw.audio_output.driver_functions.13	unit:audio_output
 hw.audio_output.driver_functions.14	image:lv2_kernel
 hw.audio_output.driver_functions.14	topic:hw.audio_output.driver_functions
 hw.audio_output.driver_functions.14	unit:audio_output
+hw.audio_output.driver_functions.15	image:lv2_kernel
+hw.audio_output.driver_functions.15	topic:hw.audio_output.driver_functions
+hw.audio_output.driver_functions.15	unit:audio_output
+hw.audio_output.driver_functions.16	image:lv2_kernel
+hw.audio_output.driver_functions.16	topic:hw.audio_output.driver_functions
+hw.audio_output.driver_functions.16	unit:audio_output
 hw.audio_output.driver_functions.2	image:lv2_kernel
 hw.audio_output.driver_functions.2	topic:hw.audio_output.driver_functions
 hw.audio_output.driver_functions.2	unit:audio_output
@@ -215,9 +221,15 @@ hw.audio_output.hypercalls.7	unit:audio_output
 hw.audio_output.interrupt.gpu_status	image:lv1
 hw.audio_output.interrupt.gpu_status	topic:hw.audio_output.interrupt
 hw.audio_output.interrupt.gpu_status	unit:audio_output
+hw.audio_output.interrupt.mask_at_start	image:lv1
+hw.audio_output.interrupt.mask_at_start	topic:hw.audio_output.interrupt
+hw.audio_output.interrupt.mask_at_start	unit:audio_output
 hw.audio_output.interrupt.outlet	image:lv1
 hw.audio_output.interrupt.outlet	topic:hw.audio_output.interrupt
 hw.audio_output.interrupt.outlet	unit:audio_output
+hw.audio_output.interrupt.status_not_cleared	image:lv1
+hw.audio_output.interrupt.status_not_cleared	topic:hw.audio_output.interrupt
+hw.audio_output.interrupt.status_not_cleared	unit:audio_output
 hw.audio_output.output_start.av_port	topic:hw.audio_output.output_start
 hw.audio_output.output_start.av_port	unit:audio_output
 hw.audio_output.output_start.av_port_buffer	image:lv1
@@ -276,6 +288,8 @@ hw.audio_output.register_fields.spdif_reset	topic:hw.audio_output.register_field
 hw.audio_output.register_fields.spdif_reset	unit:audio_output
 hw.audio_output.register_fields.spdif_source	topic:hw.audio_output.register_fields
 hw.audio_output.register_fields.spdif_source	unit:audio_output
+hw.audio_output.register_fields.status_clear	topic:hw.audio_output.register_fields
+hw.audio_output.register_fields.status_clear	unit:audio_output
 hw.audio_output.register_fields.targets	topic:hw.audio_output.register_fields
 hw.audio_output.register_fields.targets	unit:audio_output
 hw.audio_output.registers_at_start.base	image:lv1

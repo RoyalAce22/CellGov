@@ -93,14 +93,12 @@ fn an_end_of_interrupt_whose_gpu_node_the_model_cannot_run_is_a_refusal() {
                         bit of unknown effect in GPU register 0x88008";
     const OWNED: &str = "a word of a driver info block with a byte whose value a device owns";
     let mut rows = Vec::new();
-    // The outlets of the GPU open are 26 and 27.
-    for id in [26, 27] {
-        let mut machine = machine(&[0x200]);
-        pause_on(&mut machine, BITMAP, &[(id, 9)]);
-        let event = InterruptChange::EventPending(id);
-        machine.hv.apply_change_unchecked(event.into());
-        rows.push((machine, OPEN));
-    }
+    // The second outlet of the GPU open.
+    let mut open = machine(&[0x200]);
+    pause_on(&mut open, BITMAP, &[(27, 9)]);
+    let event = InterruptChange::EventPending(27);
+    open.hv.apply_change_unchecked(event.into());
+    rows.push((open, OPEN));
     // The cause word of slot 1.
     let mut owned = after_an_event();
     own_word(&mut owned.mem, 0x4000 + 0x12BC);

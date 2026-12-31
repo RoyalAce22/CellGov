@@ -464,6 +464,7 @@ impl Runtime {
             && !self.segment_event_is_due()
             && !self.display_event_is_due()
             && !self.storage_completion_is_due()
+            && !self.device_action_is_due()
             && self.rsx_cursor.get() == self.rsx_cursor.put()
             && self.rsx_call_stack.is_empty()
             && !self.rsx_flip.pending()

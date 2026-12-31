@@ -21,7 +21,9 @@
 //! lv1 drains the external interrupts before it tests the decrementer.
 //!
 //! CellGov chose these times, and no source gives them:
-//! - A line rises at the end of the step that raised it.
+//! - A line that a step raises rises at the end of the step. A line that the
+//!   end of a device's action raises rises at that end; see
+//!   [`super::device_timer`].
 //! - The interrupts that the areas of SPUs send at a tick come before the
 //!   line, and the other external interrupts of the tick come after it.
 //! - While no runnable clock is before the tick, a system call, or a store to
@@ -117,7 +119,7 @@ impl Runtime {
     /// Gives the hypervisor `line` for the device interrupt `interrupt`,
     /// and applies the event's answer. Returns `false` when the
     /// hypervisor refuses the event. It keeps the refusal.
-    fn raise_device_line(&mut self, source: UnitId, interrupt: u64, line: Line) -> bool {
+    pub(super) fn raise_device_line(&mut self, source: UnitId, interrupt: u64, line: Line) -> bool {
         let device = DeviceInterrupt {
             interrupt,
             line,
@@ -143,12 +145,21 @@ impl Runtime {
 
     /// Applies `answer` as a hypercall's answer applies its writes, its
     /// woken threads and its signalled threads.
+    ///
+    /// The writes name `source`, but lv1 makes them for the interrupt. So
+    /// `source` also loses its reservation on a granule that they reach.
     pub(in crate::runtime) fn apply_device_answer(
         &mut self,
         source: UnitId,
         answer: &DeviceInterruptAnswer,
     ) {
+        let earlier = self.observations.host_writes.len();
         self.land_hypervisor_writes(AddressSpaceId::BOOT, source, &answer.effects);
+        // [PPC-Book2 p:10 s:1.7.3.1] a store by another mechanism into the granule loses the reservation.
+        for write in self.observations.host_writes.iter().skip(earlier) {
+            let (start, length) = (write.range.start().raw(), write.range.length());
+            self.reservations.clear_covering(start, length, None);
+        }
         for resume in &answer.resumed {
             self.resume_paused_thread(resume);
         }

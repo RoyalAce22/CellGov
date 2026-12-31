@@ -12,6 +12,10 @@ use super::{DmaView, DmaWindow, DmaWindowChange, GuestMemory, MemError};
 use crate::range::ByteRange;
 use crate::staging::StagedWrite;
 
+#[path = "guest_register_timer.rs"]
+mod timer;
+pub use timer::RegisterTimer;
+
 /// The state of one register word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RegisterWord {
@@ -217,6 +221,7 @@ pub(crate) struct RegisterFile {
     line: Option<RegisterLine>,
     owned: Option<RegisterOwned>,
     clock: Option<RegisterClock>,
+    timer: Option<RegisterTimer>,
 }
 
 impl RegisterFile {
@@ -497,6 +502,7 @@ impl GuestMemory {
             line,
             owned: None,
             clock: None,
+            timer: None,
         };
         file.set(states, self.register_tick);
         self.register_files.push(file);
@@ -556,9 +562,11 @@ impl GuestMemory {
     }
 
     /// Whether a register file of the memory has a clock
-    /// ([`Self::declare_register_clock`]).
+    /// ([`Self::declare_register_clock`]) or a timer
+    /// ([`Self::declare_register_timer`]). Each needs the guest time.
     pub fn has_register_clock(&self) -> bool {
-        self.register_files.iter().any(|file| file.clock.is_some())
+        let timed = |file: &RegisterFile| file.clock.is_some() || file.timer.is_some();
+        self.register_files.iter().any(timed)
     }
 
     /// Move the memory to the guest time `tick`.

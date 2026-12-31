@@ -1,6 +1,10 @@
 use cellgov_mem::{ByteRange, GuestAddr, MemError, StagedWrite, StagingMemory};
 use cellgov_ps3_abi::hw::audio_output::{ao_spd, AO_3WMCTRL, AO_SPDCTRL, AX_MCTRL, INTR_EN_0};
 use cellgov_ps3_abi::hw::audio_output::{AUDIO_PORTS, START_INTERRUPT_ENABLE};
+use cellgov_ps3_abi::hw::audio_register::KICK_STATUS;
+
+#[path = "audio_interrupt_tests.rs"]
+mod interrupt;
 
 use super::super::storage::tests::Machine;
 use super::*;
@@ -64,36 +68,136 @@ fn start(mem: &mut GuestMemory) {
 }
 
 #[test]
-fn the_device_takes_the_start_and_no_later_load_gets_the_state_of_a_kicked_channel() {
+fn the_transfers_of_a_start_end_after_their_time_and_the_driver_can_start_again() {
     const STOP_WAIT: u64 = 0x8000_0000_0011_94C8;
-    let mut mem = Machine::at_gpu_open().mem;
-    for channel in 0..DMAC_CHANNELS {
-        assert_eq!(load(&mem, dmac(channel, DMAC_KICK), STOP_WAIT), Some(0));
-    }
-    start(&mut mem);
-    let kicked = [1, 2, 4, 5, 7, 8];
-    for channel in 0..DMAC_CHANNELS {
-        let state = load(&mem, dmac(channel, DMAC_KICK), STOP_WAIT);
-        let expected = (!kicked.contains(&channel)).then_some(0);
-        assert_eq!(state, expected, "channel {channel}");
-        let known = word(&mem, dmac(channel, DMAC_KICK)).known;
-        // A kick leaves the request and the status unknown.
-        let fields = if kicked.contains(&channel) {
-            KICK_EVENT
-        } else {
-            KICK_FIELDS
-        };
-        assert_eq!(known, fields, "channel {channel}");
-    }
-    assert_eq!(word(&mem, INTR_EN_0).value, START_INTERRUPT_ENABLE);
+    const KICKED: [u64; 6] = [1, 2, 4, 5, 7, 8];
+    // Each row: the tick at which the driver starts. An ended transfer keeps
+    // nothing of its time, so each row ends with one hash.
+    let hashes = [0, 0xFFFF_FFFF].map(|tick| {
+        let mut mem = Machine::at_gpu_open().mem;
+        mem.set_register_tick(RegisterTick(tick));
+        let end = RegisterTick(tick + TRANSFER_TICKS);
+        // The driver's second start stores to each channel with no stop.
+        for round in 0..2 {
+            assert_eq!(mem.next_register_action(), None);
+            start(&mut mem);
+            assert_eq!(mem.next_register_action(), Some(end));
+            mem.end_register_actions(RegisterTick(end.0 - 1));
+            for channel in 0..DMAC_CHANNELS {
+                let busy = KICKED.contains(&channel);
+                let kick = word(&mem, dmac(channel, DMAC_KICK));
+                let state = load(&mem, dmac(channel, DMAC_KICK), STOP_WAIT);
+                assert_eq!(state, Some(u32::from(busy)), "channel {channel}");
+                // No source gives the progress of a transfer.
+                let unknown = if busy { KICK_STATUS } else { 0 };
+                assert_eq!(kick.known, KICK_FIELDS & !unknown, "channel {channel}");
+            }
+            let ended_before = if round == 0 { 0 } else { interrupts(&KICKED) };
+            assert_eq!(word(&mem, INTR_0).value, ended_before);
+            mem.end_register_actions(end);
+            for channel in 0..DMAC_CHANNELS {
+                assert_eq!(word(&mem, dmac(channel, DMAC_KICK)), IDLE_KICK);
+            }
+            assert_eq!(word(&mem, INTR_0).value, interrupts(&KICKED));
+        }
+        assert_eq!(word(&mem, INTR_EN_0).value, START_INTERRUPT_ENABLE);
+        mem.content_hash()
+    });
+    assert_eq!(hashes[0], hashes[1]);
+}
+
+/// The bit of each channel of `channels` in the two interrupt registers.
+///
+/// - Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_INTR_0_CHAN`: bit 2n of
+///   channel n.
+fn interrupts(channels: &[u64]) -> u32 {
+    channels.iter().map(|channel| 1 << (2 * channel)).sum()
+}
+
+fn line(mem: &GuestMemory) -> Line {
+    let lines = mem.register_lines();
+    let line = lines.iter().find(|line| line.0 == GPU_AUDIO_LINE_BASE);
+    line.expect("the line of the audio device").1
 }
 
 #[test]
-fn the_loads_of_the_driver_s_mute_and_stop_get_what_lv1_left() {
+fn the_line_is_high_while_an_enabled_channel_has_its_status_set() {
+    let mut mem = Machine::at_gpu_open().mem;
+    let kicks = |mem: &mut GuestMemory| {
+        for channel in [1, 3] {
+            program(mem, channel, 0x3001_8000);
+            assert!(store(mem, dmac(channel, DMAC_KICK), 1));
+        }
+        assert_eq!(line(mem), Line::Low);
+        mem.end_register_actions(RegisterTick(TRANSFER_TICKS));
+    };
+    kicks(&mut mem);
+    // Each row: a store, the status after it and the line.
+    let rows = [
+        ((INTR_EN_0, 1 << 4), 0x44, Line::Low),
+        ((INTR_EN_0, 1 << 2), 0x44, Line::High),
+        ((INTR_0, 1 << 6), 0x04, Line::High),
+        ((INTR_0, 0), 0x04, Line::High),
+        ((INTR_EN_0, 0), 0x04, Line::Low),
+        ((INTR_EN_0, 1 << 2), 0x04, Line::High),
+        ((INTR_0, u32::MAX), 0, Line::Low),
+    ];
+    for ((register, value), status, expected) in rows {
+        assert!(store(&mut mem, register, value));
+        assert_eq!(word(&mem, INTR_0).value, status, "{register:#x} {value:#x}");
+        assert_eq!(line(&mem), expected, "{register:#x} {value:#x}");
+    }
+    kicks(&mut mem);
+    assert_eq!(line(&mem), Line::High);
+}
+
+#[test]
+fn a_store_that_enables_an_interrupt_ends_the_earlier_transfers_first() {
+    // Each row: the time of the store after the kick, and the line at once
+    // after it. The line of a later end rises at the time of that end.
+    let rows = [
+        (TRANSFER_TICKS - 1, Line::Low),
+        (TRANSFER_TICKS, Line::High),
+        (TRANSFER_TICKS + 1, Line::High),
+    ];
+    for (tick, expected) in rows {
+        let mut mem = Machine::at_gpu_open().mem;
+        program(&mut mem, 1, 0x3001_8000);
+        assert!(store(&mut mem, dmac(1, DMAC_KICK), 1));
+        mem.set_register_tick(RegisterTick(tick));
+        assert!(store(&mut mem, INTR_EN_0, 1 << 2));
+        assert_eq!(line(&mem), expected, "tick {tick}");
+        mem.end_register_actions(RegisterTick(TRANSFER_TICKS));
+        assert_eq!(line(&mem), Line::High, "tick {tick}");
+    }
+}
+
+#[test]
+fn a_store_to_the_mute_control_keeps_the_line_and_a_due_transfer() {
+    let mut mem = Machine::at_gpu_open().mem;
+    assert!(store(&mut mem, INTR_EN_0, 1 << 2));
+    program(&mut mem, 1, 0x3001_8000);
+    assert!(store(&mut mem, dmac(1, DMAC_KICK), 1));
+    let end = RegisterTick(TRANSFER_TICKS);
+    mem.set_register_tick(RegisterTick(TRANSFER_TICKS + 1));
+    for (expected, next) in [(Line::Low, Some(end)), (Line::High, None)] {
+        for value in [u32::MAX, 0] {
+            assert!(store(&mut mem, AX_MCTRL, value));
+            assert_eq!(line(&mem), expected, "{value:#x}");
+            assert_eq!(mem.next_register_action(), next, "{value:#x}");
+        }
+        mem.end_register_actions(end);
+    }
+}
+
+#[test]
+fn the_loads_of_the_driver_s_mute_stop_and_interrupt_handler_get_what_lv1_left() {
     let mem = Machine::at_gpu_open().mem;
     // Each row: the register, the driver's loads and the word.
-    let rows: [(u64, &[u64], u32); 4] = [
+    let rows: [(u64, &[u64], u32); 6] = [
+        (INTR_0, &[0x99C4], 0),
         (AX_MCTRL, &[0x9174, 0x91A8], 0x3F),
+        (AX_IS, &[0x99C0], 0),
         (AO_3WMCTRL, &[0x9224, 0x9290], 0x40_0100),
         (ao_spd(0, AO_SPDCTRL), &[0x9238], 0x40_0800),
         (SPDIF_1_CONTROL, &[0x924C], 0x40_0800),
@@ -108,7 +212,7 @@ fn the_loads_of_the_driver_s_mute_and_stop_get_what_lv1_left() {
 }
 
 #[test]
-fn a_store_that_starts_an_output_or_raises_an_interrupt_is_refused() {
+fn a_store_that_starts_an_output_or_changes_a_busy_channel_is_refused() {
     const CHANNEL_1: u64 = dmac(1, DMAC_KICK);
     // Each row: the stores before, and the store with whether the device
     // takes it.
@@ -136,14 +240,14 @@ fn a_store_that_starts_an_output_or_raises_an_interrupt_is_refused() {
         (&programmed, (CHANNEL_1, 0), false),
         (&programmed, (CHANNEL_1, 0x1_0001), false),
         // The interrupt of the channel is enabled.
-        (&enabled, (CHANNEL_1, 1), false),
+        (&enabled, (CHANNEL_1, 1), true),
         // The channel is not idle, and another channel is.
         (&kicked, (CHANNEL_1, 1), false),
         (&kicked, source, false),
         (&kicked, dest, false),
         (&kicked, size, false),
         (&kicked, (dmac(2, DMAC_SOURCE), 2), true),
-        (&kicked, (INTR_EN_0, 1 << 2), false),
+        (&kicked, (INTR_EN_0, 1 << 2), true),
         (&kicked, (INTR_EN_0, 0), true),
         // A bit that is no field of the interrupt enable.
         (&[], (INTR_EN_0, 2), false),

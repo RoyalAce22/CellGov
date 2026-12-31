@@ -1617,7 +1617,8 @@ mod register_written_settle_tests;
 mod register;
 pub use register::{
     BatchDryRun, Line, OwnedBytes, RegisterChange, RegisterClock, RegisterExpiry, RegisterLine,
-    RegisterOwned, RegisterPassBack, RegisterRule, RegisterStore, RegisterTick, RegisterWord,
+    RegisterOwned, RegisterPassBack, RegisterRule, RegisterStore, RegisterTick, RegisterTimer,
+    RegisterWord,
 };
 pub(crate) use register::{ChangeSettlement, RegisterSettlement};
 use register::{RegisterFile, RegisterReader, RegisterWriter};

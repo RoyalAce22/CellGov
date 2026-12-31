@@ -8,6 +8,8 @@
 //!   while the UART's shadow holds a bit;
 //! - the node of a device interrupt's outlet gives that outlet an event,
 //!   while the device's request line is high;
+//! - the node of the audio device's outlet gives that outlet an event, while
+//!   the device's request line is high;
 //! - the node of a GPU context's outlet gives an event to the outlet of
 //!   each context that has an unmasked interrupt cause;
 //! - the node of a type 0 SPE's outlet gives that outlet an event, while
@@ -32,9 +34,9 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use super::bitmap::IrqStateBitmapKey;
 use super::{raise, InterruptChange, InterruptGroupState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
-use crate::device_line::DeviceLines;
+use crate::device_line::{DeviceLines, GPU_AUDIO_INTERRUPT};
 use crate::group::gpu::display_event::{outlets_with_a_cause, signal};
-use crate::group::gpu::GpuState;
+use crate::group::gpu::{audio_outlet, GpuState};
 use crate::group::hypercall::Hypercall;
 use crate::group::spe::physical_interrupt::type_0_spe_node_raise;
 use crate::group::spe::segment_interrupt::type_1_spe_node_raise;
@@ -122,8 +124,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   the device is unknown, or the run routes no line to the interrupt;
 /// - the plug holds a GPU context's outlet, and a device owns a byte of a
 ///   driver info block that lv1 reads;
-/// - the plug holds an irq outlet of the GPU open, whose node sets a bit
-///   in a GPU register that CellGov does not model;
+/// - the plug holds the second irq outlet of the GPU open, whose node sets a
+///   bit in a GPU register that CellGov does not model;
 /// - the plug holds the outlet of an enabled type 0 SPE whose class has a
 ///   mask, and CellGov does not hold the status register of the physical SPU;
 /// - the plug holds an irq outlet of a logical SPE of another type than 0
@@ -200,6 +202,9 @@ pub(crate) fn end_of_interrupt(
 ///   [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0].
 /// - A device outlet follows [`io_irq_node_raise`].
 /// - The outlet of a GPU context follows [`outlets_with_a_cause`].
+/// - The outlet of the audio device follows [`io_irq_node_raise`]. Its node
+///   ends lv1's mask of the audio interrupt, and a high line then interrupts
+///   lv1 again [OFW-4.93 lv1 a:0x219820-0x21983C].
 /// - The outlet of a type 0 SPE follows [`type_0_spe_node_raise`].
 /// - The outlet of a type 1 SPE follows [`type_1_spe_node_raise`].
 ///
@@ -234,6 +239,9 @@ fn node_list_raises(
         return outlets_with_a_cause(state.gpu, state.storage, masks).map_err(|error| error.what);
     }
     let open = state.gpu.open_outlets();
+    if audio_outlet(state.gpu) == Some(id) {
+        return io_irq_node_raise(state, GPU_AUDIO_INTERRUPT).map(again);
+    }
     if open.is_some_and(|outlets| outlets.contains(&id)) {
         return Err(
             "an end of interrupt on an irq outlet of the GPU open, whose node sets a bit of \

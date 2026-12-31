@@ -6,10 +6,29 @@
 //! the real address of its lowest word, and names no interrupt id. The
 //! run sets this route before the first step. It is configuration, as the
 //! firmware version is, and no state hash covers it.
+//!
+//! The audio device is a part of the GPU, and hypercall 120 binds no outlet to
+//! it. Its line goes to an irq outlet of the GPU open, under the id
+//! [`GPU_AUDIO_INTERRUPT`].
 
 use std::collections::BTreeMap;
 
 use cellgov_mem::{GuestMemory, Line};
+use cellgov_ps3_abi::hw::audio_output::INTR_0;
+use cellgov_ps3_abi::lv1::gpu::AUDIO_REGISTER_BASE;
+use cellgov_ps3_abi::lv1::io_irq_outlet::IO_IRQ_INTERRUPT_ID_MAX;
+
+/// The device interrupt id that CellGov gives the line of the audio device.
+/// No device interrupt of lv1 has it.
+pub const GPU_AUDIO_INTERRUPT: u64 = u64::MAX;
+
+const _: () = assert!(
+    GPU_AUDIO_INTERRUPT > IO_IRQ_INTERRUPT_ID_MAX,
+    "hypercall 120 must bind no outlet to the id of the audio device"
+);
+
+/// The real address of the lowest register of the audio device's file.
+pub const GPU_AUDIO_LINE_BASE: u64 = AUDIO_REGISTER_BASE + INTR_0;
 
 /// The device interrupt id of each routed register file line, by the
 /// real address of the file's lowest word.

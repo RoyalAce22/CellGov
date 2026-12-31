@@ -4,6 +4,10 @@
 //! tick [Fujimoto1990 p:33]. A scheduler that runs a unit ahead of the
 //! lowest runnable clock can expose intervening events late to that unit.
 //!
+//! The actions that a device ends at a tick make a pass of their own, before
+//! the other events of the tick. CellGov chose that place, and no source gives
+//! it. See [`super::device_timer`].
+//!
 //! Events of one tick fire in this order:
 //! 1. the SPU steps, the SPU interrupts and the device lines that waited for a
 //!    runnable clock; see [`super::held_inputs`];
@@ -125,6 +129,7 @@ impl Runtime {
     /// - a step of an SPE's program segment request;
     /// - a timer deadline;
     /// - the end of a flip timer;
+    /// - the end of a device's action, such as an audio transfer;
     /// - the completion of a disk request or of a drive command.
     ///
     /// A suspended queue never completes the transfers it holds, so they
@@ -133,7 +138,8 @@ impl Runtime {
         let dma = earlier(self.dma_queue.next_event_time(), self.next_segment_event());
         let wake = earlier(dma, self.timer_wakes.peek_deadline());
         let flip = earlier(wake, self.next_flip_timer());
-        earlier(flip, self.next_storage_completion())
+        let storage = earlier(flip, self.next_storage_completion());
+        earlier(storage, self.next_device_action())
     }
 
     /// Fires events due by `cap` and the lowest runnable clock.
@@ -169,6 +175,9 @@ impl Runtime {
             // A held transfer stays due, so the loop ends at the stop.
             if self.landed_refusal().is_some() {
                 break;
+            }
+            if self.end_device_actions(tick) {
+                continue;
             }
             let lowest = self.registry.lowest_runnable_clock();
             if lowest.is_some_and(|lowest| tick > lowest) {

@@ -51,6 +51,19 @@ fn the_runtime_samples_each_companion_line_at_its_repository_interrupt() {
 }
 
 #[test]
+fn the_runtime_samples_the_line_of_the_audio_device_that_the_gpu_memory_holds() {
+    let mut mem = GuestMemory::new(0x1000);
+    install_gpu_memory(&mut mem, "4.93").unwrap();
+    let mut rt = Runtime::new(mem, Budget::new(1), 1);
+    route_device_lines(&mut rt, "3.70").unwrap();
+    // No transfer ended, so the device requests nothing.
+    assert_eq!(
+        rt.hypervisor().device_lines().sample(rt.memory()),
+        vec![(GPU_AUDIO_INTERRUPT, Line::Low)]
+    );
+}
+
+#[test]
 fn a_firmware_with_no_companion_controller_routes_no_line_in_the_runtime() {
     let mut rt = runtime_declared("3.70");
     route_device_lines(&mut rt, "3.70").unwrap();

@@ -58,7 +58,7 @@ fn an_access_through_a_page_of_a_gpu_device_stops_at_the_gpu_with_both_addresses
             0x280_0008_0000,
         ),
         (
-            (2, STW, 0x100),
+            (2, STW, 0x104),
             Unmodelled,
             Registers,
             0x8_0000,
