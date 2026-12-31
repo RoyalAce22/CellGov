@@ -3,6 +3,7 @@
 
 pub mod advance;
 pub mod call_stack;
+pub mod channel;
 pub mod cursor;
 pub mod flip;
 pub mod iomap;

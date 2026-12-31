@@ -2,6 +2,8 @@ use super::*;
 use cellgov_effects::FaultKind;
 use cellgov_lv1::{PausedThread, SectorSourceError};
 
+#[path = "repository_census_command_stop_tests.rs"]
+mod command;
 #[path = "repository_census_report_tests.rs"]
 mod report;
 

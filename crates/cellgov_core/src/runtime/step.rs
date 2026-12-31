@@ -72,6 +72,8 @@ impl Runtime {
     /// - [`StepError::SpuMfcRefused`] -- the MFC of a physical SPU has a
     ///   command that CellGov does not run. For a command that this step
     ///   issued, the runtime drops the step and its effects.
+    /// - [`StepError::GpuCommandRefused`] -- the FIFO of a GPU context has a
+    ///   command that CellGov does not run.
     ///
     /// Emitted effects are returned verbatim in [`RuntimeStep::result`];
     /// [`Runtime::commit_step`] drives the commit pipeline over them.
@@ -108,6 +110,7 @@ impl Runtime {
         };
         if let Some(lowest) = lowest {
             let (due, timer_due) = self.fire_due_events(lowest);
+            self.advance_gpu_channels_after_events(&due);
             if !due.is_empty() || !timer_due.is_empty() {
                 // A PPU thread these events woke takes a hardware thread
                 // only by the placement rule.
@@ -358,6 +361,7 @@ impl Runtime {
             let display_only = self.next_unit_event_time().is_none();
             self.time = next_time;
             let (due, timer_due) = self.fire_due_events(next_time);
+            self.advance_gpu_channels_after_events(&due);
             self.wake_reservation_lost_waiters();
             self.place_ppe_threads();
             self.registry.sync_clocks(self.time);
@@ -386,6 +390,9 @@ impl Runtime {
         self.unsettled_host_write
             .map(|_| StepError::HostWriteUnsettled)
             .or(self.refused_spu_mfc().map(|_| StepError::SpuMfcRefused))
+            .or(self
+                .refused_gpu_command()
+                .map(|_| StepError::GpuCommandRefused))
     }
 
     /// Record the interrupt that the step of `unit_id` delivered, if any.

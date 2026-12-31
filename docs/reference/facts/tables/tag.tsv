@@ -386,6 +386,7 @@ topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map	The 4.93 kernel's calls of `
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open	The 4.93 kernel's calls of `gpu_open`
 topic:lv1.gpu.4_93_kernel_s_context_record	The 4.93 kernel's GPU context record
 topic:lv1.gpu.attribute_operations	The operations of `gpu_context_attribute`
+topic:lv1.gpu.channel_objects	The FIFO words of a GPU channel, and the objects that lv1 makes for its commands.
 topic:lv1.gpu.chip_values	The clocks, the unit masks and the rows of the GPU chip
 topic:lv1.gpu.context_destructor	What lv1 does when it frees a GPU context
 topic:lv1.gpu.context_io_window	The I/O window of a GPU context
@@ -400,6 +401,7 @@ topic:lv1.gpu.display_frequency	The frequencies of the display events and of the
 topic:lv1.gpu.display_modes	The video mode table and the pixel clock dividers of the system manager
 topic:lv1.gpu.display_object	The display object of the GPU
 topic:lv1.gpu.driver_info_block	The driver info block of a new GPU context
+topic:lv1.gpu.fifo_interrupts	How lv1 handles the interrupts of the GPU's FIFO.
 topic:lv1.gpu.flips	The flips of the display heads and how lv1 completes them
 topic:lv1.gpu.frame_buffer_copy	The operations 0x600 to 0x603 of the GPU context attribute hypercall
 topic:lv1.gpu.gpu_object_table	The GPU object table
@@ -695,13 +697,16 @@ topic:ps3_function_descriptor	Packed PS3 function descriptors.
 topic:ps3av_packet_layout	Packet fields used by the PS3 system controller's AV manager.
 topic:pup_payload_layout	Retail update package tables and payloads.
 topic:rsx_control_block_cacheability	Caching and atomic access to the RSX control block.
+topic:rsx_fifo_times	When the words `GET` and `REF` and a label of the RSX change after a store of `PUT`.
 topic:rsx_reports_cacheability	Caching and instruction behavior in the RSX window.
 topic:rsx_semaphore_channel_stop	Channel method execution after an RSX semaphore context selection.
+topic:rsx_unnamed_methods	What the 3D methods with no public name do to the memory that a program can read.
 topic:state_hash	The deterministic state hashes.
 topic:time_base	The time base and its frequency.
 topic:title_tree_layout	Filesystem layout of disc and installed titles.
 topic:vmx.float_operations	Vector floating-point operations.
 topic:vmx.stream_operations	Vector data stream operations.
+topic:vsh.gpu_commands	The GPU commands that the shell queues, and its waits for them.
 unit:address_space	The PS3 user-process address space.
 unit:audio_output	The audio output device.
 unit:controller_input	The controller input path.

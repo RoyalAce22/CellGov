@@ -64,6 +64,9 @@ pub struct Runtime {
     /// The areas of the physical SPUs that [`Runtime::open_spu_area`]
     /// opened.
     pub(super) spu_areas: crate::runtime::spu_area::SpuAreas,
+    /// The channels of the GPU contexts that the hypervisor made. Their
+    /// first refused command stops the run.
+    pub(super) gpu: crate::runtime::rsx_channels::GpuChannels,
     /// The first host write that a register file could not settle. It
     /// stops the run; see [`Runtime::unsettled_host_write`].
     pub(super) unsettled_host_write: Option<crate::runtime::host_write::UnsettledHostWrite>,

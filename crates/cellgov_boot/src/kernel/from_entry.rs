@@ -8,7 +8,8 @@ use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use cellgov_core::{
-    RefusedSpuMfc, Runtime, RuntimeMode, SpuAreaError, StepError, UnsettledHostWrite,
+    RefusedGpuCommand, RefusedSpuMfc, Runtime, RuntimeMode, SpuAreaError, StepError,
+    UnsettledHostWrite,
 };
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
@@ -101,6 +102,9 @@ pub enum KernelRunStop {
     HostWriteUnsettled(UnsettledHostWrite),
     /// CellGov stops at the MFC of a physical SPU.
     SpuMfc(RefusedSpuMfc),
+    /// CellGov stops at the FIFO of a GPU context: at a command, or at a
+    /// guest store to the FIFO words.
+    GpuCommand(RefusedGpuCommand),
     /// A hardware thread faulted.
     Fault {
         /// The PPE hardware thread that faulted.
@@ -971,6 +975,10 @@ fn step_refusal(rt: &Runtime, error: StepError) -> KernelRunStop {
         StepError::SpuMfcRefused => match rt.refused_spu_mfc() {
             Some(stop) => KernelRunStop::SpuMfc(stop),
             None => KernelRunStop::Step(StepError::SpuMfcRefused),
+        },
+        StepError::GpuCommandRefused => match rt.refused_gpu_command() {
+            Some(stop) => KernelRunStop::GpuCommand(stop),
+            None => KernelRunStop::Step(StepError::GpuCommandRefused),
         },
         StepError::MaxStepsExceeded => KernelRunStop::StepCap,
         StepError::AllBlocked => {

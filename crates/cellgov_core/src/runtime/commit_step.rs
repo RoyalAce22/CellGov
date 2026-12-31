@@ -305,6 +305,7 @@ impl Runtime {
                 self.publish_flip_done_to_driver_info();
             }
             self.run_rsx_advance_pass();
+            self.advance_gpu_channels(source_space, batch_applied, effects, &due);
         }
         if self.rsx_mirror_writes {
             self.mirror_flip_status(flip_status_at_entry);

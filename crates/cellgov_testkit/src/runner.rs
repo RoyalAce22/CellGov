@@ -28,6 +28,8 @@ pub enum ScenarioOutcome {
     HypercallRefused(cellgov_lv1::HypercallRefusal),
     /// The register file refused the DMA window change, so neither its write nor queued transfers land.
     HostWriteUnsettled(cellgov_core::UnsettledHostWrite),
+    /// The FIFO of a GPU context stopped the run, at the command that the runtime holds. No queued transfer lands after the stop.
+    GpuCommandRefused(cellgov_core::RefusedGpuCommand),
 }
 
 /// Structured result of a scenario run; the assertion surface for tests.
@@ -152,6 +154,12 @@ fn run_internal(fixture: ScenarioFixture, memory: GuestMemory) -> (ScenarioResul
             Err(StepError::SpuMfcRefused) => {
                 unreachable!("no scenario puts an SPU behind the area of a physical SPU");
             }
+            Err(StepError::GpuCommandRefused) => {
+                let stop = rt.refused_gpu_command();
+                break ScenarioOutcome::GpuCommandRefused(
+                    stop.expect("a refused GPU command stop has a latched record"),
+                );
+            }
             Err(StepError::SchedulerNotReinstalled) => {
                 // The runner builds a fresh runtime and never calls
                 // restore_into, so this arm is unreachable.
@@ -198,6 +206,10 @@ mod deep_copy_tests;
 #[cfg(test)]
 #[path = "tests/runner_commit_refusal_tests.rs"]
 mod commit_refusal_tests;
+
+#[cfg(test)]
+#[path = "tests/runner_gpu_command_tests.rs"]
+mod gpu_command_tests;
 
 #[cfg(test)]
 #[path = "tests/runner_unsettled_tests.rs"]

@@ -123,6 +123,7 @@ impl Runtime {
             });
         }
         self.apply_hypervisor_writes(unit, &answer.effects);
+        self.restart_gpu_channels(&answer.effects);
         self.mark_unsourced_writes(request, &answer.unsourced);
         if let Some(load) = answer.page_table {
             self.load_page_table(unit, load);

@@ -41,10 +41,12 @@ fn a_refused_commit_or_step_is_a_refusal() {
         StopReason::CommitError(REFUSED_COMMIT).class(),
         StopClass::Refusal
     );
-    assert_eq!(
-        StopReason::StepError(StepError::SchedulerNotReinstalled).class(),
-        StopClass::Refusal
-    );
+    for error in [
+        StepError::GpuCommandRefused,
+        StepError::SchedulerNotReinstalled,
+    ] {
+        assert_eq!(StopReason::StepError(error).class(), StopClass::Refusal);
+    }
 }
 
 #[test]

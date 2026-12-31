@@ -115,6 +115,13 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<(String, BootOut
                 );
                 Some(fault_exit(ctx, diag, BootOutcome::Fault))
             }
+            Err(StepError::GpuCommandRefused) => {
+                let diag = rt.refused_gpu_command().map_or_else(
+                    || format!("GPU_COMMAND_REFUSED after {} steps", ctx.steps),
+                    |stop| format!("GPU_COMMAND_REFUSED after {} steps: {stop}", ctx.steps),
+                );
+                Some(fault_exit(ctx, diag, BootOutcome::Fault))
+            }
             Err(StepError::SchedulerNotReinstalled) => {
                 unreachable!(
                     "boot driver does not call Runtime::restore_into; \
@@ -395,3 +402,7 @@ mod hypercall_args_tests;
 #[cfg(test)]
 #[path = "tests/last_tty_write_tests.rs"]
 mod last_tty_write_tests;
+
+#[cfg(test)]
+#[path = "tests/refused_gpu_command_tests.rs"]
+mod refused_gpu_command_tests;

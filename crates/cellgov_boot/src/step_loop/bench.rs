@@ -92,7 +92,8 @@ fn drive(
             Err(
                 StepError::HypercallRefused
                 | StepError::HostWriteUnsettled
-                | StepError::SpuMfcRefused,
+                | StepError::SpuMfcRefused
+                | StepError::GpuCommandRefused,
             ) => return Ok(BootOutcome::Fault),
             Err(StepError::SchedulerNotReinstalled) => {
                 unreachable!(

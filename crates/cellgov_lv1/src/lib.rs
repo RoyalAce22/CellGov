@@ -79,6 +79,7 @@ pub use group::device_bus::{
     DeviceBusChange, DeviceBusState, DmaMapping, DmaRegion, IoPage, IoPageTableEntry, IoSegment,
     MmioMapping, OpenDevice, StorageBusOpen, StorageDeviceOpen, StorageDevicePort,
 };
+pub use group::gpu::channel_memory::{gpu_semaphores_real, GpuIoError};
 pub use group::gpu::{
     install_gpu_memory, DisplayEvent, GpuChange, GpuContext, GpuContextControl, GpuCursor,
     GpuDevice, GpuDeviceRegion, GpuDisplay, GpuDisplayBuffer, GpuDisplayFrequency, GpuEventSource,

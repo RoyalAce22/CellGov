@@ -42,7 +42,8 @@ pub fn observe(
         | ScenarioOutcome::TimeOverflow
         | ScenarioOutcome::CommitRefused(_)
         | ScenarioOutcome::HypercallRefused(_)
-        | ScenarioOutcome::HostWriteUnsettled(_) => ObservedOutcome::Fault,
+        | ScenarioOutcome::HostWriteUnsettled(_)
+        | ScenarioOutcome::GpuCommandRefused(_) => ObservedOutcome::Fault,
         ScenarioOutcome::MaxStepsExceeded => ObservedOutcome::Timeout,
     };
 

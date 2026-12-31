@@ -155,6 +155,11 @@ fn refusing(refusal: StepError) -> Runtime {
             rt.refuse_spu_mfc(0, crate::runtime::SpuMfcStop::TakenBack);
             rt
         }
+        StepError::GpuCommandRefused => {
+            let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 100);
+            rt.refuse_gpu_command(0, 0, crate::runtime::GpuCommandStop::NoEnd);
+            rt
+        }
     }
 }
 

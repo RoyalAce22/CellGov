@@ -6,6 +6,7 @@
 //! the items name give the rest. The repository holds no byte of lv1.
 
 mod attribute;
+mod channel;
 mod context;
 mod context_free;
 mod context_memory;
@@ -27,10 +28,10 @@ mod real_address;
 mod settings;
 
 pub use self::{
-    attribute::*, context::*, context_free::*, context_memory::*, device_map::*, device_unmap::*,
-    display_frequency::*, display_mode::*, flip::*, frame_buffer_copy::*, gpu_attribute::*,
-    info::*, interrupt::*, iomap::*, memory::*, memory_free::*, mode_registers::*, open::*,
-    real_address::*, settings::*,
+    attribute::*, channel::*, context::*, context_free::*, context_memory::*, device_map::*,
+    device_unmap::*, display_frequency::*, display_mode::*, flip::*, frame_buffer_copy::*,
+    gpu_attribute::*, info::*, interrupt::*, iomap::*, memory::*, memory_free::*,
+    mode_registers::*, open::*, real_address::*, settings::*,
 };
 
 #[cfg(test)]

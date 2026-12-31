@@ -1,0 +1,21 @@
+[test]
+name = "rsx_fifo_times"
+
+# A hardware probe: the time from a store of PUT until a read shows GET at
+# PUT, the reference word and a label, for 0 to 1024 plain commands of five
+# kinds. The console capture is the answer; no emulator runs it.
+
+[observe]
+# 808 big-endian u32 words, as ppu/main.c lists: 3232 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 3232 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+volatile = [
+  { region = "result", offset = 12, size = 16, reason = "times" },
+  { region = "result", offset = 32, size = 3200, reason = "times" },
+]

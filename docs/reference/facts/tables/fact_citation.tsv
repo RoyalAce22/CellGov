@@ -1266,6 +1266,15 @@ hw.ppu_vector.vector_element_loads.3	[AltiVec-PEM p:6-17 s:6.2]
 hw.ppu_vector.vector_element_loads.4	`ppu_lve_lanes`
 hw.rsx.command_headers.1	`rsx_fifo_forms`
 hw.rsx.command_headers.2	`rsx_fifo_forms`
+hw.rsx.fifo_times.call	`rsx_fifo_times`
+hw.rsx.fifo_times.first_move	`rsx_fifo_read_ahead`
+hw.rsx.fifo_times.get_before_reference	`rsx_fifo_times`
+hw.rsx.fifo_times.inside_arguments	`rsx_fifo_read_ahead`
+hw.rsx.fifo_times.jump	`rsx_fifo_times`
+hw.rsx.fifo_times.read_rate	`rsx_fifo_read_ahead`
+hw.rsx.fifo_times.reference_rate	`rsx_fifo_read_ahead`
+hw.rsx.fifo_times.shortest	`rsx_fifo_times`
+hw.rsx.fifo_times.slow_read	`rsx_fifo_read_ahead`
 hw.rsx.report_methods.1	`lv2_rsx_answers`
 hw.rsx.report_methods.2	`rsx_semaphore_post`
 hw.rsx.semaphore_channel_stop.current_flush	`rsx_channel_semaphore_methods`
@@ -1277,6 +1286,7 @@ hw.rsx.semaphore_methods.1	`rsx_fifo_forms`
 hw.rsx.semaphore_methods.2	`rsx_fifo_forms`
 hw.rsx.semaphore_methods.3	`rsx_fifo_forms`
 hw.rsx.semaphore_offset_registers	`rsx_semaphore_offset_classes`
+hw.rsx.unnamed_methods.no_store	`rsx_unnamed_methods`
 hw.spu.area_enable.address_compare	[OFW-4.93 lv1 a:0x2FC32C-0x2FC34C]
 hw.spu.area_enable.address_space_argument	[OFW-4.93 lv1 a:0x2FB28C-0x2FB2BC]
 hw.spu.area_enable.address_space_field	[OFW-4.93 lv1 a:0x2FA628-0x2FA690]
@@ -3500,6 +3510,21 @@ lv1.gpu.attribute_operations.fifo_pause_tile	[OFW-4.93 lv1 a:0x216414-0x2165DC]
 lv1.gpu.attribute_operations.idle_wait	[OFW-4.93 lv1 a:0x21D054-0x21D1A4]
 lv1.gpu.attribute_operations.label	[OFW-4.93 lv1 a:0x21339C-0x2134E0]
 lv1.gpu.attribute_operations.set_400720	[OFW-4.93 lv1 a:0x2112B8-0x2112D4]
+lv1.gpu.channel_objects.access_classes	[OFW-4.93 lv1 a:0x220064-0x220200]
+lv1.gpu.channel_objects.acquire_limit	[OFW-4.93 lv1 a:0x220C24-0x220C34]
+lv1.gpu.channel_objects.device_8_rights	[OFW-4.93 lv1 a:0x2145DC-0x214620]
+lv1.gpu.channel_objects.engine_classes	[OFW-4.93 lv1 a:0x214040-0x214274]
+lv1.gpu.channel_objects.fifo_words	[OFW-4.93 lv1 a:0x215468-0x2154C4]
+lv1.gpu.channel_objects.label_objects	[OFW-4.93 lv1 a:0x214594-0x2145D8]
+lv1.gpu.channel_objects.new_channel	[OFW-4.93 lv1 a:0x220B9C-0x220C4C]
+lv1.gpu.channel_objects.null_3d	[OFW-4.93 lv1 a:0x214098-0x2140D8]
+lv1.gpu.channel_objects.other_dma_objects	[OFW-4.93 lv1 a:0x212F88-0x21322C]
+lv1.gpu.channel_objects.own_object	[OFW-4.93 lv1 a:0x220810-0x2208FC]
+lv1.gpu.channel_objects.reports_object	[OFW-4.93 lv1 a:0x214658-0x21467C]
+lv1.gpu.channel_objects.saved_words	[OFW-4.93 lv1 a:0x21CB58-0x21CB90]
+lv1.gpu.channel_objects.setup_cache	[OFW-4.93 lv1 a:0x215558-0x215654]
+lv1.gpu.channel_objects.setup_saved_state	[OFW-4.93 lv1 a:0x2153e8-0x215440]
+lv1.gpu.channel_objects.setup_state	[OFW-4.93 lv1 a:0x2155c0-0x2155c4]
 lv1.gpu.chip_values.1	[OFW-4.93 lv1 a:0x20B15C-0x20B2F4]
 lv1.gpu.chip_values.2	[OFW-4.93 lv1 a:0x21F0C0-0x21F1D4]
 lv1.gpu.chip_values.3	[OFW-4.93 lv1 a:0x214854-0x2148C4]
@@ -3532,6 +3557,7 @@ lv1.gpu.context_destructor.fifo_pause	[OFW-4.93 lv1 a:0x215328-0x215554]
 lv1.gpu.context_destructor.fifo_pause	[OFW-4.93 lv1 a:0x215A98-0x215BD4]
 lv1.gpu.context_destructor.fifo_pause	[OFW-4.93 lv1 a:0x21C08C-0x21C118]
 lv1.gpu.context_destructor.fifo_pause	[OFW-4.93 lv1 a:0x21FFA0-0x220008]
+lv1.gpu.context_destructor.fifo_words	[OFW-4.93 lv1 a:0x21568C-0x2156B8]
 lv1.gpu.context_destructor.mode_bits	[OFW-4.93 lv1 a:0x2159C8-0x215BD4]
 lv1.gpu.context_destructor.mode_bits_order	[OFW-4.93 lv1 a:0x2159C8-0x2159F4]
 lv1.gpu.context_destructor.report_addresses	[OFW-4.93 lv1 a:0x213568-0x213610]
@@ -3753,6 +3779,11 @@ lv1.gpu.driver_info_block.8	[OFW-4.93 lv1 a:0x214910-0x21492C]
 lv1.gpu.driver_info_block.9	[OFW-4.93 lv1 a:0x214930-0x2149D0]
 lv1.gpu.driver_info_block.console	`GPU_DRIVER_INFO_CAPTURE`
 lv1.gpu.driver_info_block.outlet	`GPU_DRIVER_INFO_CAPTURE`
+lv1.gpu.fifo_interrupts.acquire_limit	[OFW-4.93 lv1 a:0x21C808-0x21C840]
+lv1.gpu.fifo_interrupts.acquire_limit_enabled	[OFW-4.93 lv1 a:0x21BD08-0x21BD18]
+lv1.gpu.fifo_interrupts.resume	[OFW-4.93 lv1 a:0x21B738-0x21B750]
+lv1.gpu.fifo_interrupts.semaphore	[OFW-4.93 lv1 a:0x21C778-0x21C78C]
+lv1.gpu.fifo_interrupts.semaphore_resume	[OFW-4.93 lv1 a:0x21C850-0x21C894]
 lv1.gpu.flips.buffer	[OFW-4.93 lv1 a:0x212C88-0x212D20]
 lv1.gpu.flips.buffer	[OFW-4.93 lv1 a:0x225034-0x22506C]
 lv1.gpu.flips.completion	[OFW-4.93 lv1 a:0x224A50-0x224B40]
@@ -9249,6 +9280,18 @@ vsh.eeprom.word_48c18	[OFW-4.93 vsh/module/vsh.self a:0xD13E8-0xD140C]
 vsh.eeprom.word_48c1c	[OFW-4.93 vsh/module/vsh.self a:0x5FC4B8-0x5FC52C]
 vsh.eeprom.word_48c1c	[OFW-4.93 vsh/module/vsh.self a:0x5FC684-0x5FC714]
 vsh.eeprom.word_48c1c	[OFW-4.93 vsh/module/vsh.self a:0xD13BC-0xD13E4]
+vsh.gpu_commands.back_end_release	[OFW-4.93 vsh/module/vsh.self a:0x44B5C-0x44BAC]
+vsh.gpu_commands.channel_acquire	[OFW-4.93 vsh/module/vsh.self a:0x416E4-0x41790]
+vsh.gpu_commands.channel_release	[OFW-4.93 vsh/module/vsh.self a:0x415E8-0x41690]
+vsh.gpu_commands.filter_words	[OFW-4.93 vsh/module/vsh.self a:0x41A3C-0x421D0]
+vsh.gpu_commands.flip_buffer	[OFW-4.93 vsh/module/vsh.self a:0x417E0-0x41884]
+vsh.gpu_commands.flip_head	[OFW-4.93 vsh/module/vsh.self a:0x41888-0x41930]
+vsh.gpu_commands.get_wait	[OFW-4.93 vsh/module/vsh.self a:0x434FF0-0x435010]
+vsh.gpu_commands.label_1_wait	[OFW-4.93 vsh/module/vsh.self a:0x43505C-0x435084]
+vsh.gpu_commands.label_release	[OFW-4.93 vsh/module/vsh.self a:0x44A90-0x44AD4]
+vsh.gpu_commands.label_wait	[OFW-4.93 vsh/module/vsh.self a:0x435024-0x435048]
+vsh.gpu_commands.reference_wait	[OFW-4.93 vsh/module/vsh.self a:0x43B64-0x43B88]
+vsh.gpu_commands.target_words	[OFW-4.93 vsh/module/vsh.self a:0x41DDC-0x42104]
 vsh.rtc.retry	[OFW-4.93 vsh/module/vsh.self a:0x47B44C-0x47B478]
 vsh.rtc.retry	[OFW-4.93 vsh/module/vsh.self a:0x5FDA1C-0x5FDA38]
 vsh.rtc.saved_setting	[OFW-4.93 vsh/module/vsh.self a:0x47B48C-0x47B4A0]

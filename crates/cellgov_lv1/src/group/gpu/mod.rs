@@ -9,6 +9,7 @@
 
 mod attribute;
 mod audio_output;
+pub(crate) mod channel_memory;
 mod context;
 mod context_free;
 mod control;

@@ -114,6 +114,14 @@ pub enum StepError {
     /// [`crate::Runtime::refused_spu_mfc`] names the SPU and the reason.
     #[error("CellGov does not run an MFC command of a physical SPU")]
     SpuMfcRefused,
+    /// The FIFO of a GPU context has a command that CellGov does not run,
+    /// which stops the run.
+    ///
+    /// Every later step refuses the same way.
+    /// [`crate::Runtime::refused_gpu_command`] names the context and the
+    /// command.
+    #[error("CellGov does not run a command of a GPU context")]
+    GpuCommandRefused,
 }
 
 /// Failure surface of an [`SpuFactory`].

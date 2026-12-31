@@ -117,6 +117,9 @@ fn each_byte_of_the_gpu_s_windows_is_storage_or_an_unmodelled_span() {
     assert_eq!(
         stored,
         [
+            (0x280_00C0_0040, 0xC),
+            (0x280_00C0_1040, 0xC),
+            (0x280_00C0_2040, 0xC),
             (0x280_8000_0000, 0xFE0_0000),
             (0x280_8FE0_0000, 0x1200),
             (0x280_8FE0_1400, 0x8000),
@@ -222,6 +225,27 @@ fn a_context_s_memory_holds_what_lv1_writes_until_its_free() {
     assert_eq!(freed[..0x2BA0 / 4], [u32::MAX; 0x2BA0 / 4]);
     assert_eq!(freed[0x2BA0 / 4..], [0; (0x4000 - 0x2BA0) / 4]);
     assert_eq!(machine.words(GPU_LV1_AREA_BASE, 1), [529], "slot 0 stays");
+}
+
+/// - [OFW-4.93 lv1 a:0x21CB58-0x21CB90] fills the words before each context.
+/// - [OFW-4.93 lv1 a:0x220B9C-0x220BC0] clears the words of a new channel.
+/// - [OFW-4.93 lv1 a:0x215468-0x2154C4] stores the words of a set-up.
+/// - [OFW-4.93 lv1 a:0x21568C-0x2156B8] stores 0 in the words at a free.
+#[test]
+fn a_context_s_fifo_words_hold_the_last_set_up_until_its_free() {
+    const WORDS: u64 = 0x280_00C0_1040;
+    let mut machine = Machine::with_memory();
+    let context = [0x5A5A_5A5A, 0x820];
+    assert_eq!(machine.call(GPU_CONTEXT_ALLOCATE, &context), 0);
+    assert_eq!(machine.words(WORDS, 3), [0xDEAD_BEEF; 3]);
+    assert_eq!(machine.call(GPU_CONTEXT_ALLOCATE, &context), 0);
+    assert_eq!(machine.words(WORDS, 3), [0; 3]);
+    let set_up = [FIRST_CONTEXT ^ 1, 1, 0x2000, 0x1000, 5];
+    assert_eq!(machine.call(GPU_CONTEXT_ATTRIBUTE, &set_up), 0);
+    assert_eq!(machine.words(WORDS, 3), [0x2000, 0x1000, 5]);
+    assert_eq!(machine.words(WORDS - 0x1000, 3), [0; 3], "slot 0 stays");
+    assert_eq!(machine.call(GPU_CONTEXT_FREE, &[FIRST_CONTEXT ^ 1]), 0);
+    assert_eq!(machine.words(WORDS, 3), [0; 3]);
 }
 
 fn refuse_stores(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {

@@ -96,7 +96,8 @@ impl StopReason {
                 | StepError::SchedulerNotReinstalled
                 | StepError::HypercallRefused
                 | StepError::HostWriteUnsettled
-                | StepError::SpuMfcRefused,
+                | StepError::SpuMfcRefused
+                | StepError::GpuCommandRefused,
             )
             | Self::CommitError(_)
             | Self::ReservedStore { .. } => StopClass::Refusal,

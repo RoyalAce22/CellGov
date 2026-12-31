@@ -1,0 +1,20 @@
+[test]
+name = "rsx_fifo_read_ahead"
+
+# A hardware probe: the words that GET is past its start, over time, after
+# a store of PUT behind 1536 plain methods. The console capture is the
+# answer; no emulator runs it.
+
+[observe]
+# 2084 big-endian u32 words, as ppu/main.c lists: 8336 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 8336 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+volatile = [
+  { region = "result", offset = 16, size = 8320, reason = "times, and GET at a time" },
+]

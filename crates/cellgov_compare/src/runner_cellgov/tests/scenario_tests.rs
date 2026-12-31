@@ -39,11 +39,22 @@ fn a_checked_run_carries_the_first_invariant_break_beside_the_observation() {
 }
 
 #[test]
-fn observe_maps_stalled_to_completed() {
-    let result = run(fixtures::round_robin_fairness_scenario(2, 3));
-    let obs = observe(&result, &[]).expect("trace decodes");
+fn observe_maps_stalled_to_completed_and_a_refused_gpu_command_to_a_fault() {
+    let mut result = run(fixtures::round_robin_fairness_scenario(2, 3));
     assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    assert_eq!(obs.outcome, ObservedOutcome::Completed);
+    let refused = ScenarioOutcome::GpuCommandRefused(cellgov_core::RefusedGpuCommand {
+        slot: 0,
+        get: 0,
+        stop: cellgov_core::GpuCommandStop::NoEnd,
+    });
+    for (outcome, observed) in [
+        (ScenarioOutcome::Stalled, ObservedOutcome::Completed),
+        (refused, ObservedOutcome::Fault),
+    ] {
+        result.outcome = outcome;
+        let obs = observe(&result, &[]).expect("trace decodes");
+        assert_eq!(obs.outcome, observed, "{outcome:?}");
+    }
 }
 
 #[test]

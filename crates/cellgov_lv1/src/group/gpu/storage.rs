@@ -7,7 +7,14 @@
 //! - the labels, the notifiers and the reports of each context. For a slot
 //!   with no context, see
 //!   [`region_page`](super::region_page::region_page);
-//! - the start of the region of device 1.
+//! - the start of the region of device 1;
+//! - the words `PUT`, `GET` and `REF` of each context's channel. They are
+//!   registers of the GPU, and a program and the GPU both change them.
+//!
+//! Before the first context of a slot, its `PUT`, `GET` and `REF` hold
+//! 0xDEADBEEF. lv1 fills the saved words of each channel with it. No source
+//! gives the value that a load of the registers returns then, and CellGov
+//! chose the saved words. Facts: `lv1.gpu.channel_objects.saved_words`.
 //!
 //! CellGov also holds storage for the region of device 8, which programs and
 //! GPU commands use for semaphores. No source gives its first bytes, and
@@ -39,14 +46,15 @@ use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize};
 use cellgov_ps3_abi::lv1::gpu::{
-    gpu_device_bytes, gpu_device_real, gpu_open_handler, GPU_ALLOCATABLE_BYTES, GPU_CONTEXT_SLOTS,
-    GPU_DEVICE_1_WRITTEN_BYTES, GPU_DRIVER_INFO_BYTES, GPU_DRIVER_INFO_CAUSES,
-    GPU_DRIVER_INFO_CLEARED_BYTES, GPU_HEAD_BLOCK, GPU_HEAD_EVENTS, GPU_HEAD_FIELD,
-    GPU_HEAD_FLIP_RECORD, GPU_HEAD_FLIP_TIME, GPU_HEAD_LABEL_BYTES, GPU_HEAD_TIME_LOW,
-    GPU_KEPT_AREA_REAL, GPU_LABELS_BYTES, GPU_LABEL_PATTERN, GPU_LOCAL_MEMORY_BYTES,
-    GPU_LOCAL_MEMORY_REAL, GPU_NOTIFY_BYTES, GPU_NOTIFY_ENTRY, GPU_OPEN_REGION_SIZES,
-    GPU_REGISTERS_BYTES, GPU_REGISTERS_REAL, GPU_REPORTS_BYTES, GPU_REPORTS_NOTIFY_OFFSET,
-    GPU_REPORTS_REPORT_OFFSET, GPU_REPORT_ENTRIES_BYTES, GPU_REPORT_ENTRY,
+    gpu_device_bytes, gpu_device_real, gpu_fifo_words_real, gpu_open_handler,
+    GPU_ALLOCATABLE_BYTES, GPU_CONTEXT_SLOTS, GPU_DEVICE_1_WRITTEN_BYTES, GPU_DRIVER_INFO_BYTES,
+    GPU_DRIVER_INFO_CAUSES, GPU_DRIVER_INFO_CLEARED_BYTES, GPU_FIFO_WORDS_BYTES, GPU_HEAD_BLOCK,
+    GPU_HEAD_EVENTS, GPU_HEAD_FIELD, GPU_HEAD_FLIP_RECORD, GPU_HEAD_FLIP_TIME,
+    GPU_HEAD_LABEL_BYTES, GPU_HEAD_TIME_LOW, GPU_KEPT_AREA_REAL, GPU_LABELS_BYTES,
+    GPU_LABEL_PATTERN, GPU_LOCAL_MEMORY_BYTES, GPU_LOCAL_MEMORY_REAL, GPU_NOTIFY_BYTES,
+    GPU_NOTIFY_ENTRY, GPU_OPEN_REGION_SIZES, GPU_REGISTERS_BYTES, GPU_REGISTERS_REAL,
+    GPU_REPORTS_BYTES, GPU_REPORTS_NOTIFY_OFFSET, GPU_REPORTS_REPORT_OFFSET,
+    GPU_REPORT_ENTRIES_BYTES, GPU_REPORT_ENTRY, GPU_SEMAPHORE_AREA_BYTES, GPU_UNUSED_CHANNEL_WORD,
 };
 use cellgov_ps3_abi::lv1::page_table::STORED_MEMORY_LIMIT;
 use cellgov_ps3_abi::lv2::rsx::driver_info::{HEAD_FLIP_FLAGS_OFFSET, HEAD_STRIDE};
@@ -77,6 +85,12 @@ const _: () = assert!(PAGE_TABLE_STORAGE_BASE + PAGE_TABLE_STORAGE_BYTES <= GPU_
 const _: () = assert!(GPU_LV1_AREA_BASE + LV1_AREA_BYTES <= crate::group::spe::SHADOW_STORAGE_BASE);
 const _: () = assert!(GPU_LV1_AREA_BASE + LV1_AREA_BYTES - 1 <= STORED_MEMORY_LIMIT);
 
+// A GPU command can release or acquire each semaphore of the two areas. An
+// offset with no storage would lose a release in silence.
+const _: () = assert!(GPU_SEMAPHORE_AREA_BYTES as u64 <= GPU_LABELS_BYTES);
+const _: () =
+    assert!(matches!(gpu_device_bytes(8), Some(b) if GPU_SEMAPHORE_AREA_BYTES as u64 <= b));
+
 /// The real address of the driver info block of the context in slot
 /// `slot`.
 fn driver_info_real(slot: u32) -> u64 {
@@ -84,7 +98,7 @@ fn driver_info_real(slot: u32) -> u64 {
 }
 
 /// The real address of the reports of the context in slot `slot`.
-fn reports_real(slot: u32) -> u64 {
+pub(super) fn reports_real(slot: u32) -> u64 {
     GPU_KEPT_AREA_REAL + u64::from(slot) * GPU_REPORTS_BYTES
 }
 
@@ -129,7 +143,23 @@ pub fn install_gpu_memory(mem: &mut GuestMemory, firmware: &str) -> Result<(), M
         "lv1 gpu driver info",
         PageSize::Page4K,
     )?;
-    mem.declare_unmodelled(GPU_REGISTERS_REAL, GPU_REGISTERS_BYTES)?;
+    let mut end = GPU_REGISTERS_REAL;
+    for words in (0..GPU_CONTEXT_SLOTS).map(gpu_fifo_words_real) {
+        mem.declare_unmodelled(end, words - end)?;
+        mem.install_caching_inhibited_region(
+            words,
+            GPU_FIFO_WORDS_BYTES as usize,
+            "gpu fifo words",
+            PageSize::Page4K,
+        )?;
+        let (base, size) = (words, GPU_FIFO_WORDS_BYTES);
+        let range = ByteRange::new(GuestAddr::new(base), size);
+        let range = range.ok_or(MemError::RegionOverflow { base, size })?;
+        let fill = GPU_UNUSED_CHANNEL_WORD.to_be_bytes();
+        mem.apply_commit(range, &fill.repeat(size as usize / fill.len()))?;
+        end = words + GPU_FIFO_WORDS_BYTES;
+    }
+    mem.declare_unmodelled(end, GPU_REGISTERS_REAL + GPU_REGISTERS_BYTES - end)?;
     declare_audio_registers(mem, firmware)?;
     // The kernel stores 0 over the requested size of an allocation, so the
     // region takes no host memory for zeros.
@@ -237,7 +267,17 @@ fn written(change: &GpuChange) -> Vec<(u64, Vec<u8>)> {
             .collect(),
         GpuChange::ContextFreed { slot } => {
             let filled = vec![0xFF; GPU_DRIVER_INFO_CLEARED_BYTES as usize];
-            vec![(driver_info_real(slot), filled)]
+            // [OFW-4.93 lv1 a:0x21568C-0x2156B8] The free sets up the FIFO with PUT, GET and REF 0.
+            let words = vec![0; GPU_FIFO_WORDS_BYTES as usize];
+            vec![
+                (driver_info_real(slot), filled),
+                (gpu_fifo_words_real(slot), words),
+            ]
+        }
+        GpuChange::FifoSetUp { slot, fifo } => {
+            let words = [fifo.put, fifo.get, fifo.reference];
+            let bytes = words.into_iter().flat_map(u32::to_be_bytes).collect();
+            vec![(gpu_fifo_words_real(slot), bytes)]
         }
         GpuChange::FlipStatusSet { slot, index, word } => {
             vec![(flip_status_real(slot, index), word.to_be_bytes().to_vec())]
@@ -295,11 +335,12 @@ fn written(change: &GpuChange) -> Vec<(u64, Vec<u8>)> {
     }
 }
 
-/// The driver info block and the reports of a new context, each with its
-/// real address.
+/// The driver info block, the reports and the FIFO words of a new context,
+/// each with its real address.
 ///
-/// Facts: `topic:lv1.gpu.driver_info_block`, `topic:lv1.gpu.initial_reports`.
-fn written_for_context(info: &DriverInfo) -> [(u64, Vec<u8>); 3] {
+/// Facts: `topic:lv1.gpu.driver_info_block`, `topic:lv1.gpu.initial_reports`,
+/// `lv1.gpu.channel_objects.new_channel`.
+fn written_for_context(info: &DriverInfo) -> [(u64, Vec<u8>); 4] {
     let reports = reports_real(info.slot);
     let mut labels = repeated(GPU_LABEL_PATTERN, GPU_LABELS_BYTES);
     labels.extend(repeated(GPU_NOTIFY_ENTRY, GPU_NOTIFY_BYTES));
@@ -309,6 +350,10 @@ fn written_for_context(info: &DriverInfo) -> [(u64, Vec<u8>); 3] {
         (
             reports + GPU_REPORTS_REPORT_OFFSET,
             repeated(GPU_REPORT_ENTRY, GPU_REPORT_ENTRIES_BYTES),
+        ),
+        (
+            gpu_fifo_words_real(info.slot),
+            vec![0; GPU_FIFO_WORDS_BYTES as usize],
         ),
     ]
 }

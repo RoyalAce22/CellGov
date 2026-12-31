@@ -139,18 +139,28 @@ fn a_clone_keeps_its_bytes_and_a_write_copies_only_the_piece_it_reaches() {
 }
 
 #[test]
-fn a_deep_copy_holds_the_same_bytes_in_storage_of_its_own() {
+fn a_deep_copy_holds_the_same_bytes_and_marks_in_storage_of_its_own() {
     let last = SIZE as u64 - 1;
+    // The mark of a window names the reserved region that it came from.
+    let window = Some(("host", RegionAccess::ReservedStrict));
     for (row, mut mem) in [("in pieces", in_pieces()), ("in one run", in_one_run())] {
         write(&mut mem, PIECE + 0x1234, &[7]);
         write(&mut mem, last, &[9]);
+        mem.regions[0].caching_inhibited = true;
+        mem.regions[0].window = window;
+        let hash = mem.content_hash();
         let copy = GuestMemory::from_regions(vec![mem.regions[0].deep_copy()]);
         let copy = copy.expect("one region");
+        assert_eq!(mem.content_hash_from_scratch(), hash, "{row}: the source");
+        for side in [&mem, &copy] {
+            let region = &side.regions[0];
+            let marks = (region.is_caching_inhibited(), region.window);
+            assert_eq!(marks, (true, window), "{row}");
+        }
         assert!(
             copy.regions[0].bytes() == mem.regions[0].bytes(),
             "{row}: the bytes differ"
         );
-        let hash = mem.content_hash();
         assert_eq!(copy.content_hash(), hash, "{row}");
         for offset in [PIECE + 0x1234, last] {
             let at = |m: &GuestMemory| m.read(range(offset, 1)).unwrap().as_ptr();

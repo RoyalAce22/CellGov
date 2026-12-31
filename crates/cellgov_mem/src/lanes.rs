@@ -135,6 +135,8 @@ pub mod source {
     pub const DMA_QUEUE: u8 = 56;
     /// The seeded RSX label base.
     pub const RSX_LABEL_BASE: u8 = 59;
+    /// The channels of the GPU contexts, one object per context slot.
+    pub const GPU_CHANNEL: u8 = 96;
     /// Spawned children that wait for their init pass, one object per
     /// queue position.
     pub const PENDING_CHILD_INIT: u8 = 60;

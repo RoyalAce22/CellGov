@@ -1,0 +1,15 @@
+[test]
+name = "rsx_unnamed_methods"
+
+# A hardware probe: the words that change in the labels, the notifiers, the
+# reports and the host memory after each of 39 3D methods. The console
+# capture is the answer; no emulator runs it.
+
+[observe]
+# 164 big-endian u32 words, as ppu/main.c lists: 656 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 656 },
+]
+
+[expect]
+outcome = "completed"

@@ -58,6 +58,7 @@ impl Runtime {
             self.registry.pending_inputs_sync_term(),
             self.hypervisor.sync_term(),
             self.spu_areas.sync_term(&self.registry),
+            self.gpu.sync_term(),
         ] {
             sum = sum.wrapping_add(term);
         }

@@ -1,8 +1,11 @@
-use cellgov_lv1::HypercallRefusal;
-use cellgov_ps3_abi::lv1::call::{GPU_DEVICE_MAP, GPU_OPEN};
+use cellgov_core::{GpuCommandStop, RefusedGpuCommand};
+use cellgov_lv1::{GpuIoError, HypercallRefusal};
+use cellgov_ps3_abi::lv1::call::{
+    GPU_CONTEXT_ALLOCATE, GPU_CONTEXT_ATTRIBUTE, GPU_DEVICE_MAP, GPU_MEMORY_ALLOCATE, GPU_OPEN,
+};
 
 use super::device_mmio::access_program;
-use super::page_table::{hypercall, li, DATA_PAGE, ESID_EA, STOP_CALL};
+use super::page_table::{hypercall, li, lis, mr, DATA_PAGE, ESID_EA, STOP_CALL};
 use super::*;
 use crate::kernel::{DeviceMmioCause, GpuAccess, GpuWindow, KernelRun};
 
@@ -81,6 +84,40 @@ fn an_access_through_a_page_of_a_gpu_device_stops_at_the_gpu_with_both_addresses
             ea: u64::from((ESID_EA << 16) | DATA_PAGE | at_offset),
         });
         assert_eq!(run.stop, expected, "device {device} at {at_offset:#x}");
+    }
+}
+
+#[test]
+fn a_store_to_put_that_starts_no_known_command_stops_at_the_gpu_command() {
+    let put = 0x280_00C0_0040;
+    let no_set_up = GpuCommandStop::WordStore {
+        address: put,
+        length: 4,
+    };
+    let no_page = GpuCommandStop::Read {
+        offset: 0x1000,
+        error: GpuIoError::NoPage,
+    };
+    // Each row: whether the program sets up the FIFO at 0x1000 before it
+    // stores 0 in PUT, GET at the stop and the reason.
+    let rows = [(false, 0, no_set_up), (true, 0x1000, no_page)];
+    for (set_up, get, stop) in rows {
+        let mut code = vec![li(3, 0)];
+        code.extend(hypercall(GPU_OPEN));
+        code.extend([lis(3, 0x10), li(4, 0), li(5, 0), li(6, 0), li(7, 0)]);
+        code.extend(hypercall(GPU_MEMORY_ALLOCATE));
+        code.extend([mr(3, 4), li(4, 0x820)]);
+        code.extend(hypercall(GPU_CONTEXT_ALLOCATE));
+        code.push(mr(24, 5));
+        if set_up {
+            code.extend([mr(3, 4), li(4, 1), li(5, 0x1000), li(6, 0x1000), li(7, 0)]);
+            code.extend(hypercall(GPU_CONTEXT_ATTRIBUTE));
+        }
+        code.push(mr(4, 24));
+        let (code, _) = access_program(&code, STW, 0x40);
+        let run = run_kernel_from_entry(&kernel_elf(&code), "4.93", 10_000).unwrap();
+        let refused = RefusedGpuCommand { slot: 0, get, stop };
+        assert_eq!(run.stop, KernelRunStop::GpuCommand(refused), "{set_up}");
     }
 }
 

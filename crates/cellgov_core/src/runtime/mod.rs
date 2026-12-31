@@ -31,6 +31,7 @@ mod ppu_create;
 mod problem_state;
 mod process_spawn;
 mod raw_spu_window;
+mod rsx_channels;
 mod segment_load;
 mod snapshot;
 mod spaces;
@@ -63,6 +64,7 @@ pub use construction::DEFAULT_DMA_LATENCY_TICKS;
 pub use host_write::{HostWrite, UnsettledHostWrite};
 pub use mfc_exception::MfcException;
 pub use observations::{StepIndex, StepObservations, StepToken};
+pub use rsx_channels::{GpuCommandStop, RefusedGpuCommand};
 pub use snapshot::RuntimeSnapshot;
 pub use spaces::{AddressSpaceId, SpaceError};
 pub use spu_area::{

@@ -48,6 +48,11 @@ pub const PUT_IOPTE_FLAGS_MASK: u64 = 0xF800_0000_0000_0800;
 /// page's entry.
 pub const IOPTE_PP_MASK: u64 = 0xC000_0000_0000_0000;
 
+/// The page protection bit with which a device can read the page.
+///
+/// [CBE-Handbook p:170 s:7.3.4.2] PP = 01 or 11 permits a read of the page by the I/O unit.
+pub const IOPTE_PP_READ: u64 = 0x4000_0000_0000_0000;
+
 /// The I/O id that passes lv1's I/O id check for every partition
 /// [OFW-4.93 lv1 a:0x2D8058-0x2D805C].
 pub const PUT_IOPTE_FREE_IO_ID: u64 = 1;

@@ -78,6 +78,16 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         stamp: Stamp::Version(44),
     },
     HashedSurface {
+        name: "the state of each GPU context's channel that no memory holds",
+        source: Some(crate::lanes::source::GPU_CHANNEL),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
+        name: "the FIFO words of each GPU context as memory",
+        source: None,
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
         name: "the GPU's local memory that a partition can allocate, as one region",
         source: None,
         stamp: Stamp::Pending,

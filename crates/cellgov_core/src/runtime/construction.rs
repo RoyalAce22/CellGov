@@ -94,6 +94,7 @@ impl Runtime {
             lv2_host: Lv2Host::new(),
             hypervisor: cellgov_lv1::Hypervisor::new(),
             spu_areas: Default::default(),
+            gpu: Default::default(),
             unsettled_host_write: None,
             syscall_responses: SyscallResponseTable::new(),
             spu_factory: None,

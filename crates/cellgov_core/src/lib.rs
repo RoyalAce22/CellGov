@@ -26,13 +26,14 @@ pub mod timer_queue;
 pub use commit::{BlockReason, CommitContext, CommitError, CommitOutcome, CommitPipeline};
 pub use registry::{RegisteredUnit, UnitRegistry};
 pub use runtime::{
-    default_budget_for_mode, AddressSpaceId, CodeWrite, CodeWriteWitness, HostWrite, MfcException,
-    PendingChildInit, ProcessSpawnLoadError, ProcessSpawnLoader, RefusedSpuAreaAccess,
-    RefusedSpuMfc, Runtime, RuntimeMode, RuntimeSnapshot, RuntimeStep, RuntimeTap, SpaceError,
-    SpawnedProcessImage, SpuAreaBases, SpuAreaError, SpuAreaRefusal, SpuFactory, SpuFactoryError,
-    SpuMfcStop, SpuThreadFailure, StepError, StepIndex, StepObservations, StepToken,
-    UnsettledHostWrite, UnsyncedCodeFetch, DEFAULT_DMA_LATENCY_TICKS, SPU_AREA_LABEL,
-    SPU_AREA_WINDOWS, SPU_PRIVILEGE_1_LABEL, SPU_PRIVILEGE_1_WINDOWS,
+    default_budget_for_mode, AddressSpaceId, CodeWrite, CodeWriteWitness, GpuCommandStop,
+    HostWrite, MfcException, PendingChildInit, ProcessSpawnLoadError, ProcessSpawnLoader,
+    RefusedGpuCommand, RefusedSpuAreaAccess, RefusedSpuMfc, Runtime, RuntimeMode, RuntimeSnapshot,
+    RuntimeStep, RuntimeTap, SpaceError, SpawnedProcessImage, SpuAreaBases, SpuAreaError,
+    SpuAreaRefusal, SpuFactory, SpuFactoryError, SpuMfcStop, SpuThreadFailure, StepError,
+    StepIndex, StepObservations, StepToken, UnsettledHostWrite, UnsyncedCodeFetch,
+    DEFAULT_DMA_LATENCY_TICKS, SPU_AREA_LABEL, SPU_AREA_WINDOWS, SPU_PRIVILEGE_1_LABEL,
+    SPU_PRIVILEGE_1_WINDOWS,
 };
 pub use scheduler::{LowestClockScheduler, RoundRobinScheduler, Scheduler};
 pub use syscall_table::SyscallResponseTable;

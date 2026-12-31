@@ -58,6 +58,20 @@ fn report_includes_sync_hash_field() {
 }
 
 #[test]
+fn report_names_the_gpu_command_that_stopped_the_run() {
+    let (label, mut result) = run_scenario("isa").unwrap();
+    result.outcome = ScenarioOutcome::GpuCommandRefused(cellgov_core::RefusedGpuCommand {
+        slot: 1,
+        get: 0x1000,
+        stop: cellgov_core::GpuCommandStop::NoEnd,
+    });
+    let report = report(label, &result);
+    let outcome = report.lines().nth(1).unwrap();
+    let start = "outcome: GpuCommandRefused (GPU context 1 at offset 0x1000: ";
+    assert!(outcome.starts_with(start), "{outcome}");
+}
+
+#[test]
 fn compare_succeeds_for_every_scenario() {
     for name in SCENARIOS {
         let factory = scenario_factory(name).unwrap_or_else(|| panic!("scenario {name} not found"));

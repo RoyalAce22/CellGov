@@ -395,6 +395,7 @@ fn stop_text(stop: &KernelRunStop) -> String {
         KernelRunStop::Refused(refusal) => format!("a refused hypercall: {refusal}"),
         KernelRunStop::HostWriteUnsettled(stop) => format!("a refused host write: {stop}"),
         KernelRunStop::SpuMfc(stop) => format!("a refused MFC command: {stop}"),
+        KernelRunStop::GpuCommand(stop) => format!("a refused GPU command: {stop}"),
         KernelRunStop::Fault {
             thread,
             fault,
