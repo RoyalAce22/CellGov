@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cellgov_boot::kernel::{
-    run_kernel_narrated, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess, DeviceOwnedCause,
-    DiskVolume, DiskVolumeError, FlashVolume, FlashVolumeError, GpuAccess, GpuWindow,
-    KernelPosition, KernelRun, KernelRunError, KernelRunStop, KernelServices, KernelWork,
-    SegmentServiceUnavailable, SelfSegmentService, SpeAreaAccess, SpeAreaCause,
+    run_kernel_narrated, CacheVolume, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess,
+    DeviceOwnedCause, DiskVolume, DiskVolumeError, FlashVolume, FlashVolumeError, GpuAccess,
+    GpuWindow, KernelPosition, KernelRun, KernelRunError, KernelRunStop, KernelServices,
+    KernelWork, SegmentServiceUnavailable, SelfSegmentService, SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
@@ -581,6 +581,7 @@ fn volumes(args: &RepositoryCensusArgs) -> Result<KernelServices, RepositoryCens
     }
     if let Some(tree) = &args.dev_hdd0 {
         services.dev_hdd0 = Some(Arc::new(DiskVolume::of_tree(tree)?));
+        services.dev_hdd1 = Some(Arc::new(CacheVolume::empty()));
     }
     Ok(services)
 }

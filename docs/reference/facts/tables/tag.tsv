@@ -707,6 +707,7 @@ topic:title_tree_layout	Filesystem layout of disc and installed titles.
 topic:vmx.float_operations	Vector floating-point operations.
 topic:vmx.stream_operations	Vector data stream operations.
 topic:vsh.gpu_commands	The GPU commands that the shell queues, and its waits for them.
+topic:vsh.hdd1	How the shell mounts and uses /dev_hdd1
 unit:address_space	The PS3 user-process address space.
 unit:audio_output	The audio output device.
 unit:controller_input	The controller input path.

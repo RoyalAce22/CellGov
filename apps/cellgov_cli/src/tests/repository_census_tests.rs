@@ -219,10 +219,11 @@ fn the_dev_flash3_volume_comes_from_the_tree_beside_dev_flash_and_is_never_empty
 }
 
 #[test]
-fn the_dev_hdd0_volume_comes_from_the_tree_of_its_own_option() {
+fn the_volumes_of_the_disk_come_with_the_option_of_the_dev_hdd0_tree() {
     let entry = scratch_labeled("repository_census_dev_hdd0");
     let mut args = args(PUP_355, "3.55", "archive".into());
-    assert!(volumes(&args).unwrap().dev_hdd0.is_none());
+    let without = volumes(&args).unwrap();
+    assert!(without.dev_hdd0.is_none() && without.dev_hdd1.is_none());
     let tree = entry.join("dev_hdd0");
     args.dev_hdd0 = Some(tree.clone());
     let message = volumes(&args).map(|_| ()).unwrap_err().to_string();
@@ -232,6 +233,8 @@ fn the_dev_hdd0_volume_comes_from_the_tree_of_its_own_option() {
     let services = volumes(&args).unwrap();
     let volume = DiskVolume::of_tree(&tree).unwrap();
     assert_eq!(services.dev_hdd0.unwrap().identity(), volume.identity());
+    let empty = CacheVolume::empty();
+    assert_eq!(services.dev_hdd1.unwrap().identity(), empty.identity());
 }
 
 #[test]

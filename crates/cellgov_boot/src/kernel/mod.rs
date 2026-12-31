@@ -29,7 +29,7 @@ pub use device_mmio::{
     DeviceMmioAccess, DeviceMmioCause, DeviceMmioError, DeviceOwnedAccess, DeviceOwnedCause,
     DeviceOwner, MmioRealRefusal,
 };
-pub use disk_volume::{DiskVolume, DiskVolumeError};
+pub use disk_volume::{CacheVolume, DiskVolume, DiskVolumeError};
 pub use flash_volume::{FlashVolume, FlashVolumeError};
 pub use from_entry::{
     kernel_partition, run_kernel_from_entry, run_kernel_narrated, run_kernel_traced,

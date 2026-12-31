@@ -1,5 +1,8 @@
-//! The UFS2 volume of `/dev_hdd0`, region 1 of the disk, whose sectors
-//! CellGov generates from the files of a host tree.
+//! The volumes of the disk, whose sectors CellGov generates:
+//! - `/dev_hdd0`, region 1, a UFS2 volume from the files of a host tree;
+//! - `/dev_hdd1`, region 2, a FAT32 volume with no file ([`CacheVolume`]).
+//!
+//! The rest of this page describes the `/dev_hdd0` volume.
 //!
 //! A volume is a function of the names and the bytes of the files. The
 //! host's directory order, time stamps, attributes and permissions have no
@@ -21,11 +24,13 @@
 //! Facts: `topic:lv2.ufs.mount`, `topic:lv2.ufs.shell_check`,
 //! `topic:lv2.ufs.format`.
 
+mod cache;
 mod error;
 mod geometry;
 mod place;
 mod source;
 
+pub use cache::CacheVolume;
 pub use error::DiskVolumeError;
 pub use source::DiskVolume;
 

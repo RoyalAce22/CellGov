@@ -17,16 +17,17 @@ pub const FAT_COUNT: u8 = 2;
 pub const ROOT_ENTRIES: u16 = 512;
 
 /// The jump instruction at byte 0.
-const JUMP: [u8; 3] = [0xE9, 0x00, 0x00];
+pub(super) const JUMP: [u8; 3] = [0xE9, 0x00, 0x00];
 
 /// The media byte at byte 21.
-const MEDIA: u8 = 0xF8;
+pub(super) const MEDIA: u8 = 0xF8;
 
-/// The value of byte 38 that announces the label and the type text.
-const EXTENDED_SIGNATURE: u8 = 0x29;
+/// The value that announces the label and the type text. It is at byte 38, or
+/// at byte 66 on a FAT32 volume.
+pub(super) const EXTENDED_SIGNATURE: u8 = 0x29;
 
 /// The two bytes that end a boot sector.
-const SIGNATURE: [u8; 2] = [0x55, 0xAA];
+pub(super) const SIGNATURE: [u8; 2] = [0x55, 0xAA];
 
 /// The fields of a boot sector that depend on the size of the volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -30,7 +30,7 @@ use cellgov_ps3_abi::hw::ppu_spr::{
     CTRL_CT_THREAD0, CTRL_CT_THREAD1, CTRL_TE_THREAD0, CTRL_TE_THREAD1,
 };
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_SF;
-use cellgov_ps3_abi::lv1::disk_region::DEV_HDD0_REGION;
+use cellgov_ps3_abi::lv1::disk_region::{DEV_HDD0_REGION, DEV_HDD1_REGION};
 use cellgov_ps3_abi::lv1::flash_region::{DEV_FLASH2_REGION, DEV_FLASH3_REGION};
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey};
@@ -509,6 +509,8 @@ pub struct KernelServices {
     pub dev_flash3: Option<Arc<dyn SectorSource>>,
     /// The sectors of the region of the disk for `/dev_hdd0`.
     pub dev_hdd0: Option<Arc<dyn SectorSource>>,
+    /// The sectors of the region of the disk for `/dev_hdd1`.
+    pub dev_hdd1: Option<Arc<dyn SectorSource>>,
     /// The service for the program segments that the kernel requests.
     pub segments: Option<Arc<dyn SegmentService>>,
 }
@@ -521,6 +523,7 @@ impl KernelServices {
             (FLASH_DEVICE_ID, DEV_FLASH2_REGION, &self.dev_flash2),
             (FLASH_DEVICE_ID, DEV_FLASH3_REGION, &self.dev_flash3),
             (DISK_DEVICE_ID, DEV_HDD0_REGION, &self.dev_hdd0),
+            (DISK_DEVICE_ID, DEV_HDD1_REGION, &self.dev_hdd1),
         ];
         for (device, region, volume) in volumes {
             if let Some(volume) = volume {

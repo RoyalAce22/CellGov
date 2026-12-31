@@ -137,6 +137,24 @@ fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
             None,
         ),
         (
+            (3, 2),
+            KernelServices {
+                dev_hdd0: Some(sector.clone()),
+                ..KernelServices::default()
+            },
+            vec![(3, 1, sector.identity())],
+            no_source(3, 2),
+        ),
+        (
+            (3, 2),
+            KernelServices {
+                dev_hdd1: Some(sector.clone()),
+                ..KernelServices::default()
+            },
+            vec![(3, 2, sector.identity())],
+            None,
+        ),
+        (
             (4, 4),
             KernelServices {
                 dev_flash: Some(nothing.clone()),
