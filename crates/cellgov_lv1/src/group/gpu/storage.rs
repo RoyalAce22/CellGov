@@ -9,6 +9,12 @@
 //!   [`region_page`](super::region_page::region_page);
 //! - the start of the region of device 1.
 //!
+//! CellGov also holds storage for the region of device 8, which programs and
+//! GPU commands use for semaphores. No source gives its first bytes, and
+//! CellGov chose 0. It is the most likely value: the shell itself stores 0 in
+//! a semaphore of the region before its first acquire.
+//! Facts: `topic:lv1.gpu.device_8_page`.
+//!
 //! Every other byte of the GPU's registers and local memory is an
 //! unmodelled span. An access there stops the run, unless a register word of
 //! the audio device answers it; see [`audio_output`](super::audio_output).
@@ -19,14 +25,14 @@ use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize};
 use cellgov_ps3_abi::lv1::gpu::{
-    gpu_device_real, gpu_open_handler, GPU_CONTEXT_SLOTS, GPU_DEVICE_1_WRITTEN_BYTES,
-    GPU_DRIVER_INFO_BYTES, GPU_DRIVER_INFO_CAUSES, GPU_DRIVER_INFO_CLEARED_BYTES, GPU_HEAD_BLOCK,
-    GPU_HEAD_EVENTS, GPU_HEAD_FIELD, GPU_HEAD_FLIP_RECORD, GPU_HEAD_FLIP_TIME,
-    GPU_HEAD_LABEL_BYTES, GPU_HEAD_TIME_LOW, GPU_KEPT_AREA_REAL, GPU_LABELS_BYTES,
-    GPU_LABEL_PATTERN, GPU_LOCAL_MEMORY_BYTES, GPU_LOCAL_MEMORY_REAL, GPU_NOTIFY_BYTES,
-    GPU_NOTIFY_ENTRY, GPU_OPEN_REGION_SIZES, GPU_REGISTERS_BYTES, GPU_REGISTERS_REAL,
-    GPU_REPORTS_BYTES, GPU_REPORTS_NOTIFY_OFFSET, GPU_REPORTS_REPORT_OFFSET,
-    GPU_REPORT_ENTRIES_BYTES, GPU_REPORT_ENTRY,
+    gpu_device_bytes, gpu_device_real, gpu_open_handler, GPU_CONTEXT_SLOTS,
+    GPU_DEVICE_1_WRITTEN_BYTES, GPU_DRIVER_INFO_BYTES, GPU_DRIVER_INFO_CAUSES,
+    GPU_DRIVER_INFO_CLEARED_BYTES, GPU_HEAD_BLOCK, GPU_HEAD_EVENTS, GPU_HEAD_FIELD,
+    GPU_HEAD_FLIP_RECORD, GPU_HEAD_FLIP_TIME, GPU_HEAD_LABEL_BYTES, GPU_HEAD_TIME_LOW,
+    GPU_KEPT_AREA_REAL, GPU_LABELS_BYTES, GPU_LABEL_PATTERN, GPU_LOCAL_MEMORY_BYTES,
+    GPU_LOCAL_MEMORY_REAL, GPU_NOTIFY_BYTES, GPU_NOTIFY_ENTRY, GPU_OPEN_REGION_SIZES,
+    GPU_REGISTERS_BYTES, GPU_REGISTERS_REAL, GPU_REPORTS_BYTES, GPU_REPORTS_NOTIFY_OFFSET,
+    GPU_REPORTS_REPORT_OFFSET, GPU_REPORT_ENTRIES_BYTES, GPU_REPORT_ENTRY,
 };
 use cellgov_ps3_abi::lv1::page_table::STORED_MEMORY_LIMIT;
 use cellgov_ps3_abi::lv2::rsx::driver_info::{HEAD_FLIP_FLAGS_OFFSET, HEAD_STRIDE};
@@ -68,9 +74,9 @@ fn reports_real(slot: u32) -> u64 {
     GPU_KEPT_AREA_REAL + u64::from(slot) * GPU_REPORTS_BYTES
 }
 
-/// The bytes of the local memory that lv1 writes, ascending, each with the
+/// The parts of the local memory that CellGov holds, ascending, each with the
 /// label of its region.
-fn written_local_memory() -> Vec<(Range<u64>, &'static str)> {
+fn held_local_memory() -> Vec<(Range<u64>, &'static str)> {
     let mut parts = Vec::new();
     for slot in 0..GPU_CONTEXT_SLOTS {
         let reports = reports_real(slot);
@@ -78,6 +84,9 @@ fn written_local_memory() -> Vec<(Range<u64>, &'static str)> {
         parts.push((reports..notify_end, "gpu labels"));
         let first = reports + GPU_REPORTS_REPORT_OFFSET;
         parts.push((first..first + GPU_REPORT_ENTRIES_BYTES, "gpu reports"));
+    }
+    if let (Some(device), Some(bytes)) = (gpu_device_real(8), gpu_device_bytes(8)) {
+        parts.push((device..device + bytes, "gpu device 8"));
     }
     if let Some(device) = gpu_device_real(1) {
         parts.push((device..device + GPU_DEVICE_1_WRITTEN_BYTES, "gpu device 1"));
@@ -109,7 +118,7 @@ pub fn install_gpu_memory(mem: &mut GuestMemory, firmware: &str) -> Result<(), M
     mem.declare_unmodelled(GPU_REGISTERS_REAL, GPU_REGISTERS_BYTES)?;
     declare_audio_registers(mem, firmware)?;
     let mut end = GPU_LOCAL_MEMORY_REAL;
-    for (part, label) in written_local_memory() {
+    for (part, label) in held_local_memory() {
         mem.declare_unmodelled(end, part.start - end)?;
         mem.install_caching_inhibited_region(
             part.start,
@@ -360,6 +369,10 @@ pub(super) fn settles(storage: &GuestMemory, effects: &[Effect]) -> bool {
 #[cfg(test)]
 #[path = "tests/storage_console_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "tests/storage_device_8_tests.rs"]
+mod device_8_tests;
 
 #[cfg(test)]
 #[path = "tests/storage_tests.rs"]

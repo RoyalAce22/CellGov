@@ -34,6 +34,13 @@ fn an_access_through_a_page_of_a_gpu_device_stops_at_the_gpu_with_both_addresses
     // Facts: `topic:lv1.gpu.device_table`.
     let cases = [
         (
+            (1, STW, 0x40),
+            Unmodelled,
+            LocalMemory,
+            0xFF2_0000,
+            0x280_8FF2_0000,
+        ),
+        (
             (2, STW, 0x210),
             Refused,
             Registers,
@@ -61,13 +68,6 @@ fn an_access_through_a_page_of_a_gpu_device_stops_at_the_gpu_with_both_addresses
             0x100_0000,
             0x280_0100_0000,
         ),
-        (
-            (8, STW, 0x40),
-            Unmodelled,
-            LocalMemory,
-            0xFF1_0000,
-            0x280_8FF1_0000,
-        ),
     ];
     for ((device, access, at_offset), cause, window, offset, real) in cases {
         let (run, at) = run_at(device, access, at_offset);
@@ -85,11 +85,15 @@ fn an_access_through_a_page_of_a_gpu_device_stops_at_the_gpu_with_both_addresses
 }
 
 #[test]
-fn a_store_that_the_audio_device_takes_does_not_stop_the_run() {
-    // The interrupt enable of the DMA channels.
-    let (run, _) = run_at(2, STW, 0x140);
-    let KernelRunStop::Refused(HypercallRefusal::Unmodelled { number, .. }) = run.stop else {
-        panic!("the run stops at {:?}", run.stop);
-    };
-    assert_eq!(number, STOP_CALL);
+fn an_access_that_a_gpu_device_takes_does_not_stop_the_run() {
+    // The interrupt enable of the DMA channels, and the word of entry 3 of
+    // device 8, which the shell stores [OFW-4.93 vsh/module/vsh.self a:0x3F940-0x3F95C].
+    let accesses = [(2, STW, 0x140), (8, LWZ, 0x30), (8, STW, 0x30)];
+    for (device, access, offset) in accesses {
+        let (run, _) = run_at(device, access, offset);
+        let KernelRunStop::Refused(HypercallRefusal::Unmodelled { number, .. }) = run.stop else {
+            panic!("device {device} at {offset:#x}: {:?}", run.stop);
+        };
+        assert_eq!(number, STOP_CALL, "device {device} at {offset:#x}");
+    }
 }

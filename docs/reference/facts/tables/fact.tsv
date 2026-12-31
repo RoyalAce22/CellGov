@@ -2693,6 +2693,7 @@ lv1.gpu.4_93_kernel_s_calls_of_gpu_get_info.2	4.93	lv2_kernel	0x80000000000ea4d8
 lv1.gpu.4_93_kernel_s_calls_of_gpu_get_info.3	4.93	lv2_kernel	0x80000000000ea52c-0x80000000000ea570	disasm	current	none	The kernel sends the mode zero-extended in r3 and its caller's second argument in r4, which lv1 does not read.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_get_info.4	4.93	lv2_kernel	0x80000000000ea574-0x80000000000ea608	disasm	current	none	For an r3 of 0, the kernel copies r4 to r7 to four doublewords of the process; for each other r3 it returns `CELL_EINVAL`.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.1	4.93	lv2_kernel	0x80000000000ea284-0x80000000000ea2e0	disasm	current	none	The handler of LV2 syscall 668 sends the call with its third to seventh arguments in r3 to r7.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.clear	4.93	lv2_kernel	0x80000000000ea438-0x80000000000ea480	disasm	current	none	After the call succeeds and the memory is mapped, the handler of LV2 syscall 668 stores 0 in each doubleword of the requested size of the allocation.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_free.1	4.93	lv2_kernel	0x80000000000ea214-0x80000000000ea224	disasm	current	none	The handler of LV2 syscall 669 sends the call with the low word of its first argument, zero-extended, in r3.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_free.2	4.93	lv2_kernel	0x80000000000eabbc-0x80000000000eac38	disasm	current	none	A second kernel function goes through the 8 words at +24 of its record in order, and sends the call with each nonzero word in r3 until a call or a kernel step before it fails.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.1	4.93	lv2_kernel	0x80000000000e8f84-0x80000000000e8f8c	disasm	current	none	The kernel sends the call with r3 = 0.
@@ -2786,6 +2787,17 @@ lv1.gpu.default_text.1	4.93	lv1	0x3573e0-0x3573ef	disasm	current	none	These TOC 
 lv1.gpu.default_text.2	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	The text holds 60 lines.
 lv1.gpu.default_text.3	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	Line 12 gives `sys.lv1.rsxenable` the value `DEFAULT_RSX_ENABLE`, and line 13 gives `sys.lv1.rsxdebug` the value `DEFAULT_RSX_DEBUG`.
 lv1.gpu.default_text.4	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	No line names `sys.boot.gos`, `sys.ac.sd` or `sys.cellos.flags`.
+lv1.gpu.device_8_page.dma_base	4.93	lv1	0x214494-0x2144a8	disasm	current	none	The context constructor keeps the address of row 12 of the area table at +240 of the context.
+lv1.gpu.device_8_page.dma_objects	4.93	lv1	0x2145dc-0x214620	disasm	current	none	The context constructor makes the DMA objects 0x56616660 and 0x56616661 over the 0x1000 bytes at the address of row 12 of the area table.
+lv1.gpu.device_8_page.shell_acquire	4.93	vsh/module/vsh.self	0x3f99c-0x3f9d4	disasm	current	none	The shell queues a GPU acquire of entry 3 that waits for the kept value of entry 3.
+lv1.gpu.device_8_page.shell_acquire_methods	4.93	vsh/module/vsh.self	0x416e4-0x41790	disasm	current	none	The shell's acquire commands select the DMA object 0x56616661 for the semaphore and then select 0x66616661 again.
+lv1.gpu.device_8_page.shell_entry_4_load	4.93	vsh/module/vsh.self	0x3fb40-0x3fb44	disasm	current	none	The shell loads the word of entry 4 of the region of device 8.
+lv1.gpu.device_8_page.shell_entry_4_store	4.93	vsh/module/vsh.self	0x436cf8-0x436d50	disasm	current	none	The shell stores 1 in entry 4 of the region of device 8 in one function, and 2 in another.
+lv1.gpu.device_8_page.shell_first_store	4.93	vsh/module/vsh.self	0x3ea2c-0x3ea44	disasm	current	none	The shell stores the kept value of entry 3 in entry 3 of the region of device 8.
+lv1.gpu.device_8_page.shell_load	4.93	vsh/module/vsh.self	0x3f8f0-0x3f908	disasm	current	none	The shell loads the word at the start of the entry of 16 bytes with the given index in the region of device 8.
+lv1.gpu.device_8_page.shell_map	4.93	vsh/module/vsh.self	0x3eafc-0x3eb30	disasm	current	none	The shell maps device 8 with LV2 syscall 675 and keeps the low word of the address.
+lv1.gpu.device_8_page.shell_start	4.93	vsh/module/vsh.self	0x4377bc-0x4377c4	disasm	current	none	The shell's GPU start maps device 8, sets the kept value of entry 3 to 0 and stores that value in entry 3.
+lv1.gpu.device_8_page.shell_store	4.93	vsh/module/vsh.self	0x3f940-0x3f95c	disasm	current	none	The shell stores a word at the start of the entry of 16 bytes with the given index in the region of device 8.
 lv1.gpu.device_checks.1	4.93	lv1	0x20b4fc-0x20b62c	disasm	current	none	For a device from 9 to 15, the map function returns 0xFFFFFFFC and writes neither word for r4 and r5 when the word at 0x363EF0 is 0 or the byte at +153 of the partition's object is not 0.
 lv1.gpu.device_checks.10	4.93	lv1	0x29ae4c-0x29ae80	image_search	current	none	The function at 0x29AE4C holds the only direct call of the function at 0x30504C.
 lv1.gpu.device_checks.2	4.93	lv1	0x20b7c8-0x20b7ec	disasm	current	none	For device 4, the map function returns 0xFFFFFFEF and writes neither word for r4 and r5 when the byte at +153 of the partition's object is not 0.

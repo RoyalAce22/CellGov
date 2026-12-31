@@ -392,6 +392,7 @@ topic:lv1.gpu.context_io_window	The I/O window of a GPU context
 topic:lv1.gpu.context_resources	The resources of a GPU context
 topic:lv1.gpu.context_side_effects	What lv1 does for a new GPU context besides its answer
 topic:lv1.gpu.default_text	The default text
+topic:lv1.gpu.device_8_page	The use of the local memory page behind GPU device 8
 topic:lv1.gpu.device_checks	The words that lv1 checks before it maps a GPU device
 topic:lv1.gpu.device_table	The devices of the GPU
 topic:lv1.gpu.display_event	The interrupt of a display head and what lv1 does for it

@@ -123,6 +123,7 @@ fn each_byte_of_the_gpu_s_windows_is_storage_or_an_unmodelled_span() {
             (0x280_8FE1_1400, 0x8000),
             (0x280_8FE2_0000, 0x1200),
             (0x280_8FE2_1400, 0x8000),
+            (0x280_8FF1_0000, 0x1000),
             (0x280_8FF2_0000, 0x14),
         ]
     );
