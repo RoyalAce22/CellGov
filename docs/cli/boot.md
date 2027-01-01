@@ -76,6 +76,7 @@ Usage: cellgov boot run [OPTIONS] <--title <NAME>|--content-id <ID>|--title-mani
 | `--guest-output` | `FILE` | Write the bytes that the guest prints to this file, unchanged, also when the text is not shown. |
 | `--no-log` | -- | Write no log of this boot. |
 | `--log-dir` | `DIR` | Keep the logs of the last boots in this directory, instead of `log/` in the directory that encloses the PS3 VFS root. |
+| `--log-level` | `LEVEL` | Write CellGov's messages down to this level to the log. The option never filters `kernel.tty`, `game.tty` or the guest's lines in `timeline.log`. The recent calls are written at every level. One of `fatal`, `error`, `warn`, `info`, `debug`, `trace`. Default `info`. |
 | `--skip-module-start` | -- | Run no firmware module's module_start in the boot process. |
 | `--force-system-authid` | -- | Serve the system-class bdj.self program authority id instead of the one the title's SELF names. |
 | `--prx-base` | `HEX` | Load the firmware module set at this 64K-aligned base inside the main region, instead of the first 64K page past the title image. A spawned child's firmware set loads at the same base. |

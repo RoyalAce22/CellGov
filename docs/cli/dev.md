@@ -339,6 +339,7 @@ Usage: cellgov dev repository-census [OPTIONS] --fw <VERSION> --pup-sha256 <SHA2
 | `--guest-output` | `FILE` | Write the bytes that the guest prints to this file, unchanged, also when the text is not shown. |
 | `--no-log` | -- | Write no log of this boot. |
 | `--log-dir` | `DIR` | Keep the logs of the last boots in this directory, instead of `log/` in the directory that encloses the PS3 VFS root. |
+| `--log-level` | `LEVEL` | Write CellGov's messages down to this level to the log. The option never filters `kernel.tty`, `game.tty` or the guest's lines in `timeline.log`. The recent calls are written at every level. One of `fatal`, `error`, `warn`, `info`, `debug`, `trace`. Default `info`. |
 
 ## `cellgov dev rpcs3-attribute`
 
