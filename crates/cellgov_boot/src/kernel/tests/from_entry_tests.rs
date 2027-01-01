@@ -32,6 +32,9 @@ mod console;
 #[path = "from_entry_position_tests.rs"]
 mod position;
 
+#[path = "from_entry_program_text_tests.rs"]
+mod program_text;
+
 #[path = "from_entry_progress_tests.rs"]
 mod progress;
 

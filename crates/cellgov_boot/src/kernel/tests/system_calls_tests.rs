@@ -38,10 +38,22 @@ enum Said {
     UnknownSpace(u64),
 }
 
+/// The number of `text`, which is `name (number)` or the number alone.
+fn number_in(text: &str) -> u64 {
+    let number = text.rsplit_once(" (").map_or(text, |(_, number)| number);
+    let number = number.trim_end_matches(')');
+    let parsed = match number.strip_prefix("0x") {
+        Some(hex) => u64::from_str_radix(hex, 16),
+        None => number.parse(),
+    };
+    parsed.unwrap_or_else(|e| panic!("{text:?}: {e}"))
+}
+
 impl Said {
     fn of(record: &Record) -> Self {
         let number = |event: &Event, name: &str| match event.field(name) {
             Some(Value::Unsigned(value)) => *value,
+            Some(Value::Text(text)) => number_in(text),
             other => panic!("{name} is {other:?} in {event:?}"),
         };
         let event = &record.event;
@@ -53,7 +65,7 @@ impl Said {
             "system_call_return" => {
                 assert_eq!(record.at.step, value("to"));
                 Self::Return(
-                    value("number"),
+                    value("call"),
                     value("value"),
                     value("from"),
                     value("to"),
@@ -70,12 +82,12 @@ impl Said {
                     Some(_) => Self::Open,
                     None => Self::OpenInUnknownSpace,
                 };
-                open(value("number"), value("step"), end.expect("an end"))
+                open(value("call"), value("step"), end.expect("an end"))
             }
             "system_call_return_ambiguous" => {
                 assert_eq!(value("count"), event.rows.len() as u64);
                 let calls = event.rows.iter();
-                let calls = calls.map(|row| (number(row, "number"), number(row, "step")));
+                let calls = calls.map(|row| (number(row, "call"), number(row, "step")));
                 Self::Ambiguous(value("value"), calls.collect())
             }
             "system_call_return_unknown_space" => Self::UnknownSpace(value("value")),
@@ -136,7 +148,7 @@ fn sc_of(number: u64) -> u64 {
 /// The records of a run whose step `n` is the entry `n - 1` of `steps`.
 fn records_of(steps: &[Do]) -> Vec<Said> {
     let sink = Records::default();
-    let mut log = SystemCallLog::new(&sink);
+    let mut log = SystemCallLog::new(&sink, "4.93");
     let enter = |pc, by: Caller, r3| ProblemStateEntry {
         pc,
         r1: by.r1,
@@ -298,7 +310,8 @@ fn a_step_gives_its_return_before_its_call_and_a_call_of_the_kernel_itself_is_no
     unit.state_mut().set_gpr(13, A.r13);
 
     let sink = Records::default();
-    let mut log = SystemCallLog::new(&sink);
+    let mut log = SystemCallLog::new(&sink, "4.93");
+    let memory = GuestMemory::new(0x1000);
     let mut step = |step, number, srr1, entry| {
         let pc = sc_of(number);
         let interrupt = InterruptRecord {
@@ -317,7 +330,7 @@ fn a_step_gives_its_return_before_its_call_and_a_call_of_the_kernel_itself_is_no
             ..ExecutionStepResult::yielded(YieldReason::InterruptBoundary, InstructionCost::new(1))
         };
         let call = KernelSystemCall { number, pc, step };
-        log.take_step(0, &unit, &result, Some(call), step);
+        log.take_step(0, &unit, &result, Some(call), step, &memory);
     };
     step(1, 100, MSR_SF | MSR_PR, None);
     step(2, 101, MSR_SF, None);

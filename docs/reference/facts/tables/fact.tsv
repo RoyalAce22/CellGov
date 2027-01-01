@@ -6873,6 +6873,8 @@ lv2.ppu_thread.joined_stack_reuse	none	none	none	capture	current	none	Four PPU t
 lv2.ppu_thread.priority_low_word	none	none	none	capture	current	none	`sys_ppu_thread_set_priority` uses the low word of the priority register for both tested nonzero high words.
 lv2.ppu_thread.start_twice_finished	none	none	none	capture	current	none	A second `sys_ppu_thread_start` returns `CELL_EBUSY` after the joinable thread runs its entry point and before the probe joins it.
 lv2.ppu_thread.start_twice_running	none	none	none	capture	current	none	A second `sys_ppu_thread_start` returns `CELL_EBUSY` immediately after the probe starts a joinable thread whose entry point calls sleep.
+lv2.process.current.id	4.93	lv2_kernel	0x800000000001a230-0x800000000001a248	disasm	current	none	The handler of `sys_process_getpid` returns the word at +40 of the current process.
+lv2.process.current.of_thread	4.93	lv2_kernel	0x8000000000007e4c-0x8000000000007e80	disasm	current	none	When the halfword at +192 of the SPRG0 record is 3, the kernel takes the current process from +128 of the thread that the pointer at +104 of the record leads to.
 lv2.process.exit2_wrapper_r6	none	none	none	disasm	current	none	The liblv2 wrapper for syscall 26 forwards its incoming r6 to the kernel.
 lv2.process.exitspawn_word	none	none	none	disasm	current	none	Both exitspawn paths to the liblv2 syscall 26 wrapper pass `0x1000_0000` in r6.
 lv2.process.fd_count_after_close	none	none	none	capture	current	none	The file-descriptor object count remains one after the probe closes its one descriptor.
@@ -7016,6 +7018,7 @@ lv2.storage.notification_write.buffer_address_kind	4.93	lv2_kernel	0x80000000000
 lv2.storage.notification_write.buffer_initialization	4.93	lv2_kernel	0x80000000000ae1dc-0x80000000000ae204	disasm	current	none	The kernel zeroes the 512-byte storage notification command buffer before filling it.
 lv2.storage.notification_write.error_return	4.93	lv2_kernel	0x80000000000ae30c-0x80000000000ae324	disasm	current	none	A failed notification write makes the storage open function return 0x8001000c.
 lv2.storage.notification_write.tag_kind	4.93	lv2_kernel	0x80000000000ae26c-0x80000000000ae278	disasm	current	none	A successful notification write files the returned tag as kind zero.
+lv2.tty.write.answer	4.93	lv2_kernel	0x800000000026d594-0x800000000026d5c4	disasm	current	none	The handler of `sys_tty_write` copies the low word of r5 to the address in r6, and it reads neither the channel nor the buffer.
 lv2.uart.command_length	none	none	none	outside	current	none	The PS3AV header builder stores the payload size plus the command id width as the packet length.
 lv2.uart.monitor_audio_count	none	none	none	outside	current	none	The shell reads the audio block count as a big-endian 16-bit word.
 lv2.uart.monitor_descriptor_size	none	none	none	outside	current	none	The shell copies the first 88 bytes of the monitor descriptor plus four bytes per audio block.

@@ -1,4 +1,5 @@
-//! What the kernel returns for each system call of a program.
+//! What the kernel returns for each system call of a program, and the text of
+//! each `sys_tty_write`.
 //!
 //! A call can block, so calls often end in another order than they start. A
 //! thread can also block on one hardware thread and continue on the other.
@@ -6,13 +7,25 @@
 
 use cellgov_diag::{event, Event, Level, Place, Thread};
 use cellgov_exec::{ExecutionStepResult, ProblemStateEntry};
+use cellgov_log::{CellError, SystemCall};
+use cellgov_mem::GuestMemory;
 use cellgov_ppu::mmu::vsid_of;
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_PR;
-use cellgov_ps3_abi::lv2::syscall::PPU_THREAD_EXIT;
+use cellgov_ps3_abi::lv2::syscall::{PPU_THREAD_EXIT, TTY_WRITE};
 
 use super::from_entry::KernelSystemCall;
-use crate::{BootSink, Stream};
+use super::program_text::{program_text, ProgramText};
+use crate::{BootSink, GuestStream, Stream};
+
+/// The value `r3` that a system call returned, with its name if it is an error
+/// code.
+fn returned_text(r3: u64) -> String {
+    match CellError::of_r3(r3) {
+        Some(error) if (error.0 as i32) < 0 => error.to_string(),
+        _ => format!("{r3:#x}"),
+    }
+}
 
 /// The values that name the caller of a system call. The kernel restores
 /// them when it returns to the program.
@@ -91,13 +104,13 @@ impl OpenCall {
     /// The event of this call, which ended with `end`.
     fn ended(&self, end: End) -> Event {
         let KernelSystemCall { number, pc, step } = self.call;
-        let end = end.text();
+        let (call, end) = (SystemCall(number), end.text());
         let (r1, r13) = (self.r1, self.r13);
         match self.vsid {
             Some(vsid) => event!(
                 "system_call_open",
-                "system call {number}: {end}, pc 0x{pc:x}, step {step}, r1 0x{r1:x}, r13 0x{r13:x}, VSID 0x{vsid:x}",
-                number,
+                "system call {call}: {end}, pc 0x{pc:x}, step {step}, r1 0x{r1:x}, r13 0x{r13:x}, VSID 0x{vsid:x}",
+                call,
                 end,
                 pc,
                 step,
@@ -107,8 +120,8 @@ impl OpenCall {
             ),
             None => event!(
                 "system_call_open",
-                "system call {number}: {end}, pc 0x{pc:x}, step {step}, r1 0x{r1:x}, r13 0x{r13:x}, address space unknown",
-                number,
+                "system call {call}: {end}, pc 0x{pc:x}, step {step}, r1 0x{r1:x}, r13 0x{r13:x}, address space unknown",
+                call,
                 end,
                 pc,
                 step,
@@ -210,22 +223,27 @@ impl OpenCalls {
     }
 }
 
-/// Reports the return of each system call of the programs of one run.
+/// Reports the return of each system call of the programs of one run, and the
+/// text of each `sys_tty_write`.
 pub(super) struct SystemCallLog<'a> {
     sink: &'a dyn BootSink,
+    /// The version of the kernel that runs.
+    firmware: &'a str,
     open: OpenCalls,
 }
 
 impl<'a> SystemCallLog<'a> {
-    pub(super) fn new(sink: &'a dyn BootSink) -> Self {
+    pub(super) fn new(sink: &'a dyn BootSink, firmware: &'a str) -> Self {
         Self {
             sink,
+            firmware,
             open: OpenCalls::default(),
         }
     }
 
     /// Takes the committed step `step` of `unit`, which is hardware thread
-    /// `thread`. `call` is the system call that ended the step.
+    /// `thread`. `call` is the system call that ended the step, and `memory` is
+    /// the storage after the step.
     pub(super) fn take_step(
         &mut self,
         thread: u8,
@@ -233,13 +251,54 @@ impl<'a> SystemCallLog<'a> {
         result: &ExecutionStepResult,
         call: Option<KernelSystemCall>,
         step: usize,
+        memory: &GuestMemory,
     ) {
         // The interrupt of a call ends its step, so the entry came first.
         if let Some(entry) = &result.local_diagnostics.problem_state_entry {
             self.enter(thread, entry, step);
         }
         if let Some(call) = call.and_then(|c| OpenCall::of_step(c, thread, unit, result)) {
+            if call.call.number == TTY_WRITE {
+                self.write_text(&call, unit, memory);
+            }
             self.call(call);
+        }
+    }
+
+    /// Gives the sink the text of the `sys_tty_write` that `unit` just made,
+    /// and warns if a part of the text is missing.
+    fn write_text(&self, call: &OpenCall, unit: &PpuExecutionUnit, memory: &GuestMemory) {
+        let state = unit.state();
+        let Some(supervisor) = state.supervisor() else {
+            return;
+        };
+        let arguments = [state.gpr[3], state.gpr[4], state.gpr[5]];
+        let ProgramText {
+            channel,
+            process,
+            buffer,
+            length,
+            bytes,
+        } = program_text(self.firmware, arguments, supervisor, memory);
+        if !bytes.is_empty() {
+            let stream = GuestStream::Tty {
+                process,
+                unit: None,
+                channel,
+            };
+            self.sink.guest_text(stream, &bytes);
+        }
+        if bytes.len() as u64 != u64::from(length) {
+            let cut = event!(
+                "program_text_cut",
+                "sys_tty_write: {taken} of {length} bytes at 0x{buffer:x}, {process}",
+                taken = bytes.len(),
+                length,
+                buffer,
+                process = process.to_string()
+            );
+            let KernelSystemCall { pc, step, .. } = call.call;
+            self.sink.warn(place(call.thread, pc, step), cut);
         }
     }
 
@@ -251,7 +310,7 @@ impl<'a> SystemCallLog<'a> {
     }
 
     fn enter(&mut self, thread: u8, entry: &ProblemStateEntry, step: usize) {
-        let value = entry.r3;
+        let value = returned_text(entry.r3);
         match self.open.enter(entry) {
             Entry::NoCall => {}
             Entry::Return { call: open, vsid } => {
@@ -262,8 +321,8 @@ impl<'a> SystemCallLog<'a> {
                 } = open.call;
                 let returned = event!(
                     "system_call_return",
-                    "system call {number} returned 0x{value:x}: pc 0x{pc:x}, steps {from} to {to}, r1 0x{r1:x}, r13 0x{r13:x}, VSID 0x{vsid:x}",
-                    number,
+                    "system call {call} returned {value}: pc 0x{pc:x}, steps {from} to {to}, r1 0x{r1:x}, r13 0x{r13:x}, VSID 0x{vsid:x}",
+                    call = SystemCall(number),
                     value,
                     pc,
                     from,
@@ -277,7 +336,7 @@ impl<'a> SystemCallLog<'a> {
             Entry::Ambiguous(calls) => {
                 let ambiguous = event!(
                     "system_call_return_ambiguous",
-                    "ambiguous return 0x{value:x} to 0x{pc:x}: {count} calls match",
+                    "ambiguous return {value} to 0x{pc:x}: {count} calls match",
                     value,
                     pc = entry.pc,
                     count = calls.len()
@@ -288,7 +347,7 @@ impl<'a> SystemCallLog<'a> {
             Entry::UnknownSpace => {
                 let unknown = event!(
                     "system_call_return_unknown_space",
-                    "return 0x{value:x} to 0x{pc:x}: r1 0x{r1:x}, address space unknown",
+                    "return {value} to 0x{pc:x}: r1 0x{r1:x}, address space unknown",
                     value,
                     pc = entry.pc,
                     r1 = entry.r1
@@ -306,12 +365,17 @@ impl<'a> SystemCallLog<'a> {
     }
 
     fn report(&self, thread: u8, pc: u64, step: usize, event: Event) {
-        let at = Place {
-            step: step as u64,
-            thread: Some(Thread::Hardware(thread)),
-            pc: Some(pc),
-        };
+        let at = place(thread, pc, step);
         self.sink.report(Stream::LogOnly, Level::Debug, at, event);
+    }
+}
+
+/// The place of an event of the hardware thread `thread`.
+fn place(thread: u8, pc: u64, step: usize) -> Place {
+    Place {
+        step: step as u64,
+        thread: Some(Thread::Hardware(thread)),
+        pc: Some(pc),
     }
 }
 

@@ -2,6 +2,7 @@ use std::cell::RefCell;
 
 use cellgov_exec::{LocalDiagnostics, YieldReason};
 use cellgov_lv2::PpuThreadAttrs;
+use cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID;
 use cellgov_ps3_abi::lv2::syscall::TTY_WRITE;
 use cellgov_time::{Budget, InstructionCost};
 
@@ -25,9 +26,13 @@ fn a_module_start_write_gives_the_sink_every_byte_with_its_unit_and_channel() {
     mem.apply_commit(range, &bytes).unwrap();
     let sink = GuestText::default();
     let args = [TTY_WRITE, 3, 0x100, 600, 0, 0, 0, 0, 0];
-    let unit = UnitId::new(7);
-    handle_module_start_tty(&args, unit, Place::START, &mem, Vec::new(), &sink);
-    let stream = GuestStream::Tty { unit, channel: 3 };
+    let (process, unit) = (GuestProcess::Id(5), UnitId::new(7));
+    handle_module_start_tty(&args, process, unit, Place::START, &mem, Vec::new(), &sink);
+    let stream = GuestStream::Tty {
+        process,
+        unit: Some(unit),
+        channel: 3,
+    };
     assert_eq!(sink.0.into_inner(), [(stream, bytes)]);
 }
 
@@ -47,6 +52,8 @@ fn an_echo_reads_the_callers_own_space_and_takes_no_hypercall() {
         .unwrap();
     let (in_boot, in_child) = (UnitId::new(3), UnitId::new(7));
     rt.assign_unit_space(in_child, child).unwrap();
+    const CHILD_PID: u32 = 0x0100_0600;
+    rt.lv2_host_mut().bind_unit_process(in_child, CHILD_PID);
     let cases: [(UnitId, u8, Option<&[u8; 4]>); 3] = [
         (in_boot, 0, Some(b"boot")),
         (in_child, 0, Some(b"kid\n")),
@@ -62,7 +69,16 @@ fn an_echo_reads_the_callers_own_space_and_takes_no_hypercall() {
         };
         let sink = GuestText::default();
         echo_module_start_tty(&rt, unit, &result, Vec::new(), &sink).expect("the space is live");
-        let stream = GuestStream::Tty { unit, channel: 0 };
+        let pid = if unit == in_child {
+            CHILD_PID
+        } else {
+            BOOT_PROCESS_PID
+        };
+        let stream = GuestStream::Tty {
+            process: GuestProcess::Id(pid),
+            unit: Some(unit),
+            channel: 0,
+        };
         let expected: Vec<_> = expected
             .map(|text| (stream, text.to_vec()))
             .into_iter()

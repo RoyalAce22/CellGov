@@ -22,7 +22,7 @@ use cellgov_time::Budget;
 use crate::diag::{ProcessExitInfo, TtyCapture};
 use crate::manifest::CheckpointTrigger;
 use crate::step_loop::{step_loop, PcRing, StepLoopCtx, SyscallRing};
-use crate::{BootSink, ChildInitPlans, GuestStream};
+use crate::{BootSink, ChildInitPlans, GuestProcess, GuestStream};
 
 /// The step cap of every run: well past the longest program's step count.
 const MAX_STEPS: usize = 64;
@@ -31,6 +31,9 @@ const MAX_STEPS: usize = 64;
 const SC_PC: u64 = 20;
 
 const TEXT_ADDR: u64 = 0x80;
+
+/// The process of the unit that writes a text. It is not the boot process.
+const WRITER_PID: u32 = 0x0100_0600;
 
 /// The text r4 and r5 name, as a `sys_tty_write` buffer and length.
 const TEXT: &[u8] = b"tty\n";
@@ -132,6 +135,11 @@ fn run(number: u64, lev: u8, supervisor: bool) -> Records {
         }
         unit
     });
+    // The exit of the boot process ends a run, so only a writer gets another process.
+    if number == TTY_WRITE {
+        rt.lv2_host_mut()
+            .bind_unit_process(UnitId::new(0), WRITER_PID);
+    }
 
     let narration = Rc::new(Narration::default());
     let sink: Rc<dyn BootSink> = narration.clone();
@@ -262,7 +270,8 @@ fn an_lv2_sys_tty_write_captures_the_text_and_gives_its_bytes_to_the_sink_once()
     assert_eq!(records.syscalls, [(TTY_WRITE, SC_PC)]);
     assert_eq!(records.call_lines, ["       -> LV2 tty_write (4 bytes)"]);
     let stream = GuestStream::Tty {
-        unit: UnitId::new(0),
+        process: GuestProcess::Id(WRITER_PID),
+        unit: Some(UnitId::new(0)),
         channel: 0,
     };
     assert_eq!(records.guest_text, [(stream, TEXT.to_vec())]);

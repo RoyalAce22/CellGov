@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use cellgov_boot::GuestProcess;
 use cellgov_event::UnitId;
 use cellgov_testkit::scratch::scratch_labeled;
 
@@ -10,8 +11,18 @@ const CONSOLE: GuestStream = GuestStream::LogicalConsole;
 
 const fn tty(unit: u64, channel: u32) -> GuestStream {
     GuestStream::Tty {
-        unit: UnitId::new(unit),
+        process: GuestProcess::Id(1),
+        unit: Some(UnitId::new(unit)),
         channel,
+    }
+}
+
+/// Channel 0 of `process` on a real kernel, which gives no unit.
+const fn on_kernel(process: GuestProcess) -> GuestStream {
+    GuestStream::Tty {
+        process,
+        unit: None,
+        channel: 0,
     }
 }
 
@@ -106,6 +117,16 @@ fn each_write_sequence_shows_as_prefixed_lines_of_safe_text() {
                 (tty(1, 1), b"or\n"),
             ],
             "guest: error\nguest: out\n",
+        ),
+        (
+            "partial lines of two processes on a real kernel",
+            &[
+                (on_kernel(GuestProcess::Id(1)), b"one "),
+                (on_kernel(GuestProcess::Id(2)), b"two\n"),
+                (on_kernel(GuestProcess::Unknown), b"three\n"),
+                (on_kernel(GuestProcess::Id(1)), b"line\n"),
+            ],
+            "guest: two\nguest: three\nguest: one line\n",
         ),
         (
             "a line of the cap",

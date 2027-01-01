@@ -9293,6 +9293,8 @@ lv2.ppu_thread.joined_stack_reuse	`lv2_address_space`
 lv2.ppu_thread.priority_low_word	`lv2_arg_high_bits`
 lv2.ppu_thread.start_twice_finished	`lv2_ppu_thread_answers`
 lv2.ppu_thread.start_twice_running	`lv2_ppu_thread_answers`
+lv2.process.current.id	[OFW-4.93 lv2_kernel a:0x800000000001A230-0x800000000001A248]
+lv2.process.current.of_thread	[OFW-4.93 lv2_kernel a:0x8000000000007E4C-0x8000000000007E80]
 lv2.process.exit2_wrapper_r6	`liblv2.prx syscall-26 wrapper`
 lv2.process.exitspawn_word	`liblv2.prx exitspawn paths to the syscall-26 wrapper`
 lv2.process.fd_count_after_close	`lv2_process_object_counts`
@@ -9448,6 +9450,7 @@ lv2.storage.notification_write.buffer_address_kind	[OFW-4.93 lv2_kernel a:0x8000
 lv2.storage.notification_write.buffer_initialization	[OFW-4.93 lv2_kernel a:0x80000000000AE1DC-0x80000000000AE204]
 lv2.storage.notification_write.error_return	[OFW-4.93 lv2_kernel a:0x80000000000AE30C-0x80000000000AE324]
 lv2.storage.notification_write.tag_kind	[OFW-4.93 lv2_kernel a:0x80000000000AE26C-0x80000000000AE278]
+lv2.tty.write.answer	[OFW-4.93 lv2_kernel a:0x800000000026D594-0x800000000026D5C4]
 lv2.uart.command_length	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV command header builder
 lv2.uart.monitor_audio_count	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV monitor-info reader
 lv2.uart.monitor_descriptor_size	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV monitor-info reader

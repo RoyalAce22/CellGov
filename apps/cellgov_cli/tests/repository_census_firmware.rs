@@ -1,13 +1,14 @@
 //! Reproduces the committed repository read log by booting each logged
 //! firmware's stored kernel from the operator-owned installed firmware, and
 //! holds two boots of the 4.93 kernel against each other. Also holds the
-//! recorded returns of that kernel's system calls against its own threads.
+//! recorded returns of that kernel's system calls against its own threads, and
+//! the process of each text of a program against its process ids.
 //!
 //! With `CELLGOV_REGENERATE=1` set, the first test writes the re-extracted
 //! table over the committed one and compares nothing.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -16,7 +17,7 @@ use cellgov_boot::kernel::{
     run_kernel_traced, run_kernel_watched, run_kernel_with_services, CacheVolume, DiskVolume,
     FlashVolume, KernelRunStop, KernelServices, SelfSegmentService,
 };
-use cellgov_boot::{BootSink, GuestStream, KeyVaultSource, Stream};
+use cellgov_boot::{BootSink, GuestProcess, GuestStream, KeyVaultSource, Stream};
 use cellgov_diag::{Record, Value};
 use cellgov_exec::{MfcAccess, MfcSlbEntry, MfcTranslationRegisters};
 use cellgov_install::keys::{KeyVault, KeyVaultError};
@@ -30,6 +31,7 @@ use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_SYSTEM_CALL;
 use cellgov_ps3_abi::hw::ppu_mmu::SEGMENT_LOG2;
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_PR;
 use cellgov_ps3_abi::hw::spu_slb::MFC_SLB_ENTRIES;
+use cellgov_ps3_abi::lv2::syscall::PROCESS_GETPID;
 use cellgov_testkit::scratch::scratch_labeled;
 use cellgov_trace::{TraceReader, TraceRecord};
 
@@ -294,26 +296,47 @@ fn kernels_thread(memory: &GuestMemory, sup: &SupervisorState) -> u64 {
     kernel_doubleword(memory, sup, at)
 }
 
-/// The records of a boot that the test did not read yet.
+/// The process of [`kernels_thread`], as the address of the kernel's data for
+/// it [OFW-4.93 lv2_kernel a:0x8000000000007E4C-0x8000000000007E80].
+fn kernels_process(memory: &GuestMemory, sup: &SupervisorState) -> u64 {
+    kernel_doubleword(memory, sup, kernels_thread(memory, sup) + 128)
+}
+
+/// The records of a boot that the test did not read yet, and the process of
+/// each text of a program.
 #[derive(Default)]
-struct Records(RefCell<Vec<Record>>);
+struct Records(RefCell<Vec<Record>>, RefCell<Vec<GuestProcess>>);
 
 impl BootSink for Records {
     fn record(&self, _: Stream, record: &Record) {
         self.0.borrow_mut().push(record.clone());
     }
-    fn guest_text(&self, _: GuestStream, _: &[u8]) {}
+    fn guest_text(&self, stream: GuestStream, _: &[u8]) {
+        if let GuestStream::Tty { process, .. } = stream {
+            self.1.borrow_mut().push(process);
+        }
+    }
 }
 
 fn number(record: &Record, name: &str) -> u64 {
     match record.event.field(name) {
         Some(Value::Unsigned(value)) => *value,
+        // `name (number)` or the number alone. An error code has 32 bits.
+        Some(Value::Text(text)) => {
+            let number = text.rsplit_once(" (").map_or(&**text, |(_, number)| number);
+            let number = number.trim_end_matches(')');
+            let parsed = match number.strip_prefix("0x") {
+                Some(hex) => u64::from_str_radix(hex, 16),
+                None => number.parse(),
+            };
+            parsed.unwrap_or_else(|e| panic!("{text:?}: {e}"))
+        }
         other => panic!("{name} is {other:?} in {record:?}"),
     }
 }
 
 #[test]
-fn each_return_of_the_kernel_goes_to_the_call_of_the_thread_that_the_kernel_names() {
+fn each_return_and_each_text_goes_to_the_thread_and_the_process_that_the_kernel_names() {
     let (elf, mut services) = kernel_and_services();
     let tree = installed_firmware::dev_flash().with_file_name("dev_flash3");
     let flash3 = FlashVolume::of_dev_flash3_tree(&tree);
@@ -329,6 +352,10 @@ fn each_return_of_the_kernel_goes_to_the_call_of_the_thread_that_the_kernel_name
     // yet, by the step of the call.
     let mut open: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
     let (mut returned, mut moved) = (0, 0);
+    // What the kernel returned from `sys_process_getpid`, by its process.
+    let mut pids = BTreeMap::new();
+    // The kernel's process of each text, and the process that the text names.
+    let mut writers = BTreeSet::new();
     run_kernel_watched(
         &elf,
         installed_firmware::TEST_FIRMWARE_VERSION,
@@ -345,9 +372,17 @@ fn each_return_of_the_kernel_goes_to_the_call_of_the_thread_that_the_kernel_name
                 let call = open.remove(&number(&record, "from"));
                 let (thread, on) = call.unwrap_or_else(|| panic!("no call of {record:?}"));
                 assert_eq!(kernels_thread(rt.memory(), sup), thread, "{record:?}");
-                assert_eq!(number(&record, "value"), state.gpr[3], "{record:?}");
+                let value = number(&record, "value") as u32;
+                assert_eq!(value, state.gpr[3] as u32, "{record:?}");
+                if number(&record, "call") == PROCESS_GETPID {
+                    let process = kernels_process(rt.memory(), sup);
+                    pids.insert(process, GuestProcess::Id(value));
+                }
                 returned += 1;
                 moved += u32::from(on != unit.raw());
+            }
+            for named in records.1.take() {
+                writers.insert((kernels_process(rt.memory(), sup), named));
             }
             if state.pc == VECTOR_SYSTEM_CALL && sup.srr1 & MSR_PR != 0 {
                 let thread = kernels_thread(rt.memory(), sup);
@@ -360,6 +395,10 @@ fn each_return_of_the_kernel_goes_to_the_call_of_the_thread_that_the_kernel_name
         returned > 0 && moved > 0,
         "{returned} returns, {moved} moved"
     );
+    assert!(!writers.is_empty(), "no text");
+    for (process, named) in &writers {
+        assert_eq!(pids.get(process), Some(named), "process at {process:#x}");
+    }
     // The stop of the run gives one record for each call that is still open.
     let left: Vec<u64> = records.0.take().iter().map(|r| number(r, "step")).collect();
     assert_eq!(left, open.into_keys().collect::<Vec<_>>());

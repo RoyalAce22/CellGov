@@ -17428,6 +17428,10 @@ lv2.ppu_thread.join_twice	topic:lv2.ppu_thread
 lv2.ppu_thread.priority_low_word	syscall:47
 lv2.ppu_thread.start_twice_finished	topic:lv2.ppu_thread
 lv2.ppu_thread.start_twice_running	topic:lv2.ppu_thread
+lv2.process.current.id	image:lv2_kernel
+lv2.process.current.id	topic:lv2.process.current
+lv2.process.current.of_thread	image:lv2_kernel
+lv2.process.current.of_thread	topic:lv2.process.current
 lv2.process.exit2_wrapper_r6	syscall:26
 lv2.process.exitspawn_word	syscall:26
 lv2.process.paramsfo_extra_fields	topic:lv2_process_paramsfo
@@ -17589,6 +17593,8 @@ lv2.storage.notification_write.buffer_address_kind	hcall:storage_write
 lv2.storage.notification_write.buffer_initialization	hcall:storage_write
 lv2.storage.notification_write.error_return	hcall:storage_write
 lv2.storage.notification_write.tag_kind	hcall:storage_write
+lv2.tty.write.answer	image:lv2_kernel
+lv2.tty.write.answer	topic:lv2.tty.write
 lv2.uart.command_length	topic:ps3av_packet_layout
 lv2.uart.monitor_audio_count	topic:ps3av_packet_layout
 lv2.uart.monitor_descriptor_size	topic:ps3av_packet_layout

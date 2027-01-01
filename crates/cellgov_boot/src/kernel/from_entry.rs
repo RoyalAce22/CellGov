@@ -426,10 +426,14 @@ struct RunOutput<'a> {
 }
 
 impl<'a> RunOutput<'a> {
-    fn new(sink: &'a dyn BootSink, watch: &'a mut dyn FnMut(&Runtime, UnitId)) -> Self {
+    fn new(
+        sink: &'a dyn BootSink,
+        firmware: &'a str,
+        watch: &'a mut dyn FnMut(&Runtime, UnitId),
+    ) -> Self {
         Self {
             console: ConsoleFeed { sink, sent: 0 },
-            system_calls: SystemCallLog::new(sink),
+            system_calls: SystemCallLog::new(sink, firmware),
             watch,
         }
     }
@@ -660,10 +664,13 @@ pub fn run_kernel_with_services(
 /// [`KernelRun::console`] to `sink` while it runs.
 ///
 /// The bytes go to [`BootSink::guest_text`] with
-/// [`GuestStream::LogicalConsole`]. The sink also gets a record of each
-/// hypercall that the hypervisor got, of what the kernel returns for each
-/// system call of a program, and of the gaps that the run met. It changes no
-/// result of the run.
+/// [`GuestStream::LogicalConsole`]. The sink also gets:
+/// - the text that a program gives to `sys_tty_write`, as [`GuestStream::Tty`];
+/// - a record of each hypercall that the hypervisor got;
+/// - a record of what the kernel returns for each system call of a program;
+/// - the gaps that the run met.
+///
+/// The sink changes no result of the run.
 ///
 /// # Errors
 ///
@@ -695,7 +702,7 @@ pub fn run_kernel_watched(
 ) -> Result<KernelRun, KernelRunError> {
     let (mut rt, threads) = start_kernel(elf, firmware, step_cap)?;
     services.install(&mut rt);
-    let output = RunOutput::new(sink, watch);
+    let output = RunOutput::new(sink, firmware, watch);
     Ok(run_started_kernel_to(&mut rt, firmware, threads, output))
 }
 
@@ -766,7 +773,8 @@ fn start_kernel_with_trace(
 /// Runs `threads` in `rt` until the run stops.
 pub(super) fn run_started_kernel(rt: &mut Runtime, firmware: &str, threads: Threads) -> KernelRun {
     let watch = &mut |_: &Runtime, _| {};
-    run_started_kernel_to(rt, firmware, threads, RunOutput::new(&NullSink, watch))
+    let output = RunOutput::new(&NullSink, firmware, watch);
+    run_started_kernel_to(rt, firmware, threads, output)
 }
 
 /// The run of [`run_started_kernel`], which goes to `output`.
@@ -1028,9 +1036,10 @@ fn drive(
             continue;
         };
         let system_call = system_call_of(&step.result, unit, rt.steps_taken());
+        let (at, memory) = (rt.steps_taken(), rt.memory());
         output
             .system_calls
-            .take_step(thread, unit, &step.result, system_call, rt.steps_taken());
+            .take_step(thread, unit, &step.result, system_call, at, memory);
         if let Some(trail) = trails.get_mut(usize::from(thread)) {
             trail.push_pc(unit.state().pc);
             if let Some(call) = system_call {

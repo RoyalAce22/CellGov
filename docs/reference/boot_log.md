@@ -53,6 +53,8 @@ firmware  1.00
 | `syscall_response_displacements: 1` | Results of system calls that the guest lost. |
 | `tty_oob_captures_dropped: 1` | Guest text in memory that is not mapped. |
 | `tty_bogus_fd_calls: 1` | Guest text for a channel number above 32 bits. |
+| `sys_tty_write: 4 of 8 bytes at 0x10000, process 0x1000300` | CellGov got only 4 of the 8 bytes that this process printed. |
+| `process unknown` | CellGov cannot confirm which process printed the text. |
 | `run: ended, ...` | The last line. Without it, the run is still going, was killed or crashed, or the log could not be written. |
 
 Host paths, your user name and console identities are masked. `TTY.log` is not

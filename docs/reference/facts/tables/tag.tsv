@@ -670,6 +670,7 @@ topic:lv2.fat.mount	what the kernel's volume probe and FAT driver check at a mou
 topic:lv2.fat_update	what the kernel's FAT driver writes before the first write of a volume
 topic:lv2.fs.write	where the kernel copies the bytes of a file write before a device gets them
 topic:lv2.ppu_thread	LV2 facts about ppu thread.
+topic:lv2.process.current	how the kernel finds the process of the thread that runs
 topic:lv2.process_spawn_wrappers	VSH wrappers for LV2 process spawn.
 topic:lv2.prx	LV2 facts about prx.
 topic:lv2.raw_spu	LV2 facts about raw spu.
@@ -680,6 +681,7 @@ topic:lv2.semaphore	LV2 facts about semaphore.
 topic:lv2.semaphore.host_dispatch	Semaphore syscall results and waiter delivery.
 topic:lv2.spu	LV2 facts about spu.
 topic:lv2.storage.device_transfer	The 4.93 kernel's read and write calls for a storage device
+topic:lv2.tty.write	what the kernel does with a sys_tty_write call
 topic:lv2.ufs.format	the values with which the shell's formatter makes a UFS volume
 topic:lv2.ufs.mount	what the kernel's UFS driver reads, checks and writes at a mount
 topic:lv2.ufs.shell_check	what the shell's file system check reads and compares before the shell mounts `/dev_hdd0`

@@ -21,7 +21,7 @@ use crate::diag::{
 use crate::sink::{now_in, tty_taken_since, tty_text};
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
 use crate::step_loop::{system_ipc_fields, system_ipc_keys, PcRing, SyscallRing};
-use crate::{now, BootSink, GuestStream, Stream};
+use crate::{now, BootSink, GuestProcess, GuestStream, Stream};
 
 use super::tls::TlsArea;
 use super::types::PrxLoadInfo;
@@ -608,7 +608,8 @@ fn echo_module_start_tty(
     }
     let mem = space_memory(rt, rt.unit_space(unit))?;
     let at = now_in(rt, unit, result.local_diagnostics.pc);
-    handle_module_start_tty(args, unit, at, mem, taken, sink);
+    let process = GuestProcess::Id(rt.lv2_host().process_of_unit(unit));
+    handle_module_start_tty(args, process, unit, at, mem, taken, sink);
     Ok(())
 }
 
@@ -952,6 +953,7 @@ fn retire_module_start_unit(
 
 fn handle_module_start_tty(
     args: &[u64; 9],
+    process: GuestProcess,
     unit: UnitId,
     at: Place,
     mem: &cellgov_mem::GuestMemory,
@@ -961,7 +963,12 @@ fn handle_module_start_tty(
     match classify_tty_capture(args, mem) {
         TtyCaptureDecision::InBounds { fd, bytes, .. } => {
             let bytes = tty_text(taken, bytes);
-            sink.guest_text(GuestStream::Tty { unit, channel: fd }, &bytes);
+            let stream = GuestStream::Tty {
+                process,
+                unit: Some(unit),
+                channel: fd,
+            };
+            sink.guest_text(stream, &bytes);
         }
         TtyCaptureDecision::Oob { buf, len, reason } => {
             sink.warn(

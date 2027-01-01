@@ -20,7 +20,7 @@ use crate::step_loop::timing::compute_untracked;
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
 use crate::step_loop::verdict::{classify_step_outcome, StepVerdict};
 use crate::step_loop::STEP_REPORT_BATCH;
-use crate::{BootError, GuestStream};
+use crate::{BootError, GuestProcess, GuestStream};
 
 /// Whether a [`step_loop`] run given `configured` as its checkpoint
 /// ends where `anchor` stops.
@@ -250,13 +250,8 @@ fn on_step(
         .filter(|_| !is_hypercall(&step.result));
     if let Some(args) = lv2_args {
         let pc = step.result.local_diagnostics.pc.unwrap_or(0);
-        // The loop reads the buffer through the caller's own space,
-        // because a child process passes child-space addresses.
-        let mem = rt
-            .space_memory(rt.unit_space(step.unit))
-            .expect("a unit that just stepped executes in a live space");
         let at = now_in(rt, step.unit, step.result.local_diagnostics.pc);
-        handle_syscall_args(args, ctx, step.unit, pc, at, mem, taken);
+        handle_syscall_args(args, ctx, step.unit, pc, at, rt, taken);
     }
 
     if let Some(failure) = rt.take_spu_thread_failure() {
@@ -361,14 +356,14 @@ fn handle_syscall_args(
     unit: UnitId,
     pc: u64,
     at: Place,
-    mem: &cellgov_mem::GuestMemory,
+    rt: &Runtime,
     taken: Vec<u8>,
 ) {
     if args[0] >= 0x10000 {
         let idx = (args[0] - 0x10000) as u32;
         *ctx.hle_calls.entry(idx).or_insert(0) += 1;
     } else if args[0] == cellgov_ps3_abi::lv2::syscall::TTY_WRITE {
-        handle_tty_capture(args, ctx, unit, pc, at, mem, taken);
+        handle_tty_capture(args, ctx, unit, pc, at, rt, taken);
     } else if args[0] == cellgov_ps3_abi::lv2::syscall::PROCESS_EXIT
         || args[0] == cellgov_ps3_abi::lv2::syscall::PPU_THREAD_EXIT
     {
@@ -386,9 +381,14 @@ fn handle_tty_capture(
     unit: UnitId,
     pc: u64,
     at: Place,
-    mem: &cellgov_mem::GuestMemory,
+    rt: &Runtime,
     taken: Vec<u8>,
 ) {
+    // The loop reads the buffer through the caller's own space, because a
+    // child process passes child-space addresses.
+    let mem = rt
+        .space_memory(rt.unit_space(unit))
+        .expect("a unit that just stepped executes in a live space");
     match classify_tty_capture(args, mem) {
         TtyCaptureDecision::InBounds {
             fd,
@@ -399,8 +399,12 @@ fn handle_tty_capture(
                 ctx.bogus_fd_count += 1;
             }
             let bytes = tty_text(taken, bytes);
-            ctx.sink
-                .guest_text(GuestStream::Tty { unit, channel: fd }, &bytes);
+            let stream = GuestStream::Tty {
+                process: GuestProcess::Id(rt.lv2_host().process_of_unit(unit)),
+                unit: Some(unit),
+                channel: fd,
+            };
+            ctx.sink.guest_text(stream, &bytes);
             ctx.last_tty = Some(TtyCapture {
                 fd,
                 raw_bytes: bytes,

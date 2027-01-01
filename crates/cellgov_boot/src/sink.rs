@@ -4,21 +4,45 @@
 //! through a [`BootSink`] the caller supplies, and the caller decides
 //! where each channel lands.
 
+use std::fmt;
+
 use cellgov_core::Runtime;
 use cellgov_diag::{Event, Level, Place, Record};
 use cellgov_event::UnitId;
 
+/// The process that wrote a text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GuestProcess {
+    /// The process with this id, as `sys_process_getpid` returns it.
+    Id(u32),
+    /// CellGov cannot confirm the process.
+    Unknown,
+}
+
+impl fmt::Display for GuestProcess {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Id(id) => write!(f, "process 0x{id:x}"),
+            Self::Unknown => f.write_str("process unknown"),
+        }
+    }
+}
+
 /// Where the guest sends text.
 ///
-/// Two writes to one stream continue one text.
+/// Two writes to one stream continue one text. But a stream of
+/// [`GuestProcess::Unknown`] can hold the texts of several processes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GuestStream {
-    /// lv1's logical console, which a booted kernel writes.
+    /// The text of a booted kernel, which writes lv1's logical console.
     LogicalConsole,
-    /// The `sys_tty_write` calls of one unit on one channel.
+    /// The text of a program, from its `sys_tty_write` calls.
     Tty {
-        /// The unit that makes the calls.
-        unit: UnitId,
+        /// The process that makes the calls.
+        process: GuestProcess,
+        /// The unit that makes the calls, or `None` on a real kernel, which
+        /// moves a thread from one unit to the other.
+        unit: Option<UnitId>,
         /// The channel from r3, or `u32::MAX` for a value past 32 bits.
         channel: u32,
     },

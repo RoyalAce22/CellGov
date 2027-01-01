@@ -20,6 +20,7 @@ mod gpu_access;
 mod host_tree;
 mod map;
 mod program_path;
+mod program_text;
 mod progress;
 mod segment_service;
 mod spe_area;

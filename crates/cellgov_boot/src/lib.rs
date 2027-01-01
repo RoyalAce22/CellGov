@@ -48,5 +48,5 @@ pub use error::{BootError, NarrowError};
 pub use guest_args::GuestArgsError;
 pub use keys::KeyVaultSource;
 pub use mounts::{ComposedMount, MountRegisterError};
-pub use sink::{now, BootSink, GuestStream, NullSink, Stream};
+pub use sink::{now, BootSink, GuestProcess, GuestStream, NullSink, Stream};
 pub use taps::{DebugTaps, NoTaps};

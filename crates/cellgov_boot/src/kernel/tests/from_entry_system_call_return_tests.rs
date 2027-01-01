@@ -22,9 +22,9 @@ const FW_KERNEL: &str = "4.93";
 /// The call that the kernel answers.
 const ANSWERED: u32 = 141;
 /// The call at which the kernel makes [`STOP_CALL`].
-const LAST: u32 = 142;
-/// What the kernel returns for [`ANSWERED`].
-const ANSWER: u64 = 0xFFFF_FFFF_8001_0002;
+pub(super) const LAST: u32 = 142;
+/// `lis r3, 0x8001` and `ori r3, r3, 2`: what the kernel returns for
+/// [`ANSWERED`].
 const ANSWER_IN_R3: [u32; 2] = [0x3C60_8001, 0x6063_0002];
 
 const R1: u64 = ((ESID_EA as u64) << 16) | 0x1800;
@@ -93,7 +93,7 @@ fn stack_and_thread() -> [u32; 4] {
 }
 
 /// The start of a system call handler, which stops the run at [`LAST`].
-fn stop_at_last() -> Vec<u32> {
+pub(super) fn stop_at_last() -> Vec<u32> {
     // `cmpwi r11, LAST` and `bne` past the stop.
     let mut code = vec![0x2C0B_0000 | LAST, 0x4082_000C];
     code.extend(hypercall(STOP_CALL));
@@ -116,7 +116,11 @@ fn field(record: &Record, name: &str) -> u64 {
     }
 }
 
-/// Checks the records of [`TWO_CALLS`]: one return with [`ANSWER`], which
+fn assert_text(record: &Record, name: &str, text: &'static str) {
+    assert_eq!(record.event.field(name), Some(&text.into()), "{name}");
+}
+
+/// Checks the records of [`TWO_CALLS`]: one return of [`ANSWER_IN_R3`], which
 /// hardware thread `returns_on` made, and one call with no return. `calls`
 /// has the two calls from the run.
 fn assert_one_return(records: &[Record], calls: &[(u64, usize, u64)], returns_on: u8) {
@@ -127,9 +131,9 @@ fn assert_one_return(records: &[Record], calls: &[(u64, usize, u64)], returns_on
         panic!("{records:?}");
     };
     assert_eq!(returned.event.name, "system_call_return");
+    assert_text(returned, "call", "sys_timer_usleep (141)");
+    assert_text(returned, "value", "CELL_EINVAL (0x80010002)");
     let expected = [
-        ("number", u64::from(ANSWERED)),
-        ("value", ANSWER),
         ("pc", PROGRAM + 4),
         ("from", *first as u64),
         ("to", returned.at.step),
@@ -144,12 +148,9 @@ fn assert_one_return(records: &[Record], calls: &[(u64, usize, u64)], returns_on
     assert!((*first as u64..*last as u64).contains(&returned.at.step));
 
     assert_eq!(open.event.name, "system_call_open");
-    let end = Value::Text("no return seen".into());
-    assert_eq!(open.event.field("end"), Some(&end));
-    assert_eq!(
-        (field(open, "number"), field(open, "step")),
-        (u64::from(LAST), *last as u64)
-    );
+    assert_text(open, "end", "no return seen");
+    assert_text(open, "call", "sys_timer_sleep (142)");
+    assert_eq!(field(open, "step"), *last as u64);
 }
 
 #[test]
