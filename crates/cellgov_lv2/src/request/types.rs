@@ -1281,16 +1281,18 @@ pub enum Lv2Request {
     /// `sys_ss_access_control_engine`. Three useful pkg_ids:
     /// `1` writes the caller's authority-id to `*a3` (debug/root only;
     /// user-perm returns CELL_ENOSYS). `2` writes authority-id to
-    /// `*a2` for any caller. `3` is a debug/root no-op. Anything else
-    /// is the SS-domain "invalid pkg_id" status.
+    /// `*a2` for any caller. `3` takes a process id in `a2` (debug/root
+    /// only). Anything else is the SS-domain "invalid pkg_id" status.
+    ///
+    /// Facts: `syscall:871`.
     SsAccessControlEngine {
         /// In: subcommand selector (r3).
         pkg_id: u64,
-        /// In/Out: pkg-dependent pointer; for pkg_id=2 this is the
-        /// out-pointer for the 64-bit authority-id.
+        /// In: for pkg_id=2, the out-pointer for the 64-bit
+        /// authority-id; for pkg_id=3, a process id.
         a2: u64,
-        /// In/Out: pkg-dependent pointer; for pkg_id=1 this is the
-        /// out-pointer for the 64-bit authority-id.
+        /// In: for pkg_id=1, the out-pointer for the 64-bit
+        /// authority-id.
         a3: u64,
     },
     /// Represents a request with nonzero `LEV`.

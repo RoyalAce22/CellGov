@@ -6982,6 +6982,12 @@ lv2.spu.user_event.layout	none	none	none	capture	current	none	The user event car
 lv2.spu.user_event.send_busy	none	none	none	capture	current	none	A send returns `CELL_EBUSY` via the inbound mailbox when the queue is full.
 lv2.spu.user_event.send_not_connected	none	none	none	capture	current	none	A send returns `CELL_ENOTCONN` via the inbound mailbox when the port has no queue.
 lv2.spu.user_event.send_ok	none	none	none	capture	current	none	A send returns `CELL_OK` via the inbound mailbox when the queue accepts the event.
+lv2.ss_access_control.package_2_out	4.93	lv2_kernel	0x80000000002305dc-0x80000000002305e4	disasm	current	none	For package 2, the kernel passes the caller's `r4` as the address to which it copies the eight-byte authority id of the calling process.
+lv2.ss_access_control.package_3_process	4.93	lv2_kernel	0x80000000002305b8-0x80000000002305bc	disasm	current	none	For package 3, the kernel takes the low 32 bits of the caller's `r4` as the id of the process that it checks.
+lv2.ss_access_control.sites	4.93	none	none	image_search	current	none	Each of the fourteen syscall 871 sites in the eight installed images that hold one loads 1, 2 or 3 into `r3` with an immediate.
+lv2.ss_access_control.wrapper_1	4.93	sys/external/libsysmodule.sprx	0x3d74-0x3d8c	disasm	current	none	The libsysmodule wrapper of package 1 passes its first argument in `r4` and its second in `r5`.
+lv2.ss_access_control.wrapper_2	4.93	sys/external/libsysmodule.sprx	0x3d0c-0x3d24	disasm	current	none	The libsysmodule wrapper of package 2 passes its first argument in `r4` and 0 in `r5`.
+lv2.ss_access_control.wrapper_3	4.93	sys/external/libsysmodule.sprx	0x3da0-0x3db8	disasm	current	none	The libsysmodule wrapper of package 3 passes its first argument in `r4` and 0 in `r5`.
 lv2.storage.bus_open.interrupt_allocation_failure	4.93	lv2_kernel	0x80000000000ae2f0-0x80000000000ae308	disasm	current	none	If interrupt object allocation fails, the storage open function closes bus 4 device -1 and returns 0x80010004.
 lv2.storage.bus_open.open_flag_offset	4.93	lv2_kernel	0x80000000000ae11c-0x80000000000ae13c	disasm	current	none	The storage open sets the flag at bus object offset 24 before allocating the interrupt object.
 lv2.storage.bus_search.init_allocation	4.93	lv2_kernel	0x80000000002877c0-0x800000000028780c	disasm	current	none	The kernel's storage initialization allocates a 120-byte object before calling the storage bus search.

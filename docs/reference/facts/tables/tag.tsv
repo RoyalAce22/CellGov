@@ -92,6 +92,7 @@ hcall:write_htab_entry	The write_htab_entry hypercall.
 hcall:write_virtual_uart	The write_virtual_uart hypercall.
 image:lv1	The lv1.self image, the hypervisor.
 image:lv2_kernel	The lv2_kernel.self image, the LV2 kernel.
+image:sys/external/libsysmodule.sprx	The libsysmodule.sprx module, the module loader of a title.
 image:vsh/module/vsh.self	The vsh.self program, the shell.
 syscall:102	LV2 syscall 102.
 syscall:107	LV2 syscall 107.
@@ -113,6 +114,7 @@ syscall:52	LV2 syscall 52.
 syscall:677	LV2 syscall 677.
 syscall:863	The LV2 syscall 863, which calls the update manager of lv1.
 syscall:867	LV2 syscall 867.
+syscall:871	The LV2 syscall 871, `sys_ss_access_control_engine`.
 syscall:873	The LV2 syscall 873, which gives the product mode.
 topic:core_os_file_table	CoreOS package file table and kernel ELF layout.
 topic:dev_flash_layout	Retail firmware directory layout and version records.

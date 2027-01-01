@@ -238,10 +238,8 @@ impl Lv2Host {
 
     /// `sys_ss_access_control_engine`.
     ///
-    /// libsysmodule.sprx publishes one wrapper per `pkg_id` and issues
-    /// only 1, 2 and 3. The 2 and 3 wrappers forward the caller's
-    /// pointer in `a2` and load zero into `a3`, so `a2` is the out
-    /// slot on those paths.
+    /// `a2` is the out pointer of `pkg_id` 2 and a process id for
+    /// `pkg_id` 3. The firmware wrappers of both pass 0 in `a3`.
     ///
     /// - `pkg_id` 1 and 3 require debug-or-root and return ENOSYS for
     ///   a user-perm caller. CellGov gives a privileged caller the same
@@ -255,9 +253,10 @@ impl Lv2Host {
     /// - Any other `pkg_id` answers the SS-domain status
     ///   [`cellgov_ps3_abi::lv2::ss::SS_ACCESS_CONTROL_UNKNOWN_PKG_ID`],
     ///   sign-extended, and writes nothing, as the
-    ///   `lv2_process_queries` capture reads for 0 and 4. All fourteen
-    ///   syscall-871 sites in the installed firmware -- eight modules,
-    ///   each site an immediate load -- put 1, 2 or 3 in `r3`.
+    ///   `lv2_process_queries` capture reads for 0 and 4. No syscall
+    ///   871 site in firmware 4.93 passes another `pkg_id`.
+    ///
+    /// Facts: `syscall:871`.
     pub(super) fn dispatch_ss_access_control_engine(
         &mut self,
         pkg_id: u64,

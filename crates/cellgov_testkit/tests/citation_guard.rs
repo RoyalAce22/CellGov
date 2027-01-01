@@ -423,6 +423,21 @@ const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
     ),
     (
         "4.93",
+        "sys/external/libsail.sprx",
+        &[(0x0, 0x3_0000), (0x2_59D0, 0x1894)],
+    ),
+    (
+        "4.93",
+        "sys/external/libsail_rec.sprx",
+        &[(0x0, 0x8_0000), (0x7_4780, 0x11E0)],
+    ),
+    (
+        "4.93",
+        "sys/external/libsysmodule.sprx",
+        &[(0x0, 0x8A68), (0x8A70, 0x150C)],
+    ),
+    (
+        "4.93",
         "sys/internal/libfs_utility.sprx",
         &[(0x0, 0x3_19D0), (0x3_19D0, 0x1_6370)],
     ),
@@ -430,6 +445,16 @@ const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
         "4.93",
         "vsh/module/ps3_savedata_plugin.sprx",
         &[(0x0, 0x7_9624), (0x7_9630, 0x4178)],
+    ),
+    (
+        "4.93",
+        "vsh/module/ps3_savedata_plugin_game.sprx",
+        &[(0x0, 0x3_F160), (0x3_F160, 0x2FA4)],
+    ),
+    (
+        "4.93",
+        "vsh/module/ps3_savedata_plugin_game_mini.sprx",
+        &[(0x0, 0x1_B140), (0x1_B140, 0x2378)],
     ),
     (
         "4.93",

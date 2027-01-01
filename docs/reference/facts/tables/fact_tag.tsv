@@ -17554,6 +17554,17 @@ lv2.spu.user_event.layout	unit:spu
 lv2.spu.user_event.send_busy	unit:spu
 lv2.spu.user_event.send_not_connected	unit:spu
 lv2.spu.user_event.send_ok	unit:spu
+lv2.ss_access_control.package_2_out	image:lv2_kernel
+lv2.ss_access_control.package_2_out	syscall:871
+lv2.ss_access_control.package_3_process	image:lv2_kernel
+lv2.ss_access_control.package_3_process	syscall:871
+lv2.ss_access_control.sites	syscall:871
+lv2.ss_access_control.wrapper_1	image:sys/external/libsysmodule.sprx
+lv2.ss_access_control.wrapper_1	syscall:871
+lv2.ss_access_control.wrapper_2	image:sys/external/libsysmodule.sprx
+lv2.ss_access_control.wrapper_2	syscall:871
+lv2.ss_access_control.wrapper_3	image:sys/external/libsysmodule.sprx
+lv2.ss_access_control.wrapper_3	syscall:871
 lv2.storage.bus_open.interrupt_allocation_failure	hcall:close_device
 lv2.storage.bus_open.open_flag_offset	hcall:open_device
 lv2.storage.bus_search.init_allocation	hcall:read_repository_node

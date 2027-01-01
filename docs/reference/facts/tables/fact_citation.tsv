@@ -9405,6 +9405,28 @@ lv2.spu.user_event.layout	`spu_intr_mbox_to_event_queue`
 lv2.spu.user_event.send_busy	`spu_intr_mbox_to_event_queue`
 lv2.spu.user_event.send_not_connected	`spu_intr_mbox_to_event_queue`
 lv2.spu.user_event.send_ok	`spu_intr_mbox_to_event_queue`
+lv2.ss_access_control.package_2_out	[OFW-4.93 lv2_kernel a:0x8000000000230454-0x80000000002304C4]
+lv2.ss_access_control.package_2_out	[OFW-4.93 lv2_kernel a:0x80000000002305DC-0x80000000002305E4]
+lv2.ss_access_control.package_3_process	[OFW-4.93 lv2_kernel a:0x80000000000037F4-0x8000000000003850]
+lv2.ss_access_control.package_3_process	[OFW-4.93 lv2_kernel a:0x80000000002305B8-0x80000000002305BC]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsail.sprx a:0x24154-0x2415C]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsail.sprx a:0x241BC-0x241C4]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsail.sprx a:0x241E8-0x241F0]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsail_rec.sprx a:0x1B4AC-0x1B4B4]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsail_rec.sprx a:0x1B514-0x1B51C]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsail_rec.sprx a:0x1B540-0x1B548]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsysmodule.sprx a:0x3D1C-0x3D24]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsysmodule.sprx a:0x3D84-0x3D8C]
+lv2.ss_access_control.sites	[OFW-4.93 sys/external/libsysmodule.sprx a:0x3DB0-0x3DB8]
+lv2.ss_access_control.sites	[OFW-4.93 vsh/module/ps3_savedata_plugin.sprx a:0x68FC0-0x68FC8]
+lv2.ss_access_control.sites	[OFW-4.93 vsh/module/ps3_savedata_plugin_game.sprx a:0x37B7C-0x37B84]
+lv2.ss_access_control.sites	[OFW-4.93 vsh/module/ps3_savedata_plugin_game_mini.sprx a:0x166E0-0x166E8]
+lv2.ss_access_control.sites	[OFW-4.93 vsh/module/ps3_savedata_plugin_psp.sprx a:0x14A10-0x14A18]
+lv2.ss_access_control.sites	[OFW-4.93 vsh/module/vsh.self a:0x5FE0EC-0x5FE0F4]
+lv2.ss_access_control.sites	a search of each PPU program and module under dev_flash, and of the LV2 kernel, for an instruction that loads 871, followed by `sc`
+lv2.ss_access_control.wrapper_1	[OFW-4.93 sys/external/libsysmodule.sprx a:0x3D74-0x3D8C]
+lv2.ss_access_control.wrapper_2	[OFW-4.93 sys/external/libsysmodule.sprx a:0x3D0C-0x3D24]
+lv2.ss_access_control.wrapper_3	[OFW-4.93 sys/external/libsysmodule.sprx a:0x3DA0-0x3DB8]
 lv2.storage.bus_open.interrupt_allocation_failure	[OFW-4.93 lv2_kernel a:0x80000000000AE2F0-0x80000000000AE308]
 lv2.storage.bus_open.open_flag_offset	[OFW-4.93 lv2_kernel a:0x80000000000AE11C-0x80000000000AE13C]
 lv2.storage.bus_search.init_allocation	[OFW-4.93 lv2_kernel a:0x80000000002877c0-0x800000000028780c]
