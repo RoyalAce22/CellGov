@@ -49,10 +49,10 @@ pub struct SelfSegmentService {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SegmentServiceUnavailable {
     /// This build has no `decrypt` feature.
-    #[error("this build cannot decrypt a program segment; rebuild with `--features decrypt`")]
+    #[error("no program segment service: this build has no `decrypt` feature")]
     DecryptDisabled,
     /// The operator's key vault did not load.
-    #[error("no program segment can be decrypted: key vault: {reason}")]
+    #[error("no program segment service: key vault: {reason}")]
     Vault {
         /// The vault loader's own account of the refusal.
         reason: String,

@@ -60,7 +60,6 @@ fn a_namespace_that_no_module_provides_is_the_one_warning_of_the_load() {
         .filter(|(stream, record)| *stream == Stream::Warnings || record.level == Level::Warn)
         .map(|(stream, record)| (*stream, message(&record.event)))
         .collect();
-    let unprovided =
-        "prx: title imports namespace \"ownLibrary\": no firmware module provides it".to_string();
+    let unprovided = "prx: no module provides import namespace \"ownLibrary\"".to_string();
     assert_eq!(warnings, [(Stream::Notes, unprovided)], "{records:?}");
 }

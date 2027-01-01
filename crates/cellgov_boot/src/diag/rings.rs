@@ -66,7 +66,7 @@ pub(crate) fn append_orphan_exit_info(
         return;
     };
     diagnostic.push_str(&format!(
-        "\n  note: stale exit info captured before terminal verdict (code={}, PC=0x{:08x})",
+        "\n  earlier exit: code={} PC=0x{:08x}",
         exit.code, exit.call_pc,
     ));
 }

@@ -84,7 +84,7 @@ fn a_segment_end_that_overflows_is_refused_rather_than_wrapped() {
     assert_eq!(elf_user_region_end(&elf, &sink), 0);
     assert_eq!(sink.0.borrow().len(), 1, "{:?}", sink.0.borrow());
     assert!(
-        sink.0.borrow()[0].contains("32-bit effective-address space"),
+        sink.0.borrow()[0].ends_with(", ends past 32 bits"),
         "{}",
         sink.0.borrow()[0]
     );

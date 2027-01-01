@@ -49,13 +49,10 @@ const EMPTY_PREFIX: &str = "prefix is empty";
 const UNROOTED_PREFIX: &str = "prefix must start with '/'";
 const DOTDOT_PREFIX: &str = "prefix must not contain '..' segments";
 const EMPTY_HOST: &str = "host string is empty";
-const BACKSLASH: &str =
-    "host must not contain '\\' (backslash); use POSIX-shape forward slashes only";
+const BACKSLASH: &str = "host must not contain '\\'";
 const DOTDOT_HOST: &str = "host must not contain '..' segments";
-const NON_POSIX: &str = "host must use POSIX shape; rewrite with forward slashes and a leading \
-                         '/' for an absolute path";
-const EMPTY_ENV_NAME: &str =
-    "override_env name is empty; either remove the field or set it to a real env-var name";
+const NON_POSIX: &str = "host must use POSIX shape";
+const EMPTY_ENV_NAME: &str = "override_env is empty";
 
 /// Make `make_dirs` and `make_files` under `workspace`, then register
 /// the one entry `(prefix, host, env_name)` with a getter that answers
@@ -756,7 +753,7 @@ fn absent_host_without_an_override_env_names_that_in_the_error() {
         other => panic!("expected NoHost, got {other}"),
     }
     assert!(
-        msg.contains("names no override_env"),
+        msg.ends_with(", no override_env"),
         "Display says there is no env var to set, got: {msg}",
     );
 }

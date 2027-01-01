@@ -16,7 +16,7 @@ use crate::mounts::MountRegisterError;
 #[derive(Debug, thiserror::Error)]
 pub enum ProviderError {
     /// An EBOOT sibling exists and does not read.
-    #[error("boot run: cannot read {path}: {source}")]
+    #[error("read {path}: {source}")]
     SiblingRead {
         /// The sibling's host path.
         path: String,
@@ -25,10 +25,7 @@ pub enum ProviderError {
         source: std::io::Error,
     },
     /// An override env var holds a value that is not Unicode.
-    #[error(
-        "override env var {name} is set to a value that is not Unicode ({raw:?}); \
-         set it to a path or unset it"
-    )]
+    #[error("{name} is not Unicode: {raw:?}")]
     OverrideNotUnicode {
         /// The variable that was set.
         name: String,
@@ -37,7 +34,7 @@ pub enum ProviderError {
     },
     /// The working directory content and mount paths resolve against
     /// could not be read.
-    #[error("cannot read CWD for {purpose}: {source}")]
+    #[error("read the working directory for {purpose}: {source}")]
     WorkingDirectory {
         /// What the directory was needed for.
         purpose: &'static str,
@@ -46,13 +43,13 @@ pub enum ProviderError {
         source: std::io::Error,
     },
     /// A manifest content blob could not be registered.
-    #[error("content provider failed: {0}")]
+    #[error("{0}")]
     Content(#[from] ContentRegisterError),
     /// A manifest mount could not be registered.
-    #[error("mount provider failed: {0}")]
+    #[error("{0}")]
     Mount(#[from] MountRegisterError),
     /// A store-composed mount could not be registered.
-    #[error("composed mount provider failed: {0}")]
+    #[error("store mounts: {0}")]
     ComposedMount(#[from] ComposedMountError),
 }
 
@@ -215,7 +212,7 @@ pub(super) fn register_content(
             Place::START,
             event!(
                 "content",
-                "content: registered {blobs} blob(s) from {source}",
+                "content: {blobs} files from {source}",
                 blobs = content.files.len(),
                 source = content_source_label(&source, override_base.as_deref()),
             ),
@@ -264,10 +261,7 @@ pub(super) fn register_mounts(
         rt.lv2_host_mut(),
     )?;
     if diagnostics.print_banner {
-        sink.debug(
-            Place::START,
-            event!("mounts", "mounts: registered {count} mount(s)", count = n),
-        );
+        sink.debug(Place::START, event!("mounts", "mounts: {count}", count = n));
     }
     Ok(())
 }
@@ -276,10 +270,7 @@ pub(super) fn register_mounts(
 #[derive(Debug, thiserror::Error)]
 pub enum ComposedMountError {
     /// The mount table refused the prefix, or the root list was empty.
-    #[error(
-        "composition names mount prefix {prefix:?} over {roots} root(s), which the mount \
-         table refuses"
-    )]
+    #[error("mount prefix {prefix:?} with {roots} roots refused")]
     Rejected {
         /// The guest prefix the composition named.
         prefix: String,
@@ -327,7 +318,7 @@ fn register_composed_mounts(
             Place::START,
             event!(
                 "store_mounts",
-                "mounts: composed {count} store mount(s)",
+                "store mounts: {count}",
                 count = title.composed_mounts.len(),
             ),
         );

@@ -21,13 +21,13 @@ use crate::{BootError, Stream};
 #[derive(Debug, thiserror::Error)]
 pub enum ImageError {
     /// The title ELF's program headers do not parse.
-    #[error("failed to parse ELF: {source}")]
+    #[error("parse ELF: {source}")]
     ParseElf {
         /// The loader's own account of the refusal.
         source: cellgov_ppu::loader::LoadError,
     },
     /// The title ELF does not load into the region built for it.
-    #[error("failed to load ELF: {source}")]
+    #[error("load ELF: {source}")]
     LoadElf {
         /// The loader's own account of the refusal.
         source: cellgov_ppu::loader::LoadError,
@@ -47,8 +47,8 @@ pub enum ImageError {
     /// The main region the image needs would overlap the RSX iomap
     /// region the title later writes through.
     #[error(
-        "boot: required_size 0x{required_size:x} requires main mem_size 0x{mem_size:x} \
-         which exceeds PS3_RSX_IOMAP_BASE 0x{iomap_base:x}"
+        "boot: main memory 0x{mem_size:x} (ELF: 0x{required_size:x}) reaches the RSX iomap at \
+         0x{iomap_base:x}"
     )]
     MainRegionOverlapsIomap {
         /// Bytes the image's PT_LOADs need.
@@ -59,7 +59,7 @@ pub enum ImageError {
         iomap_base: u64,
     },
     /// The region list does not describe a valid address space.
-    #[error("failed to build guest memory layout: {source}")]
+    #[error("guest memory layout: {source}")]
     Layout {
         /// The address space's own account of the refusal.
         source: cellgov_mem::MemError,
@@ -260,9 +260,9 @@ fn emit_prescan_report(elf_data: &[u8], elf_path: &str, sink: &dyn crate::BootSi
                 Place::START,
                 event!(
                     "prescan_skipped",
-                    "prescan: skipped, {error} in {elf}",
-                    error = e.to_string(),
+                    "prescan: {elf}: {error}",
                     elf = elf_path.to_string(),
+                    error = e.to_string(),
                 ),
             );
             return;

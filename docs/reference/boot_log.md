@@ -44,6 +44,11 @@ firmware  1.00
 | `Not provided: X (needs: Z)` | The run lacks the file X. Z gives it. |
 | `<bytes 4: 0x7e800400>` | Guest memory: the byte count, then the bytes. |
 | `guest: 143 bytes at 628 of TTY.log` | The guest printed 143 bytes, at offset 628 of `TTY.log`. |
+| `step cap: 99840 (asked: 100000)` | The cap is a multiple of the budget. |
+| `provisional_reads: 3` | Reads of RSX or SPU memory that got zeros. |
+| `syscall_response_displacements: 1` | Results of system calls that the guest lost. |
+| `tty_oob_captures_dropped: 1` | Guest text in memory that is not mapped. |
+| `tty_bogus_fd_calls: 1` | Guest text for a channel number above 32 bits. |
 | `run: ended, ...` | The last line. Without it, the run is still going, was killed or crashed, or the log could not be written. |
 
 Host paths, your user name and console identities are masked. `TTY.log` is not

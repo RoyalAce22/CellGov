@@ -81,7 +81,7 @@ fn a_log_keeps_its_first_bytes_and_its_last_ones_and_counts_what_is_between() {
     assert_eq!(file.taken(), 30);
     assert_eq!(
         file.gap().expect("a gap").text(TTY_FILE),
-        "boot log: cut: 16 bytes are missing between TTY.log and TTY.end-000000000025.log"
+        "boot log: cut: 16 bytes missing between TTY.log and TTY.end-000000000025.log"
     );
 }
 
@@ -299,10 +299,7 @@ fn a_cut_report_has_each_record_whole_and_says_what_is_missing() {
     assert_eq!(full_log(&scratch), owned(&[(DEBUG_FILE, whole)]));
     // The first line of this record would fit in the first file.
     add(3, "\n");
-    let start = format!(
-        "{whole}    0.000003 WARN  boot log: cut: this file has a limit of {cap} bytes, and the \
-         end files have the next records\n"
-    );
+    let start = format!("{whole}    0.000003 WARN  boot log: cut: debug.log, limit {cap} bytes\n");
     let ends = [0, 1, 2].map(|end| end_file(DEBUG_FILE, (start.len() + end * END) as u64));
     let third = "    0.000003 INFO  a: \n             |\n";
     assert_eq!(
@@ -326,7 +323,7 @@ fn a_cut_report_has_each_record_whole_and_says_what_is_missing() {
     );
     add(6, "stopped");
     let last = format!(
-        "    0.000006 WARN  boot log: cut: {END} bytes are missing between debug.log and {}\n    \
+        "    0.000006 WARN  boot log: cut: {END} bytes missing between debug.log and {}\n    \
          0.000006 INFO  a: stopped\n",
         ends[1]
     );

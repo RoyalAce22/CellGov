@@ -234,18 +234,17 @@ fn a_boot_under_the_declared_floor_warns_on_stderr_after_the_banner_and_leaves_s
     assert_ne!(code, 0, "the synthetic executable is no ELF:\n{stderr}");
     let (banner, after) = split_at_banner(&stderr);
     assert!(
-        banner.iter().all(|l| !l.contains("warning:")),
+        banner.iter().all(|l| !l.contains("system version")),
         "the banner itself carries no warning:\n{stderr}"
     );
-    let expected =
-        format!("warning: base declares system version {DECLARED}, and the selected firmware {FIRMWARE} is older");
+    let expected = format!("firmware: {FIRMWARE} is older than system version {DECLARED} of base");
     assert_eq!(
         after.first().copied(),
         Some(expected.as_str()),
         "the warning follows the banner directly:\n{stderr}"
     );
     assert!(
-        !stdout.contains("warning:"),
+        !stdout.contains("system version"),
         "stdout is the run's result alone:\n{stdout}"
     );
 
@@ -253,7 +252,7 @@ fn a_boot_under_the_declared_floor_warns_on_stderr_after_the_banner_and_leaves_s
     let (met_code, met_stdout, met_stderr) = met.boot();
     assert_eq!(met_code, code, "both runs die the same way:\n{met_stderr}");
     assert!(
-        !met_stderr.contains("warning:"),
+        !met_stderr.contains("system version"),
         "a base declaring nothing warns about nothing:\n{met_stderr}"
     );
     assert_eq!(

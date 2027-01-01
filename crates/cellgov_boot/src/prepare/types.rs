@@ -260,11 +260,7 @@ impl BootDebugOptions {
 pub enum StrictReservedConflict {
     /// `--strict-reserved` against a manifest that needs a writable
     /// RSX region.
-    #[error(
-        "boot: --strict-reserved conflicts with title manifest rsx_mirror=true; \
-         rsx_mirror requires a writable RSX region but --strict-reserved forces \
-         it ReservedStrict. Drop one of the two."
-    )]
+    #[error("boot: --strict-reserved conflicts with rsx_mirror=true of the title manifest")]
     RsxMirror,
 }
 

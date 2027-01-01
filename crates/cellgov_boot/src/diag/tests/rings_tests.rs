@@ -19,7 +19,8 @@ fn append_orphan_exit_info_appends_code_and_pc_when_some() {
             call_pc: 0x10ab_cdef,
         }),
     );
-    assert!(s.contains("code=66"), "got {s}");
-    assert!(s.contains("PC=0x10abcdef"), "got {s}");
-    assert!(s.contains("stale exit info"), "got {s}");
+    assert_eq!(
+        s,
+        "FAULT at step 100\n  earlier exit: code=66 PC=0x10abcdef"
+    );
 }

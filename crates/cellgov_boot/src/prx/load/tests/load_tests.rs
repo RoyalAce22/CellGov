@@ -193,12 +193,7 @@ fn warns_with_no_firmware_dir(prx_base: Option<u64>) -> Vec<String> {
 #[test]
 fn a_prx_base_override_with_no_firmware_to_place_is_reported() {
     let warns = warns_with_no_firmware_dir(Some(0x3000_0000));
-    assert!(
-        warns
-            .iter()
-            .any(|w| w.contains("prx_base=0x30000000") && w.contains("no effect")),
-        "{warns:?}"
-    );
+    assert_eq!(warns, ["prx: prx_base=0x30000000 unused, no firmware"]);
 }
 
 #[test]

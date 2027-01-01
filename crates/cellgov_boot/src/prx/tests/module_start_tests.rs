@@ -8,17 +8,15 @@ fn a_stalled_module_start_renders_its_rings_after_the_reason() {
     let e = ModuleStartError::Stalled {
         module: "cellSysutil_Library".into(),
         steps: 65,
-        reason: "NoRunnableUnit/AllBlocked".into(),
+        reason: "no runnable unit".into(),
         detail: WAIT_SITE.into(),
     };
-    let text = e.to_string();
-    let head = text
-        .find("(NoRunnableUnit/AllBlocked)")
-        .expect("reason present");
-    let site = text
-        .find("LV2 #107 at 0x01968a90")
-        .expect("wait site present");
-    assert!(head < site, "rings must follow the reason: {text}");
+    assert_eq!(
+        e.to_string(),
+        format!(
+            "module_start: cellSysutil_Library stalled after 65 steps: no runnable unit{WAIT_SITE}"
+        )
+    );
 }
 
 #[test]
@@ -47,5 +45,5 @@ fn an_empty_detail_adds_nothing_to_the_message() {
         reason: "r".into(),
         detail: String::new(),
     };
-    assert!(e.to_string().ends_with("fail-fast"), "got {e}");
+    assert_eq!(e.to_string(), "module_start: m stalled after 0 steps: r");
 }

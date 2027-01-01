@@ -171,8 +171,7 @@ pub(crate) fn load_ppu_image_walk_candidates(
             authority_id
                 .inspect_err(|e| {
                     crate::boot_log::warn_line(&format!(
-                        "load ppu image: {}: SELF identification header: {e}; \
-                         program_authority_id falls back to the retail constant",
+                        "load ppu image: {}: SELF identification header: {e}",
                         path.display(),
                     ));
                 })
@@ -180,8 +179,7 @@ pub(crate) fn load_ppu_image_walk_candidates(
             control_flags1
                 .inspect_err(|e| {
                     crate::boot_log::warn_line(&format!(
-                        "load ppu image: {}: SELF capability header: {e}; \
-                         ctrl_flags1 falls back to unprivileged",
+                        "load ppu image: {}: SELF capability header: {e}",
                         path.display(),
                     ));
                 })

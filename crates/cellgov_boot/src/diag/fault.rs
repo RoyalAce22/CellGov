@@ -77,10 +77,7 @@ fn ppu_fault_line(
         C::ProgramTrap => program(&format!("trap TO=0x{:02x}", code & 0xFF)),
         C::FpUnavailable => format!("FP_UNAVAILABLE at SRR0={srr0}"),
         C::VxuUnavailable => format!("VXU_UNAVAILABLE at SRR0={srr0}"),
-        C::SystemCall => format!(
-            "SYSTEM_CALL LEV={} (hypervisor call) at PC={pc} SRR0={srr0}",
-            code & 0xFFFF
-        ),
+        C::SystemCall => format!("SYSTEM_CALL LEV={} at PC={pc} SRR0={srr0}", code & 0xFFFF),
         C::Unimplemented => {
             let kind = cellgov_ppu::unimplemented_kind(code).map_or_else(
                 || format!("<unknown kind 0x{:04x}>", code & 0x0000_FFFF),
@@ -347,7 +344,7 @@ pub(crate) fn format_deadlock(rt: &Runtime, steps: usize, pc_ring: &PcRing) -> S
             Some(thread) => {
                 let label = match &thread.state {
                     PpuThreadState::Blocked(reason) => block_reason_label(reason),
-                    other => format!("(unit Blocked but PPU thread state is {other:?})"),
+                    other => format!("thread state {other:?}"),
                 };
                 out.push_str(&format!(
                     "\n  unit {} (PPU thread {}): {}",
@@ -357,19 +354,16 @@ pub(crate) fn format_deadlock(rt: &Runtime, steps: usize, pc_ring: &PcRing) -> S
                 ));
             }
             None => {
-                out.push_str(&format!(
-                    "\n  unit {} (no LV2 PPU thread record; SPU or pre-LV2 unit)",
-                    unit_id.raw(),
-                ));
+                out.push_str(&format!("\n  unit {}: no PPU thread", unit_id.raw()));
             }
         }
     }
     if blocked_count == 0 {
         // AllBlocked fires only when a unit is Blocked; empty walk means
         // registry status and effective_status disagreed.
-        out.push_str("\n  (no Blocked units in registry; AllBlocked may have raced a wake)");
+        out.push_str("\n  no blocked units");
     } else {
-        out.push_str(&format!("\n  {blocked_count} blocked unit(s) total"));
+        out.push_str(&format!("\n  {blocked_count} blocked units"));
     }
     append_pc_ring_terse(&mut out, pc_ring);
     out

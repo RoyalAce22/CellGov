@@ -47,8 +47,7 @@ pub fn install_unresolved_trampolines_only(
         at,
         event!(
             "prx_no_firmware",
-            "prx: no firmware loaded -- {imports} game imports routed to unresolved-import \
-             trampoline (region 0x{start:08x}..0x{end:08x})",
+            "prx: {imports} function imports unbound, trampolines 0x{start:08x}..0x{end:08x}",
             imports = stats.trampolined,
             start = tramp_base,
             end = stats.tramp_region_end,
@@ -105,10 +104,7 @@ pub fn load_firmware_set_bound(
     let Some(dir) = firmware_dir else {
         sink.note(
             Place::START,
-            event!(
-                "prx_no_firmware_dir",
-                "prx: firmware-set mode requires --firmware-dir",
-            ),
+            event!("prx_no_firmware_dir", "prx: no firmware"),
         );
         // The trampolines-only fallback places from the code floor, so
         // the run identity names an override this boot never applied.
@@ -117,8 +113,7 @@ pub fn load_firmware_set_bound(
                 Place::START,
                 event!(
                     "prx_base_unused",
-                    "prx: boot override prx_base=0x{base:x} set, but no firmware set is loaded \
-                     -- it has no effect",
+                    "prx: prx_base=0x{base:x} unused, no firmware",
                     base,
                 ),
             );
@@ -224,8 +219,7 @@ fn select_and_report(
         at,
         event!(
             "prx_selection",
-            "prx: import-closure selection: {selected} of {candidates} candidate module(s) \
-             selected",
+            "prx: {selected} of {candidates} modules selected",
             selected = selection.selected.len(),
             candidates = candidates.modules.len(),
         ),
@@ -245,7 +239,7 @@ fn select_and_report(
         // A call to one of these imports reaches no function.
         let unprovided = event!(
             "prx_namespace_unprovided",
-            "prx: title imports namespace {namespace:?}: no firmware module provides it",
+            "prx: no module provides import namespace {namespace:?}",
             namespace = namespace.clone(),
         );
         sink.report(Stream::Notes, Level::Warn, at, unprovided);
@@ -259,7 +253,7 @@ fn select_and_report(
             .iter()
             .find(|(p, _)| p == path)
             .map(|(_, r)| r.to_string())
-            .unwrap_or_else(|| "viable but not selected".to_string());
+            .unwrap_or_else(|| "not pruned".to_string());
         return Err(FirmwareLoadError::InternalStemDropped { stem, reason });
     }
     Ok(selection)
@@ -312,8 +306,7 @@ fn report_unbound_variables(sink: &dyn BootSink, at: Place, stats: &GotPatchStat
             at,
             event!(
                 "prx_variables_unbound",
-                "prx: {variables} variable import(s) left unbound (no variable-import binder; \
-                 each vref slot keeps its pre-load bytes)",
+                "prx: {variables} variable imports unbound",
                 variables = stats.variables_unbound,
             ),
         );
@@ -333,26 +326,19 @@ fn report_load(
         at,
         event!(
             "prx_loaded",
-            "prx: {modules} firmware modules loaded, {bound} of {imports} function imports \
-             bound, {unbound} reach no function",
+            "prx: {modules} modules loaded, {bound} of {imports} function imports bound",
             modules = image.loaded.len(),
             bound = stats.resolved,
             imports = stats.total,
-            unbound = stats.trampolined,
         ),
     );
     sink.debug(
         at,
         event!(
             "prx_bound",
-            "prx: firmware-set loaded {modules} module(s), {exports} (namespace, NID) pairs in \
-             export table, {bound}/{imports} game imports resolved to firmware OPDs, \
-             {unbound} routed to unresolved-import trampoline \
-             (region 0x{start:08x}..0x{end:08x})",
-            modules = image.loaded.len(),
+            "prx: {exports} exports, {unbound} function imports unbound, trampolines \
+             0x{start:08x}..0x{end:08x}",
             exports = image.export_table.len(),
-            bound = stats.resolved,
-            imports = stats.total,
             unbound = stats.trampolined,
             start = tramp_base,
             end = stats.tramp_region_end,
@@ -366,8 +352,8 @@ fn report_load(
             at,
             event!(
                 "prx_namespace_shadowed",
-                "prx: export namespace {namespace:?} published by PrxModuleId({first}) and \
-                 PrxModuleId({second}); kept PrxModuleId({first}), dropped the later library",
+                "prx: export namespace {namespace:?}: module {first} kept, module {second} \
+                 dropped",
                 namespace = namespace.to_string(),
                 first = first.0,
                 second = second.0,
@@ -451,3 +437,7 @@ fn assemble_load_infos(
     }
     Ok(out)
 }
+
+#[cfg(test)]
+#[path = "tests/load_message_tests.rs"]
+mod load_message_tests;

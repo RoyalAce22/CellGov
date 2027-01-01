@@ -22,7 +22,7 @@ pub enum PatchError {
     },
     /// The commit pipeline refused the write, so the target keeps its
     /// pre-patch byte.
-    #[error("patch: byte 0x{addr:016x} = 0x{value:02x} FAILED ({detail}); target not written")]
+    #[error("patch: byte 0x{addr:016x} = 0x{value:02x}: {detail}")]
     Refused {
         /// The address the patch named.
         addr: u64,

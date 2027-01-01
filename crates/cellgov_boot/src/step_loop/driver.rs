@@ -328,7 +328,7 @@ fn finished_exit(ctx: &StepLoopCtx<'_>) -> (String, BootOutcome) {
     }
     (
         format!(
-            "ALL_UNITS_FINISHED after {} steps without sys_process_exit",
+            "ALL_UNITS_FINISHED after {} steps, no sys_process_exit",
             ctx.steps
         ),
         BootOutcome::Fault,
@@ -409,12 +409,11 @@ fn handle_tty_capture(
                 at,
                 event!(
                     "tty_dropped",
-                    "  tty_oob: sys_tty_write buf=0x{buf:x}+0x{len:x}: {reason}; \
-                     capture dropped at step {step}",
+                    "tty_oob: step {step}, buf=0x{buf:x}+0x{len:x}: {reason}",
+                    step = *ctx.steps,
                     buf,
                     len,
                     reason = reason.to_string(),
-                    step = *ctx.steps,
                 ),
             );
         }

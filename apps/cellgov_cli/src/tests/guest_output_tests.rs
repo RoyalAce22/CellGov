@@ -232,10 +232,7 @@ fn a_raw_file_that_cannot_be_created_or_written_names_its_path_and_the_text_stil
     output.write(CONSOLE, b"w");
     let error = output.finish().expect_err("read only");
     assert!(matches!(&error, GuestOutputError::Write { path: named, .. } if *named == path));
-    assert_eq!(
-        notice,
-        format!("{error}; the file is truncated from here\n")
-    );
+    assert_eq!(notice, format!("{error}\n"));
     assert_eq!(terminal.text(), format!("{notice}guest: new\n"));
 }
 

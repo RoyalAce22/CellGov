@@ -167,7 +167,7 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
 
     let (code, stdout, stderr) = store.boot_with(&["--no-log"]);
     assert!(!log.exists(), "--no-log writes no log");
-    assert!(stderr.contains("boot run: failed to parse ELF"), "{stderr}");
+    assert!(stderr.contains("boot run: parse ELF: "), "{stderr}");
 
     let logged = store.boot_with(&[]);
     assert_eq!(logged, (code, stdout.clone(), stderr.clone()));
@@ -375,7 +375,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
     ];
     let debug_on_stderr = [
         "boot: required_size=",
-        "prescan: walked ",
+        "prescan: 2 rejected encodings:",
         "rungame_profile_shadow: ",
     ];
     let rows: [LevelRow<'_>; 6] = [
@@ -388,9 +388,8 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             &[
                 ("INFO", "title    floor-fixture  TEST00000  "),
                 ("DEBUG", "BENCH_BOOT_INPUTS_RESOLVED: "),
-                ("WARN", "warning: base declares system version "),
-                ("DEBUG", "boot run: title = "),
-                ("FATAL", "boot run: failed to parse ELF"),
+                ("WARN", "firmware: 1.00 is older than "),
+                ("FATAL", "boot run: parse ELF: "),
             ],
         ),
         (
@@ -407,17 +406,17 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("DEBUG", "mem[0xffffffffffffffff]: invalid address range"),
                 ("DEBUG", "startup timing:\n  file read"),
                 ("DEBUG", "profile:\n"),
-                ("DEBUG", "--- unit 0: instruction frequency "),
-                ("DEBUG", "--- unit 0: adjacent pair frequency "),
+                ("DEBUG", "unit 0: instruction frequency "),
+                ("DEBUG", "unit 0: adjacent pair frequency "),
                 ("DEBUG", "state-hash census:\n"),
                 ("DEBUG", "rungame_profile: prepare="),
-                ("DEBUG", "[cellgov] hle-return-watch active: "),
-                ("DEBUG", "[cellgov] store-watch active: "),
-                ("DEBUG", "[cellgov] value-sample active: "),
+                ("DEBUG", "hle-return-watch: 1 NIDs, 1 PCs, "),
+                ("DEBUG", "store-watch: "),
+                ("DEBUG", "value-sample: "),
                 ("DEBUG", debug_on_stderr[0]),
                 ("DEBUG", debug_on_stderr[1]),
                 ("DEBUG", debug_on_stderr[2]),
-                ("WARN", "[cellgov] hle-return-watch: NID 0x000000aa not "),
+                ("WARN", "hle-return-watch: NID 0x000000aa not exported"),
                 ("TRACE", "[   1] u0 PC=0x00010000"),
             ],
         ),
@@ -438,7 +437,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             &[
                 ("INFO", "steps: 5"),
                 ("INFO", "outcome: "),
-                ("WARN", "tty_oob_captures_dropped: 1 "),
+                ("WARN", "tty_oob_captures_dropped: 1"),
                 ("ERROR", "lv2 host invariant break at "),
             ],
         ),
@@ -693,7 +692,7 @@ fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are()
 
     let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
     let mut messages = messages(&report);
-    let refused = "  tty_oob: sys_tty_write buf=0x7fff0000";
+    let refused = "tty_oob: step ";
     let levels: Vec<&str> = messages
         .iter()
         .filter(|(_, text)| text.starts_with("guest: ") || text.starts_with(refused))
@@ -796,7 +795,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             flags: vec!["--title-manifest", &content_manifest],
             code: 1,
             printed: vec!["mods a=b/no.bin for guest path"],
-            logged: vec!["failed to read host file <path>/no.bin for guest path"],
+            logged: vec!["content: read <path>/no.bin for guest path"],
         },
         PrivateRow {
             name: "such a directory in a variable that the manifest names",
@@ -805,7 +804,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             flags: vec!["--title-manifest", &variable_manifest],
             code: 1,
             printed: vec!["mods a=b"],
-            logged: vec!["failed to read host file <path>/EBOOT.BIN for guest path"],
+            logged: vec!["content: read <path>/EBOOT.BIN for guest path"],
         },
         PrivateRow {
             name: "a mount of the manifest below such a directory",
@@ -813,8 +812,8 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             from: workspace,
             flags: vec!["--title-manifest", &mount_manifest],
             code: 1,
-            printed: vec!["/no/mods a=b/x which does not exist"],
-            logged: vec!["resolved to <path>/x which does not exist"],
+            printed: vec!["/no/mods a=b/x does not exist"],
+            logged: vec![": <path>/x does not exist"],
         },
         PrivateRow {
             name: "a mount in a variable that the manifest names",
@@ -822,8 +821,8 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             from: workspace,
             flags: vec!["--title-manifest", &variable_mount],
             code: 1,
-            printed: vec!["/no/mods a=b/x which does not exist"],
-            logged: vec!["resolved to <path>/x which does not exist"],
+            printed: vec!["/no/mods a=b/x does not exist"],
+            logged: vec![": <path>/x does not exist"],
         },
         PrivateRow {
             name: "a content file beside an executable of the command line",
@@ -832,7 +831,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             flags: vec!["--title-manifest", &content_manifest, &executable],
             code: 1,
             printed: vec!["mods a=b/no.bin for guest path"],
-            logged: vec!["failed to read host file <path>/no.bin for guest path"],
+            logged: vec!["content: read <path>/no.bin for guest path"],
         },
         PrivateRow {
             name: "both files saved, and an identity",
@@ -843,7 +842,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             printed: vec![USER, ACCOUNT, named],
             logged: vec![
                 set,
-                "bytes to <home>/<user>.json",
+                "bytes, <home>/<user>.json",
                 "override console_identity=<console-identity>",
                 r#""console_identity":"<console-identity>""#,
             ],
@@ -855,7 +854,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             flags: vec!["--save-observation", &named_file],
             code: 11,
             printed: vec![USER],
-            logged: vec!["bytes to <home>/<user>.json"],
+            logged: vec!["bytes, <home>/<user>.json"],
         },
         PrivateRow {
             name: "an error that names a path",
@@ -864,7 +863,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             flags: [&saves[..], &[&refused]].concat(),
             code: 1,
             printed: vec![USER],
-            logged: vec!["failed to write <home>/no folder/run.state ("],
+            logged: vec!["save-state-trace: write <home>/no folder/run.state ("],
         },
         PrivateRow {
             name: "the other form of the flag",
@@ -912,7 +911,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
             flags: vec!["--save-observation", &in_field],
             code: 11,
             printed: vec!["games a=b"],
-            logged: vec!["bytes to <path>/seen.json"],
+            logged: vec!["bytes, <path>/seen.json"],
         },
         PrivateRow {
             name: "a title beside its manifest, below no known directory",

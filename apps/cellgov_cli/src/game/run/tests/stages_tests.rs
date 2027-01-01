@@ -31,13 +31,13 @@ fn no_state_trace_and_no_capture_agrees() {
 #[test]
 fn a_state_trace_path_without_the_capture_is_refused() {
     let refusal = state_trace_mismatch(Some("run.trace"), false).expect("a named refusal");
-    assert!(refusal.contains("run.trace"), "{refusal}");
-    assert!(refusal.contains("state hash"), "{refusal}");
+    let expected = "save-state-trace: capture_state_trace is off for run.trace";
+    assert_eq!(refusal, expected);
 }
 
 #[test]
 fn the_capture_without_a_state_trace_path_is_refused() {
     let refusal = state_trace_mismatch(None, true).expect("a named refusal");
-    assert!(refusal.contains("no save-state-trace path"), "{refusal}");
-    assert!(refusal.contains("determinism-check budget"), "{refusal}");
+    let expected = "save-state-trace: capture_state_trace is on with no path";
+    assert_eq!(refusal, expected);
 }

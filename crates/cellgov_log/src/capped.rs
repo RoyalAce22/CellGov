@@ -93,8 +93,15 @@ impl Gap {
     pub(crate) fn text(self, name: &str) -> String {
         let Self { bytes, until } = self;
         let end = end_file(name, until);
-        format!("boot log: cut: {bytes} bytes are missing between {name} and {end}")
+        format!("boot log: cut: {bytes} bytes missing between {name} and {end}")
     }
+}
+
+/// The text of the record that the first file of the log `name` is full, with
+/// its `limit`. A record is whole, so the file can end before or after the
+/// limit.
+pub(crate) fn cut_text(name: &str, limit: u64) -> String {
+    format!("boot log: cut: {name}, limit {limit} bytes")
 }
 
 /// A log in a first file and end files.
@@ -377,12 +384,7 @@ fn take(log: &mut LogFile, at: Duration, text: &str) -> io::Result<()> {
 fn take_whole(log: &mut LogFile, at: Duration, text: &str) -> io::Result<()> {
     if text.len() as u64 > log.left() {
         if !log.is_cut() {
-            let notice = format!(
-                "boot log: cut: this file has a limit of {} bytes, and the end files have the \
-                 next records",
-                log.limits.start
-            );
-            let notice = record(at, Level::Warn, &notice);
+            let notice = record(at, Level::Warn, &cut_text(log.name, log.limits.start));
             log.write_here(notice.as_bytes())?;
         }
         log.next_part()?;

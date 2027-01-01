@@ -71,10 +71,7 @@ impl TlsArea {
 #[derive(Debug, thiserror::Error)]
 pub enum TlsError {
     /// The PT_TLS template would reach into the kernel-context OPD slot.
-    #[error(
-        "tls: PT_TLS memsz=0x{memsz:x} extends past offset 0x{opd_offset:x} \
-         (kernel-context OPD slot); shrink the template or relocate the OPD"
-    )]
+    #[error("tls: PT_TLS memsz=0x{memsz:x} reaches the OPD slot at offset 0x{opd_offset:x}")]
     TemplateOverlapsOpd {
         /// The PT_TLS memory size.
         memsz: usize,
@@ -136,7 +133,7 @@ pub enum TlsError {
         dst: usize,
     },
     /// The pre-init commit was refused, so TLS holds its pre-load bytes.
-    #[error("tls: pre-init commit at 0x{dst:016x} FAILED ({source}); TLS not initialized")]
+    #[error("tls: write at 0x{dst:016x}: {source}")]
     Commit {
         /// Base of the area that receives the image.
         dst: usize,
@@ -145,18 +142,13 @@ pub enum TlsError {
     },
     /// The kernel-context OPD slot is past the 32-bit address range an
     /// OPD code word can name.
-    #[error(
-        "module_start: kernel-context OPD slot 0x{addr:016x} is past the 32-bit address range"
-    )]
+    #[error("module_start: OPD slot 0x{addr:016x} is past 32 bits")]
     KernelContextOpdRange {
         /// Guest address of the OPD slot.
         addr: u64,
     },
     /// The kernel-context OPD commit was refused.
-    #[error(
-        "module_start: kernel-context OPD install at 0x{addr:016x} FAILED ({source}); \
-         liblv2 module_start would fault on the entry r11/r12 path"
-    )]
+    #[error("module_start: write the OPD at 0x{addr:016x}: {source}")]
     KernelContextOpd {
         /// Guest address of the OPD slot.
         addr: u64,
@@ -278,8 +270,8 @@ pub fn pre_init_tls(
         at,
         event!(
             "tls",
-            "tls: pre-initialized from PT_TLS at 0x{vaddr:x} (filesz=0x{filesz:x}, \
-             memsz=0x{memsz:x}) -> 0x{data:x}, header 0x{header:x}..0x{data:x} zeroed",
+            "tls: 0x{data:x} from PT_TLS 0x{vaddr:x} (filesz=0x{filesz:x} memsz=0x{memsz:x}), \
+             header 0x{header:x}",
             vaddr = p_vaddr,
             filesz = p_filesz,
             memsz = p_memsz,

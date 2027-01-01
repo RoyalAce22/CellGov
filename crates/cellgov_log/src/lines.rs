@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant, SystemTime};
 
-use crate::capped::{both, LogFile, Report, LIMITS};
+use crate::capped::{both, cut_text, LogFile, Report, LIMITS};
 use crate::compress::compress_old_runs;
 use crate::ending::{End, Stop};
 use crate::folder::{
@@ -12,6 +12,7 @@ use crate::folder::{
 };
 use crate::head::{self, Build, Subject};
 use crate::mask::{CommandLine, Mask};
+use crate::record::message_of;
 use crate::Level;
 
 /// Copies `lines` as one message, without the empty lines that set the block
@@ -24,12 +25,9 @@ pub fn copy_block(level: Level, lines: &[String]) {
     }
 }
 
-/// Ends the warning that the host refused a byte or a file of a log.
-const GOES_ON: &str = "the boot goes on without it";
-
 /// The warning about `error`, which names the log that the host refused.
 pub(crate) fn refusal(error: &std::io::Error) -> String {
-    format!("boot log: {error}; {GOES_ON}")
+    format!("boot log: {error}")
 }
 
 /// The start of the warning that the host refused a part of the guest's text.
@@ -37,10 +35,10 @@ fn tty_refusal_start() -> String {
     format!("boot log: {TTY_FILE}: ")
 }
 
-/// Whether `line` of a log has the warning that the host refused a part of
-/// the guest's text.
+/// Whether `line` of a log is the warning that the host refused a part of the
+/// guest's text.
 pub(crate) fn is_tty_refusal(line: &str) -> bool {
-    line.contains(&tty_refusal_start()) && line.ends_with(GOES_ON)
+    message_of(line, Level::Warn).is_some_and(|text| text.starts_with(&tty_refusal_start()))
 }
 
 /// Shows a warning about a log to the user. It must not panic: a refused log
@@ -268,10 +266,7 @@ pub fn open(
         Ok(run) => run,
         Err(error) => {
             drop(state);
-            show(&format!(
-                "boot log: {}: {error}; the boot goes on without a log",
-                log_dir.display()
-            ));
+            show(&format!("boot log: {}: {error}", log_dir.display()));
             return None;
         }
     };
@@ -292,7 +287,7 @@ fn compress_aside(log_dir: &Path, show: ShowWarning) {
     let dir = log_dir.to_path_buf();
     let refused = move |dir: &Path, error: std::io::Error| {
         let dir = dir.display();
-        let line = format!("boot log: an old run stays uncompressed in {dir}: {error}");
+        let line = format!("boot log: compress an old run in {dir}: {error}");
         warn(show, &line);
     };
     let work = move || {
@@ -326,7 +321,7 @@ fn start_run(
     let mut warnings = Vec::new();
     if let Err(error) = remove_old_runs(log_dir, RUNS_KEPT, start.date) {
         let dir = log_dir.display();
-        warnings.push(format!("boot log: an old run stays in {dir}: {error}"));
+        warnings.push(format!("boot log: remove an old run in {dir}: {error}"));
     }
     if let Err(error) = point_to_newest(log_dir, &run) {
         let file = log_dir.join(LATEST_FILE);
@@ -466,19 +461,14 @@ impl TtyLog {
         // `warn` takes the lock again.
         drop(state);
         if self.file.is_cut() && !was_cut {
-            let line = format!(
-                "boot log: {TTY_FILE} is cut: it holds the first {} bytes of the guest's text, \
-                 and the end files hold the last ones",
-                self.file.limits.start
-            );
-            warn(self.show, &line);
+            warn(self.show, &cut_text(TTY_FILE, self.file.limits.start));
         }
         if let Some(gap) = self.file.gap().filter(|gap| Some(*gap) != old_gap) {
             // The terminal shows only the first cut.
             copy(Level::Warn, &gap.text(TTY_FILE));
         }
         if let Err(error) = wrote {
-            let line = format!("{}{error}; {GOES_ON}", tty_refusal_start());
+            let line = format!("{}{error}", tty_refusal_start());
             warn(self.show, &line);
         }
     }

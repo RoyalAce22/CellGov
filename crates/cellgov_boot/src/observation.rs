@@ -26,7 +26,7 @@ pub(crate) fn elf_user_region_end(data: &[u8], sink: &dyn crate::BootSink) -> us
                 Place::START,
                 event!(
                     "user_region_unreadable",
-                    "elf_user_region_end: {error}; returning 0",
+                    "user region: {error}",
                     error = error.to_string(),
                 ),
             );
@@ -53,8 +53,8 @@ pub(crate) fn elf_user_region_end(data: &[u8], sink: &dyn crate::BootSink) -> us
                 Place::START,
                 event!(
                     "user_segment_too_high",
-                    "elf_user_region_end: PT_LOAD[{index}] at 0x{vaddr:016x} size 0x{size:x} \
-                     leaves the 32-bit effective-address space; returning 0",
+                    "user region: PT_LOAD[{index}] at 0x{vaddr:016x}, size 0x{size:x}, ends past \
+                     32 bits",
                     index = seg.index,
                     vaddr = seg.vaddr,
                     size = seg.memsz,
@@ -83,14 +83,14 @@ pub(crate) fn elf_user_region_end(data: &[u8], sink: &dyn crate::BootSink) -> us
 #[derive(Debug, thiserror::Error)]
 pub enum ObservationSaveError {
     /// Enumerating PT_LOAD segments from the ELF failed.
-    #[error("failed to enumerate PT_LOAD: {source}")]
+    #[error("read PT_LOAD: {source}")]
     PtLoadEnum {
         /// The loader's own account of the refusal.
         #[source]
         source: cellgov_ppu::loader::LoadError,
     },
     /// Creating the output file failed.
-    #[error("create {path} failed: {source}")]
+    #[error("create {path}: {source}")]
     CreateOutput {
         /// Where the JSON is written.
         path: String,
@@ -99,10 +99,10 @@ pub enum ObservationSaveError {
         source: std::io::Error,
     },
     /// Serializing the observation to JSON failed.
-    #[error("serialize failed: {0}")]
+    #[error("serialize: {0}")]
     Serialize(#[source] serde_json::Error),
     /// Writing the trailing newline to the output failed.
-    #[error("trailing newline {path} failed: {source}")]
+    #[error("write {path}: {source}")]
     TrailingNewline {
         /// Where the JSON is written.
         path: String,
@@ -111,7 +111,7 @@ pub enum ObservationSaveError {
         source: std::io::Error,
     },
     /// Flushing the output writer failed.
-    #[error("flush {path} failed: {source}")]
+    #[error("flush {path}: {source}")]
     Flush {
         /// Where the JSON is written.
         path: String,
@@ -214,7 +214,7 @@ pub fn save_boot_observation(inputs: ObservationInputs<'_>) -> Result<Event, Obs
     let regions = &observation.memory_regions;
     Ok(event!(
         "observation_saved",
-        "observation: wrote {regions} regions covering {bytes} bytes to {path}",
+        "observation: {regions} regions, {bytes} bytes, {path}",
         regions = regions.len(),
         bytes = regions.iter().map(|r| r.data.len()).sum::<usize>(),
         path = path.to_string(),
@@ -274,7 +274,7 @@ pub fn save_boot_summary_json(
     write_pretty_json(path, &summary, true)?;
     Ok(event!(
         "boot_summary_saved",
-        "boot-summary: wrote {path}",
+        "boot-summary: {path}",
         path = path.to_string(),
     ))
 }

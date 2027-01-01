@@ -58,39 +58,26 @@ enum RepositoryCensusError {
         found: String,
         expected: String,
     },
-    #[error(
-        "the boot stopped after {steps} steps and {reads} repository reads, because a sector \
-         source gave no bytes: {missing}"
-    )]
+    #[error("no rows, {steps} steps, {reads} reads: {missing}")]
     SectorSource {
         steps: usize,
         reads: usize,
         /// The region and the reason, boxed to keep the error small.
         missing: Box<MissingSectors>,
     },
-    #[error(
-        "the kernel's reads depend on this host's keys, so the boot of {steps} steps and {reads} \
-         repository reads gives no rows: {refused}"
-    )]
+    #[error("no rows, {steps} steps, {reads} reads: {refused}")]
     SegmentKey {
         steps: usize,
         reads: usize,
         refused: RefusedSegment,
     },
-    #[error(
-        "this host has too little memory for the kernel's program segments, so the boot of {steps} \
-         steps and {reads} repository reads gives no rows: {refused}"
-    )]
+    #[error("no rows, {steps} steps, {reads} reads: {refused}")]
     SegmentHostMemory {
         steps: usize,
         reads: usize,
         refused: RefusedSegment,
     },
-    #[error(
-        "the boot stopped after {steps} steps and {reads} repository reads ({}), and this host \
-         has no service for program segments: {unavailable}",
-        cellgov_log::gap_text(.what)
-    )]
+    #[error("no rows, {steps} steps, {reads} reads, {}: {unavailable}", cellgov_log::gap_text(.what))]
     NoSegmentService {
         steps: usize,
         reads: usize,
@@ -98,10 +85,7 @@ enum RepositoryCensusError {
         what: Gap,
         unavailable: SegmentServiceUnavailable,
     },
-    #[error(
-        "a boot that ends at its step cap gives no rows: {steps} steps, {reads} repository reads; \
-         raise --max-steps above {max_steps}"
-    )]
+    #[error("no rows, {steps} steps, {reads} reads: --max-steps {max_steps} reached")]
     StepCap {
         max_steps: usize,
         steps: usize,
@@ -176,11 +160,11 @@ pub(crate) fn run(
     });
     let nodes: BTreeSet<_> = boot.repository_reads.iter().map(|read| read.key).collect();
     let end = format!(
-        "{} reads of {} nodes, in {} under {}",
+        "{} reads, {} nodes, {}/{}",
         boot.repository_reads.len(),
         nodes.len(),
-        REPOSITORY_READ.file(),
-        args.output_dir.display()
+        args.output_dir.display(),
+        REPOSITORY_READ.file()
     );
     write_record(out, &Record::new(Level::Info, "repository-census", end)).map_err(failed)
 }
@@ -378,16 +362,16 @@ fn opened_records(
             Err(error) => failures.push(Record::new(
                 Level::Warn,
                 "boot",
-                format!("the search of /{mount} for the last {kind} failed: {error}"),
+                format!("search /{mount} for the last {kind}: {error}"),
             )),
         }
     }
     let path = match (paths.is_empty(), failures.is_empty()) {
         (false, _) => paths.join(" or "),
         // The guest can also open a file that it wrote to a volume in this run.
-        (true, true) => "not in the trees of this run".to_string(),
+        (true, true) => "not in the trees".to_string(),
         // The file can be in a tree whose search failed.
-        (true, false) => "at a path that the run does not know".to_string(),
+        (true, false) => "at an unknown path".to_string(),
     };
     let mut records = vec![Record::new(
         Level::Info,

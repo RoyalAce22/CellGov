@@ -257,7 +257,7 @@ fn the_report_names_the_last_program_by_its_path_in_each_tree_that_the_run_serve
     let request = SegmentRequest::new(parameters, b"HEADER".to_vec());
     let text =
         |args: &RepositoryCensusArgs| shown(&opened_records(args, "program", Some(&request)));
-    let unknown = "Info boot: last program not in the trees of this run";
+    let unknown = "Info boot: last program not in the trees";
     assert_eq!(text(&args), unknown);
 
     args.dev_flash = Some(entry.join("dev_flash"));
@@ -270,12 +270,11 @@ fn the_report_names_the_last_program_by_its_path_in_each_tree_that_the_run_serve
     assert_eq!(text(&args), format!("{flash3} or /dev_hdd0/app.self"));
     args.dev_hdd0 = Some(entry.join("absent"));
     let error = program_paths(&entry.join("absent"), b"HEADER").unwrap_err();
-    let failure =
-        format!("\nWarn boot: the search of /dev_hdd0 for the last program failed: {error}");
+    let failure = format!("\nWarn boot: search /dev_hdd0 for the last program: {error}");
     // A tree that the host cannot search hides no path of another tree.
     assert_eq!(text(&args), format!("{flash3}{failure}"));
     args.dev_flash = None;
-    let unsearched = "Info boot: last program at a path that the run does not know";
+    let unsearched = "Info boot: last program at an unknown path";
     assert_eq!(text(&args), format!("{unsearched}{failure}"));
 }
 

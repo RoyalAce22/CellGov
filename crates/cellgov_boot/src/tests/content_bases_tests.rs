@@ -111,7 +111,7 @@ fn a_file_no_directory_holds_names_the_first_path_and_the_others_probed() {
     assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
     assert!(
         msg.contains(&format!(
-            "also absent under: {}",
+            "also absent: {}",
             base.join("Data/a.xml").display()
         )),
         "{msg}"

@@ -31,7 +31,7 @@ pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &Faul
     let walk = walk_back_chain(mem, r1);
     if walk.frames.is_empty() {
         out.push_str(&format!(
-            "\n  stack walk skipped: r1=0x{r1:016x} -- {}",
+            "\n  stack walk: r1=0x{r1:016x}, no frames, end: {}",
             walk.terminated.as_str(),
         ));
         if walk.terminated == Termination::InvalidBackChain {
@@ -42,7 +42,7 @@ pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &Faul
         return;
     }
     out.push_str(&format!(
-        "\n  back-chain walk (r1=0x{r1:016x}, {} frame(s), terminated: {}):",
+        "\n  stack walk: r1=0x{r1:016x}, {} frames, end: {}",
         walk.frames.len(),
         walk.terminated.as_str(),
     ));
@@ -76,9 +76,7 @@ fn append_back_chain_byte_dump(out: &mut String, mem: &GuestMemory, sp: u64) {
     let Some(slice) = mem.read(range) else {
         return;
     };
-    out.push_str(&format!(
-        "\n    bytes at sp=0x{sp:016x} (back-chain at +0):"
-    ));
+    out.push_str(&format!("\n    bytes at sp=0x{sp:016x}:"));
     for (row, chunk) in slice.chunks(16).enumerate() {
         let shown = guest_bytes(chunk.len() as u64, &hex_row(chunk));
         out.push_str(&format!("\n      +0x{:03x}: {shown}", row * 16));
@@ -118,19 +116,18 @@ enum Termination {
     NullBackChain,
     /// Monotonic-SP rule subsumes cycle detection.
     InvalidBackChain,
-    UnmappedRead,
+    /// Guest memory gave no bytes, as for unmapped or reserved memory.
+    UnreadableWord,
     MaxFrames,
 }
 
 impl Termination {
     fn as_str(self) -> &'static str {
         match self {
-            Termination::NullBackChain => "NULL back-chain (initial frame)",
-            Termination::InvalidBackChain => {
-                "back-chain pointer is implausible (non-increasing, below floor, or cycle)"
-            }
-            Termination::UnmappedRead => "unmapped or region-straddle read",
-            Termination::MaxFrames => "max frames reached",
+            Termination::NullBackChain => "initial frame",
+            Termination::InvalidBackChain => "invalid back chain",
+            Termination::UnreadableWord => "unreadable",
+            Termination::MaxFrames => "frame limit",
         }
     }
 }
@@ -152,7 +149,7 @@ fn walk_back_chain(mem: &GuestMemory, mut sp: u64) -> BackChainWalk {
         let Some(next_sp) = read_u64(mem, sp) else {
             return BackChainWalk {
                 frames,
-                terminated: Termination::UnmappedRead,
+                terminated: Termination::UnreadableWord,
                 last_sp_visited: Some(sp),
             };
         };
@@ -180,14 +177,14 @@ fn walk_back_chain(mem: &GuestMemory, mut sp: u64) -> BackChainWalk {
         let Some(saved_lr_addr) = next_sp.checked_add(16) else {
             return BackChainWalk {
                 frames,
-                terminated: Termination::UnmappedRead,
+                terminated: Termination::UnreadableWord,
                 last_sp_visited: Some(sp),
             };
         };
         let Some(saved_lr_raw) = read_u64(mem, saved_lr_addr) else {
             return BackChainWalk {
                 frames,
-                terminated: Termination::UnmappedRead,
+                terminated: Termination::UnreadableWord,
                 last_sp_visited: Some(sp),
             };
         };

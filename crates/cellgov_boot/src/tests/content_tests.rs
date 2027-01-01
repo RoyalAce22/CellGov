@@ -442,7 +442,7 @@ fn no_override_and_no_usrdir_is_a_startup_error() {
         "Display names the env var the developer can set, and that an \
          empty value counts as unset, got: {msg}",
     );
-    assert!(msg.contains("2 manifest entries"), "got: {msg}");
+    assert!(msg.contains("for 2 files:"), "got: {msg}");
     assert_eq!(host.fs_store().blob_count(), pristine_blob_count());
 }
 
@@ -460,9 +460,9 @@ fn no_base_error_without_a_declared_override_env_says_so() {
         .expect_err("no base at all must surface");
     let msg = err.to_string();
     assert!(matches!(err, ContentRegisterError::NoBase { n: 1, .. }));
-    assert!(msg.contains("1 manifest entry:"), "got: {msg}");
+    assert!(msg.contains("for 1 files:"), "got: {msg}");
     assert!(
-        msg.contains("declares no override_base_env"),
+        msg.ends_with(", no override_base_env"),
         "Display says there is no env var to set, got: {msg}",
     );
 }

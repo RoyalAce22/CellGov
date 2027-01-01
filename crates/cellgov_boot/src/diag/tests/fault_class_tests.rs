@@ -82,7 +82,7 @@ fn case(class: PpuFaultClass) -> (PpuFault, &'static str) {
         ),
         C::SystemCall => (
             interrupt(PpuInterrupt::SystemCall { lev: 1 }),
-            "SYSTEM_CALL LEV=1 (hypervisor call) at PC=0x00000010 SRR0=0x00000014",
+            "SYSTEM_CALL LEV=1 at PC=0x00000010 SRR0=0x00000014",
         ),
         C::Unimplemented => (
             PpuFault::UnimplementedInstruction {

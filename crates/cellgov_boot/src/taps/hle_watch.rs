@@ -354,12 +354,9 @@ impl<W: Write> HleWatch<W> {
             return None;
         }
         self.spawned_units.insert(unit);
-        self.named_spaces.insert(space).then(|| {
-            format!(
-                "the guest started a process in address space {space}; the watch records \
-                 no call in that process"
-            )
-        })
+        self.named_spaces
+            .insert(space)
+            .then(|| format!("process in address space {space} not watched"))
     }
 
     /// Record what `insn`, about to execute in `state`, means for the
@@ -567,26 +564,21 @@ impl<W: Write> HleWatch<W> {
                 };
                 if let Some(entry_pc) = moved {
                     bindings.push(Binding::Unwatched(format!(
-                        "NID 0x{nid:08x} stays watched at 0x{first:08x}, where an \
-                         earlier firmware set bound it; this set's entry \
-                         0x{entry_pc:08x} is not watched"
+                        "NID 0x{nid:08x} watched at 0x{first:08x}, not at 0x{entry_pc:08x}"
                     )));
                 }
                 continue;
             }
             let (library, opd) = match hits.as_slice() {
                 [] => {
-                    bindings.push(Binding::Unwatched(format!(
-                        "NID 0x{nid:08x} not present in firmware export table"
-                    )));
+                    bindings.push(Binding::Unwatched(format!("NID 0x{nid:08x} not exported")));
                     continue;
                 }
                 [one] => *one,
                 several => {
                     let libs: Vec<&str> = several.iter().map(|(ns, _)| *ns).collect();
                     bindings.push(Binding::Unwatched(format!(
-                        "NID 0x{nid:08x} is exported by {} libraries ({}); it names no \
-                         single function, so it is not watched",
+                        "NID 0x{nid:08x} not watched, exported by {} libraries: {}",
                         libs.len(),
                         libs.join(", ")
                     )));
@@ -595,7 +587,7 @@ impl<W: Write> HleWatch<W> {
             };
             let Some(entry_pc) = opd_code(opd) else {
                 bindings.push(Binding::Unwatched(format!(
-                    "NID 0x{nid:08x} OPD at 0x{opd:08x} not mapped"
+                    "NID 0x{nid:08x} not watched, OPD 0x{opd:08x} unmapped"
                 )));
                 continue;
             };
@@ -604,7 +596,7 @@ impl<W: Write> HleWatch<W> {
                 .unwrap_or(library);
             self.resolve_nid(nid, name, entry_pc);
             bindings.push(Binding::Watched(format!(
-                "resolved NID 0x{nid:08x} ({name}) entry_pc=0x{entry_pc:08x}"
+                "NID 0x{nid:08x} {name} watched at 0x{entry_pc:08x}"
             )));
         }
         bindings

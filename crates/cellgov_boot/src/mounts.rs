@@ -91,7 +91,7 @@ pub enum MountRegisterError {
     },
     /// Host root does not exist.
     #[error(
-        "mounts: prefix {:?} resolved to {} which does not exist{}",
+        "mounts: prefix {:?}: {} does not exist{}",
         prefix,
         host_path.display(),
         render_override_hint(override_env)
@@ -106,7 +106,7 @@ pub enum MountRegisterError {
     },
     /// Host root exists but is not a directory.
     #[error(
-        "mounts: prefix {:?} resolved to {} which exists but is not a directory{}",
+        "mounts: prefix {:?}: {} is not a directory{}",
         prefix,
         host_path.display(),
         render_override_hint(override_env)
@@ -121,7 +121,7 @@ pub enum MountRegisterError {
     },
     /// Host-root metadata probe failed (non-NotFound I/O error).
     #[error(
-        "mounts: prefix {:?} could not stat {}: {source}{}",
+        "mounts: prefix {:?}: {}: {source}{}",
         prefix,
         host_path.display(),
         render_override_hint(override_env)
@@ -138,7 +138,7 @@ pub enum MountRegisterError {
         override_env: Option<String>,
     },
     /// `FsMountTable::add` rejected the prefix.
-    #[error("mounts: prefix {prefix:?} is already registered (FsMountTable rejected it)")]
+    #[error("mounts: duplicate prefix {prefix:?}")]
     DuplicatePrefix {
         /// The guest prefix already answered by another mount.
         prefix: String,
@@ -146,8 +146,7 @@ pub enum MountRegisterError {
     /// The entry declares no `host`, its override env var is unset,
     /// and the composition names no EBOOT directory to default to.
     #[error(
-        "mounts: prefix {prefix:?} declares no host, {} and the composition names no EBOOT \
-         directory to default to",
+        "mounts: no directory for prefix {prefix:?}: no host, no EBOOT directory, {}",
         render_no_override(override_env)
     )]
     NoHost {
@@ -160,10 +159,7 @@ pub enum MountRegisterError {
 
 fn render_override_hint(override_env: &Option<String>) -> String {
     match override_env {
-        Some(env) => format!(
-            " (override env var {env} is set; either point it at a real directory or \
-             unset {env} to mount the composition's EBOOT directories)"
-        ),
+        Some(env) => format!(" (from {env})"),
         None => String::new(),
     }
 }
@@ -171,7 +167,7 @@ fn render_override_hint(override_env: &Option<String>) -> String {
 fn render_no_override(override_env: &Option<String>) -> String {
     match override_env {
         Some(env) => format!("{env} is unset"),
-        None => "it names no override_env".to_string(),
+        None => "no override_env".to_string(),
     }
 }
 
@@ -239,10 +235,7 @@ fn validate_host_shape(prefix: &str, host: &str) -> Result<(), MountRegisterErro
     // `[Normal, ParentDir, Normal]` on Windows, so the dotdot
     // detector would differ across platforms.
     if host.contains('\\') {
-        return invalid(
-            "host must not contain '\\' (backslash); use POSIX-shape \
-             forward slashes only",
-        );
+        return invalid("host must not contain '\\'");
     }
     if Path::new(host)
         .components()
@@ -251,10 +244,7 @@ fn validate_host_shape(prefix: &str, host: &str) -> Result<(), MountRegisterErro
         return invalid("host must not contain '..' segments");
     }
     if !host.starts_with('/') && looks_non_posix_absolute(host) {
-        return invalid(
-            "host must use POSIX shape; rewrite with forward slashes \
-             and a leading '/' for an absolute path",
-        );
+        return invalid("host must use POSIX shape");
     }
     if let Some(reason) = windows_reads_differently(host) {
         return invalid(reason);
@@ -274,30 +264,18 @@ fn validate_host_shape(prefix: &str, host: &str) -> Result<(), MountRegisterErro
 ///   extension.
 fn windows_reads_differently(host: &str) -> Option<&'static str> {
     if host.starts_with("//") {
-        return Some(
-            "host must not start with '//'; Windows reads it as a UNC share \
-             or a device path",
-        );
+        return Some("host must not start with '//'");
     }
     if host.contains(':') {
-        return Some(
-            "host must not contain ':'; Windows reads it as a drive or an \
-             NTFS stream name",
-        );
+        return Some("host must not contain ':'");
     }
     let segments = host.split('/').filter(|seg| !seg.is_empty() && *seg != ".");
     for seg in segments {
         if seg.ends_with(['.', ' ']) {
-            return Some(
-                "host segments must not end in '.' or ' '; Windows drops \
-                 that tail",
-            );
+            return Some("host segments must not end in '.' or ' '");
         }
         if is_windows_device_name(seg) {
-            return Some(
-                "host must not name a Windows device (CON, PRN, AUX, NUL, \
-                 CONIN$, CONOUT$, or a COM or LPT port) in any segment",
-            );
+            return Some("host must not name a Windows device");
         }
     }
     None
@@ -379,9 +357,7 @@ fn validate_override_env_name(
         return Err(MountRegisterError::InvalidHost {
             prefix: prefix.to_string(),
             host: String::new(),
-            reason: "override_env name is empty; either remove the field \
-                     or set it to a real env-var name"
-                .to_string(),
+            reason: "override_env is empty".to_string(),
         });
     }
     Ok(())
@@ -550,9 +526,7 @@ where
         let mount = FsMount::with_roots(entry.prefix.clone(), roots).ok_or_else(|| {
             MountRegisterError::InvalidPrefix {
                 prefix: entry.prefix.clone(),
-                reason: "FsMount::with_roots rejected a prefix that passed validate_prefix; \
-                         contract drift between the two validators"
-                    .to_string(),
+                reason: "the mount table refused it".to_string(),
             }
         })?;
 

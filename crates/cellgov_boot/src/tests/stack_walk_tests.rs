@@ -242,7 +242,7 @@ fn back_chain_walk_recovers_callers_after_null_bcctr() {
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(sp_a));
 
-    assert!(out.contains("back-chain walk"), "expected block in {out}");
+    assert!(out.contains("stack walk: "), "expected block in {out}");
     assert!(
         out.contains(&format!("saved_lr=0x{:016x}", inner_caller_pc + 4)),
         "missing inner saved_lr in {out}",
@@ -254,8 +254,8 @@ fn back_chain_walk_recovers_callers_after_null_bcctr() {
     assert!(out.contains("via bcctrl"), "missing bcctrl tag in {out}");
     assert!(out.contains("via bl"), "missing bl tag in {out}");
     assert!(
-        out.contains("NULL back-chain"),
-        "expected NULL termination annotation in {out}",
+        out.contains(", 3 frames, end: initial frame\n"),
+        "expected the end at the initial frame in {out}",
     );
     assert_eq!(count_frame_lines(&out), 3, "frame count drift in {out}");
 }
@@ -270,10 +270,8 @@ fn back_chain_walk_terminates_on_non_increasing_sp() {
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(sp_a));
     assert!(
-        out.contains("stack walk skipped")
-            && out.contains("implausible")
-            && out.contains("non-increasing"),
-        "expected skipped-implausible annotation, got {out}",
+        out.contains(", no frames, end: invalid back chain\n"),
+        "expected an invalid back chain, got {out}",
     );
 }
 
@@ -286,8 +284,8 @@ fn back_chain_walk_terminates_on_below_floor_back_chain() {
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(sp));
     assert!(
-        out.contains("stack walk skipped") && out.contains("implausible"),
-        "expected skipped-implausible annotation, got {out}",
+        out.contains(", no frames, end: invalid back chain\n"),
+        "expected an invalid back chain, got {out}",
     );
 }
 
@@ -300,9 +298,9 @@ fn append_stack_walk_dumps_bytes_on_invalid_back_chain_frame_0() {
 
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(sp));
-    assert!(out.contains("stack walk skipped"), "got {out}");
+    assert!(out.contains(", no frames, "), "got {out}");
     assert!(
-        out.contains(&format!("bytes at sp=0x{sp:016x} (back-chain at +0):")),
+        out.contains(&format!("bytes at sp=0x{sp:016x}:")),
         "got {out}",
     );
     assert!(out.contains("ca fe ba be"), "got {out}");
@@ -322,9 +320,11 @@ fn append_stack_walk_dumps_bytes_on_invalid_back_chain_mid_walk() {
 
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(sp_a));
-    assert!(out.contains("back-chain walk"), "got {out}");
+    assert!(
+        out.contains(", 1 frames, end: invalid back chain\n"),
+        "got {out}"
+    );
     assert!(out.contains("via bl"), "got {out}");
-    assert!(out.contains("implausible"), "got {out}");
     assert!(
         out.contains(&format!("bytes at sp=0x{sp_b:016x}")),
         "got {out}",
@@ -337,7 +337,7 @@ fn append_stack_walk_omits_byte_dump_on_unmapped_r1() {
     let r1 = 0x8000_0000u64;
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(r1));
-    assert!(out.contains("stack walk skipped"), "got {out}");
+    assert!(out.contains(", no frames, "), "got {out}");
     assert!(!out.contains("bytes at sp="), "unexpected dump in {out}");
 }
 
@@ -357,8 +357,8 @@ fn back_chain_walk_caps_at_max_frames() {
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(base));
     assert!(
-        out.contains("max frames reached"),
-        "expected max-frames termination, got {out}",
+        out.contains("end: frame limit"),
+        "expected the frame limit, got {out}",
     );
     assert_eq!(
         count_frame_lines(&out),
@@ -368,15 +368,23 @@ fn back_chain_walk_caps_at_max_frames() {
 }
 
 #[test]
-fn back_chain_walk_skipped_message_on_unmapped_r1() {
-    let rt = rt_with_layout();
-    let r1 = 0x8000_0000u64;
-    let mut out = String::new();
-    append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(r1));
-    assert!(
-        out.contains("stack walk skipped") && out.contains("unmapped"),
-        "expected skipped-unmapped annotation, got {out}",
+fn back_chain_walk_ends_unreadable_at_an_unmapped_or_a_reserved_r1() {
+    let reserved = Region::with_access(
+        0xC000_0000,
+        0x1_0000,
+        "reserved",
+        PageSize::Page64K,
+        cellgov_mem::RegionAccess::ReservedStrict,
     );
+    let mem = GuestMemory::from_regions(vec![reserved]).unwrap();
+    for r1 in [0x8000_0000u64, 0xC000_0100] {
+        let mut out = String::new();
+        append_stack_walk(&mut out, &mem, &fault_regs_with_r1(r1));
+        assert!(
+            out.contains(", no frames, end: unreadable"),
+            "r1=0x{r1:x}: got {out}",
+        );
+    }
 }
 
 #[test]
@@ -463,7 +471,7 @@ fn back_chain_walk_traverses_realistic_5_frame_chain_to_null() {
     }
     let mut out = String::new();
     append_stack_walk(&mut out, rt.memory(), &fault_regs_with_r1(base));
-    assert!(out.contains("NULL back-chain"), "got {out}");
+    assert!(out.contains("5 frames, end: initial frame\n"), "got {out}");
     assert_eq!(count_frame_lines(&out), N as usize, "got {out}");
     assert_eq!(out.matches("via bl").count(), (N - 1) as usize, "got {out}");
     assert_eq!(out.matches("via not-a-call").count(), 1, "got {out}");

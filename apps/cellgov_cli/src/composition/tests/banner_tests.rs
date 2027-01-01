@@ -148,14 +148,8 @@ fn a_shortfall_note_names_the_entry_and_both_versions() {
         incomparable: false,
     }];
     let lines = render_firmware_notes(&notes);
-    assert_eq!(lines.len(), 1);
-    assert!(
-        lines[0].starts_with("warning: update 02.51 "),
-        "got: {}",
-        lines[0]
-    );
-    assert!(lines[0].contains("04.5300"), "got: {}", lines[0]);
-    assert!(lines[0].contains("3.55"), "got: {}", lines[0]);
+    let note = "firmware: 3.55 is older than system version 04.5300 of update 02.51";
+    assert_eq!(lines, [note]);
 }
 
 #[test]
@@ -171,13 +165,8 @@ fn a_base_shortfall_note_names_the_base() {
         "the banner itself is unchanged"
     );
     let lines = render_firmware_notes(&composition.understated_firmware);
-    assert_eq!(lines.len(), 1);
-    assert!(
-        lines[0].starts_with("warning: base declares system version 03.4000"),
-        "got: {}",
-        lines[0]
-    );
-    assert!(lines[0].contains("1.00"), "got: {}", lines[0]);
+    let note = "firmware: 1.00 is older than system version 03.4000 of base";
+    assert_eq!(lines, [note]);
 }
 
 #[test]
@@ -189,6 +178,6 @@ fn an_uncomparable_note_says_so_rather_than_claiming_an_order() {
         incomparable: true,
     }];
     let lines = render_firmware_notes(&notes);
-    assert!(lines[0].starts_with("warning: base "), "got: {}", lines[0]);
-    assert!(lines[0].contains("does not compare"), "got: {}", lines[0]);
+    let note = "firmware: \"3.55\" does not compare with system version \"latest\" of base";
+    assert_eq!(lines, [note]);
 }

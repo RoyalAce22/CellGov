@@ -61,8 +61,7 @@ pub enum ModuleStartError {
     /// `detail` carries the same rings as [`Self::Stalled`]: a spin
     /// names the dependency it polled through its syscall ring.
     #[error(
-        "module_start: {module} did not return within {budget} steps \
-         (last pc=0x{last_pc:016x}); init likely spun on a missing dependency{detail}"
+        "module_start: {module} did not return in {budget} steps, last pc=0x{last_pc:016x}{detail}"
     )]
     Incomplete {
         /// The module whose init did not return.
@@ -85,7 +84,7 @@ pub enum ModuleStartError {
         detail: String,
     },
     /// `commit_step` refused the step.
-    #[error("module_start: {module} commit_step failed at step {steps}: {detail}")]
+    #[error("module_start: {module}: commit refused at step {steps}: {detail}")]
     Commit {
         /// The module whose init was running.
         module: String,
@@ -98,10 +97,7 @@ pub enum ModuleStartError {
     /// steps from `rt.max_steps`) before the module returned.
     /// `detail` carries the last-PC and syscall rings so the stall
     /// names the wait site it parked at.
-    #[error(
-        "module_start: {module} stalled after {steps} steps ({reason}); \
-         under unified runtime this is fail-fast{detail}"
-    )]
+    #[error("module_start: {module} stalled after {steps} steps: {reason}{detail}")]
     Stalled {
         /// The module whose init stalled.
         module: String,
@@ -114,13 +110,13 @@ pub enum ModuleStartError {
     },
     /// The owner unit holds no PPU thread record, so the TLS header has
     /// no thread id to seed.
-    #[error("module_start: unit {owner:?} has no PPU thread record to seed the TLS header from")]
+    #[error("module_start: unit {} has no PPU thread", owner.raw())]
     NoThreadRecord {
         /// The unit whose thread the transient unit dispatches as.
         owner: UnitId,
     },
     /// The TLS thread-id seed write was refused.
-    #[error("module_start: TLS thread-id seed at 0x{addr:016x} FAILED ({detail})")]
+    #[error("module_start: write the TLS thread id at 0x{addr:016x}: {detail}")]
     TlsSeed {
         /// The TLS header word the seed targets.
         addr: u64,
@@ -128,7 +124,7 @@ pub enum ModuleStartError {
         detail: String,
     },
     /// The address space the module was loaded into is gone.
-    #[error("module_start: address space {space} vanished mid-pass: {detail}")]
+    #[error("module_start: address space {space} is gone: {detail}")]
     SpaceMissing {
         /// The address space the module was loaded into.
         space: u32,
@@ -137,7 +133,8 @@ pub enum ModuleStartError {
     },
     /// The transient unit could not be tagged to the module's space.
     #[error(
-        "module_start: cannot tag {module} (UnitId {unit:?}) to address space {space}: {detail}"
+        "module_start: {module}: unit {} cannot enter address space {space}: {detail}",
+        unit.raw()
     )]
     SpaceAssign {
         /// The module whose init was to run.
@@ -152,9 +149,9 @@ pub enum ModuleStartError {
     /// The transient unit could not alias to its process's primary
     /// thread, so its sync syscalls would not resolve a caller.
     #[error(
-        "module_start: aliasing {module} (UnitId {unit:?}) to the thread of unit {owner:?} \
-         failed; that process's primary PPU thread was not seeded before its module_start \
-         pass began"
+        "module_start: {module}: unit {} cannot alias the thread of unit {}",
+        unit.raw(),
+        owner.raw()
     )]
     AliasFailed {
         /// The module whose init was to run.
@@ -269,7 +266,7 @@ pub fn run_module_start(
                 now(rt),
                 event!(
                     "module_start_absent",
-                    "module_start: {module} has no module_start, skipping",
+                    "module_start: {module} has none",
                     module = prx_info.name.clone(),
                 ),
             );
@@ -283,8 +280,7 @@ pub fn run_module_start(
                 now(rt),
                 event!(
                     "module_start_stub_off",
-                    "module_start: {module} HLE-stub DISABLED by boot override; running the \
-                     honest LLE path (expected to stall at the producer-fed wait)",
+                    "module_start: {module} not stubbed (disable_module_start_hle_stubs)",
                     module = prx_info.name.clone(),
                 ),
             );
@@ -293,14 +289,12 @@ pub fn run_module_start(
                 Gap::not_modelled(System::ModuleStart, "the producer that a module waits for");
             let stubbed = PRODUCER.event("module_start_stubbed");
             sink.report(Stream::Notes, Level::Warn, now(rt), stubbed);
-            sink.debug(
-                now(rt),
-                event!(
-                    "module_start_not_run",
-                    "module_start: {module} returns CELL_OK and does not run",
-                    module = prx_info.name.clone(),
-                ),
+            let result = event!(
+                "module_start_stub_result",
+                "module_start: {module} stubbed, CELL_OK",
+                module = prx_info.name.clone(),
             );
+            sink.debug(now(rt), result);
             return Ok(ModuleStartOutcome::HleStubbed);
         }
     }
@@ -342,7 +336,7 @@ pub fn run_module_start(
         if let Err(e) = rt.commit_step(&mut step) {
             let refused = event!(
                 "module_start_commit_refused",
-                "module_start: commit_step FAILED at step {step}: {error}",
+                "module_start: commit refused at step {step}: {error}",
                 step = stats.steps,
                 error = format!("{e:?}"),
             );
@@ -378,11 +372,9 @@ pub fn run_module_start(
         now(rt),
         event!(
             "module_start_ended",
-            "module_start: {outcome} -- {steps} steps, {pcs} distinct PCs, {time}",
-            outcome = match &result {
-                Ok(n) => format!("RETURNED after {n} steps"),
-                Err(e) => format!("FAILED: {e}"),
-            },
+            "module_start: {outcome}, {steps} steps, {pcs} distinct PCs, {time}",
+            // A record of its own has the error.
+            outcome = if result.is_ok() { "returned" } else { "failed" },
             steps = stats.steps,
             pcs = stats.distinct_pcs.len(),
             time = format!("{elapsed:.1?}"),
@@ -616,10 +608,8 @@ fn stalled_error(
     stats: &ModuleStartStats,
 ) -> ModuleStartError {
     let reason = match e {
-        StepError::NoRunnableUnit | StepError::AllBlocked => {
-            "NoRunnableUnit/AllBlocked".to_string()
-        }
-        StepError::MaxStepsExceeded => "MaxStepsExceeded (runtime cap)".to_string(),
+        StepError::NoRunnableUnit | StepError::AllBlocked => "no runnable unit".to_string(),
+        StepError::MaxStepsExceeded => "step cap".to_string(),
         other => format!("{other:?}"),
     };
     ModuleStartError::Stalled {
@@ -667,9 +657,8 @@ fn classify_ms_fault(
             at,
             event!(
                 "module_start_other_unit_fault",
-                "module_start: {module}: unit UnitId({unit}) (not the module_start unit \
-                 UnitId({module_start_unit})) faulted while the module_start was in \
-                 flight; the pass continues\n{report}",
+                "module_start: {module}: fault of unit {unit}, not of its unit \
+                 {module_start_unit}\n{report}",
                 module = module.to_string(),
                 unit = step.unit.raw(),
                 module_start_unit = ms_unit_id.raw(),
@@ -883,7 +872,7 @@ fn report_top_pcs(rt: &Runtime, env: &ModuleStartEnv, module: &str, pc_hits: &BT
         Err(e) => {
             let refused = event!(
                 "module_start_no_top_pcs",
-                "module_start: top-PC disassembly unavailable for {module}: {error}",
+                "module_start: {module}: no top PCs: {error}",
                 module = module.to_string(),
                 error = e.to_string(),
             );
@@ -924,8 +913,7 @@ fn retire_module_start_unit(
             now(rt),
             event!(
                 "module_start_alias_missing",
-                "module_start: INVARIANT: no alias to drop for {module} (UnitId UnitId({unit})); \
-                 post-boot strict-ESRCH behavior for this unit is unverified",
+                "module_start: {module}: unit {unit} has no thread alias",
                 module = module.to_string(),
                 unit = ms_unit_id.raw(),
             ),
@@ -963,7 +951,7 @@ fn handle_module_start_tty(
                 at,
                 event!(
                     "module_start_tty_dropped",
-                    "module_start: TTY dropped: buf=0x{buf:x}+0x{len:x}: {reason}",
+                    "module_start: TTY dropped, buf=0x{buf:x}+0x{len:x}: {reason}",
                     buf,
                     len,
                     reason = reason.to_string(),

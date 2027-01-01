@@ -89,7 +89,7 @@ pub fn format_max_steps(
 /// One line per unit: id, effective status, LV2 PPU thread state if any.
 pub(crate) fn append_unit_state_summary(out: &mut String, rt: &Runtime) {
     let ids: Vec<_> = rt.registry().ids().collect();
-    out.push_str(&format!("\n  units: {} total", ids.len()));
+    out.push_str(&format!("\n  units: {}", ids.len()));
     for unit_id in ids {
         let status = rt
             .registry()
@@ -113,7 +113,7 @@ pub(crate) fn append_unit_state_summary(out: &mut String, rt: &Runtime) {
                     other
                 ),
             },
-            None => "no LV2 PPU thread record (SPU or pre-LV2)".to_string(),
+            None => "no PPU thread".to_string(),
         };
         let pending = match rt.syscall_responses().peek(unit_id) {
             Some(p) => format!(" pending={p:?}"),

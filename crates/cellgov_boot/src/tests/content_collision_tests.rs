@@ -57,7 +57,7 @@ fn a_collision_with_a_host_built_in_blob_names_the_built_in_origin() {
     assert_eq!(guest_path, BUILT_IN);
     assert_eq!(*host_path, dir.join("PARAM.SFO"));
     let msg = err.to_string();
-    assert!(msg.contains("registers itself"), "{msg}");
+    assert!(msg.ends_with(", is built in"), "{msg}");
     assert_eq!(
         msg.matches(&dir.join("PARAM.SFO").display().to_string())
             .count(),

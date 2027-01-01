@@ -50,10 +50,9 @@ fn format_commit_fault_includes_error_and_step_and_pc_ring() {
 fn format_deadlock_with_empty_registry_flags_drift() {
     let rt = rt_with_layout();
     let out = format_deadlock(&rt, 99, &PcRing::new());
-    assert!(out.starts_with("DEADLOCK after 99 steps:"), "got {out}");
     assert!(
-        out.contains("no Blocked units in registry") && out.contains("AllBlocked"),
-        "expected drift note in {out}",
+        out.starts_with("DEADLOCK after 99 steps:\n  no blocked units"),
+        "got {out}"
     );
 }
 
@@ -97,10 +96,10 @@ fn format_deadlock_dumps_ppu_unit_with_lv2_reason_and_spu_unit_without() {
     );
     assert!(out.contains("WaitingOnLwMutex(id=7)"), "got {out}");
     assert!(
-        out.contains(&format!("unit {} (no LV2 PPU thread record", unit_b.raw())),
+        out.contains(&format!("unit {}: no PPU thread\n", unit_b.raw())),
         "SPU-shaped unit not labeled: {out}",
     );
-    assert!(out.contains("2 blocked unit(s) total"), "got {out}");
+    assert!(out.contains("  2 blocked units"), "got {out}");
 }
 
 #[test]

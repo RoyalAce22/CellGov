@@ -121,12 +121,7 @@ fn the_hle_watch_names_each_spawned_process_once_and_records_no_call_in_it() {
         runtime.unit_space(UnitId::new(unit), space);
         call(unit);
     }
-    let line = |space: u32| {
-        format!(
-            "unwatched the guest started a process in address space {space}; the watch \
-             records no call in that process"
-        )
-    };
+    let line = |space: u32| format!("unwatched process in address space {space} not watched");
     assert_eq!(*seen.borrow(), [line(1), line(2)]);
     assert_eq!(std::fs::read(&path).unwrap(), before);
 
@@ -208,14 +203,8 @@ fn binding_reports_each_line_after_a_resolution_write_failure() {
     let seen = seen.borrow();
     assert_eq!(seen.len(), 3, "{seen:?}");
     assert_eq!(seen[0], "failed HleReturn disk full");
-    assert!(
-        seen[1].starts_with("bound resolved NID 0x000000aa"),
-        "{seen:?}"
-    );
-    assert_eq!(
-        seen[2],
-        "unwatched NID 0x000000bb not present in firmware export table"
-    );
+    assert!(seen[1].starts_with("bound NID 0x000000aa "), "{seen:?}");
+    assert_eq!(seen[2], "unwatched NID 0x000000bb not exported");
 }
 
 /// A writer that takes `.0` bytes in all and refuses every write past them.

@@ -74,9 +74,7 @@ fn render_game(composition: &BootComposition) -> String {
             };
             format!("game     firmware-exec  {}{tag}", dir.display())
         }
-        GameChoice::Unstored => {
-            "game     no store entry  (content resolved from the VFS root)".to_string()
-        }
+        GameChoice::Unstored => "game     no store entry".to_string(),
     }
 }
 
@@ -91,7 +89,7 @@ fn render_firmware(firmware: &FirmwareChoice) -> String {
         FirmwareChoice::Unmanaged { dir } => {
             format!("firmware unmanaged  {}", dir.display())
         }
-        FirmwareChoice::None => "firmware none  (imports answer through trampolines)".to_string(),
+        FirmwareChoice::None => "firmware none".to_string(),
     }
 }
 
@@ -103,15 +101,13 @@ pub(crate) fn render_firmware_notes(notes: &[UnderstatedFirmware]) -> Vec<String
         .map(|n| {
             if n.incomparable {
                 format!(
-                    "warning: {} declares system version {:?}, which does not compare with \
-                     the selected firmware {:?}",
-                    n.entry, n.declared, n.selected,
+                    "firmware: {:?} does not compare with system version {:?} of {}",
+                    n.selected, n.declared, n.entry,
                 )
             } else {
                 format!(
-                    "warning: {} declares system version {}, and the selected firmware {} is \
-                     older",
-                    n.entry, n.declared, n.selected,
+                    "firmware: {} is older than system version {} of {}",
+                    n.selected, n.declared, n.entry,
                 )
             }
         })

@@ -124,15 +124,11 @@ pub fn run_game(
 fn state_trace_mismatch(state_trace: Option<&str>, capture_state_trace: bool) -> Option<String> {
     match (state_trace, capture_state_trace) {
         (Some(path), false) => Some(format!(
-            "save-state-trace: asked for {path} with capture_state_trace off; \
-             the stream would carry no per-step state hash and the run would \
-             take the fault-driven budget"
+            "save-state-trace: capture_state_trace is off for {path}"
         )),
-        (None, true) => Some(
-            "capture_state_trace is on with no save-state-trace path; the run \
-             would take the determinism-check budget and write no trace"
-                .to_string(),
-        ),
+        (None, true) => {
+            Some("save-state-trace: capture_state_trace is on with no path".to_string())
+        }
         _ => None,
     }
 }
@@ -160,15 +156,6 @@ fn prepare_boot(
     sink: &Rc<dyn BootSink>,
     census: Option<&Rc<StateHashCensus>>,
 ) -> Result<PreparedBoot, RunError> {
-    let title = execution.title.manifest;
-    err_line(
-        Level::Debug,
-        &format!(
-            "boot run: title = {} ({})",
-            title.name(),
-            title.display_name()
-        ),
-    );
     let mut taps = crate::game::debug_taps_from_env()
         .map_err(|error| RunError::DebugTaps(error.to_string()))?;
     if let Some(census) = census {

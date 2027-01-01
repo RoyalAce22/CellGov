@@ -79,7 +79,7 @@ pub enum EntryError {
         len: usize,
     },
     /// The commit pipeline refused the argv block's placement.
-    #[error("--guest-arg: placing args block at 0x{base:08x} FAILED ({detail})")]
+    #[error("--guest-arg: write args block at 0x{base:08x}: {detail}")]
     ArgsBlockPlace {
         /// Guest address the block would start at.
         base: u64,
@@ -254,9 +254,9 @@ pub(super) fn build_instruction_shadow(
     if crate::env::parse_bool("CELLGOV_RUNGAME_PROFILE")? {
         let build = event!(
             "shadow_built",
-            "rungame_profile_shadow: {passes} shadow build over {bytes} bytes took {ms:.2}ms \
-             (alloc_floor=0x{alloc_floor:08x} user_region_end=0x{user_region_end:08x} \
-             code_floor=0x{code_floor:08x} prx_region_end=0x{prx_region_end:08x})",
+            "rungame_profile_shadow: {passes}, {bytes} bytes, {ms:.2}ms, \
+             alloc_floor=0x{alloc_floor:08x} user_region_end=0x{user_region_end:08x} \
+             code_floor=0x{code_floor:08x} prx_region_end=0x{prx_region_end:08x}",
             passes = format!("{passes:?}"),
             bytes = shadow_extent,
             ms = t_shadow_start.elapsed().as_secs_f64() * 1000.0,

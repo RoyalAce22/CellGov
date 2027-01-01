@@ -69,10 +69,12 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
     );
     type Files<'a> = Vec<(&'a str, &'a [u8])>;
     let quoted = report("    0.1 TRACE trace: -> tty: <bytes 26:  INFO  run: ended, exit 0>\n");
-    let refused = "    0.1 WARN  boot log: TTY.log: no space; the boot goes on without it\n";
+    let refused = "    0.1 WARN  boot log: TTY.log: no space\n";
     let refused = report(&format!("{refused}{END}"));
-    // A refusal of another file says nothing about the guest's text.
-    let other = "    0.1 WARN  boot log: older runs: no space; the boot goes on without it\n";
+    // A refusal of another file says nothing about the guest's text, and
+    // neither does a message that quotes the refusal.
+    let other = "    0.1 WARN  boot log: older runs: no space\n    \
+                 0.1 INFO  a: boot log: TTY.log: no space\n";
     let other = report(&format!("{other}{END}"));
     let counted = "    0.1 DEBUG guest: 28 bytes at 2 of TTY.log\n";
     let lost = report(&format!("{counted}{END}"));

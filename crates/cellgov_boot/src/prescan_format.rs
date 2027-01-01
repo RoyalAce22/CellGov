@@ -30,34 +30,21 @@ pub fn prescan_events(
     elf_path: &str,
 ) -> Vec<Event> {
     let mut out = Vec::new();
-    let mode_note = match coverage.mode {
-        CoverageMode::SectionFilteredAnonymous => {
-            " (section names absent; precision is segment-grade)"
-        }
-        _ => "",
-    };
-    let mode = format!("{:?}", coverage.mode);
     out.push(event!(
         "prescan",
-        "prescan: walked {segments} segments, {bytes} bytes, {instructions} instructions \
-         ({accepted} accepted, {stubbed} stubbed, {rejected} rejected) in {elf}; coverage \
-         mode={mode}{note}",
+        "prescan: {elf}: {segments} segments, {bytes} bytes, {instructions} instructions, \
+         {accepted} accepted, {stubbed} stubbed, {rejected} rejected, mode {mode}",
+        elf = elf_path.to_string(),
         segments = coverage.executable_segments,
         bytes = coverage.bytes_scanned,
         instructions = report.words_scanned,
         accepted = report.words_accepted,
         stubbed = report.words_stubbed,
         rejected = report.words_rejected,
-        elf = elf_path.to_string(),
-        mode = mode.clone(),
-        note = mode_note,
+        mode = format!("{:?}", coverage.mode),
     ));
 
     if !report.has_gaps() {
-        out.push(event!(
-            "prescan_no_gaps",
-            "prescan: no rejected encodings in walked text",
-        ));
         return out;
     }
 
@@ -88,18 +75,15 @@ pub fn prescan_events(
         report.words_rejected,
     );
 
-    let printed_distinct = verbatim.len() + if bucket_distinct > 0 { 1 } else { 0 };
     out.push(event!(
         "prescan_gaps",
-        "prescan: {encodings} distinct rejected encoding(s):",
-        encodings = printed_distinct,
+        "prescan: {encodings} rejected encodings:",
+        encodings = report.distinct_gap_count(),
     ));
     if bucket_distinct > 0 {
         out.push(event!(
             "prescan_data_in_text",
-            "  data-in-text (reserved primary 0, {mode}): {encodings} distinct encodings, \
-             {words} words",
-            mode,
+            "  data-in-text (primary 0): {encodings} encodings, {words} words",
             encodings = bucket_distinct,
             words = bucket_words,
         ));
@@ -115,11 +99,6 @@ pub fn prescan_events(
             error = error.replace(&word, &guest_bytes(4, &word)),
         ));
     }
-    out.push(event!(
-        "prescan_reach",
-        "prescan: runtime DecoderArmUnimplemented / EncodingNotRecognized is \
-         the co-equal backstop for code outside this static reach",
-    ));
     out
 }
 

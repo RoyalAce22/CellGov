@@ -233,10 +233,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         let error = census_rows("00", 100, &failed).expect_err(text);
         assert_eq!(
             error.to_string(),
-            format!(
-                "the boot stopped after 10 steps and 1 repository reads, because a sector source \
-                 gave no bytes: region 2 of storage device 4: {text}"
-            )
+            format!("no rows, 10 steps, 1 reads: region 2 of storage device 4: {text}")
         );
         assert_eq!(
             shown(&stop_records(&failed, 100)),
@@ -282,7 +279,7 @@ fn parked_at(pc: u64) -> KernelPosition {
 }
 
 #[test]
-fn the_step_cap_is_a_planned_stop_and_the_error_says_how_to_go_on() {
+fn the_step_cap_is_a_planned_stop_and_the_error_names_the_option() {
     assert_eq!(
         stop_text(&KernelRunStop::StepCap),
         "Info boot: Stopped: the step cap of 100"
@@ -294,8 +291,7 @@ fn the_step_cap_is_a_planned_stop_and_the_error_says_how_to_go_on() {
     };
     assert_eq!(
         error.to_string(),
-        "a boot that ends at its step cap gives no rows: 9 steps, 1 repository reads; raise \
-         --max-steps above 10"
+        "no rows, 9 steps, 1 reads: --max-steps 10 reached"
     );
 }
 

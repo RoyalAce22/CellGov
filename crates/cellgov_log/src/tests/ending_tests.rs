@@ -246,8 +246,7 @@ fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() 
     );
 
     let report = &files[DEBUG_FILE];
-    let cut = "WARN  boot log: cut: this file has a limit of 1500 bytes, and the end files have \
-               the next records\n";
+    let cut = "WARN  boot log: cut: debug.log, limit 1500 bytes\n";
     assert!(report.starts_with("CellGov log, format 3\n"), "{report}");
     assert!(report.ends_with(cut), "{report}");
     let [(oldest, first), (newest, last)] = ends("debug")[..] else {
@@ -257,7 +256,7 @@ fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() 
     assert!(last.ends_with(" INFO  test: message 99\n"), "{last}");
     let missing = oldest - report.len() as u64;
     let gap = format!(
-        "WARN  boot log: cut: {missing} bytes are missing between debug.log and \
+        "WARN  boot log: cut: {missing} bytes missing between debug.log and \
          debug.end-{oldest:012}.log"
     );
     let notice = last.lines().next().expect("a record");

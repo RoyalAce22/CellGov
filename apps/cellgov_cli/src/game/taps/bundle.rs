@@ -123,15 +123,11 @@ fn report(event: WatchEvent<'_>) {
 /// The level of `event` in the boot log, and its line.
 fn event_line(event: WatchEvent<'_>) -> (Level, String) {
     match event {
-        WatchEvent::Bound(line) => (Level::Debug, format!("[cellgov] {HLE_LABEL}: {line}")),
-        WatchEvent::Unwatched(line) => (Level::Warn, format!("[cellgov] {HLE_LABEL}: {line}")),
-        WatchEvent::WriteFailed { watch, error } => (
-            Level::Warn,
-            format!(
-                "[cellgov] {}: write failed: {error}; the capture is truncated from here",
-                label(watch)
-            ),
-        ),
+        WatchEvent::Bound(line) => (Level::Debug, format!("{HLE_LABEL}: {line}")),
+        WatchEvent::Unwatched(line) => (Level::Warn, format!("{HLE_LABEL}: {line}")),
+        WatchEvent::WriteFailed { watch, error } => {
+            (Level::Warn, format!("{}: write: {error}", label(watch)))
+        }
     }
 }
 
@@ -165,7 +161,7 @@ fn open(
         Some(spec) => {
             let out = create(HLE_LABEL, &spec.path, &spec.header())?;
             let active = format!(
-                "[cellgov] hle-return-watch active: {} NID(s), {} raw PC(s), path={}",
+                "{HLE_LABEL}: {} NIDs, {} PCs, {}",
                 spec.nids.len(),
                 spec.raw_pcs.len(),
                 spec.path.display()
@@ -186,7 +182,7 @@ fn open(
         Some(spec) => {
             let out = create(STORE_LABEL, &spec.path, &spec.header())?;
             let active = format!(
-                "[cellgov] store-watch active: addr=0x{:x} len=0x{:x} path={}",
+                "{STORE_LABEL}: addr=0x{:x} len=0x{:x}, {}",
                 spec.addr,
                 spec.len,
                 spec.path.display()
@@ -200,7 +196,7 @@ fn open(
         Some(spec) => {
             let out = create(SAMPLE_LABEL, &spec.path, &spec.header())?;
             let active = format!(
-                "[cellgov] value-sample active: addr=0x{:x} width={} stride={} path={}",
+                "{SAMPLE_LABEL}: addr=0x{:x} width={} stride={}, {}",
                 spec.addr,
                 spec.width,
                 spec.stride,

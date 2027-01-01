@@ -23,10 +23,7 @@ use crate::{now, BootSink};
 #[derive(Debug, thiserror::Error)]
 pub enum ChildInitError {
     /// The runtime parked a child under a token no spawn staged.
-    #[error(
-        "child module_start: pid 0x{pid:08x} parked under init token {token} that no \
-         spawn loader staged; the loader and the runtime disagree"
-    )]
+    #[error("child module_start: pid 0x{pid:08x}: no plan for init token {token}")]
     NoPlanForToken {
         /// The child process the runtime parked.
         pid: u32,

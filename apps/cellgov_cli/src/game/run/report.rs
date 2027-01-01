@@ -31,28 +31,19 @@ pub(super) fn startup_timing_lines(t: &StartupTimings) -> Vec<String> {
 pub(super) fn anomaly_lines(c: &RunAnomalies) -> Vec<String> {
     let mut out = Vec::new();
     if c.provisional_reads > 0 {
-        out.push(format!(
-            "provisional_reads: {} (reserved RSX/SPU regions returned zero)",
-            c.provisional_reads
-        ));
+        out.push(format!("provisional_reads: {}", c.provisional_reads));
     }
     if c.response_displacements > 0 {
         out.push(format!(
-            "syscall_response_displacements: {} (pending wake responses overwritten before drain; lost r3 + out-pointer writes)",
+            "syscall_response_displacements: {}",
             c.response_displacements
         ));
     }
     if c.tty_oob_dropped > 0 {
-        out.push(format!(
-            "tty_oob_captures_dropped: {} (sys_tty_write calls whose buffer overflowed guest memory)",
-            c.tty_oob_dropped
-        ));
+        out.push(format!("tty_oob_captures_dropped: {}", c.tty_oob_dropped));
     }
     if c.tty_bogus_fd > 0 {
-        out.push(format!(
-            "tty_bogus_fd_calls: {} (sys_tty_write calls with fd values not fitting in u32)",
-            c.tty_bogus_fd
-        ));
+        out.push(format!("tty_bogus_fd_calls: {}", c.tty_bogus_fd));
     }
     out
 }
@@ -60,42 +51,26 @@ pub(super) fn anomaly_lines(c: &RunAnomalies) -> Vec<String> {
 /// Where the step loop's wall time went.
 ///
 /// A loop shorter than the host clock's resolution measures zero, and
-/// the block then marks every percentage meaningless.
+/// the block then gives no percentage and no rate.
 pub(super) fn step_profile_lines(t: &StepTiming, t_loop: Duration, steps: usize) -> Vec<String> {
+    let timed = |part: Duration| {
+        if t_loop.is_zero() {
+            format!("{part:?}")
+        } else {
+            format!("{part:?}  ({:.1}%)", pct(part, t_loop))
+        }
+    };
     let mut out = vec![String::new(), "profile:".to_string()];
-    if t_loop.is_zero() {
-        out.push(
-            "  WARN: t_loop is zero (clock resolution artifact or instantaneous loop); percentages below are meaningless".to_string(),
-        );
-    }
     out.push(format!("  total loop:    {t_loop:?}"));
-    out.push(format!(
-        "  step (sched):  {:?}  ({:.1}%)",
-        t.step_time,
-        pct(t.step_time, t_loop)
-    ));
-    out.push(format!(
-        "  commit:        {:?}  ({:.1}%)",
-        t.commit_time,
-        pct(t.commit_time, t_loop)
-    ));
-    out.push(format!(
-        "  coverage tally:{:?}  ({:.1}%)",
-        t.coverage_time,
-        pct(t.coverage_time, t_loop)
-    ));
+    out.push(format!("  step (sched):  {}", timed(t.step_time)));
+    out.push(format!("  commit:        {}", timed(t.commit_time)));
+    out.push(format!("  coverage tally:{}", timed(t.coverage_time)));
     match compute_untracked(t_loop, t.step_time, t.commit_time, t.coverage_time) {
-        Ok(overhead) => out.push(format!(
-            "  other overhead:{:?}  ({:.1}%)",
-            overhead,
-            pct(overhead, t_loop)
-        )),
-        Err(excess) => out.push(format!(
-            "  other overhead: WARN tracked buckets exceed loop total by {excess:?}"
-        )),
+        Ok(overhead) => out.push(format!("  other overhead:{}", timed(overhead))),
+        Err(excess) => out.push(format!("  other overhead:-{excess:?}")),
     }
     if t_loop.is_zero() {
-        out.push("  steps/sec:     n/a (loop time below clock resolution)".to_string());
+        out.push("  steps/sec:     n/a".to_string());
     } else {
         out.push(format!(
             "  steps/sec:     {:.0}",
@@ -124,7 +99,7 @@ pub(super) fn frequency_block<T: std::fmt::Display>(
     let total: u64 = rows.iter().map(|(_, c)| c).sum();
     let mut out = vec![
         String::new(),
-        format!("--- {heading} (raw decoded, top {limit}, total={total}) ---"),
+        format!("{heading} (top {limit}, total={total})"),
     ];
     for (name, count) in rows.iter().take(limit) {
         out.push(format!(

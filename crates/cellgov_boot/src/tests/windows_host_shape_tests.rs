@@ -6,12 +6,10 @@ use super::*;
 use crate::content::{register_content_blobs, ContentRegisterError};
 use crate::manifest::{ContentEntry, ContentManifest};
 
-const DOUBLE_SLASH: &str =
-    "host must not start with '//'; Windows reads it as a UNC share or a device path";
-const COLON: &str = "host must not contain ':'; Windows reads it as a drive or an NTFS stream name";
-const TRAILING: &str = "host segments must not end in '.' or ' '; Windows drops that tail";
-const DEVICE: &str = "host must not name a Windows device (CON, PRN, AUX, NUL, CONIN$, \
-                      CONOUT$, or a COM or LPT port) in any segment";
+const DOUBLE_SLASH: &str = "host must not start with '//'";
+const COLON: &str = "host must not contain ':'";
+const TRAILING: &str = "host segments must not end in '.' or ' '";
+const DEVICE: &str = "host must not name a Windows device";
 
 /// `(case, host, reason)`: each host and the rule it breaks.
 const REFUSED: &[(&str, &str, &str)] = &[

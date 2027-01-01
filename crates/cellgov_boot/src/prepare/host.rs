@@ -16,9 +16,7 @@ use crate::BootError;
 pub enum HostBindError {
     /// A loaded module carries no filesystem stem, so the PRX registry
     /// could not reach it by path.
-    #[error(
-        "prx: module {name:?} loaded with empty stem; registry would not reach it via path lookup"
-    )]
+    #[error("prx: module {name:?} has an empty stem")]
     EmptyStem {
         /// The module's own name from its PRX header.
         name: String,
@@ -81,8 +79,6 @@ pub(super) fn report_boot_banner(
     prx_modules: &[PrxLoadInfo],
 ) {
     let at = Place::START;
-    let name = title.manifest.display_name().to_string();
-    sink.debug(at, event!("title", "title: {name}", name));
     let path = title.elf_path.to_string();
     sink.note(at, event!("elf", "elf: {path}", path));
     let megabytes = image.mem_size / (1024 * 1024);
@@ -94,7 +90,7 @@ pub(super) fn report_boot_banner(
         at,
         event!(
             "entry",
-            "entry: 0x{entry:x} (OPD) -> pc=0x{pc:x} toc=0x{toc:x}",
+            "entry: opd=0x{entry:x} pc=0x{pc:x} toc=0x{toc:x}",
             entry = image.entry,
             pc = image.state.pc,
             toc = image.state.gpr[2],
@@ -112,7 +108,7 @@ pub(super) fn report_boot_banner(
         ),
         None => event!(
             "sys_proc_param_absent",
-            "sys_proc_param: not found, using malloc_pagesize=0x{malloc_pagesize:x}",
+            "sys_proc_param: none, malloc_pagesize=0x{malloc_pagesize:x}",
             malloc_pagesize = params.malloc_pagesize,
         ),
     };
@@ -139,7 +135,7 @@ pub(super) fn report_boot_banner(
         source = if execution.budget_override.is_some() {
             "override"
         } else {
-            "mode-default"
+            "default"
         },
     );
     sink.debug(at, budget);
@@ -215,7 +211,7 @@ fn bind_title_id(rt: &mut Runtime, title: &TitleOptions<'_>, sink: &dyn crate::B
                 Place::START,
                 event!(
                     "param_sfo_absent",
-                    "param_sfo: no PARAM.SFO found for {elf}; the title id stays zero",
+                    "param_sfo: none for {elf}",
                     elf = title.elf_path.to_string(),
                 ),
             );
@@ -228,7 +224,7 @@ fn bind_title_id(rt: &mut Runtime, title: &TitleOptions<'_>, sink: &dyn crate::B
             Place::START,
             event!(
                 "param_sfo_no_title_id",
-                "param_sfo: no title id ({error})",
+                "param_sfo: {error}",
                 error = e.to_string(),
             ),
         ),
@@ -277,20 +273,11 @@ pub(super) fn build_runtime(
     let (authid_label, authid_source) = if title.identity.overrides.force_system_authid {
         rt.lv2_host_mut()
             .set_program_authority_id(cellgov_ps3_abi::format::sce::BDJ_SELF_PROGRAM_AUTHORITY_ID);
-        (
-            "forced system authid (boot override force_system_authid)",
-            AuthorityIdSource::Forced,
-        )
+        ("force_system_authid", AuthorityIdSource::Forced)
     } else if title.authority_id.is_some() {
-        (
-            "from SELF identification header",
-            AuthorityIdSource::SelfHeader,
-        )
+        ("SELF header", AuthorityIdSource::SelfHeader)
     } else {
-        (
-            "raw-ELF input -- retail-application fallback",
-            AuthorityIdSource::Fallback,
-        )
+        ("default", AuthorityIdSource::Fallback)
     };
     sink.debug(
         Place::START,
@@ -330,15 +317,15 @@ pub(super) fn build_runtime(
         Place::START,
         event!(
             "sdk_version",
-            "process_param: sdk_version=0x{version:08x} ({source})",
+            "sdk_version: 0x{version:08x} ({source})",
             version = params
                 .proc_param
                 .map(|p| p.sdk_version)
                 .unwrap_or(cellgov_ps3_abi::format::elf::SYS_PROCESS_PARAM_SDK_VERSION_UNKNOWN),
             source = if params.proc_param.is_some() {
-                "from sys_proc_param segment"
+                "sys_proc_param"
             } else {
-                "absent -- PSL1GHT homebrew sentinel"
+                "default"
             },
         ),
     );

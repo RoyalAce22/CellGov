@@ -19,11 +19,7 @@ pub fn report_hle_summary(
     }
     sink.note(
         at,
-        event!(
-            "hle_imports",
-            "hle_imports: {called} called (no binder; routed to LV2 Unsupported)",
-            called,
-        ),
+        event!("hle_imports", "hle_imports: {called} called", called),
     );
     let rows = hle_calls.iter().map(|(idx, count)| {
         event!(
@@ -66,7 +62,7 @@ pub fn report_insn_coverage(
         at,
         event!(
             "instruction_coverage",
-            "instruction_coverage: {variants} variants executed",
+            "instruction_coverage: {variants} variants",
             variants = sorted.len(),
         )
         .with_rows(rows),
@@ -101,8 +97,8 @@ pub fn report_shadow_stats(rt: &mut Runtime, sink: &dyn BootSink) {
     let active = per_unit.len();
     let summary = event!(
         "shadow",
-        "shadow: {hits}/{total} via shadow ({percent:.1}%), {misses} decode-on-fetch \
-         ({active} active / {registered} registered)",
+        "shadow: {hits}/{total} hits ({percent:.1}%), {misses} misses, \
+         {active}/{registered} units active",
         hits = total_hits,
         total,
         percent = percent(total_hits, total),
@@ -115,7 +111,7 @@ pub fn report_shadow_stats(rt: &mut Runtime, sink: &dyn BootSink) {
     let rows = rows.map(|&(unit, hits, misses)| {
         event!(
             "shadow_unit",
-            "  unit {unit}: {hits}/{total} via shadow ({percent:.1}%), {misses} decode-on-fetch",
+            "  unit {unit}: {hits}/{total} hits ({percent:.1}%), {misses} misses",
             unit,
             hits,
             total = hits + misses,

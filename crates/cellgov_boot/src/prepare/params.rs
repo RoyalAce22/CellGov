@@ -18,7 +18,7 @@ use crate::BootError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ParamsError {
     /// The step cap is below one budget, so no step could run.
-    #[error("max_steps={max_steps} below budget={budget}; raise --max-steps or lower --budget")]
+    #[error("max_steps {max_steps} is below the budget {budget}")]
     MaxStepsBelowBudget {
         /// The requested retired-instruction cap.
         max_steps: usize,
@@ -26,10 +26,7 @@ pub enum ParamsError {
         budget: u64,
     },
     /// The title declares a primary stack larger than the reservation.
-    #[error(
-        "primary_stacksize=0x{declared:x} exceeds reserved stack region 0x{reserved:x}; \
-         raise PS3_PRIMARY_STACK_SIZE"
-    )]
+    #[error("primary_stacksize 0x{declared:x} exceeds the reserved 0x{reserved:x}")]
     StackExceedsReservation {
         /// The decoded declaration, in bytes.
         declared: u32,
@@ -92,10 +89,7 @@ pub(super) fn resolve_boot_params(
             // would never advance.
             sink.warn(
                 Place::START,
-                event!(
-                    "budget_raised",
-                    "boot: budget 0 retires no work; raised to 1"
-                ),
+                event!("budget_raised", "budget: 1 (asked: 0)"),
             );
             Budget::new(1)
         } else {
@@ -117,11 +111,9 @@ pub(super) fn resolve_boot_params(
             Place::START,
             event!(
                 "step_cap_rounded",
-                "boot: max_steps={asked} is not a multiple of budget={budget}; \
-                 the effective cap is {cap} retired instructions",
-                asked = execution.runtime_max_steps,
-                budget = step_budget.raw(),
+                "step cap: {cap} (asked: {asked})",
                 cap = effective_max_steps,
+                asked = execution.runtime_max_steps,
             ),
         );
     }
@@ -174,11 +166,10 @@ fn resolve_primary_prio(declared: Option<i32>, sink: &dyn crate::BootSink) -> u3
         Place::START,
         event!(
             "primary_prio_not_adopted",
-            "boot: sys_proc_param primary_prio={declared} is outside 0..{limit}; \
-             the kernel does not adopt it -- using the default {default}",
+            "primary_prio: {default} (declared: {declared}, range: 0..{limit})",
+            default = DEFAULT_PRIMARY_PRIO,
             declared = p,
             limit = SYS_PROCESS_PARAM_PRIO_LIMIT,
-            default = DEFAULT_PRIMARY_PRIO,
         ),
     );
     DEFAULT_PRIMARY_PRIO
@@ -220,13 +211,12 @@ fn resolve_primary_stacksize(declared: Option<u32>, sink: &dyn crate::BootSink) 
             Place::START,
             event!(
                 "primary_stack_not_adopted",
-                "boot: sys_proc_param primary_stacksize=0x{declared:x} is outside \
-                 0x{min:x}..=0x{max:x}; the kernel \
-                 does not adopt it -- using the default 0x{default:x}",
+                "primary_stacksize: 0x{default:x} (declared: 0x{declared:x}, limits: \
+                 0x{min:x} to 0x{max:x})",
+                default = PS3_PRIMARY_STACK_SIZE_DEFAULT,
                 declared,
                 min = PS3_PRIMARY_STACK_SIZE_MIN,
                 max = PS3_PRIMARY_STACK_SIZE_MAX,
-                default = PS3_PRIMARY_STACK_SIZE_DEFAULT,
             ),
         );
         PS3_PRIMARY_STACK_SIZE_DEFAULT

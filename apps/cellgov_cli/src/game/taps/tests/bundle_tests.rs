@@ -43,12 +43,12 @@ fn an_event_that_loses_records_is_a_warning_and_a_resolved_nid_is_debug_output()
         (
             WatchEvent::Bound("resolved"),
             Level::Debug,
-            "[cellgov] hle-return-watch: resolved",
+            "hle-return-watch: resolved",
         ),
         (
             WatchEvent::Unwatched("not present"),
             Level::Warn,
-            "[cellgov] hle-return-watch: not present",
+            "hle-return-watch: not present",
         ),
         (
             WatchEvent::WriteFailed {
@@ -56,7 +56,7 @@ fn an_event_that_loses_records_is_a_warning_and_a_resolved_nid_is_debug_output()
                 error: &error,
             },
             Level::Warn,
-            "[cellgov] store-watch: write failed: disk full; the capture is truncated from here",
+            "store-watch: write: disk full",
         ),
     ];
     for (event, level, line) in rows {

@@ -37,7 +37,7 @@ pub enum RunError {
     #[error("save-boot-summary: {0}")]
     SaveBootSummary(#[source] observation::ObservationSaveError),
     /// The `--save-state-trace` write failed.
-    #[error("save-state-trace: failed to write {path} ({bytes} bytes): {source}")]
+    #[error("save-state-trace: write {path} ({bytes} bytes): {source}")]
     SaveStateTrace {
         path: String,
         /// The trace size the command tried to write.
@@ -46,20 +46,17 @@ pub enum RunError {
         source: std::io::Error,
     },
     /// The run holds no SPU unit to capture.
-    #[error("save-spu-local-store: the run holds no SPU unit")]
+    #[error("save-spu-local-store: no SPU unit")]
     NoSpuUnit,
     /// The run holds several SPU units and the command named none.
-    #[error(
-        "save-spu-local-store: the run holds SPU units {}; pass --spu-unit to pick one",
-        listed(units)
-    )]
+    #[error("save-spu-local-store: no --spu-unit, SPU units: {}", listed(units))]
     SeveralSpuUnits {
         /// The ids of the run's SPU units.
         units: Vec<u64>,
     },
     /// The named unit is not one of the run's SPU units.
     #[error(
-        "save-spu-local-store: unit {unit} is no SPU unit of the run; its SPU units are {}",
+        "save-spu-local-store: no SPU unit {unit}, SPU units: {}",
         listed(units)
     )]
     NotAnSpuUnit {
@@ -69,14 +66,14 @@ pub enum RunError {
         units: Vec<u64>,
     },
     /// The `--save-spu-local-store` write failed.
-    #[error("save-spu-local-store: failed to write {path}: {source}")]
+    #[error("save-spu-local-store: write {path}: {source}")]
     SaveSpuLocalStore {
         path: String,
         #[source]
         source: std::io::Error,
     },
     /// The `--save-operand-profile` write failed.
-    #[error("save-operand-profile: failed to write {path}: {source}")]
+    #[error("save-operand-profile: write {path}: {source}")]
     SaveOperandProfile {
         path: String,
         #[source]
@@ -200,7 +197,7 @@ pub(super) fn save_artifacts(
             bytes: bytes.len(),
             source,
         })?;
-        eprintln!("save-state-trace: wrote {} bytes to {path}", bytes.len());
+        eprintln!("save-state-trace: {} bytes, {path}", bytes.len());
     }
     if let Some(request) = &artifacts.spu_local_store {
         let spus: Vec<(u64, &SpuState)> = rt
@@ -218,7 +215,7 @@ pub(super) fn save_artifacts(
             source,
         })?;
         eprintln!(
-            "save-spu-local-store: unit {unit} at pc 0x{:05x}: wrote {path}",
+            "save-spu-local-store: unit {unit}, pc 0x{:05x}, {path}",
             capture.pc
         );
     }
@@ -229,7 +226,7 @@ pub(super) fn save_artifacts(
             source,
         })?;
         eprintln!(
-            "save-operand-profile: {} retirements: wrote {path}",
+            "save-operand-profile: {} retirements, {path}",
             report.retired
         );
     }

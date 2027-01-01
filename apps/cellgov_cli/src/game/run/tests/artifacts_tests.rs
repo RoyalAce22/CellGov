@@ -40,6 +40,6 @@ fn a_run_with_no_spu_unit_or_several_unnamed_is_refused() {
         capture_spu_unit(&[(4, &first), (9, &second)], None).expect_err("two units, none named");
     assert_eq!(
         several.to_string(),
-        "save-spu-local-store: the run holds SPU units 4, 9; pass --spu-unit to pick one"
+        "save-spu-local-store: no --spu-unit, SPU units: 4, 9"
     );
 }

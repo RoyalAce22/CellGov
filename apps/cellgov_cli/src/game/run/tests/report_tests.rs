@@ -19,19 +19,27 @@ fn each_counter_gets_its_own_line() {
         tty_bogus_fd: 4,
     };
     let lines = anomaly_lines(&c);
-    assert_eq!(lines.len(), 4);
-    assert!(lines[0].starts_with("provisional_reads: 1"));
-    assert!(lines[1].starts_with("syscall_response_displacements: 2"));
-    assert!(lines[2].starts_with("tty_oob_captures_dropped: 3"));
-    assert!(lines[3].starts_with("tty_bogus_fd_calls: 4"));
+    let expected = [
+        "provisional_reads: 1",
+        "syscall_response_displacements: 2",
+        "tty_oob_captures_dropped: 3",
+        "tty_bogus_fd_calls: 4",
+    ];
+    assert_eq!(lines, expected);
 }
 
 #[test]
-fn zero_loop_time_qualifies_every_percentage() {
-    let lines = step_profile_lines(&StepTiming::default(), Duration::ZERO, 100);
-    assert!(lines.iter().any(|l| l.contains("WARN: t_loop is zero")));
-    assert!(lines.iter().any(|l| l.contains("steps/sec:     n/a")));
-    assert!(!lines.iter().any(|l| l.contains("inf")));
+fn zero_loop_time_gives_no_percentage_and_no_rate() {
+    let t = StepTiming {
+        step_time: Duration::from_millis(1),
+        commit_time: Duration::ZERO,
+        coverage_time: Duration::ZERO,
+    };
+    for timing in [StepTiming::default(), t] {
+        let lines = step_profile_lines(&timing, Duration::ZERO, 100);
+        assert!(lines.iter().any(|l| l == "  steps/sec:     n/a"));
+        assert!(!lines.iter().any(|l| l.contains('%')), "{lines:?}");
+    }
 }
 
 #[test]
@@ -42,7 +50,6 @@ fn a_measured_loop_reports_a_rate() {
         coverage_time: Duration::from_millis(100),
     };
     let lines = step_profile_lines(&t, Duration::from_secs(1), 2000);
-    assert!(!lines.iter().any(|l| l.contains("WARN")));
     assert!(lines
         .iter()
         .any(|l| l.contains("step (sched)") && l.contains("40.0%")));
@@ -60,9 +67,7 @@ fn buckets_over_the_loop_total_report_the_excess() {
         coverage_time: Duration::ZERO,
     };
     let lines = step_profile_lines(&t, Duration::from_secs(1), 1);
-    assert!(lines
-        .iter()
-        .any(|l| l.contains("other overhead: WARN tracked buckets exceed")));
+    assert!(lines.iter().any(|l| l == "  other overhead:-1s"));
 }
 
 #[test]

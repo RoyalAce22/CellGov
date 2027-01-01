@@ -350,7 +350,7 @@ fn a_nid_one_library_exports_resolves_through_its_opd() {
     let [Binding::Watched(line)] = &lines[..] else {
         panic!("{lines:?}");
     };
-    assert!(line.starts_with("resolved NID 0x000000aa"), "{line}");
+    assert!(line.starts_with("NID 0x000000aa "), "{line}");
 
     w.dispatch(
         UnitId::new(0),
@@ -369,18 +369,17 @@ fn a_nid_with_no_single_mapped_entry_stays_unwatched() {
         (
             &[("libA", 0xAA, 0x9000)],
             None,
-            "NID 0x000000aa OPD at 0x00009000 not mapped",
+            "NID 0x000000aa not watched, OPD 0x00009000 unmapped",
         ),
         (
             &[("_cellAudio", 0xAA, 0x9000), ("cellAudio", 0xAA, 0x9100)],
             entry,
-            "NID 0x000000aa is exported by 2 libraries (_cellAudio, cellAudio); it names no \
-             single function, so it is not watched",
+            "NID 0x000000aa not watched, exported by 2 libraries: _cellAudio, cellAudio",
         ),
         (
             &[("libA", 0xBB, 0x9000)],
             entry,
-            "NID 0x000000aa not present in firmware export table",
+            "NID 0x000000aa not exported",
         ),
     ];
     for (set, code, line) in rows {
@@ -405,13 +404,8 @@ fn a_nid_resolves_once_across_firmware_sets() {
     let same = w.bind(&exports(&[("libA", 0xAA, 0x9000)]), |_| Some(0x1000));
     assert!(same.is_empty(), "{same:?}");
     let moved = w.bind(&exports(&[("libA", 0xAA, 0x9000)]), |_| Some(0x2000));
-    let [Binding::Unwatched(line)] = &moved[..] else {
-        panic!("{moved:?}");
-    };
-    assert!(
-        line.contains("0x00001000") && line.contains("0x00002000 is not watched"),
-        "{line}"
-    );
+    let line = "NID 0x000000aa watched at 0x00001000, not at 0x00002000";
+    assert_eq!(moved, [Binding::Unwatched(line.to_string())]);
     let kinds: Vec<u8> = records(&w.into_inner()).iter().map(|(k, _)| *k).collect();
     assert_eq!(kinds, vec![KIND_RESOLUTION]);
 }

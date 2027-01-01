@@ -26,11 +26,7 @@ pub enum FirmwareLoadError {
         source: std::io::Error,
     },
     /// No `firmware.toml` covers the directory the boot names.
-    #[error(
-        "no firmware.toml at or above {}; the installed firmware is unverifiable. \
-         Reinstall with `cellgov firmware install`, which writes the manifest.",
-        dir.display()
-    )]
+    #[error("prx: no firmware.toml at or above {}", dir.display())]
     NoManifest {
         /// The directory the walk started from.
         dir: PathBuf,
@@ -55,8 +51,7 @@ pub enum FirmwareLoadError {
     },
     /// A loaded module sits outside the root its manifest governs.
     #[error(
-        "firmware module {} is outside the manifest root {}; the manifest-root walk and \
-         the module path disagree",
+        "prx: module {} is outside the manifest root {}",
         file.display(),
         root.display()
     )]
@@ -67,11 +62,7 @@ pub enum FirmwareLoadError {
         root: PathBuf,
     },
     /// A loaded module has no `[[files]]` entry vouching for it.
-    #[error(
-                "{}: not listed in firmware.toml ({rel:?}); the installed firmware and its manifest disagree. \
-         Reinstall with `cellgov firmware install`.",
-        file.display()
-    )]
+    #[error("prx: {}: {rel:?} is not in firmware.toml", file.display())]
     ModuleNotInManifest {
         /// The module with no entry.
         file: PathBuf,
@@ -80,9 +71,7 @@ pub enum FirmwareLoadError {
     },
     /// A loaded module's post-decrypt bytes do not match the manifest.
     #[error(
-        "{}: post-decrypt SHA-256 mismatch against firmware.toml\n  \
-         expected {expected}\n  actual   {actual}\n\
-         The file does not match the installed PUP revision.",
+        "prx: {}: decrypted SHA-256 {actual}, firmware.toml has {expected}",
         file.display()
     )]
     ModuleDigestMismatch {
@@ -117,14 +106,14 @@ pub enum FirmwareLoadError {
         path: PathBuf,
     },
     /// The firmware directory holds no module to select from.
-    #[error("prx: firmware-set mode: no .sprx modules under {}", dir.display())]
+    #[error("prx: no .sprx modules under {}", dir.display())]
     NoModules {
         /// The directory that held none.
         dir: PathBuf,
     },
     /// A `sys/internal` stem a firmware executable cannot boot without
     /// is absent.
-    #[error("prx: firmware-exec boot needs sys/internal/{stem}, absent under {}", dir.display())]
+    #[error("prx: no sys/internal/{stem} under {}", dir.display())]
     InternalStemAbsent {
         /// The stem the shell loads by path.
         stem: &'static str,
@@ -133,9 +122,7 @@ pub enum FirmwareLoadError {
     },
     /// A `sys/internal` stem is present but import-closure selection
     /// dropped it, leaving the shell's load-by-path unbacked.
-    #[error(
-        "prx: firmware-exec boot needs sys/internal/{stem}, but selection dropped it: {reason}"
-    )]
+    #[error("prx: sys/internal/{stem} not selected: {reason}")]
     InternalStemDropped {
         /// The stem the shell loads by path.
         stem: &'static str,
@@ -143,20 +130,20 @@ pub enum FirmwareLoadError {
         reason: String,
     },
     /// Import-closure selection refused the candidate set.
-    #[error("prx: firmware-set selection failed: {source}")]
+    #[error("prx: select modules: {source}")]
     Selection {
         /// The selector's own account of the refusal.
         #[source]
         source: cellgov_ppu::prx_loader::PrxLoaderError,
     },
     /// A selected module's path carries no usable filename stem.
-    #[error("prx: cannot derive a module stem from {path}")]
+    #[error("prx: {path} has no file stem")]
     NoStem {
         /// The selected path with no filename stem.
         path: String,
     },
     /// A selected module failed to parse as a PRX.
-    #[error("prx: failed to parse {path}: {source}")]
+    #[error("prx: parse {path}: {source}")]
     ParseModule {
         /// The module that did not parse.
         path: String,
@@ -179,7 +166,7 @@ pub enum FirmwareLoadError {
         addr: u64,
     },
     /// The loader could not place the selected set.
-    #[error("prx: firmware-set load failed at base 0x{base:016x}: {source}")]
+    #[error("prx: load at base 0x{base:016x}: {source}")]
     LoadSet {
         /// The placement base the loader was given.
         base: u64,
@@ -187,7 +174,7 @@ pub enum FirmwareLoadError {
         source: cellgov_ppu::prx_loader::PrxLoaderError,
     },
     /// The GOT batch was rejected, so no import was bound.
-    #[error("prx: firmware-set GOT patch aborted ({source})")]
+    #[error("prx: GOT patch: {source}")]
     GotPatch {
         /// Which staging step refused the batch.
         #[source]
@@ -195,7 +182,7 @@ pub enum FirmwareLoadError {
     },
     /// The trampoline-only GOT batch was rejected, so every import slot
     /// still holds its pre-load bytes.
-    #[error("prx: trampoline-only GOT patch aborted ({source})")]
+    #[error("prx: trampoline GOT patch: {source}")]
     TrampolineGotPatch {
         /// Which staging step refused the batch.
         #[source]
@@ -203,7 +190,7 @@ pub enum FirmwareLoadError {
     },
     /// The loader's export table answered `keys()` with a pair its
     /// `get()` does not hold.
-    #[error("prx: export table key {namespace:?}::0x{nid:08x} vanished between keys() and get()")]
+    #[error("prx: export {namespace:?}::0x{nid:08x} has no entry")]
     ExportVanished {
         /// The export namespace the key named.
         namespace: String,
@@ -211,10 +198,7 @@ pub enum FirmwareLoadError {
         nid: u32,
     },
     /// An export OPD lies outside the 32-bit guest address space.
-    #[error(
-        "prx: export {namespace:?}::0x{nid:08x} OPD 0x{opd:016x} exceeds the 32-bit \
-         guest address space"
-    )]
+    #[error("prx: export {namespace:?}::0x{nid:08x}: OPD 0x{opd:016x} is past 32 bits")]
     ExportBeyondU32 {
         /// The export namespace.
         namespace: String,
@@ -225,19 +209,13 @@ pub enum FirmwareLoadError {
     },
     /// The loader's topological order names a module absent from its
     /// loaded set.
-    #[error(
-        "prx: topological order names module id 0x{id:08x} absent from the loaded set; \
-         the loader's order/loaded invariant broke"
-    )]
+    #[error("prx: module 0x{id:08x} is in the load order and not loaded")]
     OrderWithoutModule {
         /// The module id the order named.
         id: u32,
     },
     /// A loaded module has no recorded filesystem stem.
-    #[error(
-        "prx: loaded module id 0x{id:08x} ({name:?}) has no recorded stem; the loader's \
-         module-id/stem invariant broke"
-    )]
+    #[error("prx: module 0x{id:08x} ({name:?}) has no stem")]
     ModuleWithoutStem {
         /// The loaded module's id.
         id: u32,

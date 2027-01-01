@@ -41,7 +41,7 @@ pub enum ContentRegisterError {
     },
     /// Reading the host file failed (NotFound, permission-denied, IO).
     #[error(
-        "content: failed to read host file {} for guest path {:?}: {source}{}{}",
+        "content: read {} for guest path {:?}: {source}{}{}",
         host_path.display(),
         guest_path,
         render_also_probed(also_probed),
@@ -67,7 +67,7 @@ pub enum ContentRegisterError {
     },
     /// Two manifest entries name the same `guest_path`.
     #[error(
-        "content: duplicate guest path {:?} in manifest (first host source {}, second host source {})",
+        "content: duplicate guest path {:?}, from {} and {}",
         guest_path,
         first_host_path.display(),
         second_host_path.display(),
@@ -83,8 +83,7 @@ pub enum ContentRegisterError {
     /// A manifest entry names a `guest_path` the host registers itself
     /// before any manifest is read.
     #[error(
-        "content: guest path {:?} (host source {}) is one the LV2 host registers itself; a \
-         manifest cannot supply it",
+        "content: guest path {:?}, from {}, is built in",
         guest_path,
         host_path.display(),
     )]
@@ -97,9 +96,7 @@ pub enum ContentRegisterError {
     /// No base directory: the override env var is unset or empty, and
     /// the caller gave no EBOOT directory.
     #[error(
-        "content: no base directory for {n} manifest entr{}: {} and the composition names \
-         no EBOOT directory",
-        if *n == 1 { "y" } else { "ies" },
+        "content: no directory for {n} files: no EBOOT directory, {}",
         render_no_override(override_env)
     )]
     NoBase {
@@ -119,16 +116,12 @@ fn render_also_probed(also_probed: &[PathBuf]) -> String {
         .map(|p| p.display().to_string())
         .collect::<Vec<_>>()
         .join(", ");
-    format!(" (also absent under: {list})")
+    format!(", also absent: {list}")
 }
 
 fn render_override_hint(override_env: &Option<String>) -> String {
     match override_env {
-        Some(env) => format!(
-            " (override env var {env} is set; either drop the \
-             file into that directory or unset {env} to read \
-             from the composition's EBOOT directories)"
-        ),
+        Some(env) => format!(" (from {env})"),
         None => String::new(),
     }
 }
@@ -138,7 +131,7 @@ fn render_override_hint(override_env: &Option<String>) -> String {
 fn render_no_override(override_env: &Option<String>) -> String {
     match override_env {
         Some(env) => format!("{env} is unset or empty"),
-        None => "the manifest declares no override_base_env".to_string(),
+        None => "no override_base_env".to_string(),
     }
 }
 

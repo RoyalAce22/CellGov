@@ -63,25 +63,18 @@ fn a_boot_whose_reads_depend_on_the_hosts_keys_or_memory_gives_no_rows() {
         (
             "a host with too little memory",
             boot(99, served, vec![refused(damaged), no_memory]),
-            Some(format!(
-                "this host has too little memory for the kernel's program segments, so the boot of \
-                 10 steps and 0 repository reads gives no rows: {no_memory}"
-            )),
+            Some(format!("no rows, 10 steps, 0 reads: {no_memory}")),
         ),
         (
             "a missing key",
             boot(248, served, vec![refused(damaged), no_key]),
-            Some(format!(
-                "the kernel's reads depend on this host's keys, so the boot of 10 steps and 0 \
-                 repository reads gives no rows: {no_key}"
-            )),
+            Some(format!("no rows, 10 steps, 0 reads: {no_key}")),
         ),
         (
             "a request, no service",
             boot(99, None, vec![]),
             Some(format!(
-                "the boot stopped after 10 steps and 0 repository reads (not modelled: a case), \
-                 and this host has no service for program segments: {UNAVAILABLE}"
+                "no rows, 10 steps, 0 reads, not modelled: a case: {UNAVAILABLE}"
             )),
         ),
         ("a request, a service", boot(99, served, vec![]), None),

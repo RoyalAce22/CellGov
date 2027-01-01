@@ -77,20 +77,14 @@ fn anonymous_mode_buckets_primary_zero_and_keeps_others_verbatim() {
         .iter()
         .find(|l| l.contains("data-in-text"))
         .expect("bucket fires");
-    assert!(bucket_line.contains("3 distinct encodings"));
+    assert!(bucket_line.contains(": 3 encodings, "));
     assert!(bucket_line.contains(&format!("{} words", 1247 + 664 + 134)));
-    assert!(bucket_line.contains("SectionFilteredAnonymous"));
     let verbatim: Vec<&String> = lines.iter().filter(|l| l.starts_with("  ")).collect();
     assert_eq!(verbatim.len(), 3, "1 bucket + 2 verbatim rows");
     assert!(lines.iter().any(|l| l.contains("missing mfdsisr")));
     let word = guest_bytes(4, "0x38000000");
     let unknown = format!("  7x  no documented encoding for raw {word}");
     assert!(lines.contains(&unknown), "{lines:?}");
-    let header = lines
-        .iter()
-        .find(|l| l.contains("distinct rejected encoding"))
-        .expect("header");
-    assert!(header.contains("3 distinct"));
 }
 
 #[test]
@@ -118,11 +112,13 @@ fn section_filtered_named_prints_every_row_verbatim() {
 }
 
 #[test]
-fn not_run_prints_no_gaps_message_with_empty_report() {
+fn a_report_with_no_gaps_is_the_one_line_of_counts() {
     let r = PrescanReport::default();
     let c = coverage_with_mode(CoverageMode::NotRun);
     let lines = format_prescan_report(&r, &c, "<synth>");
-    assert!(lines.iter().any(|l| l.contains("no rejected encodings")));
+    let counts = "prescan: <synth>: 1 segments, 1000000 bytes, 0 instructions, 0 accepted, \
+                  0 stubbed, 0 rejected, mode NotRun";
+    assert_eq!(lines, [counts]);
 }
 
 #[test]
@@ -147,36 +143,26 @@ fn conservation_identity_holds_in_every_mode() {
 }
 
 #[test]
-fn mode_note_appended_only_for_anonymous() {
+fn the_counts_name_the_coverage_mode() {
     let r = mixed_report();
-    for (mode, expect_note) in [
-        (CoverageMode::SectionFilteredAnonymous, true),
-        (CoverageMode::SectionFiltered, false),
-        (CoverageMode::SegmentFallback, false),
-        (CoverageMode::NotRun, false),
+    for mode in [
+        CoverageMode::SectionFilteredAnonymous,
+        CoverageMode::SectionFiltered,
+        CoverageMode::SegmentFallback,
+        CoverageMode::NotRun,
     ] {
         let c = coverage_with_mode(mode);
         let lines = format_prescan_report(&r, &c, "<synth>");
-        let summary = &lines[0];
-        assert!(summary.contains(&format!("{mode:?}")));
-        let has_note = summary.contains("section names absent");
-        assert_eq!(has_note, expect_note, "mode={mode:?}");
+        assert!(lines[0].ends_with(&format!(", mode {mode:?}")), "{lines:?}");
     }
 }
 
 #[test]
-fn header_row_count_reflects_post_bucket_total() {
-    // mixed_report has 5 gaps total: 3 primary-0 + 1 SPR + 1
-    // non-reserved EncodingNotRecognized. In anonymous mode the
-    // 3 primary-0 rows fold to one synthetic line, so the
-    // header should claim 3 distinct (1 synthetic + 2
-    // verbatim), not the raw 5.
+fn the_header_counts_each_encoding_that_the_data_row_folds() {
+    // Three of the five encodings have primary opcode 0, and one row
+    // holds them.
     let r = mixed_report();
     let c = coverage_with_mode(CoverageMode::SectionFilteredAnonymous);
     let lines = format_prescan_report(&r, &c, "<synth>");
-    let header = lines
-        .iter()
-        .find(|l| l.contains("distinct rejected encoding"))
-        .expect("header");
-    assert!(header.starts_with("prescan: 3 distinct"));
+    assert_eq!(lines[1], "prescan: 5 rejected encodings:");
 }

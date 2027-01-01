@@ -151,11 +151,10 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     print(b"more text of it");
     printed.extend([
         "DEBUG guest: 12 bytes at 15 of TTY.log\n",
-        "WARN  boot log: TTY.log is cut: it holds the first 18 bytes of the guest's text, \
-         and the end files hold the last ones\n",
+        "WARN  boot log: cut: TTY.log, limit 18 bytes\n",
         "WARN  log test: next\n",
         "DEBUG guest: 15 bytes at 27 of TTY.log\n",
-        "WARN  boot log: cut: 10 bytes are missing between TTY.log and TTY.end-000000000028.log\n",
+        "WARN  boot log: cut: 10 bytes missing between TTY.log and TTY.end-000000000028.log\n",
         "WARN  log test: next\n",
     ]);
     // A thread of the open compresses the older of the two. After the close,

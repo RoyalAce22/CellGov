@@ -100,13 +100,12 @@ fn start_boot_modules(
         let skip = if prx_modules.is_empty() {
             event!(
                 "module_starts_none_to_skip",
-                "module_start: boot override skip_module_start set, but no PRX was loaded -- \
-                 it has no effect",
+                "module_start: skip_module_start unused, no PRX loaded",
             )
         } else {
             event!(
                 "module_starts_skipped",
-                "module_start: skipped (boot override skip_module_start)",
+                "module_start: skipped (skip_module_start)",
             )
         };
         sink.warn(now(rt), skip);
@@ -119,7 +118,7 @@ fn start_boot_modules(
         now(rt),
         event!(
             "module_starts",
-            "module_start: {modules} modules have a module_start, {faulted} faulted",
+            "module_start: {modules} modules, {faulted} faulted",
             modules = completed + faulted.len(),
             faulted = faulted.len(),
         ),

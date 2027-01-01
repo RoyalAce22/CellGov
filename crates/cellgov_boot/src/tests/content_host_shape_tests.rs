@@ -50,10 +50,8 @@ fn a_leading_slash_host_path_resolves_to_itself_and_is_probed_once() {
     assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
 }
 
-const BACKSLASH: &str =
-    "host must not contain '\\' (backslash); use POSIX-shape forward slashes only";
-const NOT_POSIX: &str =
-    "host must use POSIX shape; rewrite with forward slashes and a leading '/' for an absolute path";
+const BACKSLASH: &str = "host must not contain '\\'";
+const NOT_POSIX: &str = "host must use POSIX shape";
 
 /// Assert that the provider refuses `raw` for `reason` before it reads any base.
 fn assert_refused(label: &str, raw: &str, reason: &str) {
