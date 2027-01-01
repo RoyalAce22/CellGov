@@ -9,6 +9,7 @@ mod bench_all_tally;
 mod boot_firmware_floor_warning;
 mod boot_log;
 mod boot_log_levels;
+mod boot_log_replay;
 mod boot_log_text;
 mod build_checkout;
 mod cli_reference;

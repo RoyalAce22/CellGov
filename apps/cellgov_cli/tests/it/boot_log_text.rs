@@ -12,7 +12,7 @@ use super::boot_log::{program, system_call, EBOOT, TEXT};
 
 /// A PPU executable whose code comes from `code`, which gets the address of
 /// `data`.
-fn program_with(code: impl Fn(u32) -> Vec<u32>, data: &[u8]) -> Vec<u8> {
+pub(super) fn program_with(code: impl Fn(u32) -> Vec<u32>, data: &[u8]) -> Vec<u8> {
     let bytes = 4 * code(TEXT).len() as u32;
     program(&code(TEXT + bytes), data)
 }
@@ -22,7 +22,7 @@ const CUT: &[u8; 8] = b"cut off\0";
 
 /// A PPU executable that prints [`CUT`] and then runs `end`, which gets the
 /// address of 40 bytes: 4 free ones, and the attributes of a semaphore.
-fn prints_and_then(end: impl Fn(u32) -> Vec<u32>) -> Vec<u8> {
+pub(super) fn prints_and_then(end: impl Fn(u32) -> Vec<u32>) -> Vec<u8> {
     let attributes = [SYS_SYNC_FIFO, SYS_SYNC_NOT_PROCESS_SHARED];
     let attributes: Vec<u8> = attributes.iter().flat_map(|n| n.to_be_bytes()).collect();
     let data = [&CUT[..], &[0; 8], &attributes, &[0; 24]].concat();
@@ -36,7 +36,7 @@ fn prints_and_then(end: impl Fn(u32) -> Vec<u32>) -> Vec<u8> {
 
 /// The code that waits forever: a semaphore with the count 0, and no other
 /// thread.
-fn wait_forever(free: u32) -> Vec<u32> {
+pub(super) fn wait_forever(free: u32) -> Vec<u32> {
     let mut code = system_call(syscall::SEMAPHORE_CREATE, &[free, free + 8, 0, 1]);
     let mut wait = system_call(syscall::SEMAPHORE_WAIT, &[free, 0]);
     // [PPC-Book1 p:37 s:3.3.2] lwz D-form: r3 = the word at r3, the ID of the

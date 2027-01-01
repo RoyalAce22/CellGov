@@ -95,7 +95,7 @@ const PRINTED: [&[u8]; 3] = [b"one\n", b"two\n\0", b"three"];
 
 /// A PPU executable that prints [`PRINTED`] and then ends its process with
 /// code 0. Before the last part, it makes a write from unmapped memory.
-fn printer() -> Vec<u8> {
+pub(super) fn printer() -> Vec<u8> {
     const UNMAPPED: u32 = 0x7fff_0000;
     let data = [&PRINTED.concat()[..], &[0; 4]].concat();
     let code = |data_at: u32| {
@@ -123,7 +123,7 @@ fn printer() -> Vec<u8> {
 
 /// A PPU executable that writes text, calls the HLE function 0, and then makes
 /// a hypercall. Only the first 4 bytes of the text are in memory.
-fn caller_of_each_kind() -> Vec<u8> {
+pub(super) fn caller_of_each_kind() -> Vec<u8> {
     // No memory of a boot follows this region.
     let end = PS3_RSX_IOMAP_BASE + PS3_RSX_IOMAP_SIZE as u64;
     let last_word = u32::try_from(end - 4).expect("a 32-bit address");

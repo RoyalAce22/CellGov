@@ -1,8 +1,8 @@
 //! Reproduces the committed repository read log by booting each logged
 //! firmware's stored kernel from the operator-owned installed firmware, and
-//! holds two boots of the 4.93 kernel against each other. Also holds the
-//! recorded returns of that kernel's system calls against its own threads, and
-//! the process of each text of a program against its process ids.
+//! holds two boots of the 4.93 kernel, and their logs, against each other. Also
+//! holds the recorded returns of that kernel's system calls against its own
+//! threads, and the process of each text of a program against its process ids.
 //!
 //! With `CELLGOV_REGENERATE=1` set, the first test writes the re-extracted
 //! table over the committed one and compares nothing.
@@ -34,6 +34,10 @@ use cellgov_ps3_abi::hw::spu_slb::MFC_SLB_ENTRIES;
 use cellgov_ps3_abi::lv2::syscall::PROCESS_GETPID;
 use cellgov_testkit::scratch::scratch_labeled;
 use cellgov_trace::{TraceReader, TraceRecord};
+
+#[path = "common/boot_log_difference.rs"]
+mod boot_log_difference;
+use boot_log_difference::assert_same_logs;
 
 #[path = "common/boot_log_messages.rs"]
 mod boot_log_messages;
@@ -76,6 +80,23 @@ fn stored_kernels(root: &Path) -> BTreeMap<String, (String, PathBuf)> {
         );
     }
     kernels
+}
+
+/// The command that boots the kernel of the firmware `fw`, which
+/// [`stored_kernels`] found. Its logs go to `log` and its table to `output`.
+fn census(fw: &str, stored: &(String, PathBuf), log: &Path, output: &Path) -> Command {
+    let (pup_sha256, kernel) = stored;
+    let mut command = Command::new(env!("CARGO_BIN_EXE_cellgov"));
+    command
+        .args(["dev", "repository-census", "--log-dir"])
+        .arg(log)
+        .arg(kernel)
+        .args(["--fw", fw, "--pup-sha256", pup_sha256])
+        .arg("--output-dir")
+        .arg(output)
+        .env_remove("CELLGOV_PS3_VFS_ROOT")
+        .current_dir(installed_firmware::workspace_root());
+    command
 }
 
 /// Checks that `messages` are the warnings about calls with a gap, and then the
@@ -122,20 +143,13 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
 
     assert_eq!(REPOSITORY_LOGGED_FIRMWARE.len(), 1);
     for fw in REPOSITORY_LOGGED_FIRMWARE {
-        let (pup_sha256, kernel) = stored.get(*fw).unwrap_or_else(|| {
+        let stored_kernel = stored.get(*fw).unwrap_or_else(|| {
             panic!("firmware {fw}: no installed entry stores a kernel; install that firmware")
         });
-        let result = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-            .args(["dev", "repository-census", "--log-dir"])
-            .arg(&log)
-            .arg(kernel)
-            .args(["--fw", fw, "--pup-sha256", pup_sha256])
-            .arg("--output-dir")
-            .arg(output.as_ref())
+        let (pup_sha256, kernel) = stored_kernel;
+        let result = census(fw, stored_kernel, &log, &output)
             .arg("--guest-output")
             .arg(&guest)
-            .env_remove("CELLGOV_PS3_VFS_ROOT")
-            .current_dir(root)
             .output()
             .expect("run repository-census");
         let stderr = String::from_utf8_lossy(&result.stderr);
@@ -239,16 +253,8 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         }
 
         // No record of a run that ends at its step cap is a failure.
-        let capped = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-            .args(["dev", "repository-census", "--log-dir"])
-            .arg(&log)
-            .arg(kernel)
-            .args(["--fw", fw, "--pup-sha256", pup_sha256])
-            .arg("--output-dir")
-            .arg(output.as_ref())
+        let capped = census(fw, stored_kernel, &log, &output)
             .args(["--max-steps", "1000", "--log-level", "debug"])
-            .env_remove("CELLGOV_PS3_VFS_ROOT")
-            .current_dir(root)
             .output()
             .expect("run repository-census");
         let stderr = String::from_utf8_lossy(&capped.stderr);
@@ -290,17 +296,9 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         std::fs::write(tree.join("firmware.toml"), manifest).expect("write the manifest");
         let runs = || boot_log_messages::run_folders(&log).len();
         let before = runs();
-        let refused = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-            .args(["dev", "repository-census", "--log-dir"])
-            .arg(&log)
-            .arg(kernel)
-            .args(["--fw", fw, "--pup-sha256", pup_sha256])
-            .arg("--output-dir")
-            .arg(output.as_ref())
+        let refused = census(fw, stored_kernel, &log, &output)
             .arg("--dev-flash")
             .arg(&tree)
-            .env_remove("CELLGOV_PS3_VFS_ROOT")
-            .current_dir(root)
             .output()
             .expect("run repository-census");
         let stderr = String::from_utf8_lossy(&refused.stderr);
@@ -326,6 +324,42 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         REPOSITORY_READ.file(),
         archive::REPOSITORY_REGENERATE
     );
+}
+
+#[test]
+fn two_boots_of_the_kernel_write_identical_logs_after_the_head() {
+    // The kernel prints its first three lines before this step.
+    const STEPS: &str = "17000";
+    let fw = installed_firmware::TEST_FIRMWARE_VERSION;
+    let stored = stored_kernels(installed_firmware::workspace_root());
+    let stored_kernel = stored.get(fw).expect("the stored kernel");
+    let output = scratch_labeled("repository_census_replay");
+    let levels = ["info", "trace"];
+    std::thread::scope(|scope| {
+        for level in levels {
+            let mut command = census(fw, stored_kernel, &output.join(level), &output);
+            command.args(["--max-steps", STEPS, "--log-level", level]);
+            // Two boots at one time would write the same `latest.txt`.
+            scope.spawn(move || {
+                for _ in 0..2 {
+                    let boot = command.output().expect("run repository-census");
+                    let stderr = String::from_utf8_lossy(&boot.stderr);
+                    assert_eq!(boot.status.code(), Some(1), "{level}: {stderr}");
+                    assert!(stderr.contains("--max-steps 17000 reached"), "{stderr}");
+                }
+            });
+        }
+    });
+    for level in levels {
+        let runs = boot_log_messages::run_folders(&output.join(level));
+        let [first, second] = &runs[..] else {
+            panic!("{level}: {runs:?}");
+        };
+        assert_eq!(read(&first.join("kernel.tty")).lines().count(), 3);
+        let timeline = read(&first.join("timeline.log"));
+        assert_eq!(timeline.contains(" DEBUG lv1: "), level == "trace");
+        assert_same_logs(&format!("the kernel at {level}"), first, second);
+    }
 }
 
 struct OperatorVault(KeyVault);
