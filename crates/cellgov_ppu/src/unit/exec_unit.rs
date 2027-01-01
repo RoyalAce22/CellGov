@@ -30,7 +30,7 @@ impl ExecutionUnit for PpuExecutionUnit {
         ctx: &ExecutionContext<'_>,
         effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        let result = match self.tap.take() {
+        let mut result = match self.tap.take() {
             None => self.run_batch(budget, ctx, effects, &NoTap),
             Some(tap) => {
                 let result = self.run_batch(budget, ctx, effects, tap.as_ref());
@@ -38,6 +38,7 @@ impl ExecutionUnit for PpuExecutionUnit {
                 result
             }
         };
+        result.local_diagnostics.problem_state_entry = self.state.problem_state_entry.take();
         // The runtime reads the state hash only between batches. One
         // check here costs the same at any batch length. A PPU tap that
         // reads the hash at dispatch reads it inside the batch, and only

@@ -25,6 +25,7 @@ mod segment_service;
 mod spe_area;
 mod spe_translation;
 mod stop_gap;
+mod system_calls;
 
 pub use acquire::{kernel_of_record, KernelUnavailable, LoadedKernel};
 pub use device_mmio::{
@@ -35,9 +36,9 @@ pub use disk_volume::{CacheVolume, DiskVolume, DiskVolumeError};
 pub use flash_volume::{FlashVolume, FlashVolumeError};
 pub use from_entry::{
     kernel_partition, run_kernel_from_entry, run_kernel_narrated, run_kernel_traced,
-    run_kernel_with_services, KernelHypercall, KernelHypercallSite, KernelPosition, KernelRun,
-    KernelRunError, KernelRunStop, KernelServices, KernelStorageRequest, KernelSystemCall,
-    TracedKernelRun, RECENT_PCS,
+    run_kernel_watched, run_kernel_with_services, KernelHypercall, KernelHypercallSite,
+    KernelPosition, KernelRun, KernelRunError, KernelRunStop, KernelServices, KernelStorageRequest,
+    KernelSystemCall, TracedKernelRun, RECENT_PCS,
 };
 pub use gpu_access::{GpuAccess, GpuWindow};
 pub use host_tree::HostTreeError;

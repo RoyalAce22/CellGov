@@ -47,6 +47,7 @@ pub use problem_state::{
 pub use stall::{ChannelStall, StallWake};
 pub use step_result::{
     DataAccessFault, ExecutionStepResult, FaultRegisterDump, InterruptRecord, LocalDiagnostics,
+    ProblemStateEntry,
 };
 pub use stop::{RestartError, StopRegisters};
 pub use unit::{

@@ -478,6 +478,7 @@ impl PpuExecutionUnit {
                 data_access: None,
                 interrupt: Some(record),
                 mfc_refusal: None,
+                problem_state_entry: None,
             },
             fault: None,
             syscall_args: None,
@@ -571,6 +572,10 @@ mod interrupt_mediated_resume_tests;
 #[cfg(test)]
 #[path = "tests/interrupt_system_call_tests.rs"]
 mod interrupt_system_call_tests;
+
+#[cfg(test)]
+#[path = "tests/problem_state_entry_tests.rs"]
+mod problem_state_entry_tests;
 
 #[cfg(test)]
 #[path = "tests/interrupt_code_event_tests.rs"]

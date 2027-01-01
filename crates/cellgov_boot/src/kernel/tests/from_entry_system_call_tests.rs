@@ -15,25 +15,30 @@ use super::page_table::{
 use super::*;
 
 /// The effective address of the program.
-const PROGRAM: u64 = ((ESID_EA << 16) | DATA_PAGE) as u64;
+pub(super) const PROGRAM: u64 = ((ESID_EA << 16) | DATA_PAGE) as u64;
 const SYSTEM_CALL: u32 = 141;
-const SC_0: u32 = 0x4400_0002;
+pub(super) const SC_0: u32 = 0x4400_0002;
 
-/// A kernel that maps the page of the program and enters it with `rfid`. The
-/// program makes a storage hypercall, which lv1 denies to problem state, and
-/// then its system call. The system call vector fills r3 to r10 and makes [`STOP_CALL`].
-fn program_elf() -> Vec<u8> {
-    let mut code = vec![li(3, 0), li(4, 2), lis(5, 0x1014), SLDI_R5_32];
-    code.extend(hypercall(CONSTRUCT_VIRTUAL_ADDRESS_SPACE));
-    code.push(li(3, vas_id()));
-    code.extend(hypercall(SELECT_VIRTUAL_ADDRESS_SPACE));
-    code.extend([
+/// Puts the segment of the program in the SLB of the thread.
+pub(super) fn map_segment() -> [u32; 5] {
+    [
         li(12, 0),
         oris(12, 12, ESID_EA | (SLB_VALID >> 16) as u32),
         lis(13, VSID >> 4),
         ori(13, 13, (VSID & 0xF) << 12),
         // `slbmte r13, r12`.
         0x7C00_0324 | (13 << 21) | (12 << 11),
+    ]
+}
+
+/// Maps the page of the program.
+pub(super) fn map_program() -> Vec<u32> {
+    let mut code = vec![li(3, 0), li(4, 2), lis(5, 0x1014), SLDI_R5_32];
+    code.extend(hypercall(CONSTRUCT_VIRTUAL_ADDRESS_SPACE));
+    code.push(li(3, vas_id()));
+    code.extend(hypercall(SELECT_VIRTUAL_ADDRESS_SPACE));
+    code.extend(map_segment());
+    code.extend([
         li(3, 0),
         li(4, SLOT),
         lis(5, VSID >> 4),
@@ -42,10 +47,12 @@ fn program_elf() -> Vec<u8> {
         ori(6, 6, PP_READ_WRITE),
     ]);
     code.extend(hypercall(WRITE_HTAB_ENTRY));
-    code.extend([
-        // `mtdec r4`: no decrementer interrupt comes before the call.
-        lis(4, 0x7FFF),
-        0x7C96_03A6,
+    code
+}
+
+/// Enters the program with `rfid`.
+pub(super) fn enter_program() -> [u32; 7] {
+    [
         // `mtsrr0 r3`, `mfmsr r4`, `mtsrr1 r4` and `rfid`.
         li(3, DATA_PAGE),
         oris(3, 3, ESID_EA),
@@ -54,11 +61,28 @@ fn program_elf() -> Vec<u8> {
         ori(4, 4, MSR_PR as u32),
         0x7C9B_03A6,
         0x4C00_0024,
-    ]);
-    let place = |code: &mut Vec<u32>, real: u64, words: &[u32]| {
-        code.resize(((BASE + real - ENTRY) / 4) as usize, B_SELF);
-        code.extend(words);
-    };
+    ]
+}
+
+/// Puts `words` at the real address `real` of the `code` of a [`kernel_elf`],
+/// past the words that it has.
+pub(super) fn place(code: &mut Vec<u32>, real: u64, words: &[u32]) {
+    let at = ((BASE + real - ENTRY) / 4) as usize;
+    assert!(code.len() <= at, "{} words before {real:#x}", code.len());
+    code.resize(at, B_SELF);
+    code.extend(words);
+}
+
+/// `mtdec r4` with a value that takes no interrupt during a test.
+pub(super) const FAR_DECREMENTER: [u32; 2] = [0x3C80_7FFF, 0x7C96_03A6];
+
+/// A kernel that maps the page of the program and enters it with `rfid`. The
+/// program makes a storage hypercall, which lv1 denies to problem state, and
+/// then its system call. The system call vector fills r3 to r10 and makes [`STOP_CALL`].
+fn program_elf() -> Vec<u8> {
+    let mut code = map_program();
+    code.extend(FAR_DECREMENTER);
+    code.extend(enter_program());
     let mut handler: Vec<u32> = (3..=10).map(|register| li(register, register)).collect();
     handler.extend(hypercall(STOP_CALL));
     place(&mut code, VECTOR_SYSTEM_CALL, &handler);

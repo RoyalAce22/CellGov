@@ -53,6 +53,7 @@ use super::spe_area::{
     declare_spe_areas, open_spe_areas, refused_spe_area_access, spe_area_access, spe_area_regions,
     SpeAreaAccess,
 };
+use super::system_calls::SystemCallLog;
 use crate::diag::is_hypercall;
 use crate::{BootSink, GuestStream, NullSink};
 
@@ -416,6 +417,24 @@ impl ConsoleFeed<'_> {
     }
 }
 
+/// Who gets what a run gives while it steps.
+struct RunOutput<'a> {
+    console: ConsoleFeed<'a>,
+    system_calls: SystemCallLog<'a>,
+    /// See [`run_kernel_watched`].
+    watch: &'a mut dyn FnMut(&Runtime, UnitId),
+}
+
+impl<'a> RunOutput<'a> {
+    fn new(sink: &'a dyn BootSink, watch: &'a mut dyn FnMut(&Runtime, UnitId)) -> Self {
+        Self {
+            console: ConsoleFeed { sink, sent: 0 },
+            system_calls: SystemCallLog::new(sink),
+            watch,
+        }
+    }
+}
+
 /// The units of the two hardware threads, by thread.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Threads([UnitId; 2]);
@@ -641,7 +660,9 @@ pub fn run_kernel_with_services(
 /// [`KernelRun::console`] to `sink` while it runs.
 ///
 /// The bytes go to [`BootSink::guest_text`] with
-/// [`GuestStream::LogicalConsole`]. The sink changes no result of the run.
+/// [`GuestStream::LogicalConsole`]. The sink also gets a record of what the
+/// kernel returns for each system call of a program. It changes no result of
+/// the run.
 ///
 /// # Errors
 ///
@@ -653,11 +674,28 @@ pub fn run_kernel_narrated(
     services: &KernelServices,
     sink: &dyn BootSink,
 ) -> Result<KernelRun, KernelRunError> {
+    run_kernel_watched(elf, firmware, step_cap, services, sink, &mut |_, _| {})
+}
+
+/// The run of [`run_kernel_narrated`], which gives the runtime to `watch`
+/// after each committed step of a hardware thread that does not fault, with
+/// the unit of the thread. The step's records and text go to `sink` first.
+///
+/// # Errors
+///
+/// Returns the errors of [`run_kernel_from_entry`].
+pub fn run_kernel_watched(
+    elf: &[u8],
+    firmware: &str,
+    step_cap: usize,
+    services: &KernelServices,
+    sink: &dyn BootSink,
+    watch: &mut dyn FnMut(&Runtime, UnitId),
+) -> Result<KernelRun, KernelRunError> {
     let (mut rt, threads) = start_kernel(elf, firmware, step_cap)?;
     services.install(&mut rt);
-    Ok(run_started_kernel_narrated(
-        &mut rt, firmware, threads, sink,
-    ))
+    let output = RunOutput::new(sink, watch);
+    Ok(run_started_kernel_to(&mut rt, firmware, threads, output))
 }
 
 /// The run of [`run_kernel_with_services`], with its records and the hashes
@@ -726,27 +764,28 @@ fn start_kernel_with_trace(
 
 /// Runs `threads` in `rt` until the run stops.
 pub(super) fn run_started_kernel(rt: &mut Runtime, firmware: &str, threads: Threads) -> KernelRun {
-    run_started_kernel_narrated(rt, firmware, threads, &NullSink)
+    let watch = &mut |_: &Runtime, _| {};
+    run_started_kernel_to(rt, firmware, threads, RunOutput::new(&NullSink, watch))
 }
 
-/// The run of [`run_started_kernel`], whose logical console goes to `sink`.
-fn run_started_kernel_narrated(
+/// The run of [`run_started_kernel`], which goes to `output`.
+fn run_started_kernel_to(
     rt: &mut Runtime,
     firmware: &str,
     threads: Threads,
-    sink: &dyn BootSink,
+    mut output: RunOutput<'_>,
 ) -> KernelRun {
     let mut trails = [KernelTrail::default(), KernelTrail::default()];
     let mut first_process = None;
-    let mut console = ConsoleFeed { sink, sent: 0 };
     let stop = drive(
         rt,
         firmware,
         threads,
         &mut trails,
         &mut first_process,
-        &mut console,
+        &mut output,
     );
+    output.system_calls.finish(rt.steps_taken());
     let hypercall_sites = trails
         .each_mut()
         .map(|t| std::mem::take(&mut t.hypercall_sites));
@@ -938,7 +977,8 @@ fn ppu_unit(rt: &Runtime, id: UnitId) -> Option<&PpuExecutionUnit> {
 /// - [`KernelRunStop::UnitFault`] is the stop for another unit.
 ///
 /// `first_process` gets the kernel's entry into its first process, which
-/// does not stop the run. `console` gives the text of each step to its sink.
+/// does not stop the run. `output` gets the text and the system calls of each
+/// step.
 ///
 /// The loop has no bound of its own: the runtime's step cap ends it.
 fn drive(
@@ -947,7 +987,7 @@ fn drive(
     threads: Threads,
     trails: &mut [KernelTrail; 2],
     first_process: &mut Option<FirstProcess>,
-    console: &mut ConsoleFeed<'_>,
+    output: &mut RunOutput<'_>,
 ) -> KernelRunStop {
     loop {
         let mut step = match rt.step() {
@@ -976,7 +1016,7 @@ fn drive(
             return KernelRunStop::SpeArea(access);
         }
         let committed = rt.commit_step(&mut step);
-        console.send_new(rt);
+        output.console.send_new(rt);
         if let Err(error) = committed {
             return KernelRunStop::Commit(error.to_string());
         }
@@ -986,9 +1026,13 @@ fn drive(
         let (Some(thread), Some(unit)) = (thread, ppu_unit(rt, step.unit)) else {
             continue;
         };
+        let system_call = system_call_of(&step.result, unit, rt.steps_taken());
+        output
+            .system_calls
+            .take_step(thread, unit, &step.result, system_call, rt.steps_taken());
         if let Some(trail) = trails.get_mut(usize::from(thread)) {
             trail.push_pc(unit.state().pc);
-            if let Some(call) = system_call_of(&step.result, unit, rt.steps_taken()) {
+            if let Some(call) = system_call {
                 trail.last_system_call = Some(call);
             }
             if let Some(pc) = last_problem_pc(&step.result, unit) {
@@ -1004,6 +1048,7 @@ fn drive(
                 work: threads.work(rt),
             });
         }
+        (output.watch)(rt, step.unit);
     }
 }
 

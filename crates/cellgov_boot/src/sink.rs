@@ -31,6 +31,8 @@ pub enum Stream {
     Notes,
     /// The warnings, and the witness lines that `boot bench` reads.
     Warnings,
+    /// No stream. Only the log of the boot has the record.
+    LogOnly,
 }
 
 /// Where a boot writes its narration.

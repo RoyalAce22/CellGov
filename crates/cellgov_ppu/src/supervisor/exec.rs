@@ -1,5 +1,6 @@
 //! The privileged forms a thread in supervisor state executes.
 
+use cellgov_exec::ProblemStateEntry;
 use cellgov_ps3_abi::hw::ppu::CELL_BP_VR;
 use cellgov_ps3_abi::hw::ppu_spr::{spr_read_class, spr_write_class, SprClass};
 use cellgov_ps3_abi::hw::ppu_supervisor::{
@@ -11,6 +12,7 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{
 use super::state::SupervisorState;
 use crate::exec::{ExecuteVerdict, PpuFault};
 use crate::instruction::{ppe_privileged_mnemonic, spr_number, PpuInstructionKind};
+use crate::mmu::vsid_of;
 use crate::state::PpuState;
 
 /// The mask of ISA bits `first..=last` of a 64-bit register.
@@ -46,7 +48,7 @@ pub(crate) fn execute(raw: u32, state: &mut PpuState) -> Option<ExecuteVerdict> 
     let l = (raw >> 16) & 1 == 1;
     let hypervisor = state.supervisor()?.msr & MSR_HV != 0;
     let verdict = match (raw >> 26, (raw >> 1) & 0x3FF) {
-        (19, 18) => return Some(rfid(state)),
+        (19, 18) => rfid(state),
         (31, 83) => {
             let msr = state.supervisor()?.msr;
             state.set_gpr(rt, msr);
@@ -81,7 +83,32 @@ pub(crate) fn execute(raw: u32, state: &mut PpuState) -> Option<ExecuteVerdict> 
         }
         _ => unmodelled(mnemonic),
     };
+    note_problem_state_entry(state, &verdict);
     Some(verdict)
+}
+
+/// Keeps the registers of `state` for the step result, when the instruction
+/// that gave `verdict` set MSR\[PR\].
+///
+/// `state` was in supervisor state before the instruction.
+fn note_problem_state_entry(state: &mut PpuState, verdict: &ExecuteVerdict) {
+    let Some(sup) = state.supervisor().filter(|s| s.problem_state()) else {
+        return;
+    };
+    let pc = match verdict {
+        ExecuteVerdict::Branch => state.pc,
+        // The batch loop moves the pc past a move to the MSR.
+        _ => state.pc.wrapping_add(4),
+    };
+    let r1 = state.gpr[1];
+    let entry = ProblemStateEntry {
+        pc,
+        r1,
+        r3: state.gpr[3],
+        r13: state.gpr[13],
+        vsid: vsid_of(sup, r1),
+    };
+    state.problem_state_entry = Some(Box::new(entry));
 }
 
 /// Whether the `mfspr` or `mtspr` word `raw` is an access of the

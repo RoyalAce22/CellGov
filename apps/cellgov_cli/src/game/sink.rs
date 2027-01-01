@@ -6,7 +6,7 @@ use cellgov_boot::{BootSink, GuestStream, Stream};
 use cellgov_diag::{event, Record};
 use cellgov_log::message;
 
-use crate::boot_log::{err_line, out_line};
+use crate::boot_log::{copy, err_line, out_line};
 use crate::guest_output::GuestOutput;
 
 /// Writes a boot's stream of warnings to stderr, and its stream of notes to
@@ -20,6 +20,7 @@ impl BootSink for ConsoleSink {
         let print = match stream {
             Stream::Notes => out_line,
             Stream::Warnings => err_line,
+            Stream::LogOnly => copy,
         };
         print(record.level, &message(&record.event));
     }
@@ -36,8 +37,12 @@ pub(crate) struct StderrSink {
 }
 
 impl BootSink for StderrSink {
-    fn record(&self, _stream: Stream, record: &Record) {
-        err_line(record.level, &message(&record.event));
+    fn record(&self, stream: Stream, record: &Record) {
+        let print = match stream {
+            Stream::Notes | Stream::Warnings => err_line,
+            Stream::LogOnly => copy,
+        };
+        print(record.level, &message(&record.event));
     }
 
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {

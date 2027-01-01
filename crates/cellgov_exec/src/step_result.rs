@@ -58,6 +58,29 @@ pub struct LocalDiagnostics {
     /// The MFC command that stopped an SPU behind the area of a physical
     /// SPU. The runtime then drops the step and refuses every later one.
     pub mfc_refusal: Option<crate::RefusedMfcCommand>,
+    /// The change of a PPU thread from supervisor state to problem state
+    /// in the step, or `None` when the step has no such change.
+    ///
+    /// A step has at most one, because only an interrupt returns the thread
+    /// to supervisor state, and it ends the step.
+    pub problem_state_entry: Option<Box<ProblemStateEntry>>,
+}
+
+/// The registers of a PPU thread when an instruction sets MSR\[PR\] and the
+/// thread enters a program. No instruction of the program ran yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProblemStateEntry {
+    /// The address of the first instruction that the program runs.
+    pub pc: u64,
+    /// The stack pointer.
+    pub r1: u64,
+    /// The result register of a system call.
+    pub r3: u64,
+    /// The thread pointer of a program.
+    pub r13: u64,
+    /// The VSID of the segment that holds `r1`, or `None` when no SLB
+    /// entry holds that segment.
+    pub vsid: Option<u64>,
 }
 
 /// What the PPE's interrupt registers hold after a PPE interrupt.
@@ -129,6 +152,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            problem_state_entry: None,
         }
     }
 
@@ -145,6 +169,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            problem_state_entry: None,
         }
     }
 
@@ -161,6 +186,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            problem_state_entry: None,
         }
     }
 
@@ -177,6 +203,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            problem_state_entry: None,
         }
     }
 
@@ -193,6 +220,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            problem_state_entry: None,
         }
     }
 
@@ -209,6 +237,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            problem_state_entry: None,
         }
     }
 }

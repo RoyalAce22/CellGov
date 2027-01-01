@@ -264,6 +264,12 @@ fn segment(sup: &SupervisorState, ea: u64) -> Option<&SlbEntry> {
         .find(|e| e.valid() && e.esid_v >> SEGMENT_LOG2 == esid)
 }
 
+/// The VSID of the segment that holds `ea`, or `None` when no SLB entry of
+/// `sup` translates `ea`.
+pub fn vsid_of(sup: &SupervisorState, ea: u64) -> Option<u64> {
+    segment(sup, ea).map(SlbEntry::vsid)
+}
+
 fn virtual_mode(
     ea: u64,
     access: Access,
@@ -391,7 +397,7 @@ fn search(
     p: u32,
     pteg: &impl Fn(u64, PtegHalf) -> Option<[u8; PTEG_HALF_BYTES]>,
 ) -> Option<EntryHit> {
-    let vsid = slbe.vsid_flags >> 12;
+    let vsid = slbe.vsid();
     let offset = ea & ((1u64 << SEGMENT_LOG2) - 1);
     let hash_mask = (1u64 << HASH_BITS) - 1;
     let primary = (vsid ^ (offset >> p)) & hash_mask;

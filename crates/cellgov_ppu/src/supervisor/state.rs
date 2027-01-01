@@ -36,6 +36,11 @@ impl SlbEntry {
     pub fn valid(&self) -> bool {
         self.esid_v & SLB_VALID != 0
     }
+
+    /// The VSID, which names the segment in the virtual address space.
+    pub fn vsid(&self) -> u64 {
+        self.vsid_flags >> 12
+    }
 }
 
 /// The registers a thread in supervisor state reads and writes.

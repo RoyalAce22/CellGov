@@ -1,0 +1,320 @@
+//! What the kernel returns for each system call of a program.
+//!
+//! A call can block, so calls often end in another order than they start. A
+//! thread can also block on one hardware thread and continue on the other.
+//! [`Caller`] therefore matches each return to its call.
+
+use cellgov_diag::{event, Event, Level, Place, Thread};
+use cellgov_exec::{ExecutionStepResult, ProblemStateEntry};
+use cellgov_ppu::mmu::vsid_of;
+use cellgov_ppu::PpuExecutionUnit;
+use cellgov_ps3_abi::hw::ppu_supervisor::MSR_PR;
+use cellgov_ps3_abi::lv2::syscall::PPU_THREAD_EXIT;
+
+use super::from_entry::KernelSystemCall;
+use crate::{BootSink, Stream};
+
+/// The values that name the caller of a system call. The kernel restores
+/// them when it returns to the program.
+///
+/// Each thread has its own stack, so they name the thread too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Caller {
+    /// The address of the instruction after the `sc`.
+    return_pc: u64,
+    /// The stack pointer.
+    r1: u64,
+    /// The VSID of the segment that holds `r1`. It names the address space.
+    vsid: u64,
+}
+
+/// A system call of a program that has no known return.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct OpenCall {
+    call: KernelSystemCall,
+    /// The hardware thread that made the call.
+    thread: u8,
+    /// The address of the instruction after the `sc`.
+    return_pc: u64,
+    r1: u64,
+    r13: u64,
+    /// See [`Caller::vsid`]. `None` when no SLB entry holds the segment.
+    vsid: Option<u64>,
+    /// Whether the kernel entered a program with the r13 and the VSID of this
+    /// call after the call.
+    entered_since: bool,
+}
+
+impl OpenCall {
+    /// The `call` of `unit`, which hardware thread `thread` made in the step
+    /// `result`, or `None` when supervisor code made the call.
+    ///
+    /// The interrupt of the call changes no general register
+    /// [PPC-Book3 p:73 s:5.5.13].
+    fn of_step(
+        call: KernelSystemCall,
+        thread: u8,
+        unit: &PpuExecutionUnit,
+        result: &ExecutionStepResult,
+    ) -> Option<Self> {
+        let interrupt = result.local_diagnostics.interrupt?;
+        if interrupt.srr1 & MSR_PR == 0 {
+            return None;
+        }
+        let state = unit.state();
+        let r1 = state.gpr[1];
+        Some(Self {
+            call,
+            thread,
+            return_pc: interrupt.srr0,
+            r1,
+            r13: state.gpr[13],
+            vsid: vsid_of(state.supervisor()?, r1),
+            entered_since: false,
+        })
+    }
+
+    fn caller(&self) -> Option<Caller> {
+        Some(Caller {
+            return_pc: self.return_pc,
+            r1: self.r1,
+            vsid: self.vsid?,
+        })
+    }
+
+    /// Whether `r13` and `vsid` name the thread of this call. An r13 of 0
+    /// names no thread, because a program sets r13 after its start.
+    fn is_of_thread(&self, r13: u64, vsid: Option<u64>) -> bool {
+        r13 != 0 && vsid.is_some() && (self.r13, self.vsid) == (r13, vsid)
+    }
+
+    /// The event of this call, which ended with `end`.
+    fn ended(&self, end: End) -> Event {
+        let KernelSystemCall { number, pc, step } = self.call;
+        let end = end.text();
+        let (r1, r13) = (self.r1, self.r13);
+        match self.vsid {
+            Some(vsid) => event!(
+                "system_call_open",
+                "system call {number}: {end}, pc 0x{pc:x}, step {step}, r1 0x{r1:x}, r13 0x{r13:x}, VSID 0x{vsid:x}",
+                number,
+                end,
+                pc,
+                step,
+                r1,
+                r13,
+                vsid
+            ),
+            None => event!(
+                "system_call_open",
+                "system call {number}: {end}, pc 0x{pc:x}, step {step}, r1 0x{r1:x}, r13 0x{r13:x}, address space unknown",
+                number,
+                end,
+                pc,
+                step,
+                r1,
+                r13
+            ),
+        }
+    }
+}
+
+/// What is known of the end of a call with no known return.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum End {
+    /// The run saw no return.
+    NotSeen,
+    /// The thread of the call went on, and the run did not see the return.
+    Missed,
+    /// A thread with the same r13 went on. It can be a new one.
+    Unclear,
+}
+
+impl End {
+    fn text(self) -> &'static str {
+        match self {
+            Self::NotSeen => "no return seen",
+            Self::Missed => "return missed",
+            Self::Unclear => "return unclear",
+        }
+    }
+}
+
+/// What one entry of the kernel into a program is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Entry {
+    /// The return of `call`, whose stack is in the segment `vsid`.
+    Return { call: OpenCall, vsid: u64 },
+    /// The return of one of these calls.
+    Ambiguous(Vec<OpenCall>),
+    /// No return of an open call: a thread started, or an interrupt ended.
+    NoCall,
+    /// No SLB entry holds the segment of r1.
+    UnknownSpace,
+}
+
+/// The system calls that have no known return, in the order of the calls.
+#[derive(Debug, Default)]
+struct OpenCalls(Vec<OpenCall>);
+
+impl OpenCalls {
+    /// Adds `call`, and takes out each earlier call of its thread, with its
+    /// end.
+    ///
+    /// The thread makes `call`, so it is no longer in the earlier one.
+    fn call(&mut self, call: OpenCall) -> Vec<(OpenCall, End)> {
+        let earlier = self.0.extract_if(.., |open| {
+            // `sys_ppu_thread_exit` never returns.
+            open.call.number != PPU_THREAD_EXIT && open.is_of_thread(call.r13, call.vsid)
+        });
+        let ended = earlier
+            .map(|open| {
+                let end = if open.entered_since {
+                    End::Unclear
+                } else {
+                    End::Missed
+                };
+                (open, end)
+            })
+            .collect();
+        self.0.push(call);
+        ended
+    }
+
+    /// Finds the call that the kernel returns from at `entry`, and takes it
+    /// out. Several calls that match stay open.
+    fn enter(&mut self, entry: &ProblemStateEntry) -> Entry {
+        let Some(vsid) = entry.vsid else {
+            return Entry::UnknownSpace;
+        };
+        let caller = Caller {
+            return_pc: entry.pc,
+            r1: entry.r1,
+            vsid,
+        };
+        let matches = |open: &OpenCall| open.caller() == Some(caller);
+        let found: Vec<OpenCall> = self.0.iter().filter(|c| matches(c)).cloned().collect();
+        if let [call] = found.as_slice() {
+            let call = call.clone();
+            self.0.retain(|open| !matches(open));
+            return Entry::Return { call, vsid };
+        }
+        for open in &mut self.0 {
+            open.entered_since |= open.is_of_thread(entry.r13, entry.vsid);
+        }
+        if found.is_empty() {
+            Entry::NoCall
+        } else {
+            Entry::Ambiguous(found)
+        }
+    }
+}
+
+/// Reports the return of each system call of the programs of one run.
+pub(super) struct SystemCallLog<'a> {
+    sink: &'a dyn BootSink,
+    open: OpenCalls,
+}
+
+impl<'a> SystemCallLog<'a> {
+    pub(super) fn new(sink: &'a dyn BootSink) -> Self {
+        Self {
+            sink,
+            open: OpenCalls::default(),
+        }
+    }
+
+    /// Takes the committed step `step` of `unit`, which is hardware thread
+    /// `thread`. `call` is the system call that ended the step.
+    pub(super) fn take_step(
+        &mut self,
+        thread: u8,
+        unit: &PpuExecutionUnit,
+        result: &ExecutionStepResult,
+        call: Option<KernelSystemCall>,
+        step: usize,
+    ) {
+        // The interrupt of a call ends its step, so the entry came first.
+        if let Some(entry) = &result.local_diagnostics.problem_state_entry {
+            self.enter(thread, entry, step);
+        }
+        if let Some(call) = call.and_then(|c| OpenCall::of_step(c, thread, unit, result)) {
+            self.call(call);
+        }
+    }
+
+    fn call(&mut self, call: OpenCall) {
+        let (thread, step) = (call.thread, call.call.step);
+        for (earlier, end) in self.open.call(call) {
+            self.report(thread, earlier.call.pc, step, earlier.ended(end));
+        }
+    }
+
+    fn enter(&mut self, thread: u8, entry: &ProblemStateEntry, step: usize) {
+        let value = entry.r3;
+        match self.open.enter(entry) {
+            Entry::NoCall => {}
+            Entry::Return { call: open, vsid } => {
+                let KernelSystemCall {
+                    number,
+                    pc,
+                    step: from,
+                } = open.call;
+                let returned = event!(
+                    "system_call_return",
+                    "system call {number} returned 0x{value:x}: pc 0x{pc:x}, steps {from} to {to}, r1 0x{r1:x}, r13 0x{r13:x}, VSID 0x{vsid:x}",
+                    number,
+                    value,
+                    pc,
+                    from,
+                    to = step,
+                    r1 = open.r1,
+                    r13 = open.r13,
+                    vsid
+                );
+                self.report(thread, pc, step, returned);
+            }
+            Entry::Ambiguous(calls) => {
+                let ambiguous = event!(
+                    "system_call_return_ambiguous",
+                    "ambiguous return 0x{value:x} to 0x{pc:x}: {count} calls match",
+                    value,
+                    pc = entry.pc,
+                    count = calls.len()
+                );
+                let rows = calls.iter().map(|open| open.ended(End::NotSeen));
+                self.report(thread, entry.pc, step, ambiguous.with_rows(rows));
+            }
+            Entry::UnknownSpace => {
+                let unknown = event!(
+                    "system_call_return_unknown_space",
+                    "return 0x{value:x} to 0x{pc:x}: r1 0x{r1:x}, address space unknown",
+                    value,
+                    pc = entry.pc,
+                    r1 = entry.r1
+                );
+                self.report(thread, entry.pc, step, unknown);
+            }
+        }
+    }
+
+    /// Reports each call that is open when the run stops after `step` steps.
+    pub(super) fn finish(&self, step: usize) {
+        for open in &self.open.0 {
+            self.report(open.thread, open.call.pc, step, open.ended(End::NotSeen));
+        }
+    }
+
+    fn report(&self, thread: u8, pc: u64, step: usize, event: Event) {
+        let at = Place {
+            step: step as u64,
+            thread: Some(Thread::Hardware(thread)),
+            pc: Some(pc),
+        };
+        self.sink.report(Stream::LogOnly, Level::Debug, at, event);
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/system_calls_tests.rs"]
+mod tests;

@@ -168,6 +168,9 @@ pub struct PpuState {
     /// The step that set it emits one `ClockRead` effect, which the
     /// schedule explorer pairs against every other step.
     pub clock_read: bool,
+    /// The change to problem state in the current step (hash-excluded). The
+    /// step's result takes it.
+    pub problem_state_entry: Option<Box<cellgov_exec::ProblemStateEntry>>,
     /// Instrument counter (hash-excluded): `mfvrsave` executions.
     pub mfvrsave_executed: u64,
     /// Instrument counter (hash-excluded): `ldarx` execution witness
@@ -282,6 +285,8 @@ impl PpuState {
             vscr,
             // One step sets it and clears it.
             clock_read: _,
+            // The result of the step takes it.
+            problem_state_entry: _,
             // Instruments the bench witnesses read; no instruction reads them.
             vrsave_written: _,
             mfvrsave_executed: _,
@@ -342,6 +347,7 @@ impl PpuState {
             vscr: PPU_THREAD_ENTRY_VSCR,
             vrsave_written: false,
             clock_read: false,
+            problem_state_entry: None,
             mfvrsave_executed: 0,
             ldarx_executed: 0,
             stdcx_executed: 0,
@@ -842,6 +848,7 @@ impl Clone for PpuState {
             vscr: self.vscr,
             vrsave_written: self.vrsave_written,
             clock_read: self.clock_read,
+            problem_state_entry: self.problem_state_entry.clone(),
             mfvrsave_executed: self.mfvrsave_executed,
             ldarx_executed: self.ldarx_executed,
             stdcx_executed: self.stdcx_executed,

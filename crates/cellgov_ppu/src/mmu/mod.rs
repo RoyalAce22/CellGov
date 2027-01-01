@@ -13,6 +13,7 @@ mod translate;
 
 pub(crate) use cache::TranslationCache;
 pub use partition::{Partition, PartitionRefusal};
+pub use translate::vsid_of;
 #[cfg(test)]
 pub(crate) use translate::whole_groups;
 pub(crate) use translate::{

@@ -38,6 +38,9 @@ mod progress;
 #[path = "from_entry_system_call_tests.rs"]
 mod system_call;
 
+#[path = "from_entry_system_call_return_tests.rs"]
+mod system_call_return;
+
 #[path = "from_entry_threads_tests.rs"]
 mod threads;
 

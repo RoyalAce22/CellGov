@@ -1,24 +1,35 @@
 //! Reproduces the committed repository read log by booting each logged
 //! firmware's stored kernel from the operator-owned installed firmware, and
-//! holds two boots of the 4.93 kernel against each other.
+//! holds two boots of the 4.93 kernel against each other. Also holds the
+//! recorded returns of that kernel's system calls against its own threads.
 //!
 //! With `CELLGOV_REGENERATE=1` set, the first test writes the re-extracted
 //! table over the committed one and compares nothing.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
 use cellgov_boot::kernel::{
-    run_kernel_traced, run_kernel_with_services, FlashVolume, KernelRunStop, KernelServices,
-    SelfSegmentService,
+    run_kernel_traced, run_kernel_watched, run_kernel_with_services, CacheVolume, DiskVolume,
+    FlashVolume, KernelRunStop, KernelServices, SelfSegmentService,
 };
-use cellgov_boot::KeyVaultSource;
+use cellgov_boot::{BootSink, GuestStream, KeyVaultSource, Stream};
+use cellgov_diag::{Record, Value};
+use cellgov_exec::{MfcAccess, MfcSlbEntry, MfcTranslationRegisters};
 use cellgov_install::keys::{KeyVault, KeyVaultError};
 use cellgov_install::self_image::{into_plaintext_elf, KeyPolicy};
 use cellgov_install::store::{ArtifactKind, InstallRecord, StoreLayout, DEFAULT_VFS_ROOT};
 use cellgov_lv1_archive::{self as archive, REPOSITORY_LOGGED_FIRMWARE, REPOSITORY_READ};
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
+use cellgov_ppu::supervisor::SupervisorState;
+use cellgov_ppu::{translate_mfc_address, PpuExecutionUnit};
+use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_SYSTEM_CALL;
+use cellgov_ps3_abi::hw::ppu_mmu::SEGMENT_LOG2;
+use cellgov_ps3_abi::hw::ppu_supervisor::MSR_PR;
+use cellgov_ps3_abi::hw::spu_slb::MFC_SLB_ENTRIES;
 use cellgov_testkit::scratch::scratch_labeled;
 use cellgov_trace::{TraceReader, TraceRecord};
 
@@ -226,8 +237,9 @@ fn kernel_word(elf: &[u8], at: u64) -> u32 {
     u32::from_be_bytes(*elf[at..].first_chunk().expect("a word"))
 }
 
-#[test]
-fn two_boots_of_the_kernel_give_equal_records_and_state_and_enter_the_first_process_by_rfid() {
+/// The kernel of the installed 4.93 entry, and the services that give it
+/// `/dev_flash` and its program segments.
+fn kernel_and_services() -> (Vec<u8>, KernelServices) {
     let store = installed_firmware::workspace_root().join(DEFAULT_VFS_ROOT);
     // The error stays unprinted, so that a test log shows nothing of the
     // operator's vault.
@@ -240,12 +252,122 @@ fn two_boots_of_the_kernel_give_equal_records_and_state_and_enter_the_first_proc
     let segments = SelfSegmentService::new(&OperatorVault(vault))
         .unwrap_or_else(|e| panic!("the segment service: {e}"));
     let volume = FlashVolume::of_tree(&tree).unwrap_or_else(|e| panic!("the volume: {e}"));
-    let mut services = KernelServices {
+    let services = KernelServices {
         dev_flash: Some(Arc::new(volume)),
+        segments: Some(Arc::new(segments)),
         ..KernelServices::default()
     };
-    services.segments = Some(Arc::new(segments));
+    (elf, services)
+}
 
+/// The doubleword at the kernel address `ea`, as supervisor code with the
+/// registers `sup` reads it from `memory`.
+fn kernel_doubleword(memory: &GuestMemory, sup: &SupervisorState, ea: u64) -> u64 {
+    let held = sup
+        .slb
+        .iter()
+        .find(|entry| entry.valid() && entry.esid_v >> SEGMENT_LOG2 == ea >> SEGMENT_LOG2)
+        .unwrap_or_else(|| panic!("no SLB entry for {ea:#x}"));
+    let mut slb = [MfcSlbEntry::default(); MFC_SLB_ENTRIES];
+    slb[0] = MfcSlbEntry {
+        esid: held.esid_v,
+        vsid: held.vsid_flags,
+    };
+    let registers = MfcTranslationRegisters {
+        slb,
+        sdr: sup.partition.sdr1().expect("a page table"),
+        page_sizes: sup.partition.lb(),
+        problem_state: false,
+    };
+    let page = translate_mfc_address(&registers, memory, ea, MfcAccess::Get)
+        .unwrap_or_else(|e| panic!("translate {ea:#x}: {e}"));
+    let range = ByteRange::new(GuestAddr::new(page.ra + (ea - page.ea)), 8).expect("a range");
+    let bytes = memory.read(range).expect("the kernel's data");
+    u64::from_be_bytes(*bytes.first_chunk().expect("a doubleword"))
+}
+
+/// The thread that the kernel runs on the hardware thread with the registers
+/// `sup`, from the kernel's own data. The entry of every system call reads it
+/// there [OFW-4.93 lv2_kernel a:0x8000000000275A94-0x8000000000275A9C].
+fn kernels_thread(memory: &GuestMemory, sup: &SupervisorState) -> u64 {
+    let at = kernel_doubleword(memory, sup, sup.sprg[0] + 104);
+    kernel_doubleword(memory, sup, at)
+}
+
+/// The records of a boot that the test did not read yet.
+#[derive(Default)]
+struct Records(RefCell<Vec<Record>>);
+
+impl BootSink for Records {
+    fn record(&self, _: Stream, record: &Record) {
+        self.0.borrow_mut().push(record.clone());
+    }
+    fn guest_text(&self, _: GuestStream, _: &[u8]) {}
+}
+
+fn number(record: &Record, name: &str) -> u64 {
+    match record.event.field(name) {
+        Some(Value::Unsigned(value)) => *value,
+        other => panic!("{name} is {other:?} in {record:?}"),
+    }
+}
+
+#[test]
+fn each_return_of_the_kernel_goes_to_the_call_of_the_thread_that_the_kernel_names() {
+    let (elf, mut services) = kernel_and_services();
+    let tree = installed_firmware::dev_flash().with_file_name("dev_flash3");
+    let flash3 = FlashVolume::of_dev_flash3_tree(&tree);
+    services.dev_flash3 = Some(Arc::new(flash3.unwrap_or_else(|e| panic!("{e}"))));
+    services.dev_flash2 = Some(Arc::new(FlashVolume::empty_dev_flash2()));
+    let disk = scratch_labeled("system_call_returns");
+    let disk = DiskVolume::of_tree(&disk).unwrap_or_else(|e| panic!("the disk: {e}"));
+    services.dev_hdd0 = Some(Arc::new(disk));
+    services.dev_hdd1 = Some(Arc::new(CacheVolume::empty()));
+
+    let records = Records::default();
+    // The kernel's thread and the hardware thread of each call with no return
+    // yet, by the step of the call.
+    let mut open: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
+    let (mut returned, mut moved) = (0, 0);
+    run_kernel_watched(
+        &elf,
+        installed_firmware::TEST_FIRMWARE_VERSION,
+        10_000_000,
+        &services,
+        &records,
+        &mut |rt, unit| {
+            let ppu = rt.registry().get(unit).expect("the unit").as_any();
+            let state = ppu.downcast_ref::<PpuExecutionUnit>().expect("a PPU");
+            let state = state.state();
+            let sup = state.supervisor().expect("supervisor registers");
+            for record in records.0.take() {
+                assert_eq!(record.event.name, "system_call_return", "{record:?}");
+                let call = open.remove(&number(&record, "from"));
+                let (thread, on) = call.unwrap_or_else(|| panic!("no call of {record:?}"));
+                assert_eq!(kernels_thread(rt.memory(), sup), thread, "{record:?}");
+                assert_eq!(number(&record, "value"), state.gpr[3], "{record:?}");
+                returned += 1;
+                moved += u32::from(on != unit.raw());
+            }
+            if state.pc == VECTOR_SYSTEM_CALL && sup.srr1 & MSR_PR != 0 {
+                let thread = kernels_thread(rt.memory(), sup);
+                open.insert(rt.steps_taken() as u64, (thread, unit.raw()));
+            }
+        },
+    )
+    .unwrap_or_else(|e| panic!("start the kernel: {e}"));
+    assert!(
+        returned > 0 && moved > 0,
+        "{returned} returns, {moved} moved"
+    );
+    // The stop of the run gives one record for each call that is still open.
+    let left: Vec<u64> = records.0.take().iter().map(|r| number(r, "step")).collect();
+    assert_eq!(left, open.into_keys().collect::<Vec<_>>());
+}
+
+#[test]
+fn two_boots_of_the_kernel_give_equal_records_and_state_and_enter_the_first_process_by_rfid() {
+    let (elf, services) = kernel_and_services();
     let fw = installed_firmware::TEST_FIRMWARE_VERSION;
     let boot = || {
         run_kernel_traced(&elf, fw, MAX_STEPS, &services)

@@ -767,6 +767,7 @@ fn fault_diagnostics(state: &PpuState, pc: u64) -> LocalDiagnostics {
         data_access: None,
         interrupt: None,
         mfc_refusal: None,
+        problem_state_entry: None,
     }
 }
 
