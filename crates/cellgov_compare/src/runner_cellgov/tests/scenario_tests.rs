@@ -27,9 +27,10 @@ fn a_checked_run_carries_the_first_invariant_break_beside_the_observation() {
         &[],
     )
     .expect("both runs observe");
+    let first = broken.first_invariant_break;
     assert_eq!(
-        broken.first_invariant_break.as_deref(),
-        Some("lv2 host invariant break at test.site: details here (the first of 1)"),
+        first.map(|first| (first.broken.site, first.broken.details, first.count)),
+        Some(("test.site", "details here".to_owned(), 1)),
         "the diagnostic reaches the driver beside the observation, never inside it"
     );
     assert_eq!(

@@ -306,7 +306,7 @@ fn syscall_334_unknown_mem_id_returns_esrch_and_logs_break() {
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     crate::host::test_support::reserve_mmapper_areas(&mut host, &rt);
-    let breaks_before = host.observability().invariant_break_count;
+    host.drain_pending_invariant_breaks();
     let result = host.dispatch(
         Lv2Request::Unsupported {
             number: 334,
@@ -316,10 +316,20 @@ fn syscall_334_unknown_mem_id_returns_esrch_and_logs_break() {
         &rt,
     );
     assert_eq!(result, Lv2Dispatch::immediate(errno::CELL_ESRCH.into()));
-    assert_eq!(
-        host.observability().invariant_break_count - breaks_before,
-        1
-    );
+    let details = "mem_id=0x40000007 not in handle table";
+    assert_eq!(pending_calls(&host), [(334, details)]);
+}
+
+/// The system call and the details of each pending break of `host`. A break
+/// with no system call has the number 0.
+fn pending_calls(host: &Lv2Host) -> Vec<(u64, &str)> {
+    let breaks = host.pending_invariant_breaks().iter();
+    breaks
+        .map(|broken| match broken.call {
+            Some(cellgov_diag::CallNumber::System(number)) => (number, broken.details.as_str()),
+            _ => (0, broken.details.as_str()),
+        })
+        .collect()
 }
 
 #[test]
@@ -570,7 +580,7 @@ fn syscall_337_unknown_mem_id_returns_esrch_and_logs_break() {
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     crate::host::test_support::reserve_mmapper_areas(&mut host, &rt);
-    let breaks_before = host.observability().invariant_break_count;
+    host.drain_pending_invariant_breaks();
     let r = host.dispatch(
         Lv2Request::Unsupported {
             number: 337,
@@ -580,10 +590,8 @@ fn syscall_337_unknown_mem_id_returns_esrch_and_logs_break() {
         &rt,
     );
     assert_eq!(r, Lv2Dispatch::immediate(errno::CELL_ESRCH.into()));
-    assert_eq!(
-        host.observability().invariant_break_count - breaks_before,
-        1
-    );
+    let details = "mem_id=0xdeadbeef not in handle table";
+    assert_eq!(pending_calls(&host), [(337, details)]);
 }
 
 #[test]

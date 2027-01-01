@@ -22,7 +22,7 @@ use crate::util::{
     classify_iteration, post_commit_stop, AlternateIteration, StopClass, StopReason,
 };
 use crate::wakeup::{initials, SeqEvent, WakeupTree};
-use cellgov_core::{Runtime, RuntimeSnapshot};
+use cellgov_core::{FirstInvariantBreak, Runtime, RuntimeSnapshot};
 use cellgov_event::UnitId;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,7 +31,7 @@ use std::collections::{BTreeMap, BTreeSet};
 struct Run {
     log: DecisionLog,
     hash: u64,
-    invariant_break: Option<String>,
+    invariant_break: Option<FirstInvariantBreak>,
     /// The MFC exception the execution leaves at a drain, read before the
     /// next restore clears it.
     mfc_exception: Option<String>,
@@ -270,7 +270,7 @@ struct Tally {
     schedules: Vec<ScheduleRecord>,
     baseline: Option<BaselineRun>,
     baseline_branching: usize,
-    first_invariant_break: Option<String>,
+    first_invariant_break: Option<FirstInvariantBreak>,
     first_mfc_exception: Option<String>,
     bounds_hit: bool,
     truncated_runs: usize,
@@ -412,7 +412,7 @@ fn run_one(
     frames.truncate(depth);
     let run = Run {
         hash: rt.observable_hash(),
-        invariant_break: rt.lv2_host().observability().first_invariant_break_line(),
+        invariant_break: rt.lv2_host().observability().first_invariant_break(),
         mfc_exception: rt.mfc_exception_at_drain().map(|e| e.to_string()),
         log,
         alternate_choice,

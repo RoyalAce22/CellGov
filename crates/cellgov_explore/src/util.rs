@@ -1,7 +1,7 @@
 //! Shared helpers used by the exploration entry points.
 
 use crate::classify::{BaselineRun, ExplorationResult, OutcomeClass, ScheduleRecord};
-use cellgov_core::{CommitError, Runtime, StepError};
+use cellgov_core::{CommitError, FirstInvariantBreak, Runtime, StepError};
 use cellgov_effects::FaultKind;
 
 /// Why [`run_to_stall`] returned.
@@ -334,7 +334,7 @@ pub fn classify_iteration(
     iter: AlternateIteration,
     baseline: BaselineRun,
     total_branching_points: usize,
-    first_invariant_break: Option<String>,
+    first_invariant_break: Option<FirstInvariantBreak>,
 ) -> ExplorationResult {
     let outcome = if iter.found_divergence {
         OutcomeClass::ScheduleSensitive

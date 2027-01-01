@@ -87,6 +87,7 @@ fn seed_records(rt: &mut Runtime) {
         broken: cellgov_lv2::InvariantBreak {
             reason: cellgov_lv2::InvariantBreakReason::Unspecified,
             site: "test.site",
+            call: None,
             details: String::new(),
             first_at_site: true,
             is_reported: false,

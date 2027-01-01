@@ -21,15 +21,15 @@ fn a_get_with_no_issuer_logs_its_unlanded_break_as_one_line() {
 
     rt.drain_pending_dma();
 
+    let first = rt.lv2_host().observability().first_invariant_break();
     assert_eq!(
-        rt.lv2_host()
-            .observability()
-            .first_invariant_break_line()
-            .as_deref(),
-        Some(
-            "lv2 host invariant break at runtime.dma_get_unlanded: UnitId(7): a completed \
-             MFC get of 4 bytes to local store 0x00000040 did not land (UnknownUnit); the \
-             issuer checked the range at issue (the first of 1)"
-        ),
+        first.map(|first| (first.broken.site, first.broken.details, first.count)),
+        Some((
+            "runtime.dma_get_unlanded",
+            "UnitId(7): a completed MFC get of 4 bytes to local store 0x00000040 did not land \
+             (UnknownUnit); the issuer checked the range at issue"
+                .to_owned(),
+            1
+        )),
     );
 }

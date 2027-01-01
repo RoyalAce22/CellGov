@@ -1,6 +1,6 @@
 //! Reports host invariant breaks to the runtime for tracing.
 
-use cellgov_diag::Gap;
+use cellgov_diag::{CallNumber, Gap};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 
@@ -23,6 +23,8 @@ pub struct InvariantBreak {
     pub reason: InvariantBreakReason,
     /// The name of the place in the host.
     pub site: &'static str,
+    /// The call that is the subject of `details`. The text does not name it.
+    pub call: Option<CallNumber>,
     /// What broke. It can hold text of the guest.
     pub details: String,
     /// Whether it is the first break at `site`.
@@ -30,6 +32,16 @@ pub struct InvariantBreak {
     /// Whether the log already has it. The runtime then puts it in the trace
     /// alone.
     pub is_reported: bool,
+}
+
+/// The first invariant break since the last
+/// [`Lv2Host::clear_observability`], and the number of breaks since then.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirstInvariantBreak {
+    /// The first break, as it was when the host recorded it.
+    pub broken: InvariantBreak,
+    /// The number of breaks, with the first one.
+    pub count: usize,
 }
 
 impl Lv2Host {
@@ -133,19 +145,43 @@ impl Lv2Host {
     ///
     /// Every break updates the counts.
     pub fn log_invariant_break(&mut self, site: &'static str, details: std::fmt::Arguments<'_>) {
-        if self.obs.first_invariant_break.is_none() {
-            self.obs.first_invariant_break = Some(format!("{site}: {details}"));
-        }
+        self.log_break(site, None, details);
+    }
+
+    /// [`Self::log_invariant_break`] for a break whose subject is `call`.
+    ///
+    /// `details` continues a sentence that starts with the name of the call.
+    /// The log adds that name.
+    pub fn log_call_break(
+        &mut self,
+        site: &'static str,
+        call: CallNumber,
+        details: std::fmt::Arguments<'_>,
+    ) {
+        self.log_break(site, Some(call), details);
+    }
+
+    fn log_break(
+        &mut self,
+        site: &'static str,
+        call: Option<CallNumber>,
+        details: std::fmt::Arguments<'_>,
+    ) {
         self.obs.invariant_break_count = self.obs.invariant_break_count.saturating_add(1);
         let slot = self.obs.invariant_break_sites.entry(site).or_insert(0);
         *slot = slot.saturating_add(1);
-        self.obs.pending_invariant_breaks.push(InvariantBreak {
+        let broken = InvariantBreak {
             reason: InvariantBreakReason::Unspecified,
             site,
+            call,
             details: details.to_string(),
             first_at_site: *slot == 1,
             is_reported: false,
-        });
+        };
+        if self.obs.first_invariant_break.is_none() {
+            self.obs.first_invariant_break = Some(broken.clone());
+        }
+        self.obs.pending_invariant_breaks.push(broken);
     }
 
     /// Marks each invariant break that the runtime did not take yet as reported.
@@ -169,7 +205,7 @@ impl Lv2Host {
         self.obs.assumed.get_or_insert(gap);
     }
 
-    /// Break count for one `log_invariant_break` site string.
+    /// Break count for one site.
     pub fn invariant_break_site_count(&self, site: &str) -> u64 {
         self.obs
             .invariant_break_sites

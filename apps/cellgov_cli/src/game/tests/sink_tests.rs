@@ -1,7 +1,7 @@
 use super::*;
 
-use cellgov_core::Runtime;
-use cellgov_diag::{Level, Place};
+use cellgov_core::{CallNumber, Runtime};
+use cellgov_diag::{event, Level, Place};
 use cellgov_log::{LATEST_FILE, LOG_FILE};
 use cellgov_mem::GuestMemory;
 use cellgov_testkit::scratch::scratch_labeled;
@@ -132,15 +132,34 @@ fn a_sink_prints_a_record_on_its_stream_at_any_level() {
 
 #[test]
 fn an_invariant_break_names_its_site_and_its_detail() {
-    let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 1);
-    rt.lv2_host_mut()
-        .log_invariant_break("a.site", format_args!("path /a: b"));
-    let errors = Errors::default();
-    report_first_invariant_break(&rt, &errors);
-    assert_eq!(
-        errors.0.into_inner(),
-        ["lv2 host invariant break at a.site: path /a: b (the first of 1)"]
-    );
+    // A call with no name shows its kind.
+    let rows = [
+        (None, "path /a: b"),
+        (
+            Some(CallNumber::System(22)),
+            "sys_process_exit (22) path /a: b",
+        ),
+        (
+            Some(CallNumber::System(1024)),
+            "system call 1024 path /a: b",
+        ),
+    ];
+    for (call, detail) in rows {
+        let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 1);
+        let host = rt.lv2_host_mut();
+        match call {
+            Some(call) => host.log_call_break("a.site", call, format_args!("path /a: b")),
+            None => host.log_invariant_break("a.site", format_args!("path /a: b")),
+        }
+        let errors = Errors::default();
+        report_first_invariant_break(&rt, &errors);
+        assert_eq!(
+            errors.0.into_inner(),
+            [format!(
+                "lv2 host invariant break at a.site: {detail} (the first of 1)"
+            )]
+        );
+    }
 }
 
 /// Keeps the text of each error of a boot.

@@ -115,9 +115,10 @@ fn a_result_carries_the_run_s_first_invariant_break_for_its_driver_to_report() {
                 .log_invariant_break("test.site", format_args!("details here"));
         })
         .build());
+    let first = broken.first_invariant_break;
     assert_eq!(
-        broken.first_invariant_break.as_deref(),
-        Some("lv2 host invariant break at test.site: details here (the first of 1)"),
+        first.map(|first| (first.broken.site, first.broken.details, first.count)),
+        Some(("test.site", "details here".to_owned(), 1)),
         "the runtime ends inside the runner, so a break it recorded reaches a driver \
          only through this field"
     );

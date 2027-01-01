@@ -1,14 +1,14 @@
 //! The log messages of the guest's calls, and the history of a run.
 
 use cellgov_core::{
-    CallEvent, CallNumber, CallRecord, CallReturn, GapSite, HostInvariantBreak, ReservedRead,
-    Runtime,
+    CallEvent, CallNumber, CallRecord, CallReturn, FirstInvariantBreak, GapSite,
+    HostInvariantBreak, ReservedRead, Runtime,
 };
 use cellgov_diag::{event, Event, Level, Outcome, Place, Thread};
 use cellgov_event::UnitId;
 use cellgov_log::{
-    args_text, call_name, call_source, gap_line, is_exit, pc_text, result_text, thread_text,
-    CallEnd, RecentCall, RecentCalls,
+    about_call, args_text, call_name, call_source, gap_line, is_exit, pc_text, result_text,
+    thread_text, CallEnd, RecentCall, RecentCalls,
 };
 use cellgov_ps3_abi::lv2::syscall::TTY_WRITE;
 
@@ -259,7 +259,7 @@ fn invariant_break(rt: &Runtime, taken: &HostInvariantBreak) -> (Stream, Level, 
         "lv2_invariant_break",
         "lv2 host invariant break at {site}: {detail}: {from}",
         site = broken.site,
-        detail = broken.details.clone(),
+        detail = about_call(broken.call, &broken.details),
         from = match (call, unit) {
             (Some(call), _) => format!(
                 "{} args {}, pc {}, {}",
@@ -280,6 +280,25 @@ fn invariant_break(rt: &Runtime, taken: &HostInvariantBreak) -> (Stream, Level, 
         ..now(rt)
     };
     (stream, level, at, event)
+}
+
+/// The message of the first invariant break of a run.
+pub fn first_invariant_break(first: &FirstInvariantBreak) -> Event {
+    let FirstInvariantBreak { broken, count } = first;
+    event!(
+        "lv2_invariant_break",
+        "lv2 host invariant break at {site}: {detail} (the first of {count})",
+        site = broken.site,
+        detail = about_call(broken.call, &broken.details),
+        count = *count,
+    )
+}
+
+/// The line of a run's `stderr` that has its [`first_invariant_break`], with the
+/// count of its breaks. A line for a single break can come before it.
+pub fn invariant_break_summary(stderr: &str) -> Option<&str> {
+    let mut lines = stderr.lines().rev();
+    lines.find(|line| line.contains("invariant break at"))
 }
 
 /// Warns that no text came from a `sys_tty_write` of `len` bytes at `buf`.

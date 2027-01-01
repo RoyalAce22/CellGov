@@ -50,7 +50,7 @@ pub use ending::{close, interrupted, panicked, CloseOnPanic, Stop};
 pub use folder::{GAME_FILE, GZIP, KERNEL_FILE, LATEST_FILE, LOG_FILE, MEMORY_FILE, TIMELINE_FILE};
 pub use gap::{gap_line, gap_text, stop_line, StopReason};
 pub use guest_call::{
-    args_text, call_name, call_source, is_exit, pc_text, result_text, thread_text,
+    about_call, args_text, call_name, call_source, is_exit, pc_text, result_text, thread_text,
 };
 pub use guest_text::{push_rendered, TextSource};
 pub use head::{Build, Subject};

@@ -1,6 +1,6 @@
 //! Builds syscall effects and decodes raw argument registers.
 
-use cellgov_diag::{Gap, System};
+use cellgov_diag::{CallNumber, Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -32,10 +32,11 @@ impl Lv2Host {
         let mut narrowed = [0u32; N];
         for (slot, (name, value)) in narrowed.iter_mut().zip(fields) {
             let Ok(v) = u32::try_from(value) else {
-                self.log_invariant_break(
+                self.log_call_break(
                     "dispatch.arg_high_bits",
+                    CallNumber::System(number),
                     format_args!(
-                        "syscall {number} u32 field {name}={value:#018x} carries high bits; \
+                        "u32 field {name}={value:#018x} carries high bits; \
                          returning CELL_EINVAL instead of answering about {low:#010x}",
                         low = value as u32
                     ),

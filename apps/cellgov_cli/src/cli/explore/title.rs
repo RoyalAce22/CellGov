@@ -94,7 +94,7 @@ pub(super) fn run(
     };
     let result = cellgov_explore::explore_window(move || rt, &config);
 
-    report_first_invariant_break(result.first_invariant_break.as_deref());
+    report_first_invariant_break(result.first_invariant_break.as_ref());
     report_first_mfc_exception(result.first_mfc_exception.as_deref());
     let window = Window {
         title: inputs.title.name().to_string(),

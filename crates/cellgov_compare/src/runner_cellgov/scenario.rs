@@ -2,6 +2,7 @@
 //! the shared `Observation` schema, with optional twice-run determinism
 //! check.
 
+use cellgov_core::FirstInvariantBreak;
 use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome, ScenarioResult};
 use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind, TracedWakeReason};
@@ -199,7 +200,7 @@ pub struct CheckedRun {
     /// it.
     pub observation: Observation,
     /// The first host invariant break. Display this separately from the comparison.
-    pub first_invariant_break: Option<String>,
+    pub first_invariant_break: Option<FirstInvariantBreak>,
 }
 
 /// Return the first observation only if both runs agree.

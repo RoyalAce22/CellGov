@@ -132,8 +132,9 @@ fn a_break_only_a_replay_found_reaches_the_result() {
         !result.schedules.is_empty(),
         "setup: contending writers race, so the search replays at least once",
     );
+    let first = result.first_invariant_break;
     assert_eq!(
-        result.first_invariant_break.as_deref(),
-        Some("lv2 host invariant break at test.site: details here (the first of 1)"),
+        first.map(|first| (first.broken.site, first.broken.details, first.count)),
+        Some(("test.site", "details here".to_owned(), 1)),
     );
 }

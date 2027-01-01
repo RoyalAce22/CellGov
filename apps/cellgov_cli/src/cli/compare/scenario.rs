@@ -1,9 +1,12 @@
 //! Scenario compare: the determinism check, baseline save and load, and the report.
 
+use cellgov_boot::first_invariant_break;
 use cellgov_compare::{
     compare, format_human, format_json, observe_checked, Classification, CompareMode,
     DeterminismError, Observation, RegionDescriptor,
 };
+use cellgov_core::FirstInvariantBreak;
+use cellgov_log::message;
 use cellgov_testkit::fixtures::ScenarioFixture;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
@@ -40,14 +43,14 @@ pub(super) fn require_determinism(
         };
         CommandError::status(determinism_exit_status(&error), message)
     })?;
-    report_first_invariant_break(run.first_invariant_break.as_deref());
+    report_first_invariant_break(run.first_invariant_break.as_ref());
     Ok(run.observation)
 }
 
 /// Writes the first LV2 host invariant break to stderr so callers can parse the JSON on stdout.
-pub(in crate::cli) fn report_first_invariant_break(line: Option<&str>) {
-    if let Some(line) = line {
-        eprintln!("warning: {line}");
+pub(in crate::cli) fn report_first_invariant_break(first: Option<&FirstInvariantBreak>) {
+    if let Some(first) = first {
+        eprintln!("warning: {}", message(&first_invariant_break(first)));
     }
 }
 

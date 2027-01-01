@@ -2,9 +2,68 @@
 
 use super::*;
 use crate::dispatch::Lv2Answer;
-use cellgov_diag::{Gap, System};
-use cellgov_ps3_abi::lv2::syscall::{SYSCALL_TABLE_SLOTS, UNRESOLVED_IMPORT};
+use cellgov_diag::{CallNumber, Gap, System};
+use cellgov_ps3_abi::lv2::syscall::{
+    SYSCALL_TABLE_SLOTS, SYS_PRX_UNLOAD_MODULE, UNRESOLVED_IMPORT,
+};
 use std::num::NonZeroU8;
+
+#[test]
+fn a_break_about_a_system_call_carries_its_number_and_leaves_it_out_of_the_details() {
+    const ZEROS: &str = "(r3=0x0 r4=0x0 r5=0x0 r6=0x0 r7=0x0 r8=0x0 r9=0x0 r10=0x0)";
+    let args = [0; 8];
+    let mut wide = args;
+    wide[0] = 0x1_0000_2000;
+    let cases = [
+        (
+            Lv2Request::Unsupported { number: 900, args },
+            900,
+            "dispatch.unsupported_stub",
+            format!("has no dispatch handler {ZEROS}; returning CELL_ENOSYS"),
+        ),
+        (
+            Lv2Request::Unsupported {
+                number: SYS_PRX_UNLOAD_MODULE,
+                args: wide,
+            },
+            SYS_PRX_UNLOAD_MODULE,
+            "dispatch.arg_high_bits",
+            "u32 field id=0x0000000100002000 carries high bits; returning CELL_EINVAL instead \
+             of answering about 0x00002000"
+                .to_owned(),
+        ),
+        (
+            Lv2Request::NoSuchSyscall {
+                number: SYSCALL_TABLE_SLOTS,
+                args,
+            },
+            SYSCALL_TABLE_SLOTS,
+            "dispatch.no_such_syscall",
+            format!("is outside the LV2 syscall table {ZEROS}; returning CELL_ENOSYS"),
+        ),
+        (
+            Lv2Request::Malformed {
+                number: 22,
+                reason: "a wide argument",
+                args,
+            },
+            22,
+            "dispatch.malformed_syscall",
+            format!("rejected: a wide argument {ZEROS}"),
+        ),
+    ];
+    for (request, number, site, details) in cases {
+        let mut host = Lv2Host::new();
+        let _ = host.dispatch(request, UnitId::new(0), &FakeRuntime::new(256));
+        let breaks: Vec<_> = host
+            .pending_invariant_breaks()
+            .iter()
+            .map(|broken| (broken.site, broken.call, broken.details.as_str()))
+            .collect();
+        let call = CallNumber::System(number);
+        assert_eq!(breaks, [(site, Some(call), details.as_str())]);
+    }
+}
 
 #[test]
 fn stub_dispatch_returns_cell_ok_for_process_exit() {

@@ -23,6 +23,7 @@ pub mod scheduler;
 pub mod syscall_table;
 pub mod timer_queue;
 
+pub use cellgov_lv2::FirstInvariantBreak;
 pub use commit::{BlockReason, CommitContext, CommitError, CommitOutcome, CommitPipeline};
 pub use registry::{RegisteredUnit, UnitRegistry};
 pub use runtime::{

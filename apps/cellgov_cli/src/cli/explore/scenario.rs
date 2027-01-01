@@ -47,7 +47,7 @@ fn report_exploration(
         println!("outcome: no branching points (single-unit or trivial)");
         return CommandExitCode::SUCCESS;
     };
-    report_first_invariant_break(r.first_invariant_break.as_deref());
+    report_first_invariant_break(r.first_invariant_break.as_ref());
     report_first_mfc_exception(r.first_mfc_exception.as_deref());
     match format {
         OutputFormat::Human => {
@@ -98,7 +98,7 @@ pub(super) fn run_explore_micro_oracle(
         return Ok(CommandExitCode::SUCCESS);
     };
 
-    report_first_invariant_break(r.exploration.first_invariant_break.as_deref());
+    report_first_invariant_break(r.exploration.first_invariant_break.as_ref());
     report_first_mfc_exception(r.exploration.first_mfc_exception.as_deref());
 
     // An unresolved region capture contains no bytes, so the oracle cannot compare it.

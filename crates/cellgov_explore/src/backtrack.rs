@@ -56,7 +56,7 @@ where
         stop: baseline_stop,
     };
     let total_branching_points = log.branching_count();
-    let mut first_invariant_break = rt.lv2_host().observability().first_invariant_break_line();
+    let mut first_invariant_break = rt.lv2_host().observability().first_invariant_break();
     let mut first_mfc_exception = rt.mfc_exception_at_drain().map(|e| e.to_string());
 
     let mut seen: BTreeSet<Prefix> = BTreeSet::new();
@@ -100,7 +100,7 @@ where
         let (log, stop) = observe_decisions_bounded(&mut rt, config.max_steps_per_run);
         let hash = rt.observable_hash();
         if first_invariant_break.is_none() {
-            first_invariant_break = rt.lv2_host().observability().first_invariant_break_line();
+            first_invariant_break = rt.lv2_host().observability().first_invariant_break();
         }
         if first_mfc_exception.is_none() {
             first_mfc_exception = rt.mfc_exception_at_drain().map(|e| e.to_string());

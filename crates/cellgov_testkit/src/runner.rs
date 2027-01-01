@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use crate::fixtures::ScenarioFixture;
-use cellgov_core::{AddressSpaceId, CommitError, MfcException, Runtime, StepError};
+use cellgov_core::{
+    AddressSpaceId, CommitError, FirstInvariantBreak, MfcException, Runtime, StepError,
+};
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_mem::{GuestMemory, Region};
@@ -53,8 +55,8 @@ pub struct ScenarioResult {
     /// Copies of the final address spaces, independent of the pooled memory.
     /// Holding them does not block a memory reset.
     pub final_spaces: BTreeMap<AddressSpaceId, GuestMemory>,
-    /// The first host invariant break recorded during the run, as one line.
-    pub first_invariant_break: Option<String>,
+    /// The first host invariant break recorded during the run.
+    pub first_invariant_break: Option<FirstInvariantBreak>,
     /// The unit that faulted first, and its fault.
     pub first_fault: Option<(UnitId, FaultKind)>,
     /// The first MFC exception recorded for the host, regardless of the run outcome.
@@ -189,7 +191,7 @@ fn run_internal(fixture: ScenarioFixture, memory: GuestMemory) -> (ScenarioResul
             .address_spaces()
             .map(|(id, mem)| (id, deep_copy(mem)))
             .collect(),
-        first_invariant_break: rt.lv2_host().observability().first_invariant_break_line(),
+        first_invariant_break: rt.lv2_host().observability().first_invariant_break(),
         first_fault,
         mfc_exception: rt.take_mfc_exception(),
     };

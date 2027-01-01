@@ -32,9 +32,10 @@ fn a_result_carries_the_exploration_s_first_invariant_break_for_its_driver_to_re
         &ExplorationConfig::default(),
     )
     .expect("the workload branches");
+    let first = broken.first_invariant_break;
     assert_eq!(
-        broken.first_invariant_break.as_deref(),
-        Some("lv2 host invariant break at test.site: details here (the first of 1)"),
+        first.map(|first| (first.broken.site, first.broken.details, first.count)),
+        Some(("test.site", "details here".to_owned(), 1)),
         "the exploration reuses one runtime, so a break one recorded reaches a \
          driver only through this field"
     );
@@ -63,7 +64,7 @@ fn a_replay_restore_rewinds_the_host_break_record() {
     assert!(
         rt.lv2_host()
             .observability()
-            .first_invariant_break_line()
+            .first_invariant_break()
             .is_some(),
         "setup: the break must be recorded before the restore"
     );
@@ -71,7 +72,7 @@ fn a_replay_restore_rewinds_the_host_break_record() {
     rt.restore_into(&snap);
 
     assert_eq!(
-        rt.lv2_host().observability().first_invariant_break_line(),
+        rt.lv2_host().observability().first_invariant_break(),
         None,
         "a replay restores the whole LV2 host, so an exploration that read the \
          line only after its replays would lose a break the baseline found"
@@ -96,9 +97,10 @@ fn the_break_line_reaches_the_result_through_a_run_that_replays() {
         "setup: contending units leave at least one alternate unpruned, so a \
          replay restores over the baseline's record"
     );
+    let first = result.first_invariant_break;
     assert_eq!(
-        result.first_invariant_break.as_deref(),
-        Some("lv2 host invariant break at test.site: details here (the first of 1)"),
+        first.map(|first| (first.broken.site, first.broken.details, first.count)),
+        Some(("test.site", "details here".to_owned(), 1)),
     );
 }
 

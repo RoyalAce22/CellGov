@@ -41,7 +41,7 @@ pub mod prx;
 pub mod step_loop;
 pub mod taps;
 
-pub use call_log::report_gaps;
+pub use call_log::{first_invariant_break, invariant_break_summary, report_gaps};
 pub use child_init::{ChildInitError, ChildInitPlans};
 pub use content::{ContentBaseSource, ContentRegisterError};
 pub use env::EnvBoolError;

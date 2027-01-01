@@ -1,6 +1,6 @@
 //! Handles typed syscall requests and fallback cases for [`Lv2Host::dispatch`](crate::host::Lv2Host::dispatch).
 
-use cellgov_diag::{Gap, System};
+use cellgov_diag::{CallNumber, Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -411,10 +411,11 @@ impl Lv2Host {
     }
 
     pub(super) fn dispatch_no_such_syscall(&mut self, number: u64, args: [u64; 8]) -> Lv2Dispatch {
-        self.log_invariant_break(
+        self.log_call_break(
             "dispatch.no_such_syscall",
+            CallNumber::System(number),
             format_args!(
-                "r11={number} is outside the LV2 syscall table (r3={:#x} r4={:#x} r5={:#x} \
+                "is outside the LV2 syscall table (r3={:#x} r4={:#x} r5={:#x} \
                  r6={:#x} r7={:#x} r8={:#x} r9={:#x} r10={:#x}); returning CELL_ENOSYS",
                 args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7],
             ),
@@ -435,10 +436,11 @@ impl Lv2Host {
             },
         );
         witness.hits += 1;
-        self.log_invariant_break(
+        self.log_call_break(
             "dispatch.unsupported_stub",
+            CallNumber::System(number),
             format_args!(
-                "syscall {number} has no dispatch handler (r3={:#x} r4={:#x} r5={:#x} \
+                "has no dispatch handler (r3={:#x} r4={:#x} r5={:#x} \
                  r6={:#x} r7={:#x} r8={:#x} r9={:#x} r10={:#x}); returning CELL_ENOSYS",
                 args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7],
             ),
@@ -452,10 +454,11 @@ impl Lv2Host {
         reason: &'static str,
         args: [u64; 8],
     ) -> Lv2Dispatch {
-        self.log_invariant_break(
+        self.log_call_break(
             "dispatch.malformed_syscall",
+            CallNumber::System(number),
             format_args!(
-                "syscall {number} rejected: {reason} (r3={:#x} r4={:#x} r5={:#x} \
+                "rejected: {reason} (r3={:#x} r4={:#x} r5={:#x} \
                  r6={:#x} r7={:#x} r8={:#x} r9={:#x} r10={:#x})",
                 args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7],
             ),

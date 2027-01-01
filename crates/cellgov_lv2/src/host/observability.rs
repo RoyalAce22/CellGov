@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use cellgov_diag::Gap;
 use cellgov_time::GuestTicks;
 
+use super::diagnostics::{FirstInvariantBreak, InvariantBreak};
 use super::system_ipc_witness::{SystemIpcMapping, SystemIpcWitness};
 
 /// Per-ordinal evidence collected when the null backend refuses a syscall.
@@ -56,14 +57,14 @@ pub struct Lv2Observability {
     pub(in crate::host) system_ipc_mappings: BTreeMap<(u32, u32), SystemIpcMapping>,
     /// Running count of host-invariant breaks.
     pub invariant_break_count: usize,
-    /// Break counts by the site string that `log_invariant_break` receives.
+    /// Break counts by site.
     pub invariant_break_sites: BTreeMap<&'static str, u64>,
-    /// First invariant break, formatted as `site: details` for [`Self::first_invariant_break_line`].
-    pub first_invariant_break: Option<String>,
+    /// First invariant break, for [`Self::first_invariant_break`].
+    pub(in crate::host) first_invariant_break: Option<InvariantBreak>,
     /// The invariant breaks that the runtime did not take yet.
     ///
     /// The runtime drains these entries after dispatch. [`super::Lv2Host::clear_observability`] preserves entries that arrive after the drain.
-    pub(in crate::host) pending_invariant_breaks: Vec<super::diagnostics::InvariantBreak>,
+    pub(in crate::host) pending_invariant_breaks: Vec<InvariantBreak>,
     /// The part that would give a result that the running dispatch assumes.
     /// See [`super::Lv2Host::assume`].
     pub(in crate::host) assumed: Option<Gap>,
@@ -112,14 +113,14 @@ pub struct Lv2Observability {
 }
 
 impl Lv2Observability {
-    /// Reports the first break and total count since the last [`super::Lv2Host::clear_observability`].
+    /// Returns the first break and total count since the last [`super::Lv2Host::clear_observability`].
     /// If the interval contains no breaks, the method returns `None`.
-    pub fn first_invariant_break_line(&self) -> Option<String> {
-        let first = self.first_invariant_break.as_ref()?;
-        Some(format!(
-            "lv2 host invariant break at {first} (the first of {})",
-            self.invariant_break_count
-        ))
+    pub fn first_invariant_break(&self) -> Option<FirstInvariantBreak> {
+        let broken = self.first_invariant_break.clone()?;
+        Some(FirstInvariantBreak {
+            broken,
+            count: self.invariant_break_count,
+        })
     }
 
     /// Count producer-wait parks on `cond[0]` across all slots.

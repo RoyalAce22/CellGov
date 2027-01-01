@@ -43,12 +43,8 @@ fn a_tryreceive_names_the_break() {
         GuestTicks::ZERO,
     );
     assert_eq!(host.invariant_break_site_count(SITE), 1);
-    let first = host
-        .observability()
-        .first_invariant_break
-        .as_deref()
-        .unwrap_or_default();
-    assert!(first.starts_with(SITE), "{first}");
+    let first = host.observability().first_invariant_break();
+    assert_eq!(first.map(|first| first.broken.site), Some(SITE));
 }
 
 #[test]

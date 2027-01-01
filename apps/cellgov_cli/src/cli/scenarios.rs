@@ -32,7 +32,7 @@ pub(crate) fn run_scenario(name: &str) -> Option<(&str, ScenarioResult)> {
         _ => return None,
     };
     let result = run(fixture);
-    super::compare::report_first_invariant_break(result.first_invariant_break.as_deref());
+    super::compare::report_first_invariant_break(result.first_invariant_break.as_ref());
     let exception = result.mfc_exception.map(|e| e.to_string());
     super::compare::report_first_mfc_exception(exception.as_deref());
     Some((label, result))

@@ -508,12 +508,12 @@ impl Runtime {
         match returned.ctr {
             ReturnCtr::Kept => {}
             ReturnCtr::Value(ctr) => self.registry.push_register_write(unit, CTR_WRITE, ctr),
-            ReturnCtr::Unknown => self.lv2_host.log_invariant_break(
+            ReturnCtr::Unknown => self.lv2_host.log_call_break(
                 "dispatch.hypervisor_return_ctr_unknown",
+                CallNumber::Hypercall(request.number),
                 format_args!(
-                    "hypercall {:#x} from {unit:?} returns an unknown CTR; the caller keeps its \
-                     CTR, and keeps a negative decrementer that lv1 may set to 0",
-                    request.number
+                    "from {unit:?} returns an unknown CTR; the caller keeps its CTR, and keeps \
+                     a negative decrementer that lv1 may set to 0"
                 ),
             ),
         }
@@ -679,11 +679,12 @@ impl Runtime {
                     false,
                     "{origin} for {unit:?}, which the space refuses: {err}"
                 );
-                self.lv2_host.log_invariant_break(
+                self.lv2_host.log_call_break(
                     "dispatch.hypervisor_unsourced_write_refused",
+                    CallNumber::Hypercall(request.number),
                     format_args!(
-                        "{origin} for {unit:?}, which the space refuses: {err}; it and the later \
-                         ones do not land"
+                        "left {what} for {unit:?}, which the space refuses: {err}; it and the \
+                         later ones do not land"
                     ),
                 );
                 return;

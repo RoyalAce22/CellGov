@@ -11,6 +11,7 @@ fn taken_break(unit: Option<UnitId>, first_at_site: bool, in_answer: bool) -> Ho
         broken: InvariantBreak {
             reason: InvariantBreakReason::Unspecified,
             site: "a.site",
+            call: None,
             details: "path /a: b".to_owned(),
             first_at_site,
             is_reported: false,
@@ -66,4 +67,26 @@ fn an_invariant_break_is_an_error_the_first_time_at_its_site_and_names_its_threa
             format!("lv2 host invariant break at a.site: path /a: b: {from}")
         );
     }
+
+    let mut about = taken_break(Some(unit), true, false);
+    about.broken.call = Some(CallNumber::System(22));
+    about.broken.details = "has no dispatch handler".to_owned();
+    let (.., event) = invariant_break(&rt, &about);
+    assert_eq!(
+        text(&event),
+        "lv2 host invariant break at a.site: sys_process_exit (22) has no dispatch handler: unit 3"
+    );
+}
+
+#[test]
+fn the_repeated_line_is_the_summary_after_the_lines_of_single_breaks() {
+    let summary = "lv2 host invariant break at a.site: one (the first of 2)";
+    let stderr = format!(
+        "lv2 host invariant break at a.site: one: unit 1\n\
+         lv2 host invariant break at b.site: two: unit 1\n\
+         {summary}\n\
+         BENCH_RESULT: steps=1\n"
+    );
+    assert_eq!(invariant_break_summary(&stderr), Some(summary));
+    assert_eq!(invariant_break_summary("BENCH_RESULT: steps=1\n"), None);
 }

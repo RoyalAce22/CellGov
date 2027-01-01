@@ -13,7 +13,7 @@ use cellgov_exec::{
 use cellgov_mem::GuestMemory;
 use cellgov_time::{Budget, InstructionCost};
 
-use crate::runtime::Runtime;
+use crate::runtime::{CallNumber, Runtime};
 
 const SITE: &str = "dispatch.hypervisor_return_ctr_unknown";
 
@@ -23,6 +23,7 @@ const TABLE_NUMBER: u64 = 74;
 const PAST_THE_TABLE: u64 = 256;
 
 type Received = Rc<RefCell<Option<Vec<(u8, u64)>>>>;
+type Break = (&'static str, Option<CallNumber>, String, usize);
 
 /// A privileged unit that yields one hypercall, then records the
 /// register writes its next step receives and finishes.
@@ -81,9 +82,9 @@ impl ExecutionUnit for Caller {
 const TABLE_74_CTR: u64 = 0x2E_BD38;
 
 /// Runs hypercall `number` on a hypervisor for `firmware`. Returns the
-/// CTR value the caller's next step got, if any, and the count of
-/// [`SITE`].
-fn run(firmware: &str, number: u64) -> (Option<u64>, u64) {
+/// CTR value the caller's next step got, if any, and the first invariant break
+/// as its site, its call, its details and the number of breaks.
+fn run(firmware: &str, number: u64) -> (Option<u64>, Option<Break>) {
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(4), 100);
     rt.set_hypervisor_firmware(firmware);
     let received: Received = Rc::new(RefCell::new(None));
@@ -106,20 +107,31 @@ fn run(firmware: &str, number: u64) -> (Option<u64>, u64) {
         .iter()
         .find(|&&(reg, _)| reg == CTR_WRITE)
         .map(|&(_, value)| value);
-    (ctr, rt.lv2_host().invariant_break_site_count(SITE))
+    let first = rt.lv2_host().observability().first_invariant_break();
+    let first = first.map(|first| {
+        let broken = first.broken;
+        (broken.site, broken.call, broken.details, first.count)
+    });
+    (ctr, first)
 }
 
 #[test]
 fn a_table_return_at_a_firmware_with_no_live_table_records_the_site_and_writes_no_ctr() {
-    assert_eq!(run("3.70", TABLE_NUMBER), (None, 1));
+    let call = CallNumber::Hypercall(TABLE_NUMBER);
+    // The log puts the name of the call before the details.
+    let details = "from UnitId(0) returns an unknown CTR; the caller keeps its CTR, and keeps a \
+                   negative decrementer that lv1 may set to 0"
+        .to_owned();
+    let expected = (None, Some((SITE, Some(call), details, 1)));
+    assert_eq!(run("3.70", TABLE_NUMBER), expected);
 }
 
 #[test]
 fn a_4_93_table_return_writes_the_table_ctr_and_records_nothing() {
-    assert_eq!(run("4.93", TABLE_NUMBER), (Some(TABLE_74_CTR), 0));
+    assert_eq!(run("4.93", TABLE_NUMBER), (Some(TABLE_74_CTR), None));
 }
 
 #[test]
 fn a_past_the_table_return_keeps_ctr_and_records_nothing() {
-    assert_eq!(run("3.70", PAST_THE_TABLE), (None, 0));
+    assert_eq!(run("3.70", PAST_THE_TABLE), (None, None));
 }

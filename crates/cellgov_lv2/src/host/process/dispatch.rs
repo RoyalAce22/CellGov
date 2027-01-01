@@ -147,9 +147,7 @@ impl Lv2Host {
                 "process.spawn_unconsumed_args",
                 format_args!(
                     "process spawn carried nonzero trailing args \
-                     [{:#x}, {:#x}] (sc 21: r8/r9 pair values; \
-                     sc 27: r9 config block / r10 pair block); \
-                     not consumed",
+                     [{:#x}, {:#x}]; not consumed",
                     unconsumed[0], unconsumed[1],
                 ),
             );
@@ -169,8 +167,8 @@ impl Lv2Host {
             self.log_invariant_break(
                 "process.spawn_data_word_not_modeled",
                 format_args!(
-                    "process spawn data word {data_word:#x} (sc 27 r8) not \
-                     consumed; the child never observes it"
+                    "process spawn data word {data_word:#x} not consumed; \
+                     the child never observes it"
                 ),
             );
         }

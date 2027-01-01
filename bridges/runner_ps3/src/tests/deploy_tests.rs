@@ -79,9 +79,21 @@ fn a_relink_that_sends_a_passive_only_call_is_refused_before_the_console_is_touc
     .expect("relink");
     let mut console = MemoryConsole::empty();
     match deploy(&mut console, &target, &package, &mut Transcript::new()) {
-        Err(RunnerPs3Error::PassiveOnlySyscall { elf, number, .. }) => {
-            assert_eq!(elf, package.ps3_elf);
+        Err(
+            ref error @ RunnerPs3Error::PassiveOnlySyscall {
+                ref elf, number, ..
+            },
+        ) => {
+            assert_eq!(*elf, package.ps3_elf);
             assert_eq!(number, cellgov_ps3_abi::lv2::syscall::UART_SEND);
+            let named = format!(
+                "refused: {} holds the number of sys_uart_send ({number})",
+                elf.display()
+            );
+            assert_eq!(
+                error.to_string().split(" at file offset").next(),
+                Some(&*named)
+            );
         }
         other => panic!("{other:?}"),
     }

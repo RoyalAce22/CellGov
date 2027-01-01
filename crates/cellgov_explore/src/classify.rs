@@ -1,6 +1,7 @@
 //! Outcome classification types for an exploration run.
 
 use crate::util::StopReason;
+use cellgov_core::FirstInvariantBreak;
 use cellgov_event::UnitId;
 
 /// The committed memory and SPU local stores that determine a verdict.
@@ -117,7 +118,7 @@ pub struct ExplorationResult {
     /// First host invariant break in exploration order.
     ///
     /// A restore clears the LV2 host's own record.
-    pub first_invariant_break: Option<String>,
+    pub first_invariant_break: Option<FirstInvariantBreak>,
     /// First MFC exception in exploration order.
     ///
     /// The diagnostic includes an invalid command still queued at the stop if a drain

@@ -212,7 +212,7 @@ fn a_later_spe_reads_the_state_that_lv1s_reset_left_in_the_spu() {
     // The decrementer of the first program runs on.
     // [CBEA p:139 s:9.7] a write to SPU_WrDec loads it and starts it.
     assert!((1..0x7FFF).contains(&count), "{count:#x}");
-    let broken = rt.lv2_host().observability().first_invariant_break_line();
+    let broken = rt.lv2_host().observability().first_invariant_break();
     assert_eq!(broken, None);
 }
 
@@ -231,7 +231,7 @@ fn a_take_back_stops_an_spu_that_runs_or_waits_and_clears_its_next_pc() {
         program.send_load(None, lwz(8, PROBLEM, MBOX_STAT));
         let (words, rt) = program.words();
         assert_eq!(words, [0, 0x400], "{code:x?}: {words:x?}");
-        let broken = rt.lv2_host().observability().first_invariant_break_line();
+        let broken = rt.lv2_host().observability().first_invariant_break();
         assert_eq!(broken, None, "{code:x?}");
     }
 }
@@ -252,6 +252,6 @@ fn a_reset_of_an_unread_stall_status_gives_the_data_0_and_stops_a_load_of_its_co
     // Facts: `hw.spu.area_reset.channel_data`.
     let data = run.console.as_chunks::<8>().0.last();
     assert_eq!(data, Some(&[0; 8]), "the data of the stall status");
-    let broken = rt.lv2_host().observability().first_invariant_break_line();
+    let broken = rt.lv2_host().observability().first_invariant_break();
     assert_eq!(broken, None);
 }

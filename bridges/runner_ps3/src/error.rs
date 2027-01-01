@@ -173,9 +173,10 @@ pub enum RunnerPs3Error {
     /// The probe's PPU relink, or a PPU program it carries as a sibling,
     /// holds a syscall number no probe sends.
     #[error(
-        "refused: {elf} holds syscall number {number} at file offset 0x{offset:08x}; the UART \
+        "refused: {elf} holds the number of {call} at file offset 0x{offset:08x}; the UART \
          initialize, receive and send calls and sys_gamepad_ycon_if are settled only by passive \
-         capture, never by a probe"
+         capture, never by a probe",
+        call = cellgov_log::SystemCall(*number)
     )]
     PassiveOnlySyscall {
         /// The PPU program.

@@ -2,8 +2,8 @@
 
 use std::rc::Rc;
 
-use cellgov_boot::{BootSink, GuestStream, Stream};
-use cellgov_diag::{event, Record};
+use cellgov_boot::{first_invariant_break, BootSink, GuestStream, Stream};
+use cellgov_diag::Record;
 use cellgov_log::{message, recent_calls, RecentCalls};
 
 use crate::boot_log::{copy, err_line, out_line, show_line, Level};
@@ -64,24 +64,9 @@ impl BootSink for StderrSink {
 ///
 /// The bench witness reader skips this line because it has no `BENCH_` prefix.
 pub(crate) fn report_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dyn BootSink) {
-    let seen = rt.lv2_host().observability();
-    let Some((site, detail)) = seen
-        .first_invariant_break
-        .as_ref()
-        .and_then(|first| first.split_once(": "))
-    else {
-        return;
-    };
-    sink.error(
-        cellgov_boot::now(rt),
-        event!(
-            "lv2_invariant_break",
-            "lv2 host invariant break at {site}: {detail} (the first of {count})",
-            site = site.to_string(),
-            detail = detail.to_string(),
-            count = seen.invariant_break_count,
-        ),
-    );
+    if let Some(first) = rt.lv2_host().observability().first_invariant_break() {
+        sink.error(cellgov_boot::now(rt), first_invariant_break(&first));
+    }
 }
 
 /// The sink of `boot run` and `boot bench`.

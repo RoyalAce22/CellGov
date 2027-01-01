@@ -24,6 +24,13 @@ fn range4() -> ByteRange {
     ByteRange::new(GuestAddr::new(SHARED), 4).expect("range")
 }
 
+/// The site and the details of the first invariant break of `rt`.
+#[cfg(not(debug_assertions))]
+fn first_break(rt: &Runtime) -> Option<(&'static str, String)> {
+    let first = rt.lv2_host().observability().first_invariant_break()?;
+    Some((first.broken.site, first.broken.details))
+}
+
 #[cfg(debug_assertions)]
 #[test]
 #[should_panic(
@@ -75,15 +82,13 @@ fn a_placement_guard_logs_its_site_and_text_in_release() {
     rt.place_bytes(AddressSpaceId::BOOT, range4(), &[0xAB; 4])
         .expect("the shared view's region accepts the placement");
     assert_eq!(
-        rt.lv2_host()
-            .observability()
-            .first_invariant_break
-            .as_deref(),
-        Some(
-            "runtime.place_bytes_targets_shared_view: placement at 0x2000+0x4 targets a \
-             shared view in space 0; no cross-space replication of a placement, \
-             sibling views are now incoherent"
-        )
+        first_break(&rt),
+        Some((
+            "runtime.place_bytes_targets_shared_view",
+            "placement at 0x2000+0x4 targets a shared view in space 0; no cross-space \
+             replication of a placement, sibling views are now incoherent"
+                .to_owned()
+        ))
     );
 }
 
@@ -99,15 +104,13 @@ fn an_lv2_write_guard_logs_its_site_and_text_in_release() {
     );
     rt.apply_lv2_effects(&[intent], AddressSpaceId::BOOT);
     assert_eq!(
-        rt.lv2_host()
-            .observability()
-            .first_invariant_break
-            .as_deref(),
-        Some(
-            "dispatch.lv2_write_targets_shared_view: LV2 SharedWriteIntent at 0x2000+0x4 \
-             targets a shared view in space 0; no cross-space replication of LV2 direct \
-             commits, sibling views are now incoherent"
-        )
+        first_break(&rt),
+        Some((
+            "dispatch.lv2_write_targets_shared_view",
+            "LV2 SharedWriteIntent at 0x2000+0x4 targets a shared view in space 0; no \
+             cross-space replication of LV2 direct commits, sibling views are now incoherent"
+                .to_owned()
+        ))
     );
 }
 
@@ -122,14 +125,12 @@ fn a_wake_payload_guard_logs_its_site_and_text_in_release() {
         &[0xAB; 4],
     );
     assert_eq!(
-        rt.lv2_host()
-            .observability()
-            .first_invariant_break
-            .as_deref(),
-        Some(
-            "runtime.commit_bytes_at_targets_shared_view: wake payload at 0x2000+0x4 \
-             targets a shared view in space 0; no cross-space replication of direct \
-             commits, sibling views are now incoherent"
-        )
+        first_break(&rt),
+        Some((
+            "runtime.commit_bytes_at_targets_shared_view",
+            "wake payload at 0x2000+0x4 targets a shared view in space 0; no cross-space \
+             replication of direct commits, sibling views are now incoherent"
+                .to_owned()
+        ))
     );
 }

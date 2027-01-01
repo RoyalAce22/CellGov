@@ -11,6 +11,7 @@ use super::options::BenchOptions;
 use super::spawn::{spawn_one_run, SpawnError};
 use super::throughput::{print_throughput, throughput_verdict, ThroughputPolicy};
 use super::types::BenchRunsOutcome;
+use cellgov_boot::invariant_break_summary;
 use cellgov_boot::manifest::CellKey;
 
 /// Run [`bench_boot_one_run`](super::bench_boot_one_run) `policy.runs` times in separate
@@ -79,13 +80,6 @@ pub fn bench_boot_runs(
         anchor,
         determinism_failures,
     })
-}
-
-/// The line of a run's `stderr` that counts its invariant breaks. A line for a
-/// single break can come before it.
-fn invariant_break_summary(stderr: &str) -> Option<&str> {
-    let mut lines = stderr.lines().rev();
-    lines.find(|line| line.contains("invariant break at"))
 }
 
 /// The banner's optional trailing tokens, each carrying its own leading
@@ -200,7 +194,3 @@ fn print_anchor_line(anchor: &AnchorVerdict, opts: &BenchOptions<'_>) {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/runs_tests.rs"]
-mod tests;

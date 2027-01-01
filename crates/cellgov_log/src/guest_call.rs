@@ -49,6 +49,16 @@ pub fn call_name(number: CallNumber) -> String {
     }
 }
 
+/// The sentence that `details` continues when it is about `call`:
+/// `sys_process_exit (22) has no dispatch handler`. With no call, it is
+/// `details` alone.
+pub fn about_call(call: Option<CallNumber>, details: &str) -> String {
+    match call {
+        Some(number) => format!("{} {details}", call_name(number)),
+        None => details.to_owned(),
+    }
+}
+
 /// The r3 of a return. Only a system call returns an LV2 error code.
 pub fn result_text(number: CallNumber, r3: u64) -> String {
     match (number, CellError::of_r3(r3)) {

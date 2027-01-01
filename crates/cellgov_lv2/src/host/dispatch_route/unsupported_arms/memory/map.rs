@@ -1,6 +1,6 @@
 //! The `sys_mmapper` shared-memory map arms and the seed writes a first map carries.
 
-use cellgov_diag::{Gap, System};
+use cellgov_diag::{CallNumber, Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -134,12 +134,10 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         };
         let Some(handle) = self.state.mmapper_handles.get(mem_id) else {
-            self.log_invariant_break(
+            self.log_call_break(
                 "dispatch.mmapper_map_unknown_mem_id",
-                format_args!(
-                    "sys_mmapper_map_shared_memory mem_id={mem_id:#x} not in handle table; \
-                     332 / 362 must precede 334"
-                ),
+                CallNumber::System(syscall::MMAPPER_MAP_SHARED_MEMORY),
+                format_args!("mem_id={mem_id:#x} not in handle table"),
             );
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
@@ -251,12 +249,10 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         };
         let Some(handle) = self.state.mmapper_handles.get(mem_id) else {
-            self.log_invariant_break(
+            self.log_call_break(
                 "dispatch.mmapper_search_and_map_unknown_mem_id",
-                format_args!(
-                    "sys_mmapper_search_and_map mem_id={mem_id:#x} not in handle table; \
-                     332 / 362 must precede 337"
-                ),
+                CallNumber::System(syscall::MMAPPER_SEARCH_AND_MAP),
+                format_args!("mem_id={mem_id:#x} not in handle table"),
             );
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };

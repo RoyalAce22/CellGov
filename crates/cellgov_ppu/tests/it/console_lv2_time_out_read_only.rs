@@ -1,6 +1,7 @@
 //! Checks `sys_time_get_current_time` against `lv2_time_out_read_only`.
 //! The console writes seconds before a read-only nanoseconds output causes EFAULT.
 
+use cellgov_core::FirstInvariantBreak;
 use cellgov_mem::{GuestMemory, PageSize, Region};
 use cellgov_ps3_abi::lv2::errno::CELL_EFAULT;
 use cellgov_ps3_abi::lv2::syscall as sc;
@@ -41,9 +42,9 @@ fn program(ro: [u32; 2]) -> Vec<u32> {
     p
 }
 
-/// Returns the two status words, the four output words, and the first invariant-break line.
+/// Returns the two status words, the four output words, and the first invariant break.
 /// When `protected` is true, the page containing `ro` is read-only.
-fn run(ro: [u32; 2], protected: bool) -> ([u32; 2], [u32; 4], Option<String>) {
+fn run(ro: [u32; 2], protected: bool) -> ([u32; 2], [u32; 4], Option<FirstInvariantBreak>) {
     let page = u64::from(ro[0] & !0xFFFF);
     let mut memory = GuestMemory::from_regions(vec![
         Region::new(0, 0x2_0000, "flat", PageSize::Page64K),
@@ -75,10 +76,7 @@ fn run(ro: [u32; 2], protected: bool) -> ([u32; 2], [u32; 4], Option<String>) {
     (
         rcs,
         words,
-        ran.rt
-            .lv2_host()
-            .observability()
-            .first_invariant_break_line(),
+        ran.rt.lv2_host().observability().first_invariant_break(),
     )
 }
 
@@ -102,18 +100,18 @@ fn a_time_query_with_an_output_in_read_only_data_returns_efault_after_the_words_
     let ro = [console[12], console[13]];
     // The control: the same calls into a page that takes writes succeed
     // and write both words of each output.
-    let (rcs, words, break_line) = run(ro, false);
+    let (rcs, words, broken) = run(ro, false);
     assert_eq!(rcs, [0, 0]);
     assert!(
         words.iter().all(|&w| w != FILL),
         "every output word landed: {words:x?}"
     );
-    assert!(break_line.is_none());
+    assert!(broken.is_none());
 
-    let (rcs, words, break_line) = run(ro, true);
+    let (rcs, words, broken) = run(ro, true);
     assert_eq!(rcs, [CELL_EFAULT.code; 2]);
     assert_eq!(words[..2], [FILL; 2], "call A wrote no nanoseconds");
     assert_eq!(words[2], 0, "the seconds' high word");
     assert_ne!(words[3], FILL, "call B wrote the seconds");
-    assert!(break_line.is_none(), "{break_line:?}");
+    assert!(broken.is_none(), "{broken:?}");
 }
