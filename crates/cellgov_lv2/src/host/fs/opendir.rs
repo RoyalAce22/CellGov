@@ -1,5 +1,6 @@
 //! `sys_fs_opendir` host dispatch.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
 
@@ -8,7 +9,7 @@ use crate::fs_store::{DirEntry, FsError};
 use crate::host::{Lv2Host, Lv2Runtime};
 
 use super::mount::DirMountResolution;
-use super::path::{read_path_bytes, unmounted_answer};
+use super::path::{read_path_bytes, unmounted_answer, PATH_TEXT};
 use super::ptr::out_ptr_writable;
 use cellgov_time::GuestTicks;
 
@@ -59,13 +60,22 @@ impl Lv2Host {
         let path = match std::str::from_utf8(&path_bytes_owned) {
             Ok(s) => s,
             Err(_) => {
+                self.assume(PATH_TEXT);
                 return Lv2Dispatch::immediate(errno::CELL_ENOENT.into());
             }
         };
 
         let path_owned = path.to_string();
         let entries = match self.try_mount_resolve_dir(&path_owned) {
-            DirMountResolution::Snapshot(e) => e,
+            DirMountResolution::Snapshot(e) => {
+                if e.len() > 1 {
+                    self.assume(Gap::not_modelled(
+                        System::Lv2,
+                        "the order of the entries of a directory",
+                    ));
+                }
+                e
+            }
             DirMountResolution::Failed(err) => {
                 return Lv2Dispatch::immediate(err.into());
             }

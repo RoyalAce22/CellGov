@@ -599,6 +599,8 @@ hw.ppu.sc.2	[PPC-Book3 p:12 s:2.3.1]
 hw.ppu.sc.3	[PPC-Book3 p:12 s:2.3.1]
 hw.ppu.sc.4	[PPC-Book1 p:3 s:1.5.2]
 hw.ppu.sc.5	[PPC-Book1 p:8 s:1.7.3 SC-Form]
+hw.ppu.sc.number_past_the_table	[OFW-4.93 lv2_kernel a:0x8000000000275BE0-0x8000000000275BE8]
+hw.ppu.sc.slot_0_stub	[OFW-4.93 lv2_kernel a:0x800000000026D2A0-0x800000000026D2A8]
 hw.ppu.sc_1_combined_fp_vxu	`lv1_sc_unit_use`
 hw.ppu.sc_1_fp_use_after_usleep	`lv1_sc_unit_use`
 hw.ppu.sc_1_unit_bits_persist	`lv1_sc_unit_use`

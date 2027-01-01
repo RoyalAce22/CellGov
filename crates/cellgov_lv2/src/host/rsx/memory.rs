@@ -1,5 +1,6 @@
 //! `sys_rsx_memory_allocate` (668) and `sys_rsx_memory_free` (669).
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -13,6 +14,9 @@ impl Lv2Host {
     /// Allocates RSX memory and writes a big-endian `u32` handle and `u64` address.
     /// The bump allocator is CellGov's own.
     ///
+    /// `amounts` holds the arguments after the size. The console refuses some of their values
+    /// with `CELL_ENOMEM` (`lv2_rsx_memory_limits`). CellGov accepts each value.
+    ///
     /// # Errors
     ///
     /// `CELL_ENOMEM` for these requests:
@@ -25,6 +29,7 @@ impl Lv2Host {
         mem_handle_ptr: u32,
         mem_addr_ptr: u32,
         size: u32,
+        amounts: [u64; 4],
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
@@ -38,6 +43,12 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
         }
 
+        if amounts != [0; 4] {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the resource amounts of an RSX memory allocation",
+            ));
+        }
         let handle = self.state.rsx_mem_handle_counter;
         let addr = self.state.rsx_mem_alloc_ptr;
         self.state.rsx_mem_alloc_ptr = end;

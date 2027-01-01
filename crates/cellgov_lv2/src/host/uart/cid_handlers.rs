@@ -1,5 +1,6 @@
 //! The per-CID command handlers.
 
+use cellgov_diag::{Gap, System};
 use cellgov_ps3_abi::lv2::uart as av;
 
 use crate::host::Lv2Host;
@@ -8,6 +9,9 @@ use super::av_data::{avmulti_monitor_info, hdmi_monitor_info, ksv_list_body};
 use super::hdmi::{HDMI_STATE_HDCP_DONE, HDMI_STATE_PLUGGED, HDMI_STATE_UNPLUGGED};
 use super::packet::{rd16, rd32};
 use super::reply::ReplyBatch;
+
+/// The gap of an AV command that no handler models.
+pub(super) const AV_COMMAND: Gap = Gap::not_modelled(System::Lv2, "this command to the AV manager");
 
 impl Lv2Host {
     /// Acknowledge a command that carries no state.
@@ -27,6 +31,7 @@ impl Lv2Host {
             "dispatch.uart_cid_acked_blind",
             format_args!("sys_uart_send: cid 0x{cid:08x} acknowledged with no model behind it"),
         );
+        self.assume(AV_COMMAND);
         batch.reply(false, cid, av::PS3AV_STATUS_SUCCESS, &[]);
     }
 

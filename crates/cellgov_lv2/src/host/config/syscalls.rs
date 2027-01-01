@@ -1,5 +1,6 @@
 //! The `sys_config_*` syscalls, and the deliver, notify and complete steps they share.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -18,6 +19,15 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use crate::sync_primitives::{EventPayload, EventQueueSend};
 
 use super::table::{ConfigListener, ListenerSpec, ServiceSpec, SYS_CONFIG_DATA_CAP};
+
+/// The part that a call lacks when it sends an event to a listener of the process that
+/// registered the service. The console sends none.
+///
+/// Facts: `lv2.config.own_listener_notifications`.
+const OWN_LISTENER: Gap = Gap::not_modelled(
+    System::Lv2,
+    "a config listener for a service of its own process",
+);
 
 /// A parked receiver handed a service event during one dispatch.
 struct ConfigWake {
@@ -200,6 +210,7 @@ impl Lv2Host {
         let Some(id) = self.alloc_id(requester, CONFIG_LISTENER_CLASS) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
+        let prefix = data.first().copied();
         self.state.config.insert_listener(
             id,
             ConfigListener {
@@ -212,8 +223,18 @@ impl Lv2Host {
                 delivered: 0,
             },
         );
+        if spec.service_id == SYS_CONFIG_SERVICE_PADMANAGER2 && prefix.is_some_and(|b| b != 1) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a listener buffer of the second pad manager",
+            ));
+        }
+        let pid = self.state.processes.process_of_unit(requester);
         let mut wakes = Vec::new();
         for service in self.state.config.matching_services(id) {
+            if self.state.kernel_ids.is_held_by(service, pid) {
+                self.assume(OWN_LISTENER);
+            }
             wakes.extend(self.config_deliver(id, service));
         }
         self.config_complete(id, out_listener_ptr, wakes, requester, tick)
@@ -272,7 +293,7 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
         self.state.config.insert_service(id, spec, data);
-        let wakes = self.config_notify_listeners(id);
+        let wakes = self.config_notify_listeners(id, requester);
         self.config_complete(id, out_service_ptr, wakes, requester, tick)
     }
 
@@ -286,6 +307,7 @@ impl Lv2Host {
         &mut self,
         _handle: u32,
         service: u32,
+        requester: UnitId,
     ) -> Lv2Dispatch {
         if !self.state.config.unregister(service) {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
@@ -294,7 +316,15 @@ impl Lv2Host {
         if self.state.kernel_ids.is_live(service) {
             self.release_id(service);
         }
-        let wakes = self.config_notify_listeners(service);
+        let notifies = !self.state.config.matching_listeners(service).is_empty();
+        let wakes = self.config_notify_listeners(service, requester);
+        if notifies {
+            // No capture shows the length that this event reports.
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the event for a config service that ends",
+            ));
+        }
         self.state.config.collect_service(service);
         self.config_finish(0, wakes, vec![])
     }
@@ -316,6 +346,10 @@ impl Lv2Host {
                     "sys_config_{arm}: data buffer of {size} bytes exceeds the {SYS_CONFIG_DATA_CAP}-byte cap; returning CELL_EINVAL"
                 ),
             );
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a config buffer larger than CellGov's limit",
+            ));
             return Err(errno::CELL_EINVAL);
         }
         match rt.read_committed(u64::from(ptr), size as usize) {
@@ -353,9 +387,15 @@ impl Lv2Host {
         }
     }
 
-    fn config_notify_listeners(&mut self, service: u32) -> Vec<ConfigWake> {
+    /// The call is a stub when a listener is in the process of `requester`,
+    /// because the console sends that listener no event.
+    fn config_notify_listeners(&mut self, service: u32, requester: UnitId) -> Vec<ConfigWake> {
+        let pid = self.state.processes.process_of_unit(requester);
         let mut wakes = Vec::new();
         for listener in self.state.config.matching_listeners(service) {
+            if self.state.kernel_ids.is_held_by(listener, pid) {
+                self.assume(OWN_LISTENER);
+            }
             wakes.extend(self.config_deliver(listener, service));
         }
         wakes

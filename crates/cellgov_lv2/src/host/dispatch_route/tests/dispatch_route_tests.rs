@@ -16,6 +16,8 @@ use crate::host::Lv2Host;
 
 use crate::request::Lv2Request;
 
+#[path = "assumed_results_tests.rs"]
+mod assumed_results;
 #[path = "route_io_time_tests.rs"]
 mod io_time;
 #[path = "route_memory_tests.rs"]
@@ -24,6 +26,8 @@ mod memory;
 mod mmapper_ext;
 #[path = "no_such_syscall_tests.rs"]
 mod no_such_syscall;
+#[path = "outcome_tests.rs"]
+mod outcome;
 #[path = "route_process_spu_tests.rs"]
 mod process_spu;
 #[path = "route_prx_tests.rs"]

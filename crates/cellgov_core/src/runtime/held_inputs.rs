@@ -46,11 +46,14 @@ pub(super) struct Call {
     pub(super) pc: u64,
     /// The link register at the `sc`.
     pub(super) lr: u64,
+    /// The count of steps up to the end of the caller's step. Only the record
+    /// of the call reads it, so it has no lane.
+    pub(super) step: u64,
 }
 
 impl Call {
-    /// The hypercall that a step yielded in `result`, if any.
-    pub(super) fn of(result: &ExecutionStepResult) -> Option<Self> {
+    /// The hypercall that the step `step` yielded in `result`, if any.
+    pub(super) fn of(result: &ExecutionStepResult, step: usize) -> Option<Self> {
         let [number, inputs @ ..] = result.syscall_args?;
         // Only `LocalDiagnostics::with_pc_lr_syscall_lev` sets a LEV, and it sets the pc and lr too.
         debug_assert!(
@@ -62,6 +65,7 @@ impl Call {
             inputs,
             pc: result.local_diagnostics.pc.unwrap_or_default(),
             lr: result.local_diagnostics.lr.unwrap_or_default(),
+            step: step as u64,
         })
     }
 }
@@ -389,7 +393,7 @@ impl Runtime {
             self.dispatch_hypercall(result, source);
             return false;
         }
-        let Some(call) = Call::of(result) else {
+        let Some(call) = Call::of(result, self.steps_taken) else {
             return false;
         };
         let input = Input {

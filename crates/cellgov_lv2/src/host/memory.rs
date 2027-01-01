@@ -1,5 +1,6 @@
 //! Dispatches user memory allocation and memory container syscalls.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv2::memory::{page_size, USER_MEMORY_TOTAL};
@@ -325,7 +326,18 @@ impl Lv2Host {
         match self.state.memory_containers.get(cid) {
             None => Lv2Dispatch::immediate(errno::CELL_ESRCH.into()),
             Some(c) if c.from_324 => Lv2Dispatch::immediate(errno::CELL_ESRCH.into()),
-            Some(c) if c.taken != 0 => Lv2Dispatch::immediate(errno::CELL_EBUSY.into()),
+            Some(c) if c.taken != 0 => {
+                let mut blocks = self.state.memory_blocks.values();
+                let by_block = blocks.any(|block| block.container == Some(cid));
+                drop(blocks);
+                if !by_block {
+                    self.assume(Gap::not_modelled(
+                        System::Lv2,
+                        "the destroy of a container that an SPU thread group uses",
+                    ));
+                }
+                Lv2Dispatch::immediate(errno::CELL_EBUSY.into())
+            }
             Some(_) => {
                 self.state.memory_containers.remove(cid);
                 Lv2Dispatch::immediate(0)

@@ -4,7 +4,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use cellgov_diag::{Level, Record};
+use cellgov_diag::{Gap, Level, Record, System, Value};
+use cellgov_log::gap_line;
 use cellgov_lv2::SystemStateSeed;
 use cellgov_ps3_abi::lv2::ipc::CELLSYSUTIL_SHM_IPC_KEY;
 
@@ -67,7 +68,23 @@ fn the_ipc_counters_of_a_module_start_are_reports_on_the_stream_of_the_warnings(
         |rt| rt.lv2_host_mut().register_system_seed(seed),
         sink.clone(),
     );
-    let records = sink.0.borrow();
+    // The warnings of the two stubbed calls are on the same stream.
+    let (warnings, records): (Vec<Record>, Vec<Record>) = sink
+        .0
+        .take()
+        .into_iter()
+        .partition(|record| record.level == Level::Warn);
+    let gaps: Vec<Option<Value>> = warnings
+        .iter()
+        .map(|record| record.event.field("gap").cloned())
+        .collect();
+    let stubbed = [
+        "the shared memory that a system process creates",
+        "the data that a system process writes in shared memory",
+    ]
+    .map(|thing| gap_line(&Gap::not_modelled(System::Lv2, thing)))
+    .map(|line| Some(Value::from(line)));
+    assert_eq!(gaps, stubbed, "{warnings:?}");
     let names: Vec<(Level, &str)> = records
         .iter()
         .map(|record| (record.level, record.event.words))

@@ -1,11 +1,15 @@
 //! Guest-path scanning and disambiguation.
 
+use cellgov_diag::{Gap, System};
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::fs::{
     CELL_FS_MAX_FS_FILE_NAME_LENGTH, CELL_FS_MAX_PATH_LENGTH, GAME_PROCESS_MOUNTED_ROOTS,
 };
 
 use crate::host::Lv2Runtime;
+
+/// The part that a refusal of a path that is not UTF-8 lacks. No capture gives such a path.
+pub(super) const PATH_TEXT: Gap = Gap::not_modelled(System::Lv2, "a path that is not UTF-8");
 
 /// Maximum number of bytes to scan, including the NUL terminator of the longest path that `lv2_fs_path_limit` probes.
 const PATH_SCAN_LIMIT: usize = 4097;

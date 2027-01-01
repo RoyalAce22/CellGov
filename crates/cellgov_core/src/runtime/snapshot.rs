@@ -123,6 +123,7 @@ fn snapshot_field_categories(rt: &Runtime) {
         runnable_buf: _,                  // scratch; each step clears it before use
         input_ahead: _,                   // set only inside one step
         observations: _,                  // cleared on restore, rewritten by the next step
+        calls: _,                         // cleared on restore
         pending_commit: _,                // cleared on restore, set by the next step
         step_serial: _,                   // never rewound, so no token repeats
         spu_thread_failure: _,            // cleared on restore, taken by the host after a commit
@@ -261,6 +262,7 @@ impl Runtime {
         // The records belong to a step of the execution the restore
         // leaves.
         self.clear_step_records();
+        self.calls.clear();
         self.spu_thread_failure = None;
         self.mfc_exception = None;
         self.trace.clear();

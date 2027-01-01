@@ -15,7 +15,7 @@ use crate::{Event, Field, Value};
 ///     .needs("the layout of the region");
 /// assert_eq!(FILES.when, Some("flag bit 2 is clear"));
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Gap {
     /// Who can close the gap.
     pub kind: GapKind,
@@ -30,7 +30,7 @@ pub struct Gap {
 }
 
 /// Who can close a [`Gap`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GapKind {
     /// CellGov has no model of the part.
     NotModelled,
@@ -40,7 +40,7 @@ pub enum GapKind {
 }
 
 /// A system of the console, or a part of CellGov, that a record is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum System {
     /// The boot as a whole.
     Boot,

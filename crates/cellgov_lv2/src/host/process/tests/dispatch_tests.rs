@@ -363,7 +363,7 @@ fn exit2_with_an_unreadable_param_block_exits_but_is_not_silent() {
 
 #[test]
 fn get_status_reports_the_boot_process_as_live() {
-    let host = Lv2Host::new();
+    let mut host = Lv2Host::new();
     assert_eq!(
         host.dispatch_process_get_status(BOOT_PROCESS_PID),
         Lv2Dispatch::immediate(cellgov_ps3_abi::lv2::process::SYS_PROCESS_STATUS_LIVE)
@@ -372,7 +372,7 @@ fn get_status_reports_the_boot_process_as_live() {
 
 #[test]
 fn get_status_reports_an_unknown_pid_as_esrch() {
-    let host = Lv2Host::new();
+    let mut host = Lv2Host::new();
     assert_eq!(
         host.dispatch_process_get_status(FIRST_CHILD_PID),
         Lv2Dispatch::immediate(errno::CELL_ESRCH.into())

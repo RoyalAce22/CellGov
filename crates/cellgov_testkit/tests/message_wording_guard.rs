@@ -12,7 +12,7 @@ use common::{is_test_file, workspace_root, workspace_rs_files};
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
 
 /// The wordings, in lower case.
-const REFUSED: [&str; 10] = [
+const REFUSED: [&str; 12] = [
     "cellgov chose",
     "cellgov declares",
     "cellgov does not model",
@@ -20,9 +20,11 @@ const REFUSED: [&str; 10] = [
     "no source gives",
     "no source says",
     "no source shows",
+    "not modeled",
     "not modelled",
     "not provided",
     "the model does not cover",
+    "unhandled",
 ];
 
 /// The file that gives the words of a gap, and a file whose strings are no

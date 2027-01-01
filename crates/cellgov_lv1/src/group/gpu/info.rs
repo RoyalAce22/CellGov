@@ -5,6 +5,7 @@
 //! declared values, and the clocks and the unit masks are those of the
 //! reference console.
 
+use cellgov_diag::Gap;
 use cellgov_ps3_abi::lv1::call::GPU_GET_INFO;
 use cellgov_ps3_abi::lv1::gpu::{
     gpu_get_info_handler, GPU_CHIP_ROW, GPU_CORE_CLOCK_MHZ, GPU_GET_INFO_MODE_R3, GPU_GET_INFO_R3,
@@ -13,7 +14,7 @@ use cellgov_ps3_abi::lv1::gpu::{
 };
 
 use super::GpuState;
-use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -28,6 +29,9 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 /// The call at a firmware whose handler no lv1 image read shows.
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a gpu_get_info at a firmware whose lv1 handler is not read");
+
+/// The part that [`GPU_CHIP_ROW`] stands in for.
+const CHIP_ROWS: Gap = unmodelled("the rows of the GPU chip");
 
 /// Gives four values that describe the GPU (hypercall 230).
 ///
@@ -73,18 +77,18 @@ pub(crate) fn get_info(
     if state.gpu_open().is_none() {
         return failed(GPU_GET_INFO_R3);
     }
-    let outputs = match request.r(3) as u32 {
-        GPU_INFO_ROWS_128_TO_320 => [GPU_CHIP_ROW; 4],
-        GPU_INFO_ROWS_0_AND_64 => [GPU_CHIP_ROW, GPU_CHIP_ROW, 0, 0],
-        GPU_INFO_CLOCKS_AND_UNITS => [
+    let rows = |outputs: [u64; 4]| HypercallAnswer::success(outputs).assuming(CHIP_ROWS);
+    HypercallDisposition::Answered(match request.r(3) as u32 {
+        GPU_INFO_ROWS_128_TO_320 => rows([GPU_CHIP_ROW; 4]),
+        GPU_INFO_ROWS_0_AND_64 => rows([GPU_CHIP_ROW, GPU_CHIP_ROW, 0, 0]),
+        GPU_INFO_CLOCKS_AND_UNITS => HypercallAnswer::success([
             GPU_MEMORY_CLOCK_MHZ,
             GPU_CORE_CLOCK_MHZ,
             GPU_UNIT_MASK_BITS_0_TO_7,
             GPU_UNIT_MASK_BITS_8_TO_16,
-        ],
+        ]),
         _ => return failed(GPU_GET_INFO_MODE_R3),
-    };
-    HypercallDisposition::Answered(HypercallAnswer::success(outputs))
+    })
 }
 
 #[cfg(test)]

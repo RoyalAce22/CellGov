@@ -1,7 +1,7 @@
 //! What a handler gives back: an answer the runtime applies, or a typed
 //! refusal that stops the run.
 
-use cellgov_diag::{Gap, System};
+use cellgov_diag::{Gap, Outcome, System};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, DmaWindowChange};
@@ -55,6 +55,12 @@ pub struct HypercallAnswer {
     /// The writes whose bytes no source gives, which the runtime marks after
     /// it lands [`Self::effects`].
     pub unsourced: Vec<UnsourcedWrite>,
+    /// The part that would give a value that the handler assumed, or that
+    /// would do what the handler left out, or `None`.
+    ///
+    /// A value that CellGov declares for its own console, such as the MAC
+    /// address or the clock origin, is not assumed: it differs per console.
+    pub assumed: Option<Gap>,
     /// The bytes of a logical console send, or `None`.
     pub console: Option<ConsoleWrite>,
     /// The page table and large page sizes that the calling thread
@@ -211,6 +217,44 @@ impl HypercallAnswer {
         }
     }
 
+    /// The answer, in which the handler assumed the value of `gap` or left out
+    /// the part that `gap` names.
+    pub(crate) fn assuming(mut self, gap: Gap) -> Self {
+        self.assumed = Some(gap);
+        self
+    }
+
+    /// The part that the answer to `request` lacks, or `None` when each value
+    /// has a source and the handler left out no part.
+    ///
+    /// The part is one of these:
+    ///
+    /// - [`Self::assumed`];
+    /// - a memory write of [`Self::unsourced`];
+    /// - a register that [`Self::output_source`] leaves out.
+    ///
+    /// The result covers no change that a handler makes to CTR, CR or the
+    /// reservation; see [`return_path::table`].
+    fn assumed_part(&self, request: &HypercallRequest, firmware: Option<&str>) -> Option<Gap> {
+        if self.assumed.is_some() {
+            return self.assumed;
+        }
+        if let Some(write) = self.unsourced.first() {
+            return Some(unmodelled(write.what));
+        }
+        match self.output_source(request, firmware) {
+            OutputSource::Every => None,
+            OutputSource::Service(count) if count >= MAX_OUTPUTS => None,
+            OutputSource::Service(_) => Some(unmodelled(
+                "the registers that a service of lv1 leaves unset",
+            )),
+            OutputSource::Unknown => Some(
+                unmodelled("the registers that lv1 leaves unset")
+                    .needs("a capture of lv1's hypercall table at this firmware"),
+            ),
+        }
+    }
+
     /// What lv1's return leaves in r0, r11, r12, CR, LR and CTR for
     /// `request`, from a hypervisor for the firmware version `firmware`.
     ///
@@ -246,6 +290,7 @@ impl HypercallAnswer {
             path,
             effects: Vec::new(),
             unsourced: Vec::new(),
+            assumed: None,
             console: None,
             page_table: None,
             dma_windows: Vec::new(),
@@ -518,9 +563,7 @@ impl HypercallRefusal {
             | Self::StorageCommand { what, .. } => *what,
             Self::DeviceOwnedByte { .. } => lv1("the value of a byte that a device owns"),
             Self::RepositoryNode { .. } => lv1("the values of a repository node"),
-            Self::RepositorySecondValueUnobserved { .. } => {
-                lv1("the second value of a repository node")
-            }
+            Self::RepositorySecondValueUnobserved { .. } => SECOND_VALUE,
             Self::SystemManagerRequest { .. } => lv1("the system manager's reply to a request"),
             Self::DispatcherRequest { part, .. } => {
                 lv1("the dispatcher manager's reply to a request").needs(part)
@@ -663,6 +706,9 @@ pub(crate) struct UnmodelledError {
     pub(crate) what: Gap,
 }
 
+/// The gap of a repository node whose source does not observe r5.
+pub(crate) const SECOND_VALUE: Gap = unmodelled("the second value of a repository node");
+
 /// The gap of the case `what` of lv1.
 pub(crate) const fn unmodelled(what: &'static str) -> Gap {
     Gap::not_modelled(System::Lv1, what)
@@ -714,6 +760,24 @@ pub enum HypercallDisposition {
     Refused(HypercallRefusal),
 }
 
+impl HypercallDisposition {
+    /// What CellGov did with `request`, which it answered or refused with this
+    /// disposition, from a hypervisor for the firmware version `firmware`.
+    ///
+    /// The guest asks for a partition shutdown, so that stop is a handled call.
+    /// A value that a handler assumed, or a part that it left out, counts only
+    /// when the handler names it in [`HypercallAnswer::assumed`] or
+    /// [`HypercallAnswer::unsourced`].
+    pub fn outcome(&self, request: &HypercallRequest, firmware: Option<&str>) -> Outcome {
+        match self {
+            Self::Answered(answer) => answer
+                .assumed_part(request, firmware)
+                .map_or(Outcome::Handled, Outcome::Stubbed),
+            Self::Refused(refusal) => refusal.gap().map_or(Outcome::Handled, Outcome::Missing),
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/answer_tests.rs"]
 mod tests;
@@ -721,3 +785,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/answer_output_source_tests.rs"]
 mod output_source_tests;
+
+#[cfg(test)]
+#[path = "tests/outcome_tests.rs"]
+mod outcome_tests;

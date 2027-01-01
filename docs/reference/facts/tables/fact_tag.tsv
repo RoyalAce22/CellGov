@@ -1198,6 +1198,12 @@ hw.ppu.sc.4	topic:hw.ppu.sc
 hw.ppu.sc.4	unit:ppu
 hw.ppu.sc.5	topic:hw.ppu.sc
 hw.ppu.sc.5	unit:ppu
+hw.ppu.sc.number_past_the_table	image:lv2_kernel
+hw.ppu.sc.number_past_the_table	topic:hw.ppu.sc
+hw.ppu.sc.number_past_the_table	unit:ppu
+hw.ppu.sc.slot_0_stub	image:lv2_kernel
+hw.ppu.sc.slot_0_stub	topic:hw.ppu.sc
+hw.ppu.sc.slot_0_stub	unit:ppu
 hw.ppu.sc_1_combined_fp_vxu	hcall:get_logical_partition_id
 hw.ppu.sc_1_fp_use_after_usleep	hcall:get_logical_partition_id
 hw.ppu.sc_1_unit_bits_persist	hcall:get_logical_partition_id

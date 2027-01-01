@@ -1,5 +1,6 @@
 //! Unsupported arms whose whole behaviour is a single answer.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
 
@@ -27,12 +28,20 @@ impl Lv2Host {
     /// own pid and 0 for pid 1. The answer for another live process is
     /// not captured.
     pub(in crate::host::dispatch_route) fn dispatch_hid_is_root(
-        &self,
+        &mut self,
         pid: u64,
         requester: UnitId,
     ) -> Lv2Dispatch {
-        let own = u64::from(self.state.processes.process_of_unit(requester));
-        Lv2Dispatch::immediate(u64::from(pid as u32 as u64 == own))
+        let pid = pid as u32;
+        let own = pid == self.state.processes.process_of_unit(requester);
+        let other = self.state.processes.get(pid).filter(|_| !own);
+        if other.is_some_and(|entry| entry.exit_status.is_none()) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the HID permission of another process",
+            ));
+        }
+        Lv2Dispatch::immediate(u64::from(own))
     }
 
     /// Returns `CELL_OK` for the unmodelled YCON operation.

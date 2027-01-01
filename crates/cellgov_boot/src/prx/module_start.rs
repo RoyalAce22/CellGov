@@ -326,14 +326,19 @@ pub fn run_module_start(
         }
         let mut step = match rt.step() {
             Ok(step) => step,
-            Err(e) => break Err(stalled_error(rt, &prx_info.name, e, &stats)),
+            Err(e) => {
+                crate::call_log::report_calls(rt, sink);
+                break Err(stalled_error(rt, &prx_info.name, e, &stats));
+            }
         };
         stats.record_step(env.space, &step.result);
         if stats.steps.is_multiple_of(10_000) {
             sink.debug(now(rt), stats.progress());
         }
         let logged = rt.lv2_host().observability().tty_log.len();
-        if let Err(e) = rt.commit_step(&mut step) {
+        let committed = rt.commit_step(&mut step);
+        crate::call_log::report_calls(rt, sink);
+        if let Err(e) = committed {
             let refused = event!(
                 "module_start_commit_refused",
                 "module_start: commit refused at step {step}: {error}",
@@ -438,7 +443,11 @@ pub(crate) fn run_module_start_batch(
             }
             Ok(ModuleStartOutcome::Skipped) => {}
             Err(ModuleStartError::Faulted { module, .. }) => faulted.push(module),
-            Err(e) => return Err(e),
+            Err(e) => {
+                // The error ends the run before its summary.
+                crate::call_log::report_gaps(rt, env.sink.as_ref());
+                return Err(e);
+            }
         }
     }
     Ok((completed, faulted))
@@ -614,6 +623,10 @@ fn stalled_error(
     let reason = match e {
         StepError::NoRunnableUnit | StepError::AllBlocked => "no runnable unit".to_string(),
         StepError::MaxStepsExceeded => "step cap".to_string(),
+        StepError::HypercallRefused => rt.hypervisor().refusal().map_or_else(
+            || "hypercall refused".to_string(),
+            |refusal| format!("hypercall refused: {refusal}"),
+        ),
         other => format!("{other:?}"),
     };
     ModuleStartError::Stalled {
@@ -976,6 +989,10 @@ mod tty_tests;
 #[cfg(test)]
 #[path = "tests/module_start_calls_tests.rs"]
 mod calls_tests;
+
+#[cfg(test)]
+#[path = "tests/module_start_refused_call_tests.rs"]
+mod refused_call_tests;
 
 #[cfg(test)]
 #[path = "tests/module_start_witness_tests.rs"]

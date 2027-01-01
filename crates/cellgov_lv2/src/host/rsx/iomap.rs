@@ -1,5 +1,6 @@
 //! `sys_rsx_context_iomap` (672) dispatch.
 
+use cellgov_diag::{Gap, System};
 use cellgov_ps3_abi::hw::address_space::{PS3_RSX_BASE, PS3_RSX_IOMAP_SIZE};
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::rsx::iomap;
@@ -10,7 +11,11 @@ use crate::host::Lv2Host;
 impl Lv2Host {
     /// Records the I/O address to effective address mapping for the fixed RSX context ID.
     ///
-    /// Each successful call replaces the previous mapping.
+    /// Each successful call replaces the previous mapping. The kernel keeps an entry for each
+    /// page, and gives `flags` to lv1.
+    ///
+    /// Facts: `lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.1`,
+    /// `lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.2`.
     ///
     /// # Errors
     ///
@@ -27,7 +32,7 @@ impl Lv2Host {
         io: u32,
         ea: u32,
         size: u32,
-        _flags: u64,
+        flags: u64,
     ) -> Lv2Dispatch {
         if context_id != iomap::CONTEXT_ID {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
@@ -52,7 +57,23 @@ impl Lv2Host {
                      region {BAKED_IOMAP_SIZE:#x}; returning CELL_EINVAL"
                 ),
             );
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "an RSX IO mapping past the fixed region",
+            ));
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
+        }
+        if self.state.rsx_context.iomap_size != 0 {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "more than one RSX IO mapping",
+            ));
+        }
+        if flags != 0 {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the flags of an RSX IO mapping",
+            ));
         }
         self.state.rsx_context.iomap_io = io;
         self.state.rsx_context.iomap_ea = ea;

@@ -2,6 +2,7 @@ use super::*;
 use crate::answer::{unmodelled, HypercallRefusal};
 use crate::group::gpu::device_map::tests as map;
 use crate::group::gpu::storage::tests::Machine;
+use cellgov_diag::Outcome;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::GPU_OPEN;
 use cellgov_ps3_abi::lv1::gpu::GPU_CHIP_VALUES_CAPTURE;
@@ -23,12 +24,23 @@ fn opened() -> GpuState {
 }
 
 /// The r3 and the outputs of an answer that changes no state.
+///
+/// Only an answer with chip rows is a stub, because CellGov chose the rows.
 fn answered(mode: u64, state: &GpuState) -> (u64, [u64; 7]) {
-    let disposition = get_info(&request(mode), Some("4.93"), state);
+    let request = request(mode);
+    let disposition = get_info(&request, Some("4.93"), state);
+    let outcome = disposition.outcome(&request, Some("4.93"));
     let HypercallDisposition::Answered(answer) = disposition else {
         panic!("not answered: {disposition:?}");
     };
     assert!(answer.changes.is_empty());
+    let rows = answer.r3 == 0 && matches!(mode as u32, 1 | 2);
+    let expected = if rows {
+        Outcome::Stubbed(unmodelled("the rows of the GPU chip"))
+    } else {
+        Outcome::Handled
+    };
+    assert_eq!(outcome, expected, "{mode:#x}");
     (answer.r3, answer.outputs().expect("a table answer"))
 }
 

@@ -8,8 +8,8 @@ use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use cellgov_core::{
-    RefusedGpuCommand, RefusedSpuMfc, Runtime, RuntimeMode, SpuAreaError, StepError,
-    UnsettledHostWrite,
+    CallEvent, CallNumber, RefusedGpuCommand, RefusedSpuMfc, Runtime, RuntimeMode, SpuAreaError,
+    StepError, UnsettledHostWrite,
 };
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
@@ -54,7 +54,7 @@ use super::spe_area::{
     SpeAreaAccess,
 };
 use super::system_calls::SystemCallLog;
-use crate::diag::is_hypercall;
+use crate::call_log::{report_calls, report_gaps};
 use crate::{BootSink, GuestStream, NullSink};
 
 /// The budget of one step of either unit.
@@ -209,10 +209,10 @@ pub struct KernelRun {
     /// The last request for a segment of a PRX module, as for
     /// [`Self::last_opened_program`].
     pub last_opened_module: Option<cellgov_lv1::SegmentRequest>,
-    /// Each read and write of storage sectors that the kernel asked for, in
-    /// order. The hypervisor can refuse a request, and the run can stop before
-    /// the last one reaches it. A call from problem state is not among them,
-    /// because lv1 gives it to no storage handler.
+    /// Each read and write of storage sectors that the kernel asked for and
+    /// the hypervisor got, in order. The hypervisor can refuse the last one. A
+    /// call from problem state is not among them, because lv1 gives it to no
+    /// storage handler.
     pub storage_requests: Vec<KernelStorageRequest>,
     /// Every repository read the kernel made, in order.
     pub repository_reads: Vec<RepositoryRead>,
@@ -225,8 +225,8 @@ pub struct KernelRun {
     /// [`Self::thread0`].
     pub thread1: Option<KernelPosition>,
     /// Each distinct hypercall site of each hardware thread, by thread
-    /// number. A run keeps each pair of pc and number once, and keeps
-    /// the call that a refusal stops.
+    /// number, for the calls that the hypervisor got. A run keeps each pair of
+    /// pc and number once, and keeps the call that the hypervisor refuses.
     pub hypercall_sites: [BTreeSet<KernelHypercallSite>; 2],
     /// The first process of the run, and the run's instructions and guest
     /// ticks.
@@ -260,7 +260,7 @@ pub struct KernelPosition {
     pub msr: u64,
     /// The unit's scheduling status, or `None` when the runtime gives none.
     pub status: Option<UnitStatus>,
-    /// The unit's last hypercall, or `None` when it made none.
+    /// The unit's last hypercall that the hypervisor got, or `None`.
     pub last_hypercall: Option<KernelHypercall>,
     /// The unit's last system call, or `None` when it made none.
     pub last_system_call: Option<KernelSystemCall>,
@@ -660,9 +660,10 @@ pub fn run_kernel_with_services(
 /// [`KernelRun::console`] to `sink` while it runs.
 ///
 /// The bytes go to [`BootSink::guest_text`] with
-/// [`GuestStream::LogicalConsole`]. The sink also gets a record of what the
-/// kernel returns for each system call of a program. It changes no result of
-/// the run.
+/// [`GuestStream::LogicalConsole`]. The sink also gets a record of each
+/// hypercall that the hypervisor got, of what the kernel returns for each
+/// system call of a program, and of the gaps that the run met. It changes no
+/// result of the run.
 ///
 /// # Errors
 ///
@@ -786,6 +787,7 @@ fn run_started_kernel_to(
         &mut output,
     );
     output.system_calls.finish(rt.steps_taken());
+    report_gaps(rt, output.console.sink);
     let hypercall_sites = trails
         .each_mut()
         .map(|t| std::mem::take(&mut t.hypercall_sites));
@@ -992,15 +994,12 @@ fn drive(
     loop {
         let mut step = match rt.step() {
             Ok(step) => step,
-            Err(error) => return step_refusal(rt, error),
+            Err(error) => {
+                take_hypercalls(rt, threads, trails, output);
+                return step_refusal(rt, error);
+            }
         };
         let thread = threads.thread_of(step.unit);
-        let trail = thread.and_then(|t| trails.get_mut(usize::from(t)));
-        if let (Some(trail), Some(call)) = (trail, hypercall_of(&step.result, rt.steps_taken())) {
-            // The `sc` of a hypercall leaves the MSR of the caller.
-            let problem_state = ppu_unit(rt, step.unit).and_then(problem_state_pc);
-            trail.push_hypercall(call, problem_state.is_some());
-        }
         let fault = step.result.fault.map(|fault| match thread {
             Some(thread) => fault_stop(rt, firmware, thread, fault, &step.result),
             None => KernelRunStop::UnitFault {
@@ -1013,9 +1012,11 @@ fn drive(
         if let Some(access) =
             thread.and_then(|thread| refused_spe_area_access(rt, firmware, thread, &step))
         {
+            take_hypercalls(rt, threads, trails, output);
             return KernelRunStop::SpeArea(access);
         }
         let committed = rt.commit_step(&mut step);
+        take_hypercalls(rt, threads, trails, output);
         output.console.send_new(rt);
         if let Err(error) = committed {
             return KernelRunStop::Commit(error.to_string());
@@ -1156,19 +1157,33 @@ fn step_refusal(rt: &Runtime, error: StepError) -> KernelRunStop {
     }
 }
 
-/// The hypercall that `result` yielded in the runtime step `step`, or
-/// `None` when it yielded no hypercall.
-fn hypercall_of(result: &ExecutionStepResult, step: usize) -> Option<KernelHypercall> {
-    if !is_hypercall(result) {
-        return None;
+/// Takes the hypercalls that the hypervisor got in the last step of `rt` into
+/// the trail of their thread, and reports them.
+fn take_hypercalls(
+    rt: &Runtime,
+    threads: Threads,
+    trails: &mut [KernelTrail; 2],
+    output: &RunOutput<'_>,
+) {
+    for event in &rt.observations().calls {
+        let CallEvent::Made(made) = event else {
+            continue;
+        };
+        let (CallNumber::Hypercall(number), Some(pc)) = (made.number, made.pc) else {
+            continue;
+        };
+        let call = KernelHypercall {
+            number,
+            args: made.args,
+            pc,
+            step: made.step as usize,
+        };
+        let thread = threads.thread_of(made.unit);
+        if let Some(trail) = thread.and_then(|t| trails.get_mut(usize::from(t))) {
+            trail.push_hypercall(call, made.problem_state);
+        }
     }
-    let [number, args @ ..] = result.syscall_args?;
-    Some(KernelHypercall {
-        number,
-        args,
-        pc: result.local_diagnostics.pc?,
-        step,
-    })
+    report_calls(rt, output.console.sink);
 }
 
 /// The system call that `unit` made in the runtime step `step` with the

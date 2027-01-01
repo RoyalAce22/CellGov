@@ -1,22 +1,29 @@
 //! LV2 dispatch for event queues. Each queue buffers four-word events in FIFO order.
 //! A send must stage the event payload before it wakes a parked receiver.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv2::process::{SYS_EVENT_PORT_OBJECT, SYS_EVENT_QUEUE_OBJECT};
-use cellgov_ps3_abi::lv2::sync::{SYS_EVENT_PORT_IPC, SYS_EVENT_PORT_LOCAL};
+use cellgov_ps3_abi::lv2::sync::{
+    SYS_EVENT_PORT_IPC, SYS_EVENT_PORT_LOCAL, SYS_EVENT_QUEUE_MAX_SIZE, SYS_PPU_QUEUE,
+    SYS_SYNC_FIFO,
+};
 use cellgov_ps3_abi::lv2::{errno, syscall};
 
 use crate::dispatch::{Lv2Dispatch, PendingResponse};
 use crate::host::diagnostics::wake_or_ok;
-use crate::host::Lv2Host;
+use crate::host::{Lv2Host, Lv2Runtime};
 use crate::sync_primitives::EventPayload;
 use cellgov_time::GuestTicks;
 
+/// The protocol and the type that every queue of CellGov has.
+const MODELLED_ATTRIBUTE: [u32; 2] = [SYS_SYNC_FIFO, SYS_PPU_QUEUE];
+
 impl Lv2Host {
     /// Registers a queue by its nonzero IPC key for `sys_event_port_connect_ipc`.
-    /// A size of zero selects 127 entries.
+    /// A size of zero selects 127 entries. The attribute changes no result.
     ///
     /// # Errors
     ///
@@ -26,10 +33,11 @@ impl Lv2Host {
     pub(super) fn dispatch_event_queue_create(
         &mut self,
         id_ptr: u32,
+        attr_ptr: u32,
         ipc_key: u64,
         size: u32,
         requester: UnitId,
-        tick: GuestTicks,
+        rt: &dyn Lv2Runtime,
     ) -> Lv2Dispatch {
         if ipc_key != 0 && self.derived.event_queue_ipc.contains_key(&ipc_key) {
             if super::is_system_ipc_key(ipc_key) {
@@ -38,7 +46,12 @@ impl Lv2Host {
             }
             return Lv2Dispatch::immediate(errno::CELL_EEXIST.into());
         }
-        let effective_size = if size == 0 { 127 } else { size };
+        // CellGov also accepts a size above the maximum.
+        let effective_size = if size == 0 {
+            SYS_EVENT_QUEUE_MAX_SIZE
+        } else {
+            size
+        };
         let Some(id) = self.alloc_id(requester, SYS_EVENT_QUEUE_OBJECT) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
@@ -54,7 +67,20 @@ impl Lv2Host {
                 self.obs.system_ipc_witness.note_key(ipc_key);
             }
         }
-        self.immediate_write_u32(id, id_ptr, requester, tick)
+        let attribute = [0, 4].map(|field| rt.peek_be_u32(u64::from(attr_ptr) + field));
+        if attribute != MODELLED_ATTRIBUTE.map(Some) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "an event queue attribute other than FIFO and PPU",
+            ));
+        }
+        if !(1..=SYS_EVENT_QUEUE_MAX_SIZE).contains(&size) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "an event queue size outside 1 to 127",
+            ));
+        }
+        self.immediate_write_u32(id, id_ptr, requester, rt.current_tick())
     }
 
     /// Creates an event port with no queue binding.
@@ -393,6 +419,12 @@ impl Lv2Host {
             crate::sync_primitives::EventQueueSend::Enqueued
                 | crate::sync_primitives::EventQueueSend::Woke { .. }
         ) {
+            // CellGov uses the port id as the source, and never the name of the port. No capture
+            // shows the source.
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the source of an event from a port",
+            ));
             if let Some(&ipc_key) = self.derived.event_queue_ipc_keys.get(&queue_id) {
                 if super::is_system_ipc_key(ipc_key) {
                     self.obs.system_ipc_witness.event_queue_enqueues += 1;

@@ -960,7 +960,7 @@ pub enum Lv2Request {
     LwMutexCreate {
         /// Out: lwmutex id.
         id_ptr: u32,
-        /// In: attribute struct pointer.
+        /// In: the wake protocol. This word is a value and no pointer.
         attr_ptr: u32,
     },
     /// `sys_lwmutex_destroy`.

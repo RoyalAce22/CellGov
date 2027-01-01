@@ -1,5 +1,6 @@
 //! Builds guest `CellFsStat` records and validates their output pointers.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -12,6 +13,12 @@ use cellgov_ps3_abi::lv2::fs::{
 use crate::host::Lv2Runtime;
 
 use super::ptr::out_ptr_writable;
+
+/// The part that each [`cell_fs_stat_write`] record lacks.
+///
+/// Facts: `lv2.fs.flash_root_mode`, `lv2.fs.flash_file_mode`, `lv2.fs.flash_directory_sizes`.
+pub(super) const FILE_ATTRIBUTES: Gap =
+    Gap::not_modelled(System::Lv2, "the times, the owner and the mode of a file");
 
 /// Mode that CellGov reports for a regular read-only file.
 ///

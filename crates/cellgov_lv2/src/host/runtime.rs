@@ -11,6 +11,13 @@ pub trait Lv2Runtime {
     /// Returns `None` if the range is out of bounds.
     fn read_committed(&self, addr: u64, len: usize) -> Option<Cow<'_, [u8]>>;
 
+    /// Reads the big-endian word at `addr` for the log. The read is not the guest's, so the trace
+    /// must not get it.
+    fn peek_be_u32(&self, addr: u64) -> Option<u32> {
+        let word = self.read_committed(addr, 4)?;
+        Some(u32::from_be_bytes(word.as_ref().try_into().ok()?))
+    }
+
     /// Returns the syscall's guest tick. The LV2 host stamps effects with this tick for commit ordering.
     fn current_tick(&self) -> GuestTicks;
 

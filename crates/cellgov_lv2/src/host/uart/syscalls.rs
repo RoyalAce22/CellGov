@@ -1,5 +1,6 @@
 //! The four `sys_uart` syscalls and the send-side parse, commit, and delivery.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -10,10 +11,20 @@ use cellgov_time::GuestTicks;
 use crate::dispatch::{Lv2BlockReason, Lv2Dispatch, PendingResponse};
 use crate::host::{Lv2Host, Lv2Runtime};
 
+use super::cid_handlers::AV_COMMAND;
 use super::cid_table::{cid_spec, SizeRule};
 use super::packet::{padded, rd16, rd32};
 use super::reply::ReplyBatch;
 use super::state::UartReader;
+
+/// The gap of a transfer over [`av::SYS_UART_MAX_TRANSFER`].
+const LARGE_TRANSFER: Gap =
+    Gap::not_modelled(System::Lv2, "a UART transfer larger than CellGov's limit");
+/// The gap behind the count that a mode 0 send returns for more bytes than the TX ring holds.
+const PARTIAL_SEND: Gap = Gap::not_modelled(
+    System::Lv2,
+    "the byte count of a UART send larger than its ring",
+);
 
 impl Lv2Host {
     /// `sys_uart_initialize` (367).
@@ -51,6 +62,13 @@ impl Lv2Host {
     ) -> Lv2Dispatch {
         if params_ptr == 0 || !rt.writable(u64::from(params_ptr), av::SYS_UART_PARAMS_LEN) {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
+        }
+        // A game starts after vsh claims the UART, so only a root caller can come earlier.
+        if !self.state.uart.initialized && self.privilege_of(requester).root() {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the UART parameters before the start of the UART",
+            ));
         }
         let mut out = [0u8; av::SYS_UART_PARAMS_LEN];
         out[..8].copy_from_slice(&(av::PS3AV_RX_BUF_SIZE as u64).to_be_bytes());
@@ -118,6 +136,7 @@ impl Lv2Host {
                     av::SYS_UART_MAX_TRANSFER
                 ),
             );
+            self.assume(LARGE_TRANSFER);
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
         let available = self.state.uart.rx.len();
@@ -226,6 +245,7 @@ impl Lv2Host {
                     av::SYS_UART_MAX_TRANSFER
                 ),
             );
+            self.assume(LARGE_TRANSFER);
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
         let Some(tx) = rt.read_committed(u64::from(buf_ptr), size as usize) else {
@@ -234,10 +254,12 @@ impl Lv2Host {
         if mode == av::SYS_UART_MODE_NOT_BLOCKING_OP && size > av::PS3AV_TX_BUF_SIZE as u64 {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         }
-        // The console's return count for mode 0 is unestablished.
+        // CellGov chose the count of a mode 0 send that is larger than the TX ring.
+        // [OFW-4.93 lv2_kernel a:0x800000000001669C-0x8000000000016748] The kernel returns the number of bytes that the hypervisor accepts.
         let sent = if mode == av::SYS_UART_MODE_NOT_BLOCKING_BIG_OP
             && size > av::PS3AV_TX_BUF_SIZE as u64
         {
+            self.assume(PARTIAL_SEND);
             size.min(av::SYS_UART_CHUNK)
         } else {
             size
@@ -352,6 +374,7 @@ impl Lv2Host {
                         "sys_uart_send: no AV-manager handler for cid 0x{cid:08x}; the guest gets no reply"
                     ),
                 );
+                self.assume(AV_COMMAND);
                 continue;
             };
             let expected = match spec.size {

@@ -1,5 +1,6 @@
 //! SPU thread setup: `sys_spu_thread_initialize`.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -7,7 +8,7 @@ use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::spu;
 use cellgov_time::GuestTicks;
 
-use super::image::UserImageRefusal;
+use super::image::{UserImageRefusal, SEGMENT_END};
 use crate::dispatch::Lv2Dispatch;
 use crate::host::guest_struct::{read_be_u32, GuestStruct};
 use crate::host::{Lv2Host, Lv2Runtime};
@@ -51,15 +52,15 @@ impl Lv2Host {
     ) -> Lv2Dispatch {
         self.obs.spu_thread_initialize_dispatches =
             self.obs.spu_thread_initialize_dispatches.wrapping_add(1);
-        let (thread_ptr, group_id, thread_num, img_ptr, arg_ptr) = match req {
+        let (thread_ptr, group_id, thread_num, img_ptr, attr_ptr, arg_ptr) = match req {
             Lv2Request::SpuThreadInitialize {
                 thread_ptr,
                 group_id,
                 thread_num,
                 img_ptr,
+                attr_ptr,
                 arg_ptr,
-                ..
-            } => (thread_ptr, group_id, thread_num, img_ptr, arg_ptr),
+            } => (thread_ptr, group_id, thread_num, img_ptr, attr_ptr, arg_ptr),
             other => {
                 debug_assert!(
                     false,
@@ -97,6 +98,12 @@ impl Lv2Host {
                              0x{img_ptr:08x}"
                         ),
                     );
+                    if site == SEGMENT_END {
+                        self.assume(Gap::not_modelled(
+                            System::Lv2,
+                            "an SPU segment that ends past the local store",
+                        ));
+                    }
                     return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
                 }
             },
@@ -177,6 +184,16 @@ impl Lv2Host {
                 self.content_store_mut().withdraw_user_image(user);
             }
             return Lv2Dispatch::immediate(code.into());
+        }
+        // CellGov does not read the attribute for another purpose, so a null or an unreadable
+        // one is no refusal.
+        let options =
+            rt.peek_be_u32(u64::from(attr_ptr) + u64::from(spu::thread_attr::OPTION_OFFSET));
+        if attr_ptr != 0 && options.is_some_and(|options| options != 0) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the options of an SPU thread",
+            ));
         }
 
         let range = ByteRange::contiguous_u32(thread_ptr, 4);

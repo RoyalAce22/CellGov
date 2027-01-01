@@ -1,5 +1,6 @@
 //! Dispatches `sys_fs_write` for the read-only file model. See `lv2_fs_answers` for the console results.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -72,6 +73,10 @@ impl Lv2Host {
                      returning CELL_EBADF"
                 ),
             );
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a write to a file that takes console text",
+            ));
         }
         Lv2Dispatch::Immediate {
             code: errno::CELL_EBADF.into(),

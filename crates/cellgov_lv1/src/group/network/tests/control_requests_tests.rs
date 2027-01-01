@@ -158,9 +158,14 @@ fn a_partition_without_the_privilege_gets_less_from_each_request_that_checks_it(
     assert_eq!(cases.len(), 7);
     for (call, privileged, unprivileged) in cases {
         for (settings, (r3, outputs)) in [(CONSOLE_SETTINGS, privileged), (without, unprivileged)] {
+            let mut answer = HypercallAnswer::lv1_status(r3, outputs);
+            // CellGov chose the identifier, and marks the answer that gives it.
+            if outputs[0] == 0x0141_0E40 {
+                answer = answer.assuming(unmodelled("the identifier of the Ethernet transceiver"));
+            }
             assert_eq!(
                 control_with(&call, &identity, settings),
-                answered(r3, outputs),
+                HypercallDisposition::Answered(answer),
                 "{:x?} {settings:?}",
                 call.inputs
             );

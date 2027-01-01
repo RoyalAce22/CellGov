@@ -38,6 +38,9 @@ struct Calls(RefCell<Vec<Record>>);
 
 impl BootSink for Calls {
     fn record(&self, stream: Stream, record: &Record) {
+        if !record.event.name.starts_with("system_call") {
+            return;
+        }
         assert_eq!((stream, record.level), (Stream::LogOnly, Level::Debug));
         self.0.borrow_mut().push(record.clone());
     }

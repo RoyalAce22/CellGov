@@ -88,6 +88,8 @@ fn the_kernels_call_starts_the_type_1_spe_and_resets_its_completion_words() {
         panic!("{:?}", hv.refusal());
     };
     assert_eq!((answer.r3, answer.outputs()), (0, Some([0; 7])));
+    let program = crate::answer::unmodelled("the program that the SPE runs");
+    assert_eq!(answer.assumed, Some(program));
     // The status 3 follows the running flags [OFW-4.93 lv1 a:0x2F9780-0x2F97D8].
     // The start then zeroes the eight copies of the interrupt registers
     // [OFW-4.93 lv1 a:0x2FC138-0x2FC17C], and then +0xF10, +0xF18 and +0x30

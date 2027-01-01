@@ -75,6 +75,9 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<(String, BootOut
         let t0 = Instant::now();
         let step_result = rt.step();
         let t1 = Instant::now();
+        if step_result.is_err() {
+            crate::call_log::report_calls(rt, ctx.sink.as_ref());
+        }
 
         let exit = match step_result {
             Ok(step) => on_step(rt, ctx, step, t0, t1),
@@ -186,6 +189,7 @@ fn on_step(
     let commit_result = rt.commit_step(&mut step);
     let t3 = Instant::now();
     let taken = tty_taken_since(rt, logged);
+    crate::call_log::report_calls(rt, ctx.sink.as_ref());
 
     // Commit and wake paths push invariant breaks after the
     // dispatch-time drain, so entries can be pending here.
@@ -423,6 +427,10 @@ fn handle_tty_capture(
 #[cfg(test)]
 #[path = "tests/ends_at_tests.rs"]
 mod ends_at_tests;
+
+#[cfg(test)]
+#[path = "tests/call_records_tests.rs"]
+mod call_records_tests;
 
 #[cfg(test)]
 #[path = "tests/hypercall_args_tests.rs"]

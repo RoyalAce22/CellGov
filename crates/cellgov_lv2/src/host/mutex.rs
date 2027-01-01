@@ -1,5 +1,6 @@
 //! Dispatches LV2 mutex calls.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::process::SYS_MUTEX_OBJECT;
@@ -41,6 +42,19 @@ impl Lv2Host {
             self.release_id(id);
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
         }
+        if attrs.process_shared {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a mutex that processes share",
+            ));
+        }
+        // The waiters wake in FIFO order.
+        if attrs.protocol != cellgov_ps3_abi::lv2::sync::SYS_SYNC_FIFO {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a mutex that wakes by priority",
+            ));
+        }
         self.immediate_write_u32(id, id_ptr, requester, tick)
     }
 
@@ -74,8 +88,7 @@ impl Lv2Host {
                     "mutex.pshared_attach_unmodeled",
                     format_args!(
                         "sys_mutex_create with pshared ipc_key {ipc_key:#x} \
-                         flags {flags}: cross-process attach not modeled; \
-                         created process-local"
+                         flags {flags}: created process-local"
                     ),
                 );
             }

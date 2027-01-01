@@ -1,5 +1,6 @@
 //! `sys_rsx_context_attribute` (674) dispatch and package-id sub-handlers.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
@@ -19,6 +20,24 @@ pub const PACKAGE_CELLGOV_SET_FLIP_HANDLER: u32 = 0x8000_0108;
 pub const PACKAGE_CELLGOV_SET_VBLANK_HANDLER: u32 = 0x8000_010C;
 /// CellGov-internal package id for the user-handler callback.
 pub const PACKAGE_CELLGOV_SET_USER_HANDLER: u32 = 0x8000_010D;
+
+/// The gap of a flip that names no registered buffer.
+/// The console keeps the old offset for such a buffer id, and CellGov flips to a slot.
+///
+/// Facts: `lv1.gpu.flips.buffer`.
+const UNREGISTERED_BUFFER: Gap =
+    Gap::not_modelled(System::Lv2, "a flip to a buffer that is not registered");
+
+/// Whether the kernel has an arm for `package_id`.
+///
+/// [OFW-4.93 lv2_kernel a:0x80000000000E9DAC-0x80000000000E9F84] The handler sorts the package ids, and gives `CELL_EINVAL` for an id with no arm.
+/// [OFW-4.93 lv2_kernel a:0x80000000000EA060-0x80000000000EA074] Id 0x400 has an arm, and id 0x107 has none.
+const fn kernel_has_package(package_id: u32) -> bool {
+    matches!(
+        package_id,
+        0x1..=0xB | 0x100..=0x106 | 0x108..=0x111 | 0x200..=0x20A | 0x300..=0x309 | 0x400
+    )
+}
 
 impl Lv2Host {
     /// Applies a context attribute package.
@@ -151,10 +170,17 @@ impl Lv2Host {
     /// - Set: The low nibble is the queued index. An out-of-range index selects slot 0.
     /// - Clear: The target is a direct offset. An offset with no match selects slot 0.
     ///
-    /// Both slot 0 fallbacks are CellGov's own.
+    /// Both slot 0 fallbacks are CellGov's own. CellGov has one head, and flips
+    /// it for each `head`. The console refuses a head above 1.
     ///
-    /// Facts: `lv2.rsx.attribute.flip_buffer_callers`.
-    fn sys_rsx_attribute_flip(&mut self, _head: u64, flip_target: u64) -> Lv2Dispatch {
+    /// Facts: `lv1.gpu.flips.head`, `lv2.rsx.attribute.flip_buffer_callers`.
+    fn sys_rsx_attribute_flip(&mut self, head: u64, flip_target: u64) -> Lv2Dispatch {
+        if head as u32 > 1 {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a flip on a head that the console lacks",
+            ));
+        }
         let buffer_index: u8 = if (flip_target & 0x8000_0000) != 0 {
             self.resolve_queued_flip_buffer_index((flip_target & 0x0F) as u8)
         } else {
@@ -195,6 +221,10 @@ impl Lv2Host {
                     count = driver_info::HEAD_COUNT,
                 ),
             );
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a flip status for a head outside the driver info block",
+            ));
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         };
         let addr = self.state.rsx_context.driver_info_addr
@@ -216,6 +246,9 @@ impl Lv2Host {
 
     fn resolve_queued_flip_buffer_index(&mut self, nibble: u8) -> u8 {
         if (nibble as usize) < display_buffer::COUNT_MAX {
+            if u32::from(nibble) >= self.state.rsx_context.display_buffers_count {
+                self.assume(UNREGISTERED_BUFFER);
+            }
             return nibble;
         }
         self.log_invariant_break(
@@ -229,6 +262,7 @@ impl Lv2Host {
                 cap = display_buffer::COUNT_MAX,
             ),
         );
+        self.assume(UNREGISTERED_BUFFER);
         0
     }
 
@@ -251,10 +285,12 @@ impl Lv2Host {
                  buffer_index=0",
             ),
         );
+        self.assume(UNREGISTERED_BUFFER);
         0
     }
 
     /// Returns `CELL_EINVAL` in place of package behavior that CellGov does not implement.
+    /// The kernel gives the same error for an id outside [`kernel_has_package`].
     ///
     /// Facts: `lv2.rsx.attribute.unsupported_cursor`, `lv2.rsx.attribute.unsupported_tile`.
     fn sys_rsx_attribute_unknown(&mut self, package_id: u32) -> Lv2Dispatch {
@@ -266,6 +302,12 @@ impl Lv2Host {
                  internal-invariant violation."
             ),
         );
+        if kernel_has_package(package_id) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "this package of an RSX context attribute",
+            ));
+        }
         Lv2Dispatch::immediate(errno::CELL_EINVAL.into())
     }
 }

@@ -1,6 +1,7 @@
 //! Tracks event queue bindings for SPU threads and thread groups.
 //! `spu_user_event` serves port events from the outbound interrupt mailbox.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -48,6 +49,10 @@ impl Lv2Host {
                          event type, which group {group_id:#x} asked for; returning CELL_EINVAL"
                     ),
                 );
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "the system-module event of an SPU thread group",
+                ));
                 return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
             }
             _ => return Lv2Dispatch::immediate(errno::CELL_EINVAL.into()),
@@ -84,12 +89,19 @@ impl Lv2Host {
         group_id: u32,
         event_type: u32,
     ) -> Lv2Dispatch {
+        let queue = self.state.groups.group_event_queue(group_id, event_type);
         if !self
             .state
             .groups
             .set_group_event_queue(group_id, event_type, None)
         {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
+        }
+        if queue.is_none() {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the disconnect of an SPU group event with no queue",
+            ));
         }
         Lv2Dispatch::immediate(0)
     }
@@ -201,7 +213,14 @@ impl Lv2Host {
             .groups
             .bind_thread_queue(thread_id, queue_number, queue_id)
         {
-            Ok(()) => Lv2Dispatch::immediate(0),
+            Ok(()) => {
+                // A queue keeps no type, so CellGov cannot refuse one.
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "the type of the queue that an SPU thread binds",
+                ));
+                Lv2Dispatch::immediate(0)
+            }
             Err(BindQueueError::UnknownThread) => Lv2Dispatch::immediate(errno::CELL_ESRCH.into()),
             Err(BindQueueError::Busy) => Lv2Dispatch::immediate(errno::CELL_EBUSY.into()),
             Err(BindQueueError::Full) => Lv2Dispatch::immediate(errno::CELL_EAGAIN.into()),

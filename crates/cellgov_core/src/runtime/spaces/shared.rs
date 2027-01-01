@@ -354,7 +354,7 @@ impl Runtime {
     /// views incoherent. The guard logs `site` as an invariant break, so
     /// the witness stays loud in a release build, then fails a debug
     /// assertion. `what` names the write and `replication` names the
-    /// replication that is not modeled.
+    /// missing replication.
     #[inline]
     pub(in crate::runtime) fn guard_unreplicated_write(
         &mut self,
@@ -371,8 +371,8 @@ impl Runtime {
             site,
             format_args!(
                 "{what} at 0x{:x}+0x{:x} targets a shared view in space {}; \
-                 cross-space replication of {replication} is not modeled, sibling \
-                 views are now incoherent",
+                 no cross-space replication of {replication}, sibling views are \
+                 now incoherent",
                 range.start().raw(),
                 range.length(),
                 space.raw(),
@@ -381,7 +381,7 @@ impl Runtime {
         debug_assert!(
             false,
             "{what} at {:#x}+{:#x} targets a shared view in space {}; \
-             cross-space replication of {replication} is not modeled",
+             no cross-space replication of {replication}",
             range.start().raw(),
             range.length(),
             space.raw(),

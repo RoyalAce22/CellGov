@@ -37,7 +37,7 @@ impl Runtime {
                     debug_assert!(
                         !self.range_intersects_shared_view(source_space, *range),
                         "ConditionalStore at {:#x}+{:#x} targets a shared view; \
-                         cross-space atomic replication is not modeled",
+                         no cross-space atomic replication",
                         range.start().raw(),
                         range.length(),
                     );
@@ -48,8 +48,8 @@ impl Runtime {
                             "spaces.conditional_store_targets_shared_view",
                             format_args!(
                                 "ConditionalStore at 0x{:x}+0x{:x} targets a shared view \
-                                 in space {}; cross-space atomic replication is not \
-                                 modeled, sibling views are now incoherent",
+                                 in space {}; no cross-space atomic replication, sibling \
+                                 views are now incoherent",
                                 range.start().raw(),
                                 range.length(),
                                 source_space.raw(),

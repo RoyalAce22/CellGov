@@ -8,10 +8,11 @@ use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::GPU_DEVICE_MAP;
 use cellgov_ps3_abi::lv1::gpu::{
     gpu_device_bytes, gpu_device_map_handler, GPU_DEVICE_MAP_R3, GPU_DEVICE_MAX,
+    GPU_SEMAPHORE_DEVICE,
 };
 
 use super::GpuChange;
-use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::memory::allocator::{CounterDraw, HeldRegions};
 use crate::group::memory::MemoryChange;
@@ -129,6 +130,10 @@ pub(crate) fn map_device(
         lpar_address: placed.address,
     };
     let mut answer = HypercallAnswer::success([region.lpar_address, size]);
+    if device == GPU_SEMAPHORE_DEVICE {
+        // CellGov chose the first bytes of the region; see `super::storage`.
+        answer = answer.assuming(unmodelled("the first bytes of the GPU's semaphore region"));
+    }
     answer.push_change(GpuChange::DeviceMapped { device, region });
     answer.push_change(MemoryChange::CounterTaken(placed.counter));
     HypercallDisposition::Answered(answer)

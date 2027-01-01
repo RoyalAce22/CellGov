@@ -4,6 +4,7 @@
 //!
 //! Facts: `topic:lv2.event_flag.host_dispatch`.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -97,6 +98,12 @@ impl Lv2Host {
         {
             self.release_id(id);
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
+        }
+        if pshared == SYS_SYNC_PROCESS_SHARED {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "an event flag that processes share",
+            ));
         }
         self.immediate_write_u32(id, id_ptr, requester, tick)
     }

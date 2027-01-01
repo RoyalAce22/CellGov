@@ -8,6 +8,7 @@ use cellgov_time::{GuestTicks, InstructionCost};
 use cellgov_trace::TraceRecord;
 
 use crate::registry::RegisteredUnit;
+use crate::runtime::calls::reserved_gap;
 use crate::runtime::spu_commands::SpuMfcView;
 use crate::runtime::spu_slb::SpuStorageView;
 use crate::runtime::state::Runtime;
@@ -624,6 +625,7 @@ impl Runtime {
     /// stamp them with the index of the next step, and leave no step to
     /// commit.
     pub(super) fn clear_step_records(&mut self) {
+        self.keep_open_calls();
         self.observations.reset(self.next_step_index());
         self.pending_commit = None;
     }
@@ -633,28 +635,29 @@ impl Runtime {
         super::StepIndex::new(self.steps_taken as u64)
     }
 
-    /// Trace the reserved-zero reads every address space logged since
+    /// Record the reserved-zero reads every address space logged since
     /// the previous drain, attributed to `unit` at the current step.
     ///
     /// Drained in every mode so the per-memory log never outlives one
-    /// step; recorded only when the run is tracing.
+    /// step; traced only when the run is tracing.
     pub(super) fn drain_provisional_reads_to_trace(&mut self, unit: UnitId) {
         let mut reads = Vec::new();
         for (_, mem) in self.address_spaces() {
-            reads.extend(mem.drain_provisional_reads());
-        }
-        if self.mode == RuntimeMode::FaultDriven {
-            return;
+            let drained = mem.drain_provisional_reads().into_iter();
+            reads.extend(drained.map(|read| (reserved_gap(mem, &read), read)));
         }
         let step = self.steps_taken as u64;
-        for read in reads {
-            self.trace.record(&TraceRecord::ReservedRegionRead {
-                unit,
-                step,
-                addr: read.addr,
-                len: read.len,
-                hits: read.hits,
-            });
+        for (gap, read) in reads {
+            if self.mode != RuntimeMode::FaultDriven {
+                self.trace.record(&TraceRecord::ReservedRegionRead {
+                    unit,
+                    step,
+                    addr: read.addr,
+                    len: read.len,
+                    hits: read.hits,
+                });
+            }
+            self.note_reserved_read(unit, read, gap);
         }
     }
 }

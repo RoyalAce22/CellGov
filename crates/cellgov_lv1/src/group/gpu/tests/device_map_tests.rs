@@ -50,6 +50,10 @@ pub(in crate::group::gpu) fn run(groups: &mut GroupStates, device: u64) -> (u64,
     };
     let outputs = answer.outputs().expect("a table answer");
     assert_eq!(outputs[2..], [0; 5]);
+    // No source gives the first bytes of the region of device 8.
+    let assumed = answer.r3 == 0 && device == 8;
+    let bytes = unmodelled("the first bytes of the GPU's semaphore region");
+    assert_eq!(answer.assumed, assumed.then_some(bytes), "{device}");
     for change in answer.changes {
         groups.apply(change);
     }

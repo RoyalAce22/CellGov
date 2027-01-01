@@ -258,6 +258,14 @@ pub mod cond_attribute {
     const _: () = assert!(IPC_KEY_OFFSET + core::mem::size_of::<u64>() <= SIZE as usize);
 }
 
+/// The type of an event queue whose receivers are PPU threads, at offset 4 of
+/// the queue attribute. The protocol is at offset 0.
+// Source: tests/micro/lv2/lv2_event_port_answers creates its queues with it.
+pub const SYS_PPU_QUEUE: u32 = 1;
+
+/// The most entries that a program can ask an event queue for.
+pub const SYS_EVENT_QUEUE_MAX_SIZE: u32 = 127;
+
 /// Forces `sys_event_queue_destroy` to destroy a queue with parked receivers.
 /// Each parked receiver wakes with `CELL_ECANCELED`.
 // Source: `lv2_destroy_parked`.

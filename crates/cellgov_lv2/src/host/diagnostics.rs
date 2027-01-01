@@ -1,5 +1,6 @@
 //! Reports host invariant breaks to the runtime for tracing.
 
+use cellgov_diag::Gap;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 
@@ -125,6 +126,15 @@ impl Lv2Host {
         self.obs.invariant_break_count = self.obs.invariant_break_count.saturating_add(1);
         let slot = self.obs.invariant_break_sites.entry(site).or_insert(0);
         *slot = slot.saturating_add(1);
+    }
+
+    /// Makes the running dispatch a stub, because it assumes a result that the
+    /// part `gap` would give.
+    ///
+    /// A route arm states the outcome of its whole call. A handler calls this
+    /// for a result that it assumes on one path only.
+    pub(super) fn assume(&mut self, gap: Gap) {
+        self.obs.assumed.get_or_insert(gap);
     }
 
     /// Break count for one `log_invariant_break` site string.

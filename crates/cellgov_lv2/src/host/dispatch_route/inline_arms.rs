@@ -1,9 +1,9 @@
 //! Handles typed syscall requests and fallback cases for [`Lv2Host::dispatch`](crate::host::Lv2Host::dispatch).
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
-use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::ppu_thread::{
     SYS_PPU_THREAD_CREATE_INTERRUPT, SYS_PPU_THREAD_CREATE_JOINABLE,
 };
@@ -11,7 +11,22 @@ use cellgov_ps3_abi::lv2::ppu_thread::{
 use crate::dispatch::Lv2Dispatch;
 
 use crate::host::{Lv2Host, Lv2Runtime};
+use cellgov_ps3_abi::lv2::{errno, syscall};
 use cellgov_time::GuestTicks;
+
+/// The gap of system call `number`, which no arm answers.
+pub(super) fn system_call_gap(number: u64) -> Gap {
+    let row = syscall::lookup(number);
+    let name = row.map(|row| row.name.unwrap_or(row.constant));
+    Gap::not_modelled(System::Lv2, name.unwrap_or("a system call with no name"))
+}
+
+/// The gap of the import `nid`, which the boot bound to no module.
+pub(super) fn import_gap(nid: u32) -> Gap {
+    let name = cellgov_ps3_abi::nid::lookup(nid).map(|(_, name)| name);
+    Gap::not_modelled(System::Lv2, name.unwrap_or("an import with no name"))
+        .when("no loaded module exports it")
+}
 
 impl Lv2Host {
     /// The runtime sends the yielding thread to the back of its priority queue.
@@ -189,19 +204,36 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EPERM.into());
         }
         let joinable = flags & SYS_PPU_THREAD_CREATE_JOINABLE != 0;
-        if flags & !SYS_PPU_THREAD_CREATE_JOINABLE != 0 {
+        let other_flags = flags & !SYS_PPU_THREAD_CREATE_JOINABLE != 0;
+        if other_flags {
             self.log_invariant_break(
                 "dispatch.ppu_thread_create_unmodeled_flags",
                 format_args!(
-                    "sys_ppu_thread_create flags=0x{flags:x} not modeled; \
+                    "sys_ppu_thread_create flags=0x{flags:x}: \
                      treating as default mode"
                 ),
             );
         }
         let priority = priority as u32;
-        self.dispatch_ppu_thread_create(
+        let answer = self.dispatch_ppu_thread_create(
             id_ptr, param_ptr, arg, priority, stacksize, joinable, requester, rt,
-        )
+        );
+        // A refused create makes no thread that lacks these parts.
+        if matches!(answer, Lv2Dispatch::PpuThreadCreate { .. }) {
+            if unk != 0 {
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "the fourth argument of a PPU thread create",
+                ));
+            }
+            if other_flags {
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "a PPU thread flag other than joinable",
+                ));
+            }
+        }
+        answer
     }
 
     /// `sys_ss_access_control_engine`.
@@ -213,7 +245,8 @@ impl Lv2Host {
     /// from the value the 2 wrapper yields.
     ///
     /// - `pkg_id` 1 and 3 require debug-or-root and return ENOSYS for
-    ///   a user-perm caller.
+    ///   a user-perm caller. CellGov gives a privileged caller the same
+    ///   answer.
     /// - `pkg_id` 2 writes the CALLING process's program authority id
     ///   to `*a2`. Boot supplies that value from the title SELF's
     ///   identification header via
@@ -234,7 +267,15 @@ impl Lv2Host {
         tick: GuestTicks,
     ) -> Lv2Dispatch {
         match pkg_id {
-            1 | 3 => Lv2Dispatch::immediate(errno::CELL_ENOSYS.into()),
+            1 | 3 => {
+                if self.privilege_of(requester).debug_or_root() {
+                    self.assume(Gap::not_modelled(
+                        System::Lv2,
+                        "the access control packages of a privileged process",
+                    ));
+                }
+                Lv2Dispatch::immediate(errno::CELL_ENOSYS.into())
+            }
             2 => self.write_authority_id(a2, requester, tick),
             _ => Lv2Dispatch::immediate(
                 cellgov_ps3_abi::lv2::ss::SS_ACCESS_CONTROL_UNKNOWN_PKG_ID as i32 as i64 as u64,
@@ -267,6 +308,13 @@ impl Lv2Host {
     /// supplies the ID.
     fn authority_id_of(&mut self, requester: UnitId) -> u64 {
         let pid = self.state.processes.process_of_unit(requester);
+        if pid != cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID {
+            // A spawn does not read the ID from the SELF of the child.
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the authority ID of a spawned process",
+            ));
+        }
         if let Some(entry) = self.state.processes.get(pid) {
             return entry.authority_id;
         }

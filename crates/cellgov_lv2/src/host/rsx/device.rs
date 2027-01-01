@@ -1,5 +1,6 @@
 //! `sys_rsx_device_map` (675) dispatch.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -40,10 +41,14 @@ impl Lv2Host {
             self.log_invariant_break(
                 "dispatch.sys_rsx_device_map_unsupported_dev_id",
                 format_args!(
-                    "sys_rsx_device_map dev_id={dev_id} not modeled \
+                    "sys_rsx_device_map dev_id={dev_id} \
                      (cellGcmInitPerfMon uses 7/9/10/11/12); returning CELL_EINVAL"
                 ),
             );
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "an RSX device other than device 8",
+            ));
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
         if dev_addr_ptr == 0 {

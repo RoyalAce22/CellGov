@@ -3,7 +3,7 @@ use super::super::rx_dma::{self, start_rx_dma, stop_rx_dma};
 use super::super::tx_dma::{self, start_tx_dma, stop_tx_dma};
 use super::super::NetworkChange;
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::group::device_bus::{DeviceBusChange, DmaMapping, OpenDevice};
 use crate::{answered_numbers, Hypervisor};
 use cellgov_diag::Gap;
@@ -223,8 +223,16 @@ fn answered(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
 
+/// An answer 0 with `change`. The model sends no frame, so a transmit start is
+/// a stub.
 fn changed(change: NetworkChange) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
+    if matches!(
+        change,
+        NetworkChange::TxDmaStarted(_) | NetworkChange::TxDmaQueued(_)
+    ) {
+        answer = answer.assuming(unmodelled("the transmit of a network frame"));
+    }
     answer.push_change(change);
     HypercallDisposition::Answered(answer)
 }

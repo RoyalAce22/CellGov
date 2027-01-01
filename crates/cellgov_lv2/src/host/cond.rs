@@ -1,6 +1,7 @@
 //! LV2 dispatch for condition variables. A signal applies only to current waiters.
 //! After a signal, a waiter must reacquire the mutex to resume successfully.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::ipc::{
@@ -82,6 +83,12 @@ impl Lv2Host {
         }
         let bound = self.state.mutexes.bind_cond(mutex_id, shared);
         debug_assert!(bound, "mutex 0x{mutex_id:08x} vanished after its lookup");
+        if shared {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a condition variable that processes share",
+            ));
+        }
         if let Some(ipc_key) = cond_attr_ipc_key(attr_ptr, rt) {
             if ipc_key != 0 {
                 self.derived.cond_ipc_keys.insert(id, ipc_key);
@@ -188,6 +195,11 @@ impl Lv2Host {
         }
         self.note_system_ipc_cond_event(id, false);
         if self.cond_ring_wake_check(id, rt) {
+            // On the console, a system process that CellGov does not run signals this wait.
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the system process that signals this condition variable",
+            ));
             return Lv2Dispatch::immediate(0);
         }
         let entry = self
@@ -197,12 +209,19 @@ impl Lv2Host {
             .expect("cond presence checked just above");
         let mutex_id = entry.mutex_id();
         let mutex_kind = entry.mutex_kind();
+        let discards = self.state.mutexes.recursion_discards_count();
         let release = match mutex_kind {
             CondMutexKind::Mutex => self.state.mutexes.release_and_wake_next(mutex_id, caller),
             CondMutexKind::LwMutex => {
                 return Lv2Dispatch::immediate(errno::CELL_EPERM.into());
             }
         };
+        if self.state.mutexes.recursion_discards_count() != discards {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the lock count of a recursive mutex after a wait",
+            ));
+        }
         let new_owner = match release {
             crate::sync_primitives::MutexRelease::Unknown => {
                 return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
@@ -341,6 +360,10 @@ impl Lv2Host {
                 return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
             }
             Err(crate::sync_primitives::CondSignalToError::TargetNotWaiting) => {
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "a signal to a thread that does not wait",
+                ));
                 return Lv2Dispatch::immediate(errno::CELL_EPERM.into());
             }
         }

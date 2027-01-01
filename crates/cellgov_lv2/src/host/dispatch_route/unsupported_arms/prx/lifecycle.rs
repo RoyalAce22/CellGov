@@ -1,5 +1,6 @@
 //! The `_sys_prx_*` start, stop and unload arms.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_time::GuestTicks;
@@ -10,6 +11,21 @@ use cellgov_ps3_abi::lv2::prx::return_code;
 use crate::host::guest_struct::read_be_u64;
 use crate::host::{Lv2Host, Lv2Runtime};
 
+/// The gap behind the `NO_ENTRY` of a start.
+const START_ENTRY: Gap = Gap::not_modelled(
+    System::Lv2,
+    "the start entry that the kernel gives for a module",
+);
+/// The gap behind the `NO_ENTRY` of a stop.
+const STOP_ENTRY: Gap = Gap::not_modelled(
+    System::Lv2,
+    "the stop entry that the kernel gives for a module",
+);
+/// The gap of a stop report whose change of the module state CellGov drops.
+///
+/// [OFW-4.93 lv2_kernel a:0x8000000000088E08-0x8000000000088E60] A report of 0 stops the module from any state, unless the kernel fails to remove its libraries. That failure and each other report make it a started module.
+const STOP_REPORT: Gap = Gap::not_modelled(System::Lv2, "this report of a module stop");
+
 impl Lv2Host {
     /// `_sys_prx_start_module` (481): the two-phase start handshake.
     ///
@@ -17,8 +33,7 @@ impl Lv2Host {
     ///
     /// 1. Phase 1 moves an `Initialized` module to `Starting` and writes `NO_ENTRY`.
     ///    CellGov runs the firmware module's `module_start` at boot.
-    ///    A module in any other state returns `CELL_PRX_ERROR_ERROR`.
-    ///    No capture repeats phase 1 on a `Starting` module. That refusal is CellGov's choice.
+    ///    A module in any other state, `Starting` included, returns `CELL_PRX_ERROR_ERROR`.
     /// 2. Phase 2 reports a module start result. A report of
     ///    `SYS_PRX_RESIDENT` marks the module started, and a later
     ///    unload then answers `NOT_REMOVABLE`. Any other report
@@ -116,11 +131,13 @@ impl Lv2Host {
                 // Only a module just loaded starts: the console refuses a
                 // second start of a started module and a start of a
                 // stopped one (`lv2_prx_states`, `lv2_prx_states_more`).
+                // [OFW-4.93 lv2_kernel a:0x8000000000087AA0-0x8000000000087AC8] The start gives this error for each module state but the loaded one.
                 if self.state.prx_registry.begin_start(id)
                     != Some(crate::prx_registry::PrxState::Initialized)
                 {
                     return Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_ERROR));
                 }
+                self.assume(START_ENTRY);
                 let mut effects = vec![self.write_be_u64(
                     requester,
                     p_opt + opt::ENTRY_OFFSET,
@@ -297,7 +314,8 @@ impl Lv2Host {
             }
             effects
         };
-        // No capture stops a `Starting` module. CellGov answers as for one that never started.
+        // CellGov answers a stop of a `Starting` module as for one that never started.
+        // `refuse_stop` marks that answer.
         let wrong_state = |state: PrxState| match state {
             PrxState::Initialized | PrxState::Starting => Some(CELL_PRX_ERROR_NOT_STARTED),
             PrxState::Stopped => Some(CELL_PRX_ERROR_ALREADY_STOPPED),
@@ -313,8 +331,9 @@ impl Lv2Host {
                     .begin_stop(id)
                     .expect("id lookup succeeded above");
                 if let Some(err) = wrong_state(old) {
-                    return Lv2Dispatch::immediate(return_code(err));
+                    return self.refuse_stop(old, err);
                 }
+                self.assume(STOP_ENTRY);
                 Lv2Dispatch::Immediate {
                     code: 0,
                     effects: no_entry_effects(self),
@@ -340,7 +359,7 @@ impl Lv2Host {
                             && !self.state.prx_registry.stop_unstarted(id)
                         {
                             // The liblv2.sprx wrapper reports phase 2 after phase 1 succeeds.
-                            // For this registry state, the kernel's phase-2 response is unknown.
+                            // For this registry state, CellGov drops the kernel's transition.
                             self.log_invariant_break(
                                 "dispatch.prx_stop_module_unexpected_state",
                                 format_args!(
@@ -349,6 +368,7 @@ impl Lv2Host {
                                      CELL_OK without a transition"
                                 ),
                             );
+                            self.assume(STOP_REPORT);
                         }
                         Lv2Dispatch::immediate(0)
                     }
@@ -363,11 +383,16 @@ impl Lv2Host {
                             ),
                         );
                         self.state.prx_registry.cancel_stop(id);
+                        // The kernel makes the module a started one from each state.
+                        let module = self.state.prx_registry.lookup_by_id(id);
+                        if module.is_some_and(|module| module.state() != PrxState::Started) {
+                            self.assume(STOP_REPORT);
+                        }
                         Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_CAN_NOT_STOP))
                     }
                     other => {
                         // The low word of `res` holds the signed 32-bit module result.
-                        // Only 0 and 1 have a known meaning. `CELL_OK` here is CellGov's choice.
+                        // For a value other than 0 and 1, CellGov drops the kernel's transition.
                         self.log_invariant_break(
                             "dispatch.prx_stop_module_unexpected_res",
                             format_args!(
@@ -376,6 +401,7 @@ impl Lv2Host {
                                  CELL_OK with no state change"
                             ),
                         );
+                        self.assume(STOP_REPORT);
                         Lv2Dispatch::immediate(0)
                     }
                 }
@@ -391,8 +417,9 @@ impl Lv2Host {
                     return Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_ALREADY_STOPPING));
                 }
                 if let Some(err) = wrong_state(state) {
-                    return Lv2Dispatch::immediate(return_code(err));
+                    return self.refuse_stop(state, err);
                 }
+                self.assume(STOP_ENTRY);
                 Lv2Dispatch::Immediate {
                     code: 0,
                     effects: no_entry_effects(self),
@@ -405,8 +432,15 @@ impl Lv2Host {
                     .lookup_by_id(id)
                     .expect("id lookup succeeded above")
                     .state();
+                if state == PrxState::Stopped {
+                    // [OFW-4.93 lv2_kernel a:0x8000000000088D84-0x8000000000088DF8] The kernel answers `CELL_PRX_ERROR_ALREADY_STOPPING` here.
+                    self.assume(Gap::not_modelled(
+                        System::Lv2,
+                        "a teardown report for a stopped module",
+                    ));
+                }
                 if let Some(err) = wrong_state(state) {
-                    return Lv2Dispatch::immediate(return_code(err));
+                    return self.refuse_stop(state, err);
                 }
                 // The console answers cmd 8 to a started module with
                 // CELL_OK and writes neither entry (`lv2_prx_states`).
@@ -431,6 +465,20 @@ impl Lv2Host {
                 Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_ERROR))
             }
         }
+    }
+
+    /// The refusal `err` of a stop command for a module in `state`.
+    ///
+    /// [OFW-4.93 lv2_kernel a:0x8000000000088EC4-0x8000000000088F0C] The kernel refuses a stop of a module that is starting with `CELL_PRX_ERROR_ERROR`.
+    /// CellGov gives another error, so that refusal is a stub.
+    fn refuse_stop(&mut self, state: crate::prx_registry::PrxState, err: u32) -> Lv2Dispatch {
+        if state == crate::prx_registry::PrxState::Starting {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the stop of a module that is starting",
+            ));
+        }
+        Lv2Dispatch::immediate(return_code(err))
     }
 
     /// `_sys_prx_unload_module` (483): withdraw an `Initialized` or
@@ -469,7 +517,13 @@ impl Lv2Host {
                     debug_assert!(removed.is_some(), "lookup said present and removable");
                     Lv2Dispatch::immediate(0)
                 }
-                PrxState::Started | PrxState::Starting | PrxState::Stopping => {
+                state @ (PrxState::Started | PrxState::Starting | PrxState::Stopping) => {
+                    if state == PrxState::Stopping {
+                        self.assume(Gap::not_modelled(
+                            System::Lv2,
+                            "the unload of a module that is stopping",
+                        ));
+                    }
                     self.obs.prx_unload_rejections += 1;
                     self.state.prx_registry.withdraw(id);
                     Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_NOT_REMOVABLE))

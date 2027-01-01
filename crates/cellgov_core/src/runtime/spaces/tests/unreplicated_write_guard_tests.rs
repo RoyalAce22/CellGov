@@ -27,8 +27,8 @@ fn range4() -> ByteRange {
 #[cfg(debug_assertions)]
 #[test]
 #[should_panic(
-    expected = "placement at 0x2000+0x4 targets a shared view in space 0; cross-space \
-                replication of a placement is not modeled"
+    expected = "placement at 0x2000+0x4 targets a shared view in space 0; no cross-space \
+                replication of a placement"
 )]
 fn a_placement_guard_names_the_placement_and_its_replication() {
     let mut rt = build_with_shared_view();
@@ -39,7 +39,7 @@ fn a_placement_guard_names_the_placement_and_its_replication() {
 #[test]
 #[should_panic(
     expected = "LV2 SharedWriteIntent at 0x2000+0x4 targets a shared view in space 0; \
-                cross-space replication of LV2 direct commits is not modeled"
+                no cross-space replication of LV2 direct commits"
 )]
 fn an_lv2_write_guard_names_the_intent_and_its_replication() {
     let mut rt = build_with_shared_view();
@@ -55,8 +55,8 @@ fn an_lv2_write_guard_names_the_intent_and_its_replication() {
 #[cfg(debug_assertions)]
 #[test]
 #[should_panic(
-    expected = "wake payload at 0x2000+0x4 targets a shared view in space 0; cross-space \
-                replication of direct commits is not modeled"
+    expected = "wake payload at 0x2000+0x4 targets a shared view in space 0; no cross-space \
+                replication of direct commits"
 )]
 fn a_wake_payload_guard_names_the_payload_and_its_replication() {
     let mut rt = build_with_shared_view();
@@ -81,8 +81,8 @@ fn a_placement_guard_logs_its_site_and_text_in_release() {
             .as_deref(),
         Some(
             "runtime.place_bytes_targets_shared_view: placement at 0x2000+0x4 targets a \
-             shared view in space 0; cross-space replication of a placement is not \
-             modeled, sibling views are now incoherent"
+             shared view in space 0; no cross-space replication of a placement, \
+             sibling views are now incoherent"
         )
     );
 }
@@ -105,8 +105,8 @@ fn an_lv2_write_guard_logs_its_site_and_text_in_release() {
             .as_deref(),
         Some(
             "dispatch.lv2_write_targets_shared_view: LV2 SharedWriteIntent at 0x2000+0x4 \
-             targets a shared view in space 0; cross-space replication of LV2 direct \
-             commits is not modeled, sibling views are now incoherent"
+             targets a shared view in space 0; no cross-space replication of LV2 direct \
+             commits, sibling views are now incoherent"
         )
     );
 }
@@ -128,8 +128,8 @@ fn a_wake_payload_guard_logs_its_site_and_text_in_release() {
             .as_deref(),
         Some(
             "runtime.commit_bytes_at_targets_shared_view: wake payload at 0x2000+0x4 \
-             targets a shared view in space 0; cross-space replication of direct commits \
-             is not modeled, sibling views are now incoherent"
+             targets a shared view in space 0; no cross-space replication of direct \
+             commits, sibling views are now incoherent"
         )
     );
 }

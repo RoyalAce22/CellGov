@@ -65,8 +65,28 @@ fn a_refused_spu_image_returns_efault_and_restores_the_group() {
             detail: "SPU ELF entry point is outside local store".to_string(),
         })
     });
+    // LV2 handled the start, and the runtime then refuses the image.
+    let start = cellgov_ps3_abi::lv2::syscall::SPU_THREAD_GROUP_START;
+    let implemented = cellgov_trace::TracedSyscallDisposition::Implemented;
+    let entered = rt.enter_system_call(caller, start, [0; 8], None, implemented);
+    rt.note_system_call(entered, cellgov_diag::Outcome::Handled);
 
     rt.handle_register_spu(caller, BTreeMap::from([(0, spu_init(group_id))]), vec![], 0);
+
+    let [CallEvent::Made(call)] = rt.observations().calls[..] else {
+        panic!("not one call: {:?}", rt.observations().calls);
+    };
+    let gap = cellgov_diag::Gap::not_modelled(
+        cellgov_diag::System::Lv2,
+        "the start of an SPU image that does not load",
+    );
+    assert_eq!(call.outcome, cellgov_diag::Outcome::Stubbed(gap));
+    assert!(call.first_at_site);
+    assert_eq!(rt.gap_sites().map(|(_, hits)| hits).sum::<u64>(), 1);
+    assert_eq!(
+        call.result,
+        Some(cellgov_ps3_abi::lv2::errno::CELL_EFAULT.into())
+    );
 
     assert_eq!(
         rt.registry_mut().drain_syscall_return(caller),
@@ -89,6 +109,86 @@ fn a_refused_spu_image_returns_efault_and_restores_the_group() {
             .invariant_break_site_count("runtime.spu_image_load_failed"),
         1
     );
+}
+
+/// Sends `request` from `caller` as a recorded call, and returns what LV2 or the
+/// runtime lacks for it.
+fn gap_of(
+    rt: &mut Runtime,
+    caller: UnitId,
+    request: cellgov_lv2::Lv2Request,
+) -> Option<cellgov_diag::Gap> {
+    rt.observations.calls.clear();
+    let implemented = cellgov_trace::TracedSyscallDisposition::Implemented;
+    let entered = rt.enter_system_call(caller, 0, [0; 8], None, implemented);
+    rt.note_system_call(entered, cellgov_diag::Outcome::Handled);
+    rt.dispatch_lv2_request(request, caller);
+    let CallEvent::Made(call) = rt.observations().calls[0] else {
+        panic!("no call: {:?}", rt.observations().calls);
+    };
+    call.outcome.gap()
+}
+
+#[test]
+fn a_call_is_a_stub_where_the_runtime_gives_a_result_that_lv2_does_not_know() {
+    use cellgov_lv2::Lv2Request;
+    const ID: u32 = 0x100;
+    let lacks = |thing| cellgov_diag::Gap::not_modelled(cellgov_diag::System::Lv2, thing);
+    let no_spu = Some(lacks("an SPU that the runtime cannot make"));
+    let create = Lv2Request::RawSpuCreate {
+        id_ptr: ID,
+        attr_ptr: 0,
+    };
+    let mut rt = build(0x1000, 1, 100);
+    let caller = rt
+        .registry_mut()
+        .register_with(|id| CountingUnit::new(id, 100));
+    let initialize = Lv2Request::SpuInitialize {
+        max_usable_spu: 6,
+        max_raw_spu: 1,
+    };
+    assert_eq!(gap_of(&mut rt, caller, initialize), None);
+
+    assert_eq!(gap_of(&mut rt, caller, create), no_spu, "no factory");
+    let start = cellgov_ps3_abi::lv2::syscall::SPU_THREAD_GROUP_START;
+    let implemented = cellgov_trace::TracedSyscallDisposition::Implemented;
+    // The call of another unit comes first, and stays as it is.
+    let other = rt
+        .registry_mut()
+        .register_with(|id| CountingUnit::new(id, 100));
+    rt.observations.calls.clear();
+    for unit in [other, caller] {
+        let entered = rt.enter_system_call(unit, start, [0; 8], None, implemented);
+        rt.note_system_call(entered, cellgov_diag::Outcome::Handled);
+    }
+    rt.handle_register_spu(caller, BTreeMap::from([(0, spu_init(1))]), vec![], 0);
+    let calls = rt.observations().calls.iter();
+    let gaps: Vec<_> = calls
+        .map(|event| match event {
+            CallEvent::Made(call) => call.outcome.gap(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(gaps, [None, no_spu], "a group start with no factory");
+
+    rt.set_spu_factory(|_, _| {
+        Err(crate::SpuFactoryError::ImageLoad {
+            detail: "no SPU".to_string(),
+        })
+    });
+    assert_eq!(gap_of(&mut rt, caller, create), no_spu, "a refusal");
+    rt.set_spu_factory(|id, _| Ok(Box::new(CountingUnit::new(id, 100))));
+    assert_eq!(gap_of(&mut rt, caller, create), None);
+
+    let read = Lv2Request::RawSpuReadPuintMb {
+        id: 0,
+        value_ptr: ID,
+    };
+    let first = Some(lacks("the first word of a Raw SPU interrupt mailbox"));
+    assert_eq!(gap_of(&mut rt, caller, read), first);
+    rt.lv2_host_mut().load_raw_spu_puint_mb(0, Some(7));
+    // An empty mailbox gives the last word again.
+    assert_eq!(gap_of(&mut rt, caller, read), None);
 }
 
 #[test]

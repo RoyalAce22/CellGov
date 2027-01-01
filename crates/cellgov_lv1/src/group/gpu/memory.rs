@@ -14,7 +14,7 @@ use cellgov_ps3_abi::lv1::gpu::{
 };
 
 use super::{GpuChange, GpuState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -153,7 +153,8 @@ pub(crate) fn allocate(
     };
     let offset = u64::from(shares[0].first) * GPU_MEMORY_RESOURCES[0].unit;
     let lpar_address = regions.local_memory + offset;
-    let mut answer = HypercallAnswer::success([gpu_memory_handle(slot), lpar_address]);
+    let mut answer = HypercallAnswer::success([gpu_memory_handle(slot), lpar_address])
+        .assuming(unmodelled("the first bytes of the GPU's local memory"));
     answer.push_change(GpuChange::MemoryAllocated {
         slot,
         allocation: GpuMemoryAllocation {

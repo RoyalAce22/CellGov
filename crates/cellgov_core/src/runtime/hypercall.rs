@@ -30,6 +30,7 @@ use cellgov_time::{ticks_to_tb, GuestTicks};
 use cellgov_trace::{HostWriter, TraceRecord, TracedHypercallDisposition, CONSOLE_RECORD_BYTES};
 
 use crate::registry::UnitRegistry;
+use crate::runtime::calls::{CallNumber, CallRecord};
 use crate::runtime::held_inputs::Call;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::spu_commands::SpuMfcStop;
@@ -47,13 +48,13 @@ impl Runtime {
         result: &ExecutionStepResult,
         source: UnitId,
     ) {
-        if let Some(call) = Call::of(result) {
+        if let Some(call) = Call::of(result, self.steps_taken) {
             self.answer_hypercall(&call, source);
         }
     }
 
     /// Answers the hypercall `call` that `source` made at the runtime's time,
-    /// and traces its entry.
+    /// and records and traces it.
     ///
     /// `source` took no step after the call.
     ///
@@ -114,6 +115,18 @@ impl Runtime {
                 time: request.tick,
             });
         }
+        self.note_call(CallRecord {
+            number: CallNumber::Hypercall(request.number),
+            unit: source,
+            thread: request.thread,
+            problem_state: request.problem_state,
+            step: call.step,
+            args: request.inputs,
+            pc: Some(request.pc),
+            outcome: disposition.outcome(&request, self.hypervisor.firmware()),
+            first_at_site: false,
+            result: None,
+        });
         if let HypercallDisposition::Answered(answer) = disposition {
             self.apply_hypercall_answer(&request, answer);
         }
@@ -160,6 +173,7 @@ impl Runtime {
         };
         self.apply_return_registers(request, &answer);
         let status = answer.r3;
+        self.note_hypercall_return(status);
         if tracing {
             self.trace.record(&TraceRecord::HypercallReturned {
                 unit,

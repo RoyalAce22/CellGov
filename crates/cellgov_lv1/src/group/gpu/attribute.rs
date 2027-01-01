@@ -7,6 +7,7 @@
 //! also make the call a refusal, such as a second display event. A set-up of
 //! the frame buffer copy that passes lv1's size checks is also a refusal.
 
+use cellgov_diag::Gap;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ATTRIBUTE;
 use cellgov_ps3_abi::lv1::gpu::*;
@@ -586,6 +587,20 @@ fn one_change(
     }
 }
 
+/// The part of a successful operation that the model leaves out, or `None`.
+///
+/// A tile region with no pitch and no format is off, so it moves no byte. For
+/// the bytes under another region, see [`storage`].
+fn left_out(operation: u32, request: &HypercallRequest) -> Option<Gap> {
+    match operation {
+        GPU_ATTRIBUTE_SET_400720 => Some(crate::answer::unmodelled("GPU register 0x400720")),
+        GPU_ATTRIBUTE_TILE if request.r(7) != 0 => Some(crate::answer::unmodelled(
+            "the byte order of a tile region of the GPU",
+        )),
+        _ => None,
+    }
+}
+
 /// The change of the pause count for a pause of the FIFO and its resume.
 fn paired_pause(device: &GpuDevice) -> GpuChange {
     GpuChange::FifoPausesSet(pause_and_resume_fifo(device.fifo_pauses))
@@ -747,6 +762,9 @@ fn attribute_with(
         Err(error) => return failed(error),
     };
     let mut answer = answered(zero_extended(LV1_SUCCESS));
+    if let Some(gap) = left_out(operation, request) {
+        answer = answer.assuming(gap);
+    }
     for change in changes {
         let paused = pauses_and_resumes(&change, state);
         answer.push_change(change);

@@ -75,7 +75,9 @@ fn a_read_from_the_site_that_discards_the_unobserved_second_value_answers_the_fi
     let r = rgntotal_read_from(READ_WRAPPER_SC_4_93, RGNTOTAL_READER);
     assert_eq!(
         read_node(&r, Some("4.93")),
-        HypercallDisposition::Answered(HypercallAnswer::success([rgntotal, 0]))
+        HypercallDisposition::Answered(
+            HypercallAnswer::success([rgntotal, 0]).assuming(SECOND_VALUE)
+        )
     );
 }
 

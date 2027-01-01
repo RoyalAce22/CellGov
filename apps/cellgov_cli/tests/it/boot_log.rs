@@ -453,6 +453,10 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("TRACE", "       -> hypercall 65536"),
                 ("FATAL", "outcome: "),
                 ("ERROR", "lv2 host invariant break at "),
+                ("WARN", "lv2: Not modelled: the text of a TTY write"),
+                ("ERROR", "lv2: Not modelled: an import with no name"),
+                ("FATAL", "lv1: Not modelled: a hypercall from problem state"),
+                ("INFO", "gaps:"),
             ],
         ),
         (
@@ -698,9 +702,9 @@ fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are()
         .filter(|(_, text)| text.starts_with("guest: ") || text.starts_with(refused))
         .map(|(level, _)| level.as_str())
         .collect();
-    assert_eq!(levels, ["DEBUG", "WARN", "DEBUG"], "{report}");
+    assert_eq!(levels, ["DEBUG", "DEBUG", "WARN", "DEBUG"], "{report}");
     let parts = take_guest_prints(&mut messages, &tty);
-    assert_eq!(parts, [&PRINTED[..2].concat()[..], PRINTED[2]], "{report}");
+    assert_eq!(parts, PRINTED, "{report}");
 }
 
 /// A boot whose terminal output has a name that its log must not have.

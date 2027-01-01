@@ -1,5 +1,6 @@
 //! `sys_process` dispatch handlers.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -57,6 +58,10 @@ impl Lv2Host {
                 "process.exit2_unconsumed_arg4",
                 format_args!("process exit2 carried nonzero fourth arg {arg4:#x}; not consumed",),
             );
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the fourth argument of a process exit",
+            ));
         }
         let argv_slot = u64::from(arg_ptr)
             + u64::from(cellgov_ps3_abi::lv2::process::exit2_param::ARGV_ARRAY_OFFSET);
@@ -72,6 +77,10 @@ impl Lv2Host {
                          plain process exit"
                     ),
                 );
+                const PARAMETERS: Gap =
+                    Gap::not_modelled(System::Lv2, "the parameters of a process exit")
+                        .when("their block is not readable");
+                self.assume(PARAMETERS);
             }
             Some(0) => {}
             Some(path_ptr) => {
@@ -83,11 +92,13 @@ impl Lv2Host {
                     "process.exitspawn_not_modeled",
                     format_args!(
                         "_sys_process_exit2 with non-empty argv (argv[0]={path}, \
-                         arg_size={arg_size:#x}); re-spawn via the kernel \
-                         spawn-request queue is not modeled, treating as \
-                         plain process exit"
+                         arg_size={arg_size:#x}): plain process exit"
                     ),
                 );
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "the program that a process exit starts",
+                ));
             }
         }
         self.dispatch_process_exit(code, source)
@@ -149,7 +160,7 @@ impl Lv2Host {
             self.log_invariant_break(
                 "process.spawn_flags_not_modeled",
                 format_args!(
-                    "process spawn flags {flags:#x} not modeled; the child \
+                    "process spawn flags {flags:#x}: the child \
                      primary-stack-size request is dropped"
                 ),
             );
@@ -207,6 +218,11 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
         let Some(record) = self.state.content.lookup_by_path(&path) else {
+            // CellGov does not look for the file in its mounts.
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a program that the boot did not register",
+            ));
             return Lv2Dispatch::immediate(errno::CELL_ENOENT.into());
         };
         let elf_bytes = record.elf_bytes.clone();
@@ -231,6 +247,30 @@ impl Lv2Host {
             );
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         }
+        // Only a spawn that makes a child drops these parts.
+        if unconsumed != [0; 2] {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the trailing arguments of a process spawn",
+            ));
+        }
+        if flags != 0 {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the flags of a process spawn",
+            ));
+        }
+        if data_word != 0 {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the data word of a process spawn",
+            ));
+        }
+        // CellGov gives the child no argv and no envp, whatever the table holds.
+        self.assume(Gap::not_modelled(
+            System::Lv2,
+            "the arguments and environment of a spawned process",
+        ));
         Lv2Dispatch::ProcessSpawn {
             pid,
             pid_out_ptr,
@@ -250,11 +290,17 @@ impl Lv2Host {
     /// [`SYS_PROCESS_STATUS_LIVE`]: cellgov_ps3_abi::lv2::process::SYS_PROCESS_STATUS_LIVE
     ///
     /// Facts: `lv2.process.status_live`, `lv2.process.status_unknown_pid`.
-    pub(in crate::host) fn dispatch_process_get_status(&self, pid: u32) -> Lv2Dispatch {
-        let live = match self.state.processes.get(pid) {
-            Some(entry) => entry.exit_status.is_none(),
-            None => pid == self.state.processes.boot().ppid,
+    pub(in crate::host) fn dispatch_process_get_status(&mut self, pid: u32) -> Lv2Dispatch {
+        let (live, exited) = match self.state.processes.get(pid) {
+            Some(entry) => (entry.exit_status.is_none(), entry.exit_status.is_some()),
+            None => (pid == self.state.processes.boot().ppid, false),
         };
+        if exited {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the status of an exited process",
+            ));
+        }
         let code = if live {
             cellgov_ps3_abi::lv2::process::SYS_PROCESS_STATUS_LIVE
         } else {
@@ -319,7 +365,7 @@ impl Lv2Host {
     /// - `0xF`: `CELL_EPERM` with RAW_SPU, and `CELL_OK` otherwise.
     /// - Other values: `CELL_EINVAL`. CellGov lacks the region state for these addresses.
     pub(in crate::host) fn dispatch_process_is_spu_lock_line_reservation_address(
-        &self,
+        &mut self,
         addr: u32,
         flags: u64,
     ) -> Lv2Dispatch {
@@ -337,7 +383,13 @@ impl Lv2Host {
                 }
             }
             0xd => errno::CELL_EPERM.into(),
-            _ => errno::CELL_EINVAL.into(),
+            _ => {
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "the SPU access rights of a mapped area",
+                ));
+                errno::CELL_EINVAL.into()
+            }
         };
         Lv2Dispatch::Immediate {
             code,
@@ -378,14 +430,26 @@ impl Lv2Host {
     ///
     /// Returns `CELL_EINVAL` for an unsupported class.
     pub(in crate::host) fn dispatch_process_get_number_of_object(
-        &self,
+        &mut self,
         class_id: u32,
         count_out_ptr: u32,
         source: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        if !cellgov_ps3_abi::lv2::process::COUNTED_PROCESS_OBJECT_CLASS_IDS.contains(&class_id) {
+        use cellgov_ps3_abi::lv2::process::{
+            ALL_PROCESS_OBJECT_CLASS_IDS, COUNTED_PROCESS_OBJECT_CLASS_IDS,
+        };
+        if !COUNTED_PROCESS_OBJECT_CLASS_IDS.contains(&class_id) {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
+        }
+        if let Some(refusal) = self.efault_if_null(&[count_out_ptr]) {
+            return refusal;
+        }
+        if !ALL_PROCESS_OBJECT_CLASS_IDS.contains(&class_id) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the count of this class of objects",
+            ));
         }
         let count = self.state.process_counts.count_for_class(class_id, self);
         self.immediate_write_u32(count, count_out_ptr, source, tick)
@@ -425,7 +489,7 @@ impl Lv2Host {
     ///
     /// Facts: `lv2.process.paramsfo_title_id`, `lv2.process.paramsfo_extra_fields`.
     pub(in crate::host) fn dispatch_process_get_paramsfo(
-        &self,
+        &mut self,
         buf_ptr: u32,
         source: UnitId,
         tick: GuestTicks,
@@ -434,6 +498,12 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
         use cellgov_ps3_abi::lv2::process::paramsfo;
+        if self.derived.title_id == [0; paramsfo::TITLE_ID_LEN] {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the PARAM.SFO record of a program with no title ID",
+            ));
+        }
         let mut record = [0u8; paramsfo::RECORD_LEN];
         record[0] = paramsfo::LEAD_BYTE;
         record[paramsfo::TITLE_ID_OFFSET..paramsfo::TITLE_ID_OFFSET + paramsfo::TITLE_ID_LEN]

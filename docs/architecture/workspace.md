@@ -52,6 +52,7 @@ graph BT
   event --> trace
   diag --> lv1
   effects --> lv1
+  diag --> lv2
   effects --> lv2
   exec --> ppu
   float --> ppu

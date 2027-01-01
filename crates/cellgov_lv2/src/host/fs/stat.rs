@@ -8,10 +8,10 @@ use crate::fs_store::FsError;
 use crate::host::{Lv2Host, Lv2Runtime};
 
 use super::mount::MountResolution;
-use super::path::read_path_bytes;
+use super::path::{read_path_bytes, PATH_TEXT};
 use super::stat_layout::{
     block_size_of, cell_fs_stat_write, is_stat_ptr_writable, CELL_FS_S_IFDIR_R_ONLY_MODE,
-    CELL_FS_S_IFREG_R_ONLY_MODE,
+    CELL_FS_S_IFREG_R_ONLY_MODE, FILE_ATTRIBUTES,
 };
 
 impl Lv2Host {
@@ -49,6 +49,7 @@ impl Lv2Host {
                 return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
             }
         };
+        self.assume(FILE_ATTRIBUTES);
         let blksize = block_size_of(self.fs_store().fd_path(fd).unwrap_or_default());
         Lv2Dispatch::Immediate {
             code: 0,
@@ -98,6 +99,7 @@ impl Lv2Host {
         let path_str = match std::str::from_utf8(&path_bytes_owned) {
             Ok(s) => s,
             Err(_) => {
+                self.assume(PATH_TEXT);
                 return Lv2Dispatch::immediate(errno::CELL_ENOENT.into());
             }
         };
@@ -107,6 +109,7 @@ impl Lv2Host {
             Err(FsError::UnknownPath) => {
                 let path_owned = path_str.to_string();
                 if self.mount_holds_directory(&path_owned) {
+                    self.assume(FILE_ATTRIBUTES);
                     return Lv2Dispatch::Immediate {
                         code: 0,
                         effects: vec![cell_fs_stat_write(
@@ -152,6 +155,7 @@ impl Lv2Host {
                 return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
             }
         };
+        self.assume(FILE_ATTRIBUTES);
         Lv2Dispatch::Immediate {
             code: 0,
             effects: vec![cell_fs_stat_write(

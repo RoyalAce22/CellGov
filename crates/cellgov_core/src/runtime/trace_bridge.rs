@@ -107,6 +107,12 @@ impl Lv2Runtime for MemoryView<'_> {
         self.memory.read(range)
     }
 
+    fn peek_be_u32(&self, addr: u64) -> Option<u32> {
+        let range = cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(addr), 4)?;
+        self.memory
+            .with_reads_unlogged(|mem| Some(cellgov_mem::be::read_u32(&mem.read(range)?, 0)))
+    }
+
     fn current_tick(&self) -> GuestTicks {
         self.current_tick
     }

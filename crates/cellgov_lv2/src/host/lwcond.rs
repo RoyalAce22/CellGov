@@ -1,6 +1,7 @@
 //! LV2 dispatch for lightweight condition variables.
 //! The kernel controls the wait queues. The `liblv2.prx` wrappers update the owner and waiter count in user space.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::process::SYS_LWCOND_OBJECT;
@@ -11,6 +12,12 @@ use crate::dispatch::{Lv2BlockReason, Lv2Dispatch, PendingResponse};
 use crate::host::Lv2Host;
 use crate::ppu_thread::PpuThreadId;
 use crate::sync_primitives::LwMutexRelease;
+
+/// The part that the refusal of a signal mode lacks. CellGov chose the code.
+const UNKNOWN_MODE: Gap = Gap::not_modelled(
+    System::Lv2,
+    "the refusal of a lightweight condition signal mode",
+);
 
 impl Lv2Host {
     /// Creates a lightweight condition variable bound to `lwmutex_id`.
@@ -154,6 +161,7 @@ impl Lv2Host {
         mode: u32,
     ) -> Lv2Dispatch {
         if !(lwcond_signal_mode::OWNED..=lwcond_signal_mode::FORCED).contains(&mode) {
+            self.assume(UNKNOWN_MODE);
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
         if self.state.lwconds.lookup(id).is_none() {
@@ -213,6 +221,7 @@ impl Lv2Host {
         mode: u32,
     ) -> Lv2Dispatch {
         if mode != lwcond_signal_mode::OWNED && mode != lwcond_signal_mode::NOT_OWNED {
+            self.assume(UNKNOWN_MODE);
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
         if self.state.lwconds.lookup(id).is_none()

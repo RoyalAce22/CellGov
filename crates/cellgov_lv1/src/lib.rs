@@ -26,6 +26,9 @@
 //!   - the page table registers of the caller;
 //! - a typed refusal, which stops the run.
 //!
+//! [`HypercallDisposition::outcome`] gives the outcome of the call for the
+//! log.
+//!
 //! No handler writes guest state. An answer carries a list of
 //! [`StateChange`]s, each a change to one group's state, and
 //! [`Hypervisor`] applies them.

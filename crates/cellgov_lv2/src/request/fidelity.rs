@@ -360,8 +360,8 @@ impl Lv2RequestKind {
             | Lv2RequestKind::UsbdClosePipe => PartialState,
             // CellGov tracks product strings without a connected device.
             Lv2RequestKind::UsbdRegisterLdd | Lv2RequestKind::UsbdUnregisterLdd => PartialState,
-            // The oracle acknowledges this without state.
-            Lv2RequestKind::UsbdDetectEvent => AbiOnly,
+            // The console refuses this with `CELL_ENOSYS` (`lv2_usbd_config_hid`).
+            Lv2RequestKind::UsbdDetectEvent => Modeled,
 
             // Config store: handle and listener lifecycle on the
             // event-queue send path.
@@ -419,9 +419,10 @@ impl Lv2RequestKind {
             Lv2RequestKind::TimerCreate
             | Lv2RequestKind::TimerDestroy
             | Lv2RequestKind::RwlockCreate
-            | Lv2RequestKind::RwlockDestroy
-            | Lv2RequestKind::EventPortCreate
-            | Lv2RequestKind::EventPortDestroy => AbiOnly,
+            | Lv2RequestKind::RwlockDestroy => AbiOnly,
+
+            // The port keeps its type, its name and its queue.
+            Lv2RequestKind::EventPortCreate | Lv2RequestKind::EventPortDestroy => Modeled,
 
             Lv2RequestKind::PpuThreadYield
             | Lv2RequestKind::PpuThreadExit

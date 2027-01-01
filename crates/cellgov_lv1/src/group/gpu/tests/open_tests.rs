@@ -42,8 +42,14 @@ fn answered(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
 
+/// The success of an open, before its changes. No source gives the registers of an unused channel.
+fn success() -> HypercallAnswer {
+    let registers = unmodelled("the registers of a GPU channel that never had a context");
+    HypercallAnswer::lv1_status(0, [0; 7]).assuming(registers)
+}
+
 fn opened_answer(r3: u64) -> HypercallDisposition {
-    let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
+    let mut answer = success();
     answer.push_change(GpuChange::Opened {
         open: GpuOpen { r3 },
         regions: BOOT_REGIONS,
@@ -235,7 +241,7 @@ fn a_wrapped_open_region_is_refused_at_a_boot_value_and_skips_a_held_address() {
         .into(),
     );
     groups.apply(MemoryChange::CounterTaken((1 << 14) + 1).into());
-    let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
+    let mut answer = success();
     answer.push_change(GpuChange::Opened {
         open: GpuOpen { r3: 0 },
         regions: GpuRegions {
@@ -284,7 +290,7 @@ fn the_dispatch_answers_the_open_then_busy() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let fresh = hv.sync_term();
-    let mut expected = HypercallAnswer::lv1_status(0, [0; 7]);
+    let mut expected = success();
     let HypercallDisposition::Answered(opened) = opened_answer(0) else {
         panic!("not an answer");
     };

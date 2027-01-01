@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;
@@ -9,6 +10,9 @@ use cellgov_lv2::{PendingResponse, SpuInitState, SpuLoadImage};
 use cellgov_trace::HostWriter;
 
 use crate::runtime::Runtime;
+
+/// The part that a call lacks when the runtime cannot make an SPU for it.
+const NO_SPU: Gap = Gap::not_modelled(System::Lv2, "an SPU that the runtime cannot make");
 
 impl Runtime {
     /// `ProcessExit` finishes every unit and drops parked responses.
@@ -116,6 +120,7 @@ impl Runtime {
                     "SPU group {group_id} started without a factory; rollback={rolled_back}"
                 ),
             );
+            self.assume_system_call(source, NO_SPU);
             return self
                 .deliver_syscall_return(source, cellgov_ps3_abi::lv2::errno::CELL_ENOSYS.into());
         };
@@ -141,6 +146,13 @@ impl Runtime {
                         format_args!(
                             "SPU group {group_id} factory rejected slot {slot}: {reason}; \
                              rollback={rolled_back}"
+                        ),
+                    );
+                    self.assume_system_call(
+                        source,
+                        Gap::not_modelled(
+                            System::Lv2,
+                            "the start of an SPU image that does not load",
                         ),
                     );
                     return self.deliver_syscall_return(
@@ -245,6 +257,7 @@ impl Runtime {
                 "runtime.spu_factory_missing",
                 format_args!("Raw SPU {id} created without a factory"),
             );
+            self.assume_system_call(source, NO_SPU);
             return self
                 .deliver_syscall_return(source, cellgov_ps3_abi::lv2::errno::CELL_ENOSYS.into());
         };
@@ -265,6 +278,7 @@ impl Runtime {
                     "runtime.raw_spu_unit_failed",
                     format_args!("Raw SPU {id}: the factory refused an empty image: {reason}"),
                 );
+                self.assume_system_call(source, NO_SPU);
                 return self.deliver_syscall_return(
                     source,
                     cellgov_ps3_abi::lv2::errno::CELL_ENOMEM.into(),
@@ -327,6 +341,14 @@ impl Runtime {
             return self
                 .deliver_syscall_return(source, cellgov_ps3_abi::lv2::errno::CELL_ESRCH.into());
         };
+        // The register starts at 0 here. The console gives another word.
+        // Facts: `lv2.raw_spu.puint_initial_capture`.
+        if message.is_none() && word == 0 {
+            self.assume_system_call(
+                source,
+                Gap::not_modelled(System::Lv2, "the first word of a Raw SPU interrupt mailbox"),
+            );
+        }
         let write = Effect::shared_write(
             cellgov_mem::ByteRange::contiguous_u32(value_ptr, 4),
             cellgov_effects::WritePayload::from_slice(&word.to_be_bytes()),

@@ -123,6 +123,18 @@ pub(super) fn run(state: &mut GpuState, inputs: [u64; 6]) -> u64 {
         panic!("not answered: {inputs:x?} {disposition:?}");
     };
     assert_eq!(answer.outputs(), Some([0; 7]), "{inputs:x?}");
+    let left_out = match inputs[1] {
+        0x201 => Some("GPU register 0x400720"),
+        // The bounds alone make no tile region.
+        0x300 if inputs[4] != 0 => Some("the byte order of a tile region of the GPU"),
+        _ => None,
+    };
+    let left_out = left_out.filter(|_| answer.r3 == 0);
+    assert_eq!(
+        answer.assumed,
+        left_out.map(crate::answer::unmodelled),
+        "{inputs:x?}"
+    );
     for change in answer.changes {
         let crate::StateChange::Gpu(change) = change else {
             panic!("not a GPU change: {change:?}");

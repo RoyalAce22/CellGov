@@ -266,7 +266,8 @@ fn authenticate(
     let timeout = group.timeouts().timeouts().get(&spe.id);
     let load = SegmentLoad::started(request, timeout.map_or(0, |timeout| timeout.limit));
     answer.push_change(SegmentChange::Started(Box::new(load)));
-    HypercallDisposition::Answered(answer)
+    // The later steps write values that no source gives.
+    HypercallDisposition::Answered(answer.assuming(unmodelled("the program that the SPE runs")))
 }
 
 /// Adds to `answer` the writes of the start of `spe` to its shadow page,

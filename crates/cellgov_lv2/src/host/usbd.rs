@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeSet, VecDeque};
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -162,6 +163,12 @@ impl Lv2Host {
         if waiters.is_empty() {
             return Lv2Dispatch::immediate(0);
         }
+        if waiters.len() > 1 {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the wake order of the readers of USB events",
+            ));
+        }
         let mut woken_unit_ids = Vec::with_capacity(waiters.len());
         let mut response_updates = Vec::with_capacity(waiters.len());
         let mut effects = Vec::with_capacity(waiters.len() * 3);
@@ -238,6 +245,12 @@ impl Lv2Host {
         product_len: u32,
         rt: &dyn Lv2Runtime,
     ) -> Lv2Dispatch {
+        if !self.state.usbd.handles.contains(&handle) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a USB driver registration on an unknown handle",
+            ));
+        }
         let product = match self.usbd_product(handle, product_ptr, product_len, rt) {
             Ok(p) => p,
             Err(code) => return Lv2Dispatch::immediate(code.into()),

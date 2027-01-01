@@ -1,5 +1,6 @@
 //! The `sys_mmapper` address and shared-memory allocators, and `sys_memory_container_create`.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -239,6 +240,12 @@ impl Lv2Host {
                 if keyed {
                     self.state.mmapper_ipc.insert(ipc_key, mem_id);
                 }
+                if in_namespace && !self.privilege_of(requester).debug_or_root() {
+                    self.assume(Gap::not_modelled(
+                        System::Lv2,
+                        "the shared memory that a system process creates",
+                    ));
+                }
                 if in_namespace {
                     self.obs.system_ipc_witness.shm_creates += 1;
                     self.obs.system_ipc_witness.note_key(ipc_key);
@@ -297,6 +304,12 @@ impl Lv2Host {
         let Some(mem_id) = self.mint_shared_memory(requester, handle, SHARED_MEMORY_CLASS) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
+        if args[0] != SYS_MMAPPER_NO_SHM_KEY {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the key of shared memory from a container",
+            ));
+        }
         mem_id_written(mem_id_ptr, mem_id, requester, tick)
     }
 
@@ -362,6 +375,7 @@ impl Lv2Host {
         if entry_count <= 0 || entry_count > ext_entry::MAX_COUNT {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
+        let mut privileged = false;
         for i in 0..entry_count as u32 {
             let Some(type_addr) = entries_ptr
                 .checked_add(i * ext_entry::LEN)
@@ -379,6 +393,7 @@ impl Lv2Host {
             if !admitted {
                 return Lv2Dispatch::immediate(errno::CELL_EPERM.into());
             }
+            privileged |= entry_type == ext_entry::PRIVILEGED_TYPE;
         }
         if let Some(d) = self.efault_if_null(&[mem_id_ptr]) {
             return d;
@@ -391,6 +406,18 @@ impl Lv2Host {
         else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
+        if ipc_key == 0 {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "shared memory with the key 0",
+            ));
+        }
+        if privileged {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "shared memory with a privileged entry",
+            ));
+        }
         if keyed {
             self.state.mmapper_ipc.insert(ipc_key, mem_id);
             if crate::host::is_system_ipc_key(ipc_key) {

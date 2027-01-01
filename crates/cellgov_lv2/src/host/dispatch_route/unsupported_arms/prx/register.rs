@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -108,6 +109,7 @@ impl Lv2Host {
                          so no field is read and CELL_EINVAL is returned"
                     ),
                 );
+                // [OFW-4.93 lv2_kernel a:0x8000000000081054-0x8000000000081118] The kernel gives this error for a size other than 0x1C, 0x20 and 0x30.
                 return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
             }
         };
@@ -320,6 +322,10 @@ impl Lv2Host {
         if library == 0 || rt.read_committed(u64::from(library), 1).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
+        self.assume(Gap::not_modelled(
+            System::Lv2,
+            "the exports of a library that a module registers",
+        ));
         Lv2Dispatch::immediate(0)
     }
 }

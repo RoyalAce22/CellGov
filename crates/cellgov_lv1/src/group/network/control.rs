@@ -3,6 +3,7 @@
 //! Facts: `hcall:net_control`, `topic:lv1.network.request_1_the_mac_address`,
 //! `topic:lv1.network.request_4_the_vlan_id`.
 
+use cellgov_diag::Gap;
 use cellgov_ps3_abi::lv1::call::NET_CONTROL;
 use cellgov_ps3_abi::lv1::network::{
     net_control_channels, net_control_device_r3, net_control_handler, net_control_negotiation_r3,
@@ -23,7 +24,7 @@ use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use super::state_word::{state_word, StateWord};
 use super::wake_on_lan::wake_on_lan;
 use super::{NetworkChange, NetworkState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::device_bus::DeviceBusState;
 use crate::group::hypercall::Hypercall;
 use crate::identity::ConsoleIdentity;
@@ -88,6 +89,9 @@ const DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
 const TRANSCEIVER_IDENTIFIER: u32 = 0x0141_0E40;
 
 const _: () = assert!(transceiver_has_port_object(TRANSCEIVER_IDENTIFIER));
+
+/// The part that [`TRANSCEIVER_IDENTIFIER`] stands in for.
+const TRANSCEIVER: Gap = unmodelled("the identifier of the Ethernet transceiver");
 
 /// A request that lv1 passes to network hardware that the model does not
 /// have.
@@ -208,7 +212,10 @@ pub(crate) fn net_control(
                 lv1_answer(NET_CONTROL_NO_DATA_R3)
             }
             NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER if flags.port_switch == 0 => {
-                success([u64::from(TRANSCEIVER_IDENTIFIER), 0])
+                HypercallDisposition::Answered(
+                    HypercallAnswer::success([u64::from(TRANSCEIVER_IDENTIFIER)])
+                        .assuming(TRANSCEIVER),
+                )
             }
             NET_CONTROL_HARDWARE_VALUE_SWITCH | NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER => {
                 OTHER_HARDWARE.refusal(request)

@@ -1,15 +1,17 @@
 //! `sys_fs_open` host dispatch.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
+use cellgov_ps3_abi::lv2::fs::CELL_FS_O_CREAT;
 
 use crate::dispatch::Lv2Dispatch;
 use crate::fs_store::FsError;
 use crate::host::{Lv2Host, Lv2Runtime};
 
-use super::flags::validate_open_flags;
+use super::flags::{needs_writable_mount, validate_open_flags};
 use super::mount::MountResolution;
-use super::path::{read_path_bytes, unmounted_answer};
+use super::path::{read_path_bytes, unmounted_answer, PATH_TEXT};
 use super::ptr::out_ptr_writable;
 use cellgov_time::GuestTicks;
 
@@ -63,6 +65,7 @@ impl Lv2Host {
         };
 
         let Ok(p) = std::str::from_utf8(&path_bytes_owned) else {
+            self.assume(PATH_TEXT);
             return Lv2Dispatch::immediate(errno::CELL_ENOENT.into());
         };
 
@@ -71,7 +74,7 @@ impl Lv2Host {
         // Defer flag errors until the lookup confirms that the file exists.
         if self.fs_store().has_path(p) {
             if let Some(err) = flag_err {
-                return Lv2Dispatch::immediate(err.into());
+                return self.refused_open(err, flags, p);
             }
             return self.open_existing_blob(p, fd_out_ptr, requester, tick);
         }
@@ -79,13 +82,27 @@ impl Lv2Host {
         match self.try_mount_resolve_and_cache(p) {
             MountResolution::Cached => {
                 if let Some(err) = flag_err {
-                    return Lv2Dispatch::immediate(err.into());
+                    return self.refused_open(err, flags, p);
                 }
                 self.open_existing_blob(p, fd_out_ptr, requester, tick)
             }
-            MountResolution::Failed(err) => Lv2Dispatch::immediate(err.into()),
-            MountResolution::Unmounted => Lv2Dispatch::immediate(unmounted_answer(p).into()),
+            MountResolution::Failed(err) => self.refused_open(err, flags, p),
+            MountResolution::Unmounted => self.refused_open(unmounted_answer(p), flags, p),
         }
+    }
+
+    /// The refusal `err` of an open of `path`. It is a stub where the console
+    /// can write the file, or make it.
+    fn refused_open(&mut self, err: errno::Lv2ErrCode, flags: u32, path: &str) -> Lv2Dispatch {
+        let assumed =
+            err == errno::CELL_EROFS || err == errno::CELL_ENOENT && flags & CELL_FS_O_CREAT != 0;
+        if assumed && needs_writable_mount(flags, path) {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a file that a program writes",
+            ));
+        }
+        Lv2Dispatch::immediate(err.into())
     }
 
     /// Allocates a descriptor for a path already in the file store.

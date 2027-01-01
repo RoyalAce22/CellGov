@@ -8,7 +8,7 @@ use cellgov_ps3_abi::lv1::repository::{
 };
 use cellgov_ps3_abi::lv1::storage_registration::device_mask;
 
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, SECOND_VALUE};
 use crate::group::hypercall::Hypercall;
 use crate::group::storage::device_registration::registered_node;
 use crate::group::storage::StorageState;
@@ -166,16 +166,16 @@ fn node_read(
         }
         return unsourced(key, request);
     };
-    let basis = match node.v2 {
-        SecondValue::Given(_) => ReadBasis::Node,
-        SecondValue::Unobserved { .. } => ReadBasis::Site,
-    };
-    match node.v2.at(firmware, request.pc, request.lr) {
-        Some(v2) => (
-            HypercallDisposition::Answered(HypercallAnswer::success([node.v1, v2])),
-            basis,
+    let answer = |v2| HypercallAnswer::success([node.v1, v2]);
+    match (node.v2, node.v2.at(firmware, request.pc, request.lr)) {
+        (SecondValue::Given(_), Some(v2)) => {
+            (HypercallDisposition::Answered(answer(v2)), ReadBasis::Node)
+        }
+        (SecondValue::Unobserved { .. }, Some(v2)) => (
+            HypercallDisposition::Answered(answer(v2).assuming(SECOND_VALUE)),
+            ReadBasis::Site,
         ),
-        None => (
+        (_, None) => (
             HypercallDisposition::Refused(HypercallRefusal::RepositorySecondValueUnobserved {
                 key,
                 unit: request.unit,

@@ -1,9 +1,11 @@
 //! The `sys_mmapper` shared-memory map arms and the seed writes a first map carries.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
 use cellgov_ps3_abi::lv2::errno;
+use cellgov_ps3_abi::lv2::memory::SYS_MMAPPER_MAP_READ_ONLY;
 use cellgov_time::GuestTicks;
 
 use crate::dispatch::Lv2Dispatch;
@@ -19,6 +21,16 @@ impl Lv2Host {
             .iter()
             .find(|&(_, &id)| id == mem_id)
             .map(|(k, _)| k)
+    }
+
+    /// Makes a map with the read-only bit in `flags` a stub, because each window is writable.
+    fn assume_writable_map(&mut self, flags: u64) {
+        if flags & SYS_MMAPPER_MAP_READ_ONLY != 0 {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a read-only map of shared memory",
+            ));
+        }
     }
 
     /// Builds seed writes for the first map of a segment with a registered [`crate::SystemStateSeed`].
@@ -41,6 +53,11 @@ impl Lv2Host {
         let Some(seed) = self.derived.system_state_seeds.get(&ipc_key) else {
             return Vec::new();
         };
+        // `seed` borrows the host, so `assume` cannot run here.
+        self.obs.assumed.get_or_insert(Gap::not_modelled(
+            System::Lv2,
+            "the data that a system process writes in shared memory",
+        ));
         self.derived.system_seeds_applied.insert(ipc_key);
         self.derived.system_seed_bases.insert(ipc_key, base_addr);
         let handle_size = self
@@ -91,7 +108,8 @@ impl Lv2Host {
     /// - `CELL_EINVAL` when the segment runs past the end of the area,
     ///   as the `lv2_mmapper_map_edges` capture shows.
     /// - `CELL_EBUSY` if the window overlaps a committed region or a window that the table
-    ///   already records. The kernel's overlap behavior is unestablished.
+    ///   already records. The `lv2_mmapper_map_64k` capture maps at the base of a window.
+    ///   No capture shows another overlap, so that answer is a stub.
     ///
     /// `CELL_EINVAL` also answers a `mem_id` register that carries high
     /// bits, per [`Lv2Host::narrow_u32_args`]. The arm reads `addr` at
@@ -146,6 +164,12 @@ impl Lv2Host {
                 .committed_overlap_end(addr, u64::from(handle.size))
                 .is_some()
         {
+            if !self.state.mmapper_windows.contains_key((pid, addr as u32)) {
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "a map of shared memory over a part of another map",
+                ));
+            }
             return Lv2Dispatch::immediate(errno::CELL_EBUSY.into());
         }
         self.derived
@@ -170,6 +194,7 @@ impl Lv2Host {
             "sc 334 coherence: mmapper_windows missing entry for {addr:#x}",
         );
         self.note_system_ipc_map(pid, mem_id, addr as u32, handle.size);
+        self.assume_writable_map(args[2]);
         let effects = self.system_seed_effects(mem_id, addr as u32, requester, tick);
         Lv2Dispatch::Immediate { code: 0, effects }
     }
@@ -276,6 +301,7 @@ impl Lv2Host {
             "sc 337 coherence: mmapper_windows missing entry for {found_addr:#x}",
         );
         self.note_system_ipc_map(pid, mem_id, found_addr, handle.size);
+        self.assume_writable_map(args[2]);
         let mut effects = self.system_seed_effects(mem_id, found_addr, requester, tick);
         effects.push(Effect::shared_write(
             ByteRange::contiguous_u32(alloc_addr_ptr, 4),

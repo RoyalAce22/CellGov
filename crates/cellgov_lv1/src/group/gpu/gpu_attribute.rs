@@ -13,7 +13,7 @@ use super::display::GpuDisplay;
 use super::display_event::{no_display_event_is_due, no_event_is_due};
 use super::display_frequency::couple;
 use super::{GpuChange, GpuDevice, GpuState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -206,6 +206,15 @@ pub(crate) fn attribute(
         _ => (GPU_ATTRIBUTE_UNKNOWN_R3, None),
     };
     let mut answer = HypercallAnswer::lv1_status(r3, []);
+    // lv1 gives 0 for a head above 1 too, and then stops nothing.
+    let stops = match request.r(3) {
+        GPU_DISPLAY_STOP => true,
+        GPU_DISPLAY_HEAD_STOP => find_head(request.r(4)).is_some(),
+        _ => false,
+    };
+    if stops {
+        answer = answer.assuming(unmodelled("the stop of a display output"));
+    }
     if let Some(change) = change {
         if let Err(missing) = no_due_event_reads(request.r(3), state, request.tick) {
             return missing.refusal(request);

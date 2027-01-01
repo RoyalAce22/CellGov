@@ -12,6 +12,7 @@ const CALL: Call = Call {
     inputs: [4, 0, 0, 0, 0, 0, 0, 9],
     pc: 0x100,
     lr: 0x200,
+    step: 0,
 };
 
 fn at(tick: u64, unit: u64) -> (GuestTicks, UnitId) {

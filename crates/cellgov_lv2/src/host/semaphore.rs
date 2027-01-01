@@ -4,6 +4,7 @@
 //!
 //! Facts: `topic:lv2.semaphore.host_dispatch`.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::process::SYS_SEMAPHORE_OBJECT;
@@ -59,6 +60,15 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
         match self.state.semaphores.create_with_id(id, initial, max) {
+            Ok(()) if pshared == SYS_SYNC_PROCESS_SHARED => self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a semaphore that processes share",
+            )),
+            // The waiters wake in FIFO order.
+            Ok(()) if protocol == SYS_SYNC_PRIORITY => self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a semaphore that wakes by priority",
+            )),
             Ok(()) => {}
             Err(crate::sync_primitives::SemaphoreCreateError::IdCollision(_)) => {
                 // In debug builds, the table asserts before it can return this collision.

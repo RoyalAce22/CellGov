@@ -55,6 +55,9 @@ pub(super) fn run(state: &mut GpuState, amounts: [u64; 5]) -> (u64, u64, u64) {
     };
     let outputs = answer.outputs().expect("a table answer");
     assert_eq!(outputs[2..], [0; 5]);
+    // No source gives the first bytes of the memory.
+    let bytes = unmodelled("the first bytes of the GPU's local memory");
+    assert_eq!(answer.assumed, (answer.r3 == 0).then_some(bytes));
     for change in answer.changes {
         let crate::StateChange::Gpu(change) = change else {
             panic!("not a GPU change: {change:?}");

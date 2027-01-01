@@ -15,6 +15,10 @@ pub const USER_MEMORY_TOTAL: u32 = 0x0D10_0000;
 /// Facts: `lv2.memory.keyless_allocation`.
 pub const SYS_MMAPPER_NO_SHM_KEY: u64 = 0xffff_0000_0000_0000;
 
+/// The bit of the `sys_mmapper_map_shared_memory` flags for a window that a
+/// program can only read.
+pub const SYS_MMAPPER_MAP_READ_ONLY: u64 = 0x8_0000;
+
 /// Size granule for `sys_mmapper_allocate_address`.
 /// A size that is not a multiple of this granule gives `CELL_EALIGN`.
 ///

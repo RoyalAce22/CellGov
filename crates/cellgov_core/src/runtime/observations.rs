@@ -5,7 +5,7 @@ use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
 
 use super::spaces::AddressSpaceId;
-use super::HostWrite;
+use super::{CallEvent, HostWrite};
 
 /// A step's position in a run: the count of steps taken before it.
 ///
@@ -120,6 +120,12 @@ pub struct StepObservations {
     /// carries, and for the same reason: a payloaded transfer reads no
     /// source at completion.
     pub dma_completions: Vec<(cellgov_dma::DmaCompletion, bool)>,
+    /// The calls that CellGov answered, and the reserved regions that a unit
+    /// read, in order.
+    ///
+    /// A call that waited for a runnable clock is here in the step that
+    /// answered it.
+    pub calls: Vec<CallEvent>,
 }
 
 impl StepObservations {
@@ -131,11 +137,13 @@ impl StepObservations {
             lv2_effects,
             problem_state_accesses,
             dma_completions,
+            calls,
         } = self;
         *stamp = step;
         host_writes.clear();
         lv2_effects.clear();
         problem_state_accesses.clear();
         dma_completions.clear();
+        calls.clear();
     }
 }

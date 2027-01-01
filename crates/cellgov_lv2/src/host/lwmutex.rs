@@ -1,18 +1,22 @@
 //! LV2 dispatch for lightweight mutexes. The kernel tracks a signal flag and a FIFO sleep queue.
 //! The `sys_lwmutex_t` in user space holds the owner, recursion count, and waiter count.
 
+use cellgov_diag::{Gap, System};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::process::SYS_LWMUTEX_OBJECT;
+use cellgov_ps3_abi::lv2::sync::SYS_SYNC_FIFO;
 
 use crate::dispatch::{Lv2Dispatch, PendingResponse};
 use crate::host::Lv2Host;
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
+    /// Creates a lightweight mutex whose sleepers wake in FIFO order, whatever `protocol` is.
     pub(super) fn dispatch_lwmutex_create(
         &mut self,
         id_ptr: u32,
+        protocol: u32,
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
@@ -22,6 +26,12 @@ impl Lv2Host {
         if !self.state.lwmutexes.create_with_id(id) {
             self.release_id(id);
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
+        }
+        if protocol != SYS_SYNC_FIFO {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "a lightweight mutex protocol other than FIFO",
+            ));
         }
         self.immediate_write_u32(id, id_ptr, requester, tick)
     }

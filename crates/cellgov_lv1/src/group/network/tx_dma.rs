@@ -20,6 +20,7 @@
 //! `lv1.network.net_start_tx_dma.linux_one_chain`,
 //! `lv1.network.net_stop_tx_dma.linux_pending_descriptor`.
 
+use cellgov_diag::Gap;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::{NET_START_TX_DMA, NET_STOP_TX_DMA};
 use cellgov_ps3_abi::lv1::network::{
@@ -29,7 +30,7 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::dma::{failed_device_check, lv1_answer, unusable_descriptor};
 use super::{NetworkChange, NetworkState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::device_bus::DeviceBusState;
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
@@ -85,6 +86,9 @@ pub(super) const STOP_DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
      init sets",
 );
 
+/// The part that a started or a queued transmit lacks.
+const TRANSMIT: Gap = unmodelled("the transmit of a network frame");
+
 /// Hypercall 187 starts the transmit DMA of device r4 on bus r3 at the descriptor at bus address
 /// r5.
 ///
@@ -129,6 +133,7 @@ pub(crate) fn start_tx_dma(
         }
         if r5 != 0 {
             answer.push_change(NetworkChange::TxDmaQueued(r5));
+            answer = answer.assuming(TRANSMIT);
         }
         return HypercallDisposition::Answered(answer);
     }
@@ -137,7 +142,7 @@ pub(crate) fn start_tx_dma(
         return refusal;
     }
     answer.push_change(NetworkChange::TxDmaStarted(descriptor));
-    HypercallDisposition::Answered(answer)
+    HypercallDisposition::Answered(answer.assuming(TRANSMIT))
 }
 
 /// Hypercall 188 stops the transmit DMA of device r4 on bus r3.

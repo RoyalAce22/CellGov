@@ -456,6 +456,7 @@ dependencies = [
 name = "cellgov_lv2"
 version = "0.0.0"
 dependencies = [
+ "cellgov_diag",
  "cellgov_effects",
  "cellgov_event",
  "cellgov_mem",

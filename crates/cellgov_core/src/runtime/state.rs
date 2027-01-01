@@ -45,6 +45,8 @@ pub struct Runtime {
     /// What host-side code did during the last step, read through
     /// [`Runtime::observations`].
     pub(super) observations: crate::runtime::StepObservations,
+    /// What the call records need from earlier steps; a restore clears it.
+    pub(super) calls: crate::runtime::calls::CallTally,
     /// The token of the step [`Runtime::step`] last returned, until a
     /// commit closes it.
     pub(super) pending_commit: Option<crate::runtime::StepToken>,

@@ -1,5 +1,6 @@
 //! `sys_rsx_context_allocate` (670) and `sys_rsx_context_free` (671).
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -107,6 +108,10 @@ impl Lv2Host {
             tick,
         );
 
+        self.assume(Gap::not_modelled(
+            System::Lv2,
+            "some words of the RSX driver info block",
+        ));
         let mut driver_info_bytes = vec![0u8; driver_info::SIZE];
         write_rsx_driver_info_init(
             &mut driver_info_bytes,

@@ -528,6 +528,8 @@ hw.ppu.sc.2	none	none	none	document	current	none	LEV values above 1 are reserved
 hw.ppu.sc.3	none	none	none	document	current	none	Bits 0:5 of the LEV field are a reserved field.
 hw.ppu.sc.4	none	none	none	document	current	none	The processor ignores a reserved field.
 hw.ppu.sc.5	none	none	none	document	current	none	Bit 30 of `sc` is 1, and bit 31 is a reserved field.
+hw.ppu.sc.number_past_the_table	4.93	lv2_kernel	0x8000000000275be0-0x8000000000275be8	disasm	current	none	The system call entry compares all 64 bits of r11 with 0x400 and puts 0 in r11 when the number is not below it, so the call runs slot 0 of the table.
+hw.ppu.sc.slot_0_stub	4.93	lv2_kernel	0x800000000026d2a0-0x800000000026d2a8	disasm	current	none	The target of slot 0 of the system call table puts `CELL_ENOSYS` in r3 and returns.
 hw.ppu.sc_1_combined_fp_vxu	4.93	none	none	capture	current	none	After `fadd` followed by `vaddubm`, a title thread's next `sc` with LEV = 1 returns both `MSR_FP` and `MSR_VXU` in r12.
 hw.ppu.sc_1_fp_use_after_usleep	4.93	none	none	capture	current	none	After a title thread wakes from `sys_timer_usleep` and executes `fadd`, its next `sc` with LEV = 1 returns `MSR_FP` in r12.
 hw.ppu.sc_1_unit_bits_persist	4.93	none	none	capture	current	none	Consecutive title-thread calls of `sc` with LEV = 1 retain both previously set facility-use bits in r12.

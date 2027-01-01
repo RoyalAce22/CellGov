@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use cellgov_diag::{Gap, Outcome};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 
@@ -245,6 +246,55 @@ impl Lv2Dispatch {
             code,
             effects: vec![],
         }
+    }
+}
+
+/// How the host answers one system call: the packet for the runtime, and
+/// what CellGov did with the call.
+///
+/// The outcome reaches the log only. No guest state depends on it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lv2Answer {
+    /// The packet.
+    pub dispatch: Lv2Dispatch,
+    /// Whether CellGov models the call.
+    pub outcome: Outcome,
+}
+
+impl Lv2Answer {
+    /// The answer of a call that CellGov models.
+    pub(crate) fn handled(dispatch: Lv2Dispatch) -> Self {
+        let outcome = Outcome::Handled;
+        Self { dispatch, outcome }
+    }
+
+    /// The answer of a call whose result is assumed, because CellGov lacks
+    /// the part `gap`.
+    pub(crate) fn stubbed(gap: Gap, dispatch: Lv2Dispatch) -> Self {
+        let outcome = Outcome::Stubbed(gap);
+        Self { dispatch, outcome }
+    }
+
+    /// The answer of a call whose checks CellGov models, and whose `CELL_OK`
+    /// is a stub for the part `gap`. An error is a stub only if the call also
+    /// writes memory.
+    pub(crate) fn stubbed_ok(gap: Gap, dispatch: Lv2Dispatch) -> Self {
+        let refused = matches!(
+            &dispatch,
+            Lv2Dispatch::Immediate { code, effects } if *code != 0 && effects.is_empty()
+        );
+        if refused {
+            Self::handled(dispatch)
+        } else {
+            Self::stubbed(gap, dispatch)
+        }
+    }
+
+    /// The answer of a call that CellGov does not know, because it lacks the
+    /// part `gap`. `dispatch` lets the run go on.
+    pub(crate) fn missing(gap: Gap, dispatch: Lv2Dispatch) -> Self {
+        let outcome = Outcome::Missing(gap);
+        Self { dispatch, outcome }
     }
 }
 

@@ -4,6 +4,7 @@
 
 use std::borrow::Cow;
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -93,23 +94,28 @@ fn read_segment_row(
     })
 }
 
+/// The site of the refusal of a segment that starts in local store and ends past it.
+pub(super) const SEGMENT_END: &str = "dispatch.spu_user_image_segment_end";
+
 fn check_segment_placement(
     ls: u32,
     size: u32,
     placed: &[(u32, u32)],
 ) -> Result<(), UserImageRefusal> {
     use spu::{segment, LS_SIZE};
-    // Validate the full range here because group start cannot report an invalid segment to the guest.
-    // The `ls + size` check is CellGov's own.
     if size == 0
         || !(ls | size).is_multiple_of(segment::LOAD_ALIGN)
         || ls >= LS_SIZE
         || size > LS_SIZE
-        || ls + size > LS_SIZE
     {
         return Err(UserImageRefusal::Invalid(
             "dispatch.spu_user_image_segment_bounds",
         ));
+    }
+    // Validate the full range here because group start cannot report an invalid segment to the guest.
+    // This check is CellGov's own.
+    if ls + size > LS_SIZE {
+        return Err(UserImageRefusal::Invalid(SEGMENT_END));
     }
     if placed
         .iter()
@@ -377,6 +383,11 @@ impl Lv2Host {
         let record = match self.state.content.lookup_by_path(&path) {
             Some(r) => r,
             None => {
+                // CellGov does not look for the file in its mounts.
+                self.assume(Gap::not_modelled(
+                    System::Lv2,
+                    "an SPU image that the boot did not register",
+                ));
                 return Lv2Dispatch::immediate(errno::CELL_ENOENT.into());
             }
         };

@@ -34,6 +34,11 @@ pub(super) fn run(state: &mut GpuState, operation: u64, r4: u64, r5: u64) -> u64
         panic!("not answered: {disposition:?}");
     };
     assert_eq!(answer.outputs(), Some([0; 7]));
+    // The model stops no output. lv1 has nothing to stop for a head above 1.
+    let stops = operation == 0x203 || operation == 0x204 && r4 < 2;
+    let stop = unmodelled("the stop of a display output");
+    let assumed = (answer.r3 == 0 && stops).then_some(stop);
+    assert_eq!(answer.assumed, assumed, "{operation:#x} {r4:#x}");
     for change in answer.changes {
         let crate::group::state::StateChange::Gpu(change) = change else {
             panic!("a change of another group: {change:?}");

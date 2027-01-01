@@ -2,8 +2,6 @@
 
 use cellgov_archive::parse;
 use cellgov_core::Runtime;
-use cellgov_diag::{Gap, System};
-use cellgov_log::gap_line;
 use cellgov_lv2_archive::{
     caller_rows, census_class_label, gate_rows, name_rows, takes_caller_evidence,
     unmodelled_syscalls, UnmodelledSyscall, CALLER, CAPABILITY_GATE, NAME,
@@ -82,20 +80,6 @@ impl<'a> From<UnmodelledSyscall<'a>> for ReportRow<'a> {
     }
 }
 
-/// The warning that names each system call of `rows`, by its number if no
-/// source names it.
-fn summary_line(rows: &[ReportRow<'_>]) -> String {
-    let calls: Vec<String> = rows
-        .iter()
-        .map(|row| match row.names.first() {
-            Some(name) => format!("{} {}", row.ordinal, name.name),
-            None => row.ordinal.to_string(),
-        })
-        .collect();
-    const CALLS: Gap = Gap::not_modelled(System::Lv2, "these system calls");
-    format!("{}: {}", gap_line(&CALLS), calls.join(", "))
-}
-
 pub(super) fn print(rt: &Runtime) {
     let unsupported = &rt.lv2_host().observability().unsupported_syscalls;
     // The gate table spans several megabytes.
@@ -131,10 +115,7 @@ pub(super) fn print(rt: &Runtime) {
         .collect();
     if !rows.is_empty() {
         match serde_json::to_string(&rows) {
-            Ok(json) => {
-                out_line(Level::Debug, &format!("unmodelled_syscall_report: {json}"));
-                out_line(Level::Warn, &summary_line(&rows));
-            }
+            Ok(json) => out_line(Level::Debug, &format!("unmodelled_syscall_report: {json}")),
             Err(error) => {
                 debug_assert!(
                     false,

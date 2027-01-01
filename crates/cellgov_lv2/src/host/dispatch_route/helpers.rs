@@ -1,14 +1,20 @@
 //! Builds syscall effects and decodes raw argument registers.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
-use cellgov_ps3_abi::lv2::errno;
+use cellgov_ps3_abi::lv2::{errno, syscall};
 
 use crate::dispatch::Lv2Dispatch;
 
 use crate::host::{Lv2Host, Lv2Runtime};
 use cellgov_time::GuestTicks;
+
+/// The gap of a call whose argument is outside the range of its field. CellGov
+/// answers `CELL_EINVAL`.
+pub(super) const WIDE_ARGUMENT: Gap =
+    Gap::not_modelled(System::Lv2, "an argument outside the range of its field");
 
 impl Lv2Host {
     /// Reads unsigned 32-bit fields from raw syscall arguments.
@@ -34,6 +40,7 @@ impl Lv2Host {
                         low = value as u32
                     ),
                 );
+                self.assume(WIDE_ARGUMENT);
                 return None;
             };
             *slot = v;
@@ -82,6 +89,9 @@ impl Lv2Host {
                          bytes are discarded and CELL_OK still reports {len} written"
                     ),
                 );
+                const TEXT: Gap = Gap::not_modelled(System::Lv2, "the text of a TTY write")
+                    .when("its buffer is not readable");
+                self.assume(TEXT);
             }
         }
         self.immediate_write_u32(len, nwritten_ptr, requester, tick)
@@ -105,7 +115,8 @@ impl Lv2Host {
     /// - `CELL_ENOMEM` if the registry has no ID for a fresh instance.
     ///   CellGov chose this answer. No capture exhausts the IDs.
     /// - `CELL_ENOENT` for a missing path or a path that is not UTF-8.
-    ///   The UTF-8 rule is CellGov's.
+    ///   The UTF-8 rule is CellGov's. A module of the title gets the same
+    ///   answer, because CellGov loads only the modules of the firmware.
     /// - `CELL_EINVAL` if `path_arg` has high bits.
     pub(super) fn resolve_prx_load(
         &mut self,
@@ -115,6 +126,10 @@ impl Lv2Host {
     ) -> Lv2Dispatch {
         const PATH_CAP: usize = 256;
         const FIRMWARE_DIR: &str = "/dev_flash/sys/external/";
+        const MODULE: Gap = Gap::not_provided(System::Lv2, "a module of the firmware");
+        const CONTAINER: Gap =
+            Gap::not_modelled(System::Lv2, "the memory container of a module load");
+        const FILE: Gap = Gap::not_modelled(System::Lv2, "a module that the boot did not load");
         let Some([path_ptr]) = self.narrow_u32_args(number, [("path", path_arg)]) else {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         };
@@ -127,29 +142,42 @@ impl Lv2Host {
         );
         let Ok(path) = std::str::from_utf8(&bytes) else {
             self.obs.prx_load_not_found_count += 1;
+            self.assume(FILE);
             return Lv2Dispatch::immediate(errno::CELL_ENOENT.into());
         };
-        if let Some(of) = self
+        if let Some((of, base)) = self
             .state
             .prx_registry
             .lookup_by_path(path)
-            .map(|entry| entry.kernel_id())
+            .map(|entry| (entry.kernel_id(), entry.base()))
         {
-            return match self.state.prx_registry.register_instance(of) {
-                Some(id) => Lv2Dispatch::immediate(u64::from(id)),
-                None => Lv2Dispatch::immediate(errno::CELL_ENOMEM.into()),
+            // Only the stub of a missing module has no image, so its base is 0.
+            if base == 0 {
+                self.assume(MODULE);
+            }
+            let Some(id) = self.state.prx_registry.register_instance(of) else {
+                return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
             };
+            if number == syscall::SYS_PRX_LOAD_MODULE_ON_MEMCONTAINER {
+                self.assume(CONTAINER);
+            }
+            return Lv2Dispatch::immediate(u64::from(id));
         }
         let stem = crate::prx_registry::extract_stem(path);
         if path.starts_with(FIRMWARE_DIR) && super::firmware_modules::is_known_firmware_stem(&stem)
         {
             self.obs.prx_load_hle_stub_count += 1;
+            self.assume(MODULE);
             let name = stem.clone();
             let id = self
                 .state
                 .prx_registry
                 .register(stem, name, 0, 0, 0, None, None);
             return Lv2Dispatch::immediate(u64::from(id));
+        }
+        // CellGov does not look for the file, so it can be there.
+        if !stem.is_empty() && !path.starts_with(FIRMWARE_DIR) {
+            self.assume(FILE);
         }
         self.obs.prx_load_not_found_count += 1;
         *self.obs.prx_load_misses.entry(path.to_owned()).or_insert(0) += 1;

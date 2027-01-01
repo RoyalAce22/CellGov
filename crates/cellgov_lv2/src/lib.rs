@@ -27,8 +27,8 @@ pub mod syscall_classification;
 pub mod thread_group;
 
 pub use dispatch::{
-    event_registers, CondMutexKind, ExpiredWait, Lv2BlockReason, Lv2Dispatch, PendingResponse,
-    PpuThreadInitState, SpuInitState, SpuLoadImage,
+    event_registers, CondMutexKind, ExpiredWait, Lv2Answer, Lv2BlockReason, Lv2Dispatch,
+    PendingResponse, PpuThreadInitState, SpuInitState, SpuLoadImage,
 };
 pub use fs_store::{
     FileStat, FsError, FsMount, FsMountTable, FsStore, HostDirEntry, HostEntryKind, MountFiles,

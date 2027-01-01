@@ -22,8 +22,8 @@ EventFlagTryWait	modeled	86
 EventFlagWait	modeled	85
 EventPortConnectIpc	modeled	140
 EventPortConnectLocal	modeled	136
-EventPortCreate	abi-only	134
-EventPortDestroy	abi-only	135
+EventPortCreate	modeled	134
+EventPortDestroy	modeled	135
 EventPortDisconnect	modeled	137
 EventPortSend	modeled	138
 EventQueueCreate	modeled	128
@@ -173,7 +173,7 @@ UartReceive	partial-state	368
 UartSend	partial-state	369
 UnsFunc462	modeled	462
 UsbdClosePipe	partial-state	539
-UsbdDetectEvent	abi-only	541
+UsbdDetectEvent	modeled	541
 UsbdFinalize	modeled	531
 UsbdGetDescriptor	partial-state	534
 UsbdGetDescriptorSize	partial-state	533

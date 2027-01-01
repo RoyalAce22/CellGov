@@ -2,8 +2,8 @@
 
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::fs::{
-    CELL_FS_O_ACCMODE, CELL_FS_O_APPEND, CELL_FS_O_CREAT, CELL_FS_O_EXCL, CELL_FS_O_RDWR,
-    CELL_FS_O_TRUNC, CELL_FS_O_WRONLY,
+    CELL_FS_DISC_ROOT, CELL_FS_O_ACCMODE, CELL_FS_O_APPEND, CELL_FS_O_CREAT, CELL_FS_O_EXCL,
+    CELL_FS_O_RDWR, CELL_FS_O_TRUNC, CELL_FS_O_WRONLY,
 };
 
 /// Paths that accept write flags at open.
@@ -33,6 +33,15 @@ pub(super) fn validate_open_flags(
         return Some(errno::CELL_EROFS);
     }
     None
+}
+
+/// Whether CellGov refuses `flags` for `path` only because its mounts are read-only.
+///
+/// The flash and the disc are read-only for a game on the console too.
+pub(super) fn needs_writable_mount(flags: u32, path: &str) -> bool {
+    let read_only = path.starts_with("/dev_flash") || path.starts_with(CELL_FS_DISC_ROOT);
+    let writes = CELL_FS_O_ACCMODE | CELL_FS_O_CREAT | CELL_FS_O_TRUNC | CELL_FS_O_APPEND;
+    !read_only && flags & writes != 0
 }
 
 #[cfg(test)]

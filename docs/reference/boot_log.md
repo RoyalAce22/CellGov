@@ -44,6 +44,9 @@ firmware  1.00
 | `Not provided: X (needs: Z)` | The run lacks the file X. Z gives it. |
 | `<bytes 4: 0x7e800400>` | Guest memory: the byte count, then the bytes. |
 | `CELL_ESRCH (0x80010005)`, `sys_process_exit (22)` | A name and its number. A number with no known name is alone. |
+| `lv2: sys_timer_create (70) returned ...` | A call of the guest: `lv2` for a system call, `lv1` for a hypercall. If CellGov lacks a part of it, `Not modelled: X` comes first. Only the first such call from each address is a `WARN` or an `ERROR`. |
+| `did not return yet`, `from step 7` | The call blocked its thread. Its return is a later message, which names the step of the call. |
+| `gaps:` | Each part that CellGov lacks and the guest asked for, with the number of times. |
 | `guest: 143 bytes at 628 of TTY.log` | The guest printed 143 bytes, at offset 628 of `TTY.log`. |
 | `step cap: 99840 (asked: 100000)` | The cap is a multiple of the budget. |
 | `provisional_reads: 3` | Reads of RSX or SPU memory that got zeros. |

@@ -132,6 +132,12 @@ impl KernelIdTable {
             .collect()
     }
 
+    /// Whether process `owner` holds the live id `id`.
+    pub(in crate::host) fn is_held_by(&self, id: u32, owner: u32) -> bool {
+        let holder = self.owners.get(id & SLOT_GENERATION_MASK);
+        self.is_live(id) && holder.copied().unwrap_or(BOOT_PROCESS_PID) == owner
+    }
+
     fn count_held_by(&self, owner: u32) -> usize {
         if owner == BOOT_PROCESS_PID {
             self.live.len().saturating_sub(self.owners.len())

@@ -10,7 +10,7 @@ fn the_committed_archives_the_report_reads_all_parse() {
 }
 
 #[test]
-fn the_report_carries_every_site_of_a_caller_and_the_warning_only_the_calls() {
+fn the_report_carries_every_site_of_a_caller() {
     let caller = CallerRow {
         pup_sha256: "ab".repeat(32),
         module: "sys/a.sprx".to_string(),
@@ -39,27 +39,5 @@ fn the_report_carries_every_site_of_a_caller_and_the_warning_only_the_calls() {
             r#""gate":{"state":"gated","reads":"a","fail_errno":2147549193,"fail_errno_name":"CELL_EPERM"},"#,
             r#""caller_evidence":[{"module":"sys/a.sprx","sites":[16,32,48]}]}"#
         )
-    );
-    let unnamed = |ordinal| {
-        ReportRow::from(UnmodelledSyscall {
-            ordinal,
-            hits: 1,
-            names: Vec::new(),
-            census: PupCensusClass::NotExtracted,
-            gate: None,
-            callers: Vec::new(),
-        })
-    };
-    let named = ReportRow {
-        names: vec![Name {
-            name: "sys_a",
-            source: "a",
-            reference: None,
-        }],
-        ..unnamed(12)
-    };
-    assert_eq!(
-        summary_line(&[row, named]),
-        "lv2: Not modelled: these system calls: 9, 12 sys_a"
     );
 }

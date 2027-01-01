@@ -1,7 +1,9 @@
 //! Stub / unsupported / unresolved-import routing and invariant-break dispositions.
 
 use super::*;
-use cellgov_ps3_abi::lv2::syscall::SYSCALL_TABLE_SLOTS;
+use crate::dispatch::Lv2Answer;
+use cellgov_diag::{Gap, System};
+use cellgov_ps3_abi::lv2::syscall::{SYSCALL_TABLE_SLOTS, UNRESOLVED_IMPORT};
 use std::num::NonZeroU8;
 
 #[test]
@@ -15,37 +17,54 @@ fn stub_dispatch_returns_cell_ok_for_process_exit() {
 
 #[test]
 fn extracted_census_rejects_an_ordinal_outside_its_table() {
-    let mut host = Lv2Host::new();
-    host.set_firmware_identity(
-        "3.21",
-        [
-            0x06, 0xa2, 0x23, 0x62, 0xf3, 0x1e, 0xaf, 0x8c, 0x3a, 0x35, 0x28, 0x3b, 0xe3, 0x5a,
-            0x1f, 0xfa, 0x31, 0x40, 0x8c, 0xa3, 0x3b, 0x15, 0x0e, 0x65, 0x64, 0xd0, 0x24, 0x2e,
-            0x4d, 0xbf, 0x4e, 0x25,
-        ],
-    );
-    let rt = FakeRuntime::new(256);
+    let enosys = Lv2Dispatch::immediate(errno::CELL_ENOSYS.into());
+    let no_export = Gap::not_modelled(System::Lv2, "an import with no name")
+        .when("no loaded module exports it");
+    let cases = [
+        (
+            "ProcessExit",
+            Lv2Request::ProcessExit { code: 0 },
+            SYSCALL_TABLE_SLOTS,
+            Lv2Answer::handled(enosys.clone()),
+        ),
+        // The number of an import stub is outside each table.
+        (
+            "UnresolvedImport",
+            Lv2Request::UnresolvedImport { nid: 0 },
+            UNRESOLVED_IMPORT,
+            Lv2Answer::missing(no_export, enosys),
+        ),
+    ];
+    for (arm, request, ordinal, expected) in cases {
+        let mut host = Lv2Host::new();
+        host.set_firmware_identity(
+            "3.21",
+            [
+                0x06, 0xa2, 0x23, 0x62, 0xf3, 0x1e, 0xaf, 0x8c, 0x3a, 0x35, 0x28, 0x3b, 0xe3, 0x5a,
+                0x1f, 0xfa, 0x31, 0x40, 0x8c, 0xa3, 0x3b, 0x15, 0x0e, 0x65, 0x64, 0xd0, 0x24, 0x2e,
+                0x4d, 0xbf, 0x4e, 0x25,
+            ],
+        );
+        let rt = FakeRuntime::new(256);
 
-    let result = host.dispatch_with_ordinal(
-        Lv2Request::ProcessExit { code: 0 },
-        UnitId::new(0),
-        &rt,
-        SYSCALL_TABLE_SLOTS,
-    );
+        let result = host.answer(request, UnitId::new(0), &rt, Some(ordinal));
 
-    assert_eq!(result, Lv2Dispatch::immediate(errno::CELL_ENOSYS.into()));
-    assert_eq!(
-        host.observability()
-            .dispatch_nonzero_returns
-            .get(&u64::from(errno::CELL_ENOSYS)),
-        Some(&1)
-    );
-    assert_eq!(
-        host.observability()
-            .dispatch_return_pairs
-            .get(&("ProcessExit", u64::from(errno::CELL_ENOSYS))),
-        Some(&1)
-    );
+        assert_eq!(result, expected, "{arm}");
+        assert_eq!(
+            host.observability()
+                .dispatch_nonzero_returns
+                .get(&u64::from(errno::CELL_ENOSYS)),
+            Some(&1),
+            "{arm}"
+        );
+        assert_eq!(
+            host.observability()
+                .dispatch_return_pairs
+                .get(&(arm, u64::from(errno::CELL_ENOSYS))),
+            Some(&1),
+            "{arm}"
+        );
+    }
 }
 
 #[test]
@@ -54,14 +73,14 @@ fn unextracted_census_keeps_normal_dispatch() {
     host.set_firmware_identity("unextracted", [0; 32]);
     let rt = FakeRuntime::new(256);
 
-    let result = host.dispatch_with_ordinal(
+    let result = host.answer(
         Lv2Request::ProcessExit { code: 0 },
         UnitId::new(0),
         &rt,
-        SYSCALL_TABLE_SLOTS,
+        Some(SYSCALL_TABLE_SLOTS),
     );
 
-    assert_eq!(result, Lv2Dispatch::immediate(0));
+    assert_eq!(result, Lv2Answer::handled(Lv2Dispatch::immediate(0)));
 }
 
 #[test]
@@ -77,7 +96,7 @@ fn census_gating_does_not_replace_a_hypercall_rejection() {
     );
     let rt = FakeRuntime::new(256);
 
-    let result = host.dispatch_with_ordinal(
+    let result = host.answer(
         Lv2Request::Hypercall {
             lev: NonZeroU8::new(1).unwrap(),
             r11: SYSCALL_TABLE_SLOTS,
@@ -85,10 +104,11 @@ fn census_gating_does_not_replace_a_hypercall_rejection() {
         },
         UnitId::new(0),
         &rt,
-        SYSCALL_TABLE_SLOTS,
+        Some(SYSCALL_TABLE_SLOTS),
     );
 
-    assert_eq!(result, Lv2Dispatch::immediate(errno::CELL_EINVAL.into()));
+    let einval = Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
+    assert_eq!(result.dispatch, einval);
 }
 
 #[test]

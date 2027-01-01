@@ -1,10 +1,12 @@
 //! The syscall entry: classify a yield, dispatch the request, deliver the return, and drain invariant breaks.
 
+use cellgov_diag::Outcome;
 use cellgov_event::UnitId;
 use cellgov_exec::ExecutionStepResult;
-use cellgov_lv2::{Lv2Dispatch, PendingResponse};
+use cellgov_lv2::{Lv2Answer, Lv2Dispatch, PendingResponse};
 use cellgov_trace::{TraceRecord, TracedSyscallDisposition};
 
+use crate::runtime::calls::EnteredCall;
 use crate::runtime::types::RuntimeMode;
 use crate::runtime::{
     trace_bridge::{traced_invariant_break_reason, MemoryView},
@@ -135,23 +137,19 @@ impl Runtime {
         };
 
         // Emit the entry record before any state mutation.
-        if self.mode != RuntimeMode::FaultDriven {
-            self.trace.record(&TraceRecord::SyscallEntered {
-                unit: source,
-                num,
-                args: args8,
-                disposition,
-            });
-        }
+        let pc = result.local_diagnostics.pc;
+        let entered = self.enter_system_call(source, num, args8, pc, disposition);
         self.drop_reservation(source);
 
         if let Some(request) = request {
             if matches!(request, cellgov_lv2::request::Lv2Request::PpuThreadYield) {
                 self.ppe_placement.note_yield(source);
             }
-            self.dispatch_lv2_request_with_ordinal(request, source, (lev == 0).then_some(num));
+            let ordinal = (lev == 0).then_some(num);
+            self.dispatch_lv2_request_inner(request, source, ordinal, Some(entered));
             return;
         }
+        self.note_system_call(entered, Outcome::Handled);
 
         // Timer path: park the caller until guest time reaches the
         // requested interval, still bypassing `Lv2Host::dispatch`.
@@ -204,6 +202,7 @@ impl Runtime {
                 time: self.time,
             });
         }
+        self.note_system_call_return(unit, code);
         self.registry.set_syscall_return(unit, code);
     }
 
@@ -233,23 +232,17 @@ impl Runtime {
         request: cellgov_lv2::Lv2Request,
         source: UnitId,
     ) {
-        self.dispatch_lv2_request_inner(request, source, None);
+        self.dispatch_lv2_request_inner(request, source, None, None);
     }
 
-    fn dispatch_lv2_request_with_ordinal(
-        &mut self,
-        request: cellgov_lv2::Lv2Request,
-        source: UnitId,
-        ordinal: Option<u64>,
-    ) {
-        self.dispatch_lv2_request_inner(request, source, ordinal);
-    }
-
+    /// Dispatches `request`, which the call `entered` makes. A test can give a
+    /// request with no call.
     fn dispatch_lv2_request_inner(
         &mut self,
         request: cellgov_lv2::Lv2Request,
         source: UnitId,
         ordinal: Option<u64>,
+        entered: Option<EnteredCall>,
     ) {
         // Both exit forms terminate the calling process, and an
         // exit-and-spawn whose argv walk finds no target is just an
@@ -270,12 +263,11 @@ impl Runtime {
             registry: &self.registry,
             current_tick: self.time,
         };
-        let dispatch = match ordinal {
-            Some(ordinal) => self
-                .lv2_host
-                .dispatch_with_ordinal(request, source, &memory, ordinal),
-            None => self.lv2_host.dispatch(request, source, &memory),
-        };
+        let Lv2Answer { dispatch, outcome } =
+            self.lv2_host.answer(request, source, &memory, ordinal);
+        if let Some(entered) = entered {
+            self.note_system_call(entered, outcome);
+        }
         self.drain_invariant_breaks_to_trace();
         self.install_pending_shm_regions(source);
         self.install_pending_large_page_areas(source);

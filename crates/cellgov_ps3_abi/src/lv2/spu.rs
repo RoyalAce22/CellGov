@@ -104,6 +104,13 @@ pub mod raw_spu {
     pub const INTERRUPT_TAG_STEP: u32 = 0x100;
 }
 
+/// The `sys_spu_thread_attribute` record: the address of the name, `nsize`,
+/// then `option`, each a big-endian 32-bit word.
+pub mod thread_attr {
+    /// Offset of the `option` word.
+    pub const OPTION_OFFSET: u32 = 8;
+}
+
 /// The 16-byte `sys_spu_image` record `sys_spu_thread_initialize`
 /// reads: `type`, `entry_point`, `segs`, `nsegs`, each a big-endian
 /// 32-bit word.

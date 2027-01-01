@@ -26,9 +26,10 @@ pub mod timer_queue;
 pub use commit::{BlockReason, CommitContext, CommitError, CommitOutcome, CommitPipeline};
 pub use registry::{RegisteredUnit, UnitRegistry};
 pub use runtime::{
-    default_budget_for_mode, AddressSpaceId, CodeWrite, CodeWriteWitness, GpuCommandStop,
-    HostWrite, MfcException, PendingChildInit, ProcessSpawnLoadError, ProcessSpawnLoader,
-    RefusedGpuCommand, RefusedSpuAreaAccess, RefusedSpuMfc, Runtime, RuntimeMode, RuntimeSnapshot,
+    default_budget_for_mode, AddressSpaceId, CallEvent, CallNumber, CallRecord, CallReturn,
+    CodeWrite, CodeWriteWitness, GapSite, GpuCommandStop, HostWrite, MfcException,
+    PendingChildInit, ProcessSpawnLoadError, ProcessSpawnLoader, RefusedGpuCommand,
+    RefusedSpuAreaAccess, RefusedSpuMfc, ReservedRead, Runtime, RuntimeMode, RuntimeSnapshot,
     RuntimeStep, RuntimeTap, SpaceError, SpawnedProcessImage, SpuAreaBases, SpuAreaError,
     SpuAreaRefusal, SpuFactory, SpuFactoryError, SpuMfcStop, SpuThreadFailure, StepError,
     StepIndex, StepObservations, StepToken, UnsettledHostWrite, UnsyncedCodeFetch,

@@ -3,6 +3,7 @@
 //!
 //! The handler answers the call at 4.93; see [`cellgov_ps3_abi::lv1::gpu`].
 
+use cellgov_diag::Gap;
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::GPU_OPEN;
 use cellgov_ps3_abi::lv1::gpu::{
@@ -13,7 +14,7 @@ use cellgov_ps3_abi::lv1::gpu::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::{outlet, storage, GpuChange};
-use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::memory::allocator::{CounterDraw, HeldRegions};
 use crate::group::memory::MemoryChange;
@@ -164,6 +165,10 @@ fn map_regions(groups: &GroupStates, firmware: &str) -> Result<(GpuRegions, u64)
     Ok((regions, last.counter))
 }
 
+/// The part that an open lacks; see [`storage`].
+const CHANNEL_REGISTERS: Gap =
+    unmodelled("the registers of a GPU channel that never had a context");
+
 /// Opens the GPU for the calling partition (hypercall 210).
 ///
 /// The answer clears r4 through r10. On success, r3 is zero. The answer
@@ -224,7 +229,8 @@ pub(crate) fn open_gpu(
         Ok(mapped) => mapped,
         Err(unmodelled) => return unmodelled.refusal(request),
     };
-    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    let mut answer =
+        HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []).assuming(CHANNEL_REGISTERS);
     answer.push_change(GpuChange::Opened {
         open: GpuOpen { r3: request.r(3) },
         regions,

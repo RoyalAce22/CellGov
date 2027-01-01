@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use cellgov_diag::Gap;
 use cellgov_time::GuestTicks;
 
 use super::system_ipc_witness::{SystemIpcMapping, SystemIpcWitness};
@@ -63,6 +64,9 @@ pub struct Lv2Observability {
     ///
     /// The runtime drains these entries after dispatch. [`super::Lv2Host::clear_observability`] preserves entries that arrive after the drain.
     pub(in crate::host) pending_invariant_breaks: Vec<super::diagnostics::InvariantBreakReason>,
+    /// The part that would give a result that the running dispatch assumes.
+    /// See [`super::Lv2Host::assume`].
+    pub(in crate::host) assumed: Option<Gap>,
     /// Captured `sys_tty_write` byte stream.
     pub tty_log: Vec<u8>,
     /// Calls to `dispatch_thread_initialize`.

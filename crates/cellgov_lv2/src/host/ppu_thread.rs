@@ -1,5 +1,6 @@
 //! PPU thread lifecycle dispatch (create, exit, join).
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
@@ -213,6 +214,12 @@ impl Lv2Host {
             }
         };
         let lwmutex_inheritors = self.release_held_lwmutexes_on_exit();
+        if !lwmutex_inheritors.is_empty() {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "the lightweight mutexes of a thread that exits",
+            ));
+        }
         Lv2Dispatch::PpuThreadExit {
             exit_value,
             woken_unit_ids: waiters_unit_ids,
