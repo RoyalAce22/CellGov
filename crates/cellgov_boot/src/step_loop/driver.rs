@@ -23,6 +23,7 @@ use crate::step_loop::timing::compute_untracked;
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
 use crate::step_loop::verdict::{classify_step_outcome, StepVerdict};
 use crate::step_loop::STEP_REPORT_BATCH;
+use crate::stop_text::{refusal_text, spu_mfc_text};
 use crate::{now, BootError, GuestProcess, GuestStream};
 
 /// Whether a [`step_loop`] run given `configured` as its checkpoint
@@ -39,8 +40,7 @@ pub fn step_loop_ends_at(
     configured == anchor && !matches!(anchor, crate::manifest::CheckpointTrigger::Pc(_))
 }
 
-/// Drive the runtime to a terminal state and return the diagnostic
-/// report for it.
+/// Drive the runtime to a terminal state and return how the run ended.
 ///
 /// # Errors
 ///
@@ -108,41 +108,10 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<RunEnd, BootErro
                     ..end
                 })
             }
-            Err(StepError::HypercallRefused) => {
-                let stop = format!("HYPERCALL_REFUSED after {steps} steps");
-                let (at, diag) = match rt.hypervisor().refusal() {
-                    Some(refusal) => (
-                        refusal_place(rt, &refusal),
-                        refused_text(&stop, refusal.gap().as_ref(), &refusal),
-                    ),
-                    None => (now(rt), stop),
-                };
-                Some(fault_exit(ctx, "hypercall_refused", at, diag))
-            }
-            Err(StepError::HostWriteUnsettled) => {
-                let stop = format!("HOST_WRITE_UNSETTLED after {steps} steps");
-                let diag = match rt.unsettled_host_write() {
-                    Some(write) => refused_text(&stop, None, &write),
-                    None => stop,
-                };
-                Some(fault_exit(ctx, "host_write_unsettled", now(rt), diag))
-            }
-            Err(StepError::SpuMfcRefused) => {
-                let stop = format!("SPU_MFC_REFUSED after {steps} steps");
-                let diag = match rt.refused_spu_mfc() {
-                    Some(refused) => refused_text(&stop, Some(&refused.stop.gap()), &refused),
-                    None => stop,
-                };
-                Some(fault_exit(ctx, "spu_mfc_refused", now(rt), diag))
-            }
-            Err(StepError::GpuCommandRefused) => {
-                let stop = format!("GPU_COMMAND_REFUSED after {steps} steps");
-                let diag = match rt.refused_gpu_command() {
-                    Some(refused) => refused_text(&stop, Some(&refused.stop.gap()), &refused),
-                    None => stop,
-                };
-                Some(fault_exit(ctx, "gpu_command_refused", now(rt), diag))
-            }
+            Err(StepError::HypercallRefused) => Some(hypercall_refused_exit(rt, ctx, steps)),
+            Err(StepError::HostWriteUnsettled) => Some(host_write_exit(rt, ctx, steps)),
+            Err(StepError::SpuMfcRefused) => Some(spu_mfc_refused_exit(rt, ctx, steps)),
+            Err(StepError::GpuCommandRefused) => Some(gpu_command_refused_exit(rt, ctx, steps)),
             Err(StepError::SchedulerNotReinstalled) => {
                 unreachable!(
                     "boot driver does not call Runtime::restore_into; \
@@ -155,6 +124,56 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<RunEnd, BootErro
             return Ok(exit);
         }
     }
+}
+
+/// The end of a run whose hypercall the hypervisor refused.
+#[inline]
+fn hypercall_refused_exit(rt: &Runtime, ctx: &StepLoopCtx<'_>, steps: usize) -> RunEnd {
+    let stop = format!("HYPERCALL_REFUSED after {steps} steps");
+    let (at, diag) = match rt.hypervisor().refusal() {
+        Some(refusal) => (
+            refusal_place(rt, &refusal),
+            refused_text(&stop, refusal.gap().as_ref(), &refusal_text(&refusal)),
+        ),
+        None => (now(rt), stop),
+    };
+    fault_exit(ctx, "hypercall_refused", at, diag)
+}
+
+/// The end of a run with a host write that did not settle.
+#[inline]
+fn host_write_exit(rt: &Runtime, ctx: &StepLoopCtx<'_>, steps: usize) -> RunEnd {
+    let stop = format!("HOST_WRITE_UNSETTLED after {steps} steps");
+    let diag = match rt.unsettled_host_write() {
+        Some(write) => refused_text(&stop, None, &write),
+        None => stop,
+    };
+    fault_exit(ctx, "host_write_unsettled", now(rt), diag)
+}
+
+/// The end of a run whose SPU MFC command the runtime refused.
+#[inline]
+fn spu_mfc_refused_exit(rt: &Runtime, ctx: &StepLoopCtx<'_>, steps: usize) -> RunEnd {
+    let stop = format!("SPU_MFC_REFUSED after {steps} steps");
+    let diag = match rt.refused_spu_mfc() {
+        Some(refused) => {
+            let gap = refused.stop.gap();
+            refused_text(&stop, Some(&gap), &spu_mfc_text(&refused))
+        }
+        None => stop,
+    };
+    fault_exit(ctx, "spu_mfc_refused", now(rt), diag)
+}
+
+/// The end of a run whose GPU command the runtime refused.
+#[inline]
+fn gpu_command_refused_exit(rt: &Runtime, ctx: &StepLoopCtx<'_>, steps: usize) -> RunEnd {
+    let stop = format!("GPU_COMMAND_REFUSED after {steps} steps");
+    let diag = match rt.refused_gpu_command() {
+        Some(refused) => refused_text(&stop, Some(&refused.stop.gap()), &refused),
+        None => stop,
+    };
+    fault_exit(ctx, "gpu_command_refused", now(rt), diag)
 }
 
 /// The place of `refusal`, which ends the run of `rt` now.

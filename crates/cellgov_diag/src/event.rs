@@ -9,8 +9,8 @@ use crate::Gap;
 pub struct Event {
     /// The kind of the event, which stays the same when its words change.
     pub name: &'static str,
-    /// The text for a reader, with `{field}` in the place of each value. The
-    /// form of a place is that of [`std::format!`].
+    /// The text for a reader, with a `{field}` placeholder for each value. A
+    /// placeholder has the syntax of [`std::format!`].
     pub words: &'static str,
     /// The values of this one event.
     pub fields: Vec<Field>,
@@ -86,8 +86,8 @@ value_from! {
 /// Builds an [`Event`] from its name, its words and its fields.
 ///
 /// A field is `name = value`, or `name` alone for a variable of that name. The
-/// words are a literal, and each field has a place in them. The compiler
-/// refuses a field without a place, and a place without a field.
+/// words are a literal, and each field has a placeholder in them. The compiler
+/// refuses a field without a placeholder, and a placeholder without a field.
 ///
 /// ```
 /// let step_cap = cellgov_diag::event!("step_cap", "max_steps: {max}", max = 40_u64);

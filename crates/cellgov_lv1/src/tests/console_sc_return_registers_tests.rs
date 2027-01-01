@@ -119,7 +119,7 @@ fn cellgov_answer(number: u64, sc: u64) -> (u64, ReturnRegisters) {
         HypercallDisposition::Answered(answer) => {
             (answer.r3, answer.return_registers(&request, Some("4.93")))
         }
-        HypercallDisposition::Refused(refusal) => panic!("{number:#x}: {refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{number:#x}: {refusal:?}"),
     }
 }
 

@@ -60,7 +60,7 @@ pub enum SpuMfcStop {
     /// queued command. The run stops at that write, whatever the completion
     /// time of the command. A command that was due before the call stops the
     /// run too, although the console moves the old bytes for it.
-    #[error("{origin} at real 0x{real:016x}, which a queued command reads")]
+    #[error("a queued command reads the unknown value at real 0x{real:016x}")]
     UnsourcedMainStorage {
         /// The real address of the first byte that the hypercall wrote there.
         real: u64,

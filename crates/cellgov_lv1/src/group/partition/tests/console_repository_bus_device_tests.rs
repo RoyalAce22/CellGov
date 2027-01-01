@@ -41,7 +41,7 @@ pub(super) fn dispatch_4_93(request: &HypercallRequest) -> HypercallDisposition 
 pub(super) fn answered(n: [u64; 4]) -> (u64, u64, u64) {
     let answer = match dispatch_4_93(&read(n)) {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
     };
     let outputs = answer.outputs().expect("r4 to r10");
     (answer.r3, outputs[0], outputs[1])

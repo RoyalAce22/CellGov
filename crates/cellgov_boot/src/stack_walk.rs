@@ -21,7 +21,7 @@ use cellgov_log::memory_dump;
 const MAX_BACK_CHAIN_FRAMES: usize = 32;
 
 /// Empty output means r1 sits below the user-text floor (NULL or trampoline-scratch).
-/// The text holds the marks of [`cellgov_log::without_marks`].
+/// The text holds the marks that [`cellgov_log::without_marks`] removes.
 pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &FaultRegisterDump) {
     let r1 = regs.gprs[1];
     if r1 < PS3_USER_TEXT_FLOOR {

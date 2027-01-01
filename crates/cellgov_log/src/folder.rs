@@ -157,10 +157,9 @@ impl RunFolder {
     /// The run must have a log. Without one, its boot can still start and need
     /// the lock.
     ///
-    /// The lock saves work, but it does not exclude every other boot. The last
-    /// holder drops the lock before it removes the file. A boot that opened the
-    /// file by then gets the lock of a removed file, and the next boot creates
-    /// a new file and locks that one.
+    /// The lock saves work, but it does not exclude every other boot. [`Drop`]
+    /// releases the lock before it removes the file, so two processes can each
+    /// hold a lock of the run.
     ///
     /// # Errors
     ///
@@ -419,8 +418,8 @@ fn has_ended(path: &Path, may_start: bool) -> io::Result<bool> {
 /// A run with no log ended only if it started more than [`START_LIMIT`] ago
 /// and no boot holds its lock.
 ///
-/// It removes only the files that a boot writes to its run folder, and the
-/// folder if it is then empty.
+/// It removes only the files that a boot writes to its run folder. It removes
+/// the folder too if no file stays in it.
 ///
 /// # Errors
 ///

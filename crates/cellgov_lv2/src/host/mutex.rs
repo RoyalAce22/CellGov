@@ -48,7 +48,7 @@ impl Lv2Host {
                 "a mutex that processes share",
             ));
         }
-        // The waiters wake in FIFO order.
+        // CellGov wakes the waiters in FIFO order.
         if attrs.protocol != cellgov_ps3_abi::lv2::sync::SYS_SYNC_FIFO {
             self.assume(Gap::not_modelled(
                 System::Lv2,

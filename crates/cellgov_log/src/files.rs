@@ -64,7 +64,8 @@ enum TextLog {
 impl RunFiles {
     /// Creates the first file of each log in the folder `run`, and writes `head`
     /// to [`LOG_FILE`] and [`TIMELINE_FILE`]. The logs have the warnings about
-    /// themselves only if `lowest` lets them pass.
+    /// themselves only if `lowest` lets them pass. The marker of a gap is always
+    /// there.
     ///
     /// # Errors
     ///
@@ -109,7 +110,7 @@ impl RunFiles {
     /// Adds the message `text`, which came after `step` steps, and `calls`, the
     /// history of the run at that time. Its dumps go to [`MEMORY_FILE`].
     ///
-    /// Without `passes`, only the dumps are written.
+    /// If `passes` is false, the logs get only the dumps.
     pub(crate) fn message(
         &mut self,
         step: u64,
@@ -151,7 +152,7 @@ impl RunFiles {
         let name = log.name;
         let cut = (log.is_cut() && !was_cut).then(|| cut_text(name, log.limits.start));
         let gap = log.gap().filter(|gap| Some(*gap) != old_gap);
-        // The terminal shows only the first cut.
+        // The terminal shows the cut, but no marker of a gap.
         let notice = |text, is_marker: bool| Notice {
             text,
             in_timeline: true,
@@ -198,7 +199,8 @@ impl RunFiles {
     }
 
     /// Adds the lines `text` to `to`, and a notice for each thing that goes
-    /// wrong. The end files of [`LOG_FILE`] have their own marker.
+    /// wrong. A cut or a gap of [`LOG_FILE`] gives no notice, because
+    /// [`LogFile::write_whole`] marks it in that log.
     fn add(&mut self, to: TextLog, step: u64, text: &str) {
         let log = match to {
             TextLog::Own => &mut self.own,
@@ -245,9 +247,9 @@ impl RunFiles {
         }
     }
 
-    /// Writes the notices, also the ones about these writes. That ends, because
-    /// a cut of a log gives no notice to the same log, and the host refuses each
-    /// log one time.
+    /// Writes the notices, also the ones about these writes. The loop ends,
+    /// because no log gets a notice about its own cut, and each log reports a
+    /// refusal one time.
     fn write_notices(&mut self, step: u64) {
         while let Some(notice) = self.notices.pop_front() {
             if self.warns || notice.is_marker {

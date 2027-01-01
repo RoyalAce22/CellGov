@@ -240,9 +240,8 @@ impl Runtime {
         self.ppu_factory = Some(Box::new(factory));
     }
 
-    /// Invoked when `Lv2Dispatch::ProcessSpawn` fires; installs a
-    /// spawned SELF's image into its fresh child-space memory. Spawn
-    /// syscalls fail with `CELL_ENOSYS` while unset.
+    /// Sets the [`crate::ProcessSpawnLoader`]. Spawn syscalls fail with
+    /// `CELL_ENOSYS` while no loader is set.
     pub fn set_process_spawn_loader<F>(&mut self, loader: F)
     where
         F: Fn(

@@ -90,7 +90,7 @@ const TRANSCEIVER_IDENTIFIER: u32 = 0x0141_0E40;
 
 const _: () = assert!(transceiver_has_port_object(TRANSCEIVER_IDENTIFIER));
 
-/// The part that [`TRANSCEIVER_IDENTIFIER`] stands in for.
+/// The part that [`TRANSCEIVER_IDENTIFIER`] replaces.
 const TRANSCEIVER: Gap = unmodelled("the identifier of the Ethernet transceiver");
 
 /// A request that lv1 passes to network hardware that the model does not

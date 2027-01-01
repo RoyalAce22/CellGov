@@ -241,13 +241,12 @@ impl Lv2Host {
     /// libsysmodule.sprx publishes one wrapper per `pkg_id` and issues
     /// only 1, 2 and 3. The 2 and 3 wrappers forward the caller's
     /// pointer in `a2` and load zero into `a3`, so `a2` is the out
-    /// slot on those paths. A firmware classifier ranks the caller
-    /// from the value the 2 wrapper yields.
+    /// slot on those paths.
     ///
     /// - `pkg_id` 1 and 3 require debug-or-root and return ENOSYS for
     ///   a user-perm caller. CellGov gives a privileged caller the same
     ///   answer.
-    /// - `pkg_id` 2 writes the CALLING process's program authority id
+    /// - `pkg_id` 2 writes the calling process's program authority id
     ///   to `*a2`. Boot supplies that value from the title SELF's
     ///   identification header via
     ///   [`Lv2Host::set_program_authority_id`]; raw-ELF inputs and
@@ -398,10 +397,11 @@ impl Lv2Host {
         r11: u64,
         args: [u64; 8],
     ) -> Lv2Dispatch {
-        self.log_invariant_break(
+        self.log_call_break(
             "dispatch.hypercall_rejected",
+            CallNumber::Hypercall(r11),
             format_args!(
-                "sc LEV={lev} r11={r11:#x} from PS3 usermode; \
+                "with LEV {lev} from PS3 usermode; \
                  hypercalls are a programming error \
                  (r3={:#x} r4={:#x} r5={:#x} r6={:#x} r7={:#x} r8={:#x} r9={:#x} r10={:#x})",
                 args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7],

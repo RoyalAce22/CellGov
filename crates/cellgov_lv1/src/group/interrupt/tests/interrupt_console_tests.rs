@@ -93,7 +93,7 @@ fn registering_each_kernel_bitmap_leaves_the_bytes_the_console_holds_after_boot(
         image[..IRQ_STATUS_BYTES as usize].fill(POISON);
         let answer = match hv.dispatch_with(&kernel_call(ppe_id, thread, lpar), &storage) {
             HypercallDisposition::Answered(answer) => answer,
-            HypercallDisposition::Refused(refusal) => panic!("record {record}: {refusal}"),
+            HypercallDisposition::Refused(refusal) => panic!("record {record}: {refusal:?}"),
         };
         assert_eq!(answer.r3, zero_extended(LV1_SUCCESS), "record {record}: r3");
         for effect in &answer.effects {

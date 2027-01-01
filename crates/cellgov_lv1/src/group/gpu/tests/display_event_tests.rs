@@ -467,11 +467,7 @@ fn a_refused_event_changes_no_state_and_names_the_outlet() {
     };
     assert_eq!(raise(&mut machine, 0), Err(refusal));
     assert_eq!(refusal.number(), None);
-    let text = refusal.to_string();
-    assert!(
-        text.starts_with("the display event with the irq outlet 28: "),
-        "{text}"
-    );
+    assert_eq!(refusal.place(), "the display event with the irq outlet 28");
     assert_eq!(machine.hv.groups(), &before);
     assert_eq!(machine.hv.refusal(), Some(refusal));
 }

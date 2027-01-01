@@ -161,28 +161,13 @@ fn run_child_init(
     rt.release_child_init(pending.primary_unit);
     enter_stage(sink.as_ref(), now(rt), Stage::Child(pending.pid));
 
-    if !faulted.is_empty() {
-        sink.error(
-            now(rt),
-            event!(
-                "child_module_start_faults",
-                "BENCH_CHILD_MODULE_START_FAULTS: pid=0x{pid:08x} count={count} modules={modules}",
-                pid = pending.pid,
-                count = faulted.len(),
-                modules = faulted.join(","),
-            ),
-        );
-    }
-    sink.note(
-        now(rt),
-        event!(
-            "child_module_start_done",
-            "child module_start: pid=0x{pid:08x} completed={completed} faulted={faulted} of {total}",
-            pid = pending.pid,
-            completed,
-            faulted = faulted.len(),
-            total = modules_total,
-        ),
+    report_batch(
+        rt,
+        sink.as_ref(),
+        pending.pid,
+        completed,
+        &faulted,
+        modules_total,
     );
     debug_assert_eq!(
         completed + faulted.len(),
@@ -211,9 +196,43 @@ fn run_child_init(
             ),
         );
     }
-    // The next step would give these breaks to a call of its own unit.
+    // The next step would attribute these breaks to the unit that it runs.
     report_pending_breaks(rt, sink.as_ref());
     Ok(())
+}
+
+/// Reports how the `module_start`s of the child `pid` ended.
+fn report_batch(
+    rt: &Runtime,
+    sink: &dyn BootSink,
+    pid: u32,
+    completed: usize,
+    faulted: &[String],
+    total: usize,
+) {
+    if !faulted.is_empty() {
+        sink.error(
+            now(rt),
+            event!(
+                "child_module_start_faults",
+                "BENCH_CHILD_MODULE_START_FAULTS: pid=0x{pid:08x} count={count} modules={modules}",
+                pid,
+                count = faulted.len(),
+                modules = faulted.join(","),
+            ),
+        );
+    }
+    sink.note(
+        now(rt),
+        event!(
+            "child_module_start_done",
+            "child module_start: pid=0x{pid:08x} completed={completed} faulted={faulted} of {total}",
+            pid,
+            completed,
+            faulted = faulted.len(),
+            total,
+        ),
+    );
 }
 
 /// Hold every runnable unit but `primary` Blocked, and return each held

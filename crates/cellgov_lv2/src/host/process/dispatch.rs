@@ -246,6 +246,19 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         }
         // Only a spawn that makes a child drops these parts.
+        self.assume_dropped_spawn_parts(unconsumed, flags, data_word);
+        Lv2Dispatch::ProcessSpawn {
+            pid,
+            pid_out_ptr,
+            prio,
+            path,
+            elf_bytes,
+            effects: vec![],
+        }
+    }
+
+    /// Records the parts of a spawn request that the child does not get.
+    fn assume_dropped_spawn_parts(&mut self, unconsumed: [u64; 2], flags: u64, data_word: u64) {
         if unconsumed != [0; 2] {
             self.assume(Gap::not_modelled(
                 System::Lv2,
@@ -269,14 +282,6 @@ impl Lv2Host {
             System::Lv2,
             "the arguments and environment of a spawned process",
         ));
-        Lv2Dispatch::ProcessSpawn {
-            pid,
-            pid_out_ptr,
-            prio,
-            path,
-            elf_bytes,
-            effects: vec![],
-        }
     }
 
     /// Return the process status as the syscall result.
@@ -426,7 +431,10 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// Returns `CELL_EINVAL` for an unsupported class.
+    /// In check order:
+    ///
+    /// - `CELL_EINVAL` for an unsupported class.
+    /// - `CELL_EFAULT` if `count_out_ptr` is null.
     pub(in crate::host) fn dispatch_process_get_number_of_object(
         &mut self,
         class_id: u32,

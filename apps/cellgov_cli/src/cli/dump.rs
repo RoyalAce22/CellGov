@@ -1,8 +1,10 @@
 //! `scenario dump <name>` -- run a scenario and print every trace
 //! record.
 
+use cellgov_diag::CallNumber;
+use cellgov_log::call_name;
 use cellgov_testkit::runner::ScenarioResult;
-use cellgov_trace::TraceReader;
+use cellgov_trace::{TraceReader, TracedSyscallDisposition};
 
 use super::exit::CommandError;
 use super::scenarios::run_scenario;
@@ -17,10 +19,17 @@ pub(crate) fn run(name: &str, scenarios_list: &[&str]) -> Result<(), CommandErro
     }
 }
 
+/// The name and the number of the call in a record of an entered system call.
+fn entered_call(number: u64, disposition: TracedSyscallDisposition) -> String {
+    call_name(match disposition {
+        TracedSyscallDisposition::Hypercall => CallNumber::Hypercall(number),
+        _ => CallNumber::System(number),
+    })
+}
+
 fn dump_trace(result: &ScenarioResult) -> Result<(), CommandError> {
     use cellgov_trace::{
-        TraceRecord, TracedBlockReason, TracedInvariantBreakReason, TracedSyscallDisposition,
-        TracedWakeReason,
+        TraceRecord, TracedBlockReason, TracedInvariantBreakReason, TracedWakeReason,
     };
 
     let mut count = 0usize;
@@ -165,8 +174,9 @@ fn dump_trace(result: &ScenarioResult) -> Result<(), CommandError> {
                     TracedSyscallDisposition::TimerFastPath => "TimerFastPath",
                     TracedSyscallDisposition::NoSuchSyscall => "NoSuchSyscall",
                 };
+                let call = entered_call(num, disposition);
                 println!(
-                    "{i:4}  SyscallEntered     unit={} num=0x{num:x} disposition={disposition_str} \
+                    "{i:4}  SyscallEntered     unit={} call={call} disposition={disposition_str} \
                      args=[0x{:x},0x{:x},0x{:x},0x{:x},0x{:x},0x{:x},0x{:x},0x{:x}]",
                     unit.raw(),
                     args[0],
@@ -300,8 +310,9 @@ fn dump_trace(result: &ScenarioResult) -> Result<(), CommandError> {
                 time,
             } => {
                 let thread = thread.map_or_else(|| "-".to_owned(), |t| t.to_string());
+                let call = call_name(CallNumber::Hypercall(number));
                 println!(
-                    "{i:4}  HypercallEntered   unit={} number={number} pc=0x{pc:016x} \
+                    "{i:4}  HypercallEntered   unit={} call={call} pc=0x{pc:016x} \
                      thread={thread} disposition={disposition:?} time={} \
                      args=[0x{:x},0x{:x},0x{:x},0x{:x},0x{:x},0x{:x},0x{:x},0x{:x}]",
                     unit.raw(),
@@ -349,3 +360,7 @@ fn dump_trace(result: &ScenarioResult) -> Result<(), CommandError> {
     println!("--- {count} records total ---");
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/dump_tests.rs"]
+mod tests;

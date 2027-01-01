@@ -117,7 +117,7 @@ pub struct ExplorationResult {
     pub schedules_refused: usize,
     /// First host invariant break in exploration order.
     ///
-    /// A restore clears the LV2 host's own record.
+    /// A restore rewinds the LV2 host's own record to the snapshot.
     pub first_invariant_break: Option<FirstInvariantBreak>,
     /// First MFC exception in exploration order.
     ///

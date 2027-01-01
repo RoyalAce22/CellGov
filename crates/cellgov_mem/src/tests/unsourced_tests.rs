@@ -79,8 +79,7 @@ fn a_read_that_touches_an_unsourced_byte_names_the_first_one_and_its_origin() {
     let text = mem.read_checked(range(0x1020, 1)).unwrap_err().to_string();
     assert_eq!(
         text,
-        "the byte at real 0x0000000000001020 has an unknown value, \
-         where hypercall 67 left a copy of a register"
+        "the byte at real 0x0000000000001020 has an unknown value: a copy of a register"
     );
 }
 

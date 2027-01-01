@@ -206,12 +206,13 @@ impl Runtime {
         self.registry.set_syscall_return(unit, code);
     }
 
-    /// Drain buffered LV2 invariant breaks at the boundary that
-    /// produced them, into the observations of the step. Always drains
-    /// so the buffer stays bounded; only emits trace records under modes
-    /// that write a trace stream. Called after every host dispatch and
-    /// after timer-wake firing, so a break logged during expiry is not
-    /// attributed to the next syscall's dispatch boundary.
+    /// Drain buffered LV2 invariant breaks into the observations of the
+    /// step, for work that serves no unit.
+    ///
+    /// The drain runs in every mode, so the host's buffer stays bounded. Only
+    /// a mode that writes a trace stream traces the breaks. The caller drains
+    /// at the boundary that produced the breaks, so no later dispatch gets
+    /// them.
     pub(in crate::runtime) fn drain_invariant_breaks_to_trace(&mut self) {
         self.drain_invariant_breaks_of(None, None);
     }

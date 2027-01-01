@@ -4,11 +4,16 @@
 
 use std::collections::BTreeMap;
 
-use cellgov_diag::{Gap, Outcome};
+use cellgov_diag::{Gap, Outcome, System};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 
 use crate::sync_primitives::EventPayload;
+
+/// The gap of a `sys_tty_write` whose buffer LV2 cannot read, so the TTY log
+/// gets no text.
+pub const UNREADABLE_TTY_TEXT: Gap =
+    Gap::not_modelled(System::Lv2, "the text of a TTY write").when("its buffer is not readable");
 
 /// How the runtime should complete a dispatched syscall.
 #[derive(Debug, Clone, PartialEq, Eq)]

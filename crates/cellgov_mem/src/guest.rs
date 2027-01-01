@@ -793,7 +793,7 @@ pub enum MemError {
         owners: u32,
     },
     /// A read of an unsourced byte; see [`GuestMemory::mark_unsourced`].
-    #[error("the byte at real 0x{addr:016x} has an unknown value, where {origin}")]
+    #[error("the byte at real 0x{addr:016x} has an unknown value: {}", .origin.what)]
     Unsourced {
         /// The real address of the first unsourced byte of the read.
         addr: u64,

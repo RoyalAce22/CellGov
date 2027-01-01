@@ -132,11 +132,8 @@ fn conservation_identity_holds_in_every_mode() {
     ] {
         let r = mixed_report();
         let c = coverage_with_mode(mode);
-        // The debug_assert inside prescan_events is the
-        // primary guard; the test verifies it doesn't fire on
-        // any mode. (Distinct-row maths is harder to assert
-        // mode-blind, so we just confirm the function runs
-        // clean.)
+        // The debug_assert inside prescan_events is the guard: it must
+        // not fire in any mode.
         let _ = format_prescan_report(&r, &c, "<synth>");
     }
 }

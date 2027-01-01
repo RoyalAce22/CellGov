@@ -40,7 +40,7 @@ pub struct InvariantBreak {
 pub struct FirstInvariantBreak {
     /// The first break, as it was when the host recorded it.
     pub broken: InvariantBreak,
-    /// The number of breaks, with the first one.
+    /// The number of breaks, which includes the first one.
     pub count: usize,
 }
 

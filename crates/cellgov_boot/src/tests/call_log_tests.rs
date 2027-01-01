@@ -3,7 +3,7 @@
 use cellgov_diag::{Gap, System};
 use cellgov_mem::{GuestMemory, ProvisionalRead};
 use cellgov_ps3_abi::lv1::call::GET_LOGICAL_PARTITION_ID;
-use cellgov_ps3_abi::lv2::syscall::{PROCESS_EXIT, TIMER_CREATE, UNRESOLVED_IMPORT};
+use cellgov_ps3_abi::lv2::syscall::{PROCESS_EXIT, TIMER_CREATE, TTY_WRITE, UNRESOLVED_IMPORT};
 use cellgov_time::Budget;
 
 use super::*;
@@ -81,7 +81,15 @@ fn the_level_follows_the_outcome_and_only_the_first_call_of_a_site_is_a_warning(
             Level::Debug,
         ),
         // The warning about the dropped text comes from another place.
-        (WRITE, Stubbed(TIMER), true, Stream::LogOnly, Level::Debug),
+        (
+            WRITE,
+            Stubbed(UNREADABLE_TTY_TEXT),
+            true,
+            Stream::LogOnly,
+            Level::Debug,
+        ),
+        // Another part of a write has its own warning.
+        (WRITE, Stubbed(TIMER), true, Stream::Warnings, Level::Warn),
         (
             WIDE_WRITE,
             Stubbed(TIMER),

@@ -384,7 +384,7 @@ fn a_break_logged_during_a_commit_traces_before_that_commits_checkpoints() {
         .registry_mut()
         .register_with(|id| CountingUnit::new(id, 10));
     let mut s = rt.step().unwrap();
-    // The commit must drain reports even with no timers or a later dispatch.
+    // The commit must drain the break even with no timer and no later dispatch.
     rt.lv2_host_mut().log_invariant_break(
         "test.commit_boundary_attribution",
         format_args!("buffered before commit_step"),

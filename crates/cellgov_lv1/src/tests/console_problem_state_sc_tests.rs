@@ -67,7 +67,7 @@ fn cellgov_registers(case: usize) -> [u64; 8] {
     hv.set_firmware("4.93");
     let answer = match hv.dispatch(&request) {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("case {case}: {refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("case {case}: {refusal:?}"),
     };
     let mut regs = inputs;
     regs[0] = answer.r3;

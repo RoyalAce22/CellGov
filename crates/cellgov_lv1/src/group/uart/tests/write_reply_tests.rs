@@ -412,7 +412,7 @@ fn exchange(hv: &mut Hypervisor, header: &[u8; 16], body: &[u8], reply: &[u8]) {
     let storage = storage(&[(HEADER_ADDRESS, header), (REQUEST_ADDRESS, body)]);
     let dispatch = |hv: &mut Hypervisor, r: &HypercallRequest| match hv.dispatch_with(r, &storage) {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
     };
     let read = |size| request(READ_VIRTUAL_UART, KERNEL_READ_SC, read_at, size);
     assert_eq!(

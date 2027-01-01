@@ -1,5 +1,5 @@
-//! Every address is a documentation address (RFC 5737), and every identifier is
-//! made up.
+//! Every IP address is a documentation address (RFC 5737), and every other
+//! identifier is made up.
 
 use super::*;
 

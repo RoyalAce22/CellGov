@@ -6,7 +6,7 @@ use cellgov_event::UnitId;
 use cellgov_mem::ByteRange;
 use cellgov_ps3_abi::lv2::{errno, syscall};
 
-use crate::dispatch::Lv2Dispatch;
+use crate::dispatch::{Lv2Dispatch, UNREADABLE_TTY_TEXT};
 
 use crate::host::{Lv2Host, Lv2Runtime};
 use cellgov_time::GuestTicks;
@@ -90,9 +90,7 @@ impl Lv2Host {
                          bytes are discarded and CELL_OK still reports {len} written"
                     ),
                 );
-                const TEXT: Gap = Gap::not_modelled(System::Lv2, "the text of a TTY write")
-                    .when("its buffer is not readable");
-                self.assume(TEXT);
+                self.assume(UNREADABLE_TTY_TEXT);
             }
         }
         self.immediate_write_u32(len, nwritten_ptr, requester, tick)
@@ -176,7 +174,7 @@ impl Lv2Host {
                 .register(stem, name, 0, 0, 0, None, None);
             return Lv2Dispatch::immediate(u64::from(id));
         }
-        // CellGov does not look for the file, so it can be there.
+        // CellGov does not look for the file, so the file can exist.
         if !stem.is_empty() && !path.starts_with(FIRMWARE_DIR) {
             self.assume(FILE);
         }

@@ -283,7 +283,7 @@ fn the_hypervisor_queues_the_reply_and_the_kernel_s_reads_take_it_in_order() {
     let storage = storage(&kernel_request(2, 0));
     let dispatch = |hv: &mut Hypervisor, r: &HypercallRequest| match hv.dispatch_with(r, &storage) {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
     };
     assert_eq!(
         dispatch(&mut hv, &request(WRITE_VIRTUAL_UART, KERNEL_SC, 24)).outputs(),

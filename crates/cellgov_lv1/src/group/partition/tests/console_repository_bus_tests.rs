@@ -71,7 +71,7 @@ fn the_bus_0_type_read_answers_status_0_and_the_captured_node_values() {
     assert_eq!((row[0].as_str(), row[1].as_str()), ("4.93", "1"));
     let answer = match dispatch_4_93(&read(n, 0x8000_0000_0009_61e4)) {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
     };
     assert_eq!(answer.r3, 0, "r3");
     let outputs = answer.outputs().expect("r4 to r10");
@@ -86,7 +86,7 @@ fn every_captured_bus_node_answers_its_captured_values_at_4_93() {
         let n = [hex(&row[2]), hex(&row[3]), hex(&row[4]), hex(&row[5])];
         let answer = match dispatch_4_93(&read(n, 0)) {
             HypercallDisposition::Answered(answer) => answer,
-            HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+            HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
         };
         let outputs = answer.outputs().expect("r4 to r10");
         assert_eq!(

@@ -251,7 +251,7 @@ struct SpawnLoader {
 
 impl SpawnLoader {
     /// Loads the child image `elf_bytes` into `mem`, the memory of the
-    /// child's new address space `space`. The spawn occurs `at` that place.
+    /// child's new address space `space`. `at` is the place of the spawn.
     ///
     /// # Errors
     ///

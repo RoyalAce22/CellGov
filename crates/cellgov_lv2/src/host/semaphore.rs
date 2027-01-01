@@ -64,7 +64,7 @@ impl Lv2Host {
                 System::Lv2,
                 "a semaphore that processes share",
             )),
-            // The waiters wake in FIFO order.
+            // CellGov wakes the waiters in FIFO order.
             Ok(()) if protocol == SYS_SYNC_PRIORITY => self.assume(Gap::not_modelled(
                 System::Lv2,
                 "a semaphore that wakes by priority",

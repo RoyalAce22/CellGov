@@ -77,7 +77,7 @@ fn the_bus_4_id_and_type_reads_answer_status_0_and_the_captured_values() {
         hv.set_firmware("4.93");
         let answer = match hv.dispatch(&request) {
             HypercallDisposition::Answered(answer) => answer,
-            HypercallDisposition::Refused(refusal) => panic!("{n:x?}: {refusal}"),
+            HypercallDisposition::Refused(refusal) => panic!("{n:x?}: {refusal:?}"),
         };
         assert_eq!(answer.r3, 0, "r3 of {n:x?}");
         let outputs = answer.outputs().expect("r4 to r10");

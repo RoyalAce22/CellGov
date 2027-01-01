@@ -63,8 +63,8 @@ impl Lv2Host {
         let mut out = if census_refuses {
             let refusal = Lv2Dispatch::immediate(errno::CELL_ENOSYS.into());
             match request {
-                // The number of an import stub is past the table too, but the
-                // guest called a function and not a system call.
+                // An import stub has a number past the table too. The guest called a
+                // function through it, so CellGov lacks that import.
                 Lv2Request::UnresolvedImport { nid } => {
                     Lv2Answer::missing(import_gap(nid), refusal)
                 }

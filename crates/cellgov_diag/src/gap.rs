@@ -101,8 +101,8 @@ impl Gap {
         self
     }
 
-    /// The event that the run goes on without the part. Its only field is
-    /// `gap`.
+    /// The event that says the run continues without the part. Its only field
+    /// is `gap`.
     #[must_use]
     pub fn event(self, name: &'static str) -> Event {
         Event {

@@ -202,8 +202,8 @@ impl Folders {
         if folder.is_relative && is_word || has_short_name && !self.is_real(folder, path) {
             return None;
         }
-        // The text can also go on after the folder. The home folder must not show,
-        // so a longer name does not count there.
+        // The name of the folder can also go on after a space. The home folder
+        // must not show, so `has_longer_name` does not apply to it.
         let is_longer = goes_on(rest) || folder.up.is_some() && has_longer_name(rest);
         (!is_longer).then_some((rest, separator))
     }

@@ -11,7 +11,7 @@
 //! tree a boot runs against. [`kernel`] maps the selected firmware's
 //! LV2 kernel at its link address. The crate writes to no console and
 //! ends no process: every refusal is a typed error, [`BootError`] for
-//! the boot itself, and every line of narration goes to a
+//! the boot itself, and every record of narration goes to a
 //! caller-supplied [`BootSink`].
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
@@ -29,6 +29,7 @@ mod prescan_format;
 mod sink;
 mod stack_walk;
 mod stage;
+mod stop_text;
 
 pub mod classifier_context;
 pub mod compose;
@@ -50,4 +51,5 @@ pub use guest_args::GuestArgsError;
 pub use keys::KeyVaultSource;
 pub use mounts::{ComposedMount, MountRegisterError};
 pub use sink::{now, BootSink, GuestProcess, GuestStream, NullSink, Stream};
+pub use stop_text::{refusal_place_text, refusal_text, spu_mfc_text, unsourced_text};
 pub use taps::{DebugTaps, NoTaps};

@@ -30,7 +30,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a gpu_get_info at a firmware whose lv1 handler is not read");
 
-/// The part that [`GPU_CHIP_ROW`] stands in for.
+/// The part that [`GPU_CHIP_ROW`] replaces.
 const CHIP_ROWS: Gap = unmodelled("the rows of the GPU chip");
 
 /// Gives four values that describe the GPU (hypercall 230).

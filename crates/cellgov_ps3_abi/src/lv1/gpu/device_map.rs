@@ -42,7 +42,7 @@ pub const GPU_DEVICE_MAX: u64 = 15;
 /// [OFW-4.93 lv1 a:0x20DE54-0x20DE5C].
 pub const GPU_DEVICE_MAP_R3: u64 = zero_extended(LV1_ILLEGAL_PARAMETER_VALUE);
 
-/// The device whose region programs and GPU commands use for semaphores.
+/// The device with the region that programs and GPU commands use for semaphores.
 ///
 /// Facts: `vsh.gpu_commands.channel_acquire`, `vsh.gpu_commands.channel_release`.
 pub const GPU_SEMAPHORE_DEVICE: u64 = 8;

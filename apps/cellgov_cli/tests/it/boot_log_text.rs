@@ -21,7 +21,8 @@ pub(super) fn program_with(code: impl Fn(u32) -> Vec<u32>, data: &[u8]) -> Vec<u
 const CUT: &[u8; 8] = b"cut off\0";
 
 /// A PPU executable that prints [`CUT`] and then runs `end`, which gets the
-/// address of 40 bytes: 4 free ones, and the attributes of a semaphore.
+/// address of 40 bytes: 4 free ones, 4 that receive the byte count of the
+/// write, and the attributes of a semaphore.
 pub(super) fn prints_and_then(end: impl Fn(u32) -> Vec<u32>) -> Vec<u8> {
     let attributes = [SYS_SYNC_FIFO, SYS_SYNC_NOT_PROCESS_SHARED];
     let attributes: Vec<u8> = attributes.iter().flat_map(|n| n.to_be_bytes()).collect();
@@ -40,7 +41,7 @@ pub(super) fn wait_forever(free: u32) -> Vec<u32> {
     let mut code = system_call(syscall::SEMAPHORE_CREATE, &[free, free + 8, 0, 1]);
     let mut wait = system_call(syscall::SEMAPHORE_WAIT, &[free, 0]);
     // [PPC-Book1 p:37 s:3.3.2] lwz D-form: r3 = the word at r3, the ID of the
-    // semaphore. The registers of the first argument take two words.
+    // semaphore. The first two words of `wait` put the address in r3.
     wait.insert(2, 0x8063_0000);
     code.extend(wait);
     code

@@ -31,8 +31,8 @@ pub(crate) const LIMITS: Limits = Limits {
 /// one before it stays too.
 const ENDS_KEPT: usize = 2;
 
-/// One file of a log. It is unbuffered, so a killed boot leaves the bytes so
-/// far.
+/// One file of a log. It has no buffer, so a killed boot leaves each written
+/// byte in the file.
 #[derive(Debug)]
 struct Part<W = File> {
     file: W,
@@ -80,8 +80,8 @@ impl<W: Write> Part<W> {
 /// The bytes that a log dropped between its first file and its oldest end file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Gap {
-    /// The offset in the log of the first one, which is the size of the first
-    /// file.
+    /// The offset in the log of the first dropped byte, which is the size of
+    /// the first file.
     at: u64,
     bytes: u64,
 }

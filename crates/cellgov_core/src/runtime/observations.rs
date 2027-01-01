@@ -120,8 +120,8 @@ pub struct StepObservations {
     /// carries, and for the same reason: a payloaded transfer reads no
     /// source at completion.
     pub dma_completions: Vec<(cellgov_dma::DmaCompletion, bool)>,
-    /// The calls that CellGov answered, and the reserved regions that a unit
-    /// read, in order.
+    /// The calls of the guest, the returns of blocked system calls and the
+    /// reads of reserved regions, in order.
     ///
     /// A call that waited for a runnable clock is here in the step that
     /// answered it.

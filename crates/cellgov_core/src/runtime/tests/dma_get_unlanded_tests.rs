@@ -12,7 +12,7 @@ fn span(start: u64) -> ByteRange {
 }
 
 #[test]
-fn a_get_with_no_issuer_logs_its_unlanded_break_as_one_line() {
+fn a_get_with_no_issuer_logs_its_unlanded_break_once() {
     let mut rt = Runtime::new(GuestMemory::new(0x200), Budget::new(4), 100);
     let get = DmaRequest::new(DmaDirection::Get, span(0x100), span(0x40), UnitId::new(7))
         .expect("equal lengths");

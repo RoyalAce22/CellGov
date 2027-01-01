@@ -58,17 +58,35 @@ fn report_includes_sync_hash_field() {
 }
 
 #[test]
-fn report_names_the_gpu_command_that_stopped_the_run() {
-    let (label, mut result) = run_scenario("isa").unwrap();
-    result.outcome = ScenarioOutcome::GpuCommandRefused(cellgov_core::RefusedGpuCommand {
+fn report_names_the_command_or_the_call_that_stopped_the_run() {
+    let command = cellgov_core::RefusedGpuCommand {
         slot: 1,
         get: 0x1000,
         stop: cellgov_core::GpuCommandStop::NoEnd,
-    });
-    let report = report(label, &result);
-    let outcome = report.lines().nth(1).unwrap();
-    let start = "outcome: GpuCommandRefused (GPU context 1 at offset 0x1000: ";
-    assert!(outcome.starts_with(start), "{outcome}");
+    };
+    let call = cellgov_lv1::HypercallRefusal::Unmodelled {
+        number: 74,
+        unit: cellgov_event::UnitId::new(0),
+        pc: 0x40,
+    };
+    let cases = [
+        (
+            ScenarioOutcome::GpuCommandRefused(command),
+            "outcome: GpuCommandRefused (GPU context 1 at offset 0x1000: ",
+        ),
+        (
+            ScenarioOutcome::HypercallRefused(call),
+            "outcome: HypercallRefused (get_logical_partition_id (74) from UnitId(0) at pc \
+             0x0000000000000040)",
+        ),
+    ];
+    for (outcome, start) in cases {
+        let (label, mut result) = run_scenario("isa").unwrap();
+        result.outcome = outcome;
+        let report = report(label, &result);
+        let outcome = report.lines().nth(1).unwrap();
+        assert!(outcome.starts_with(start), "{outcome}");
+    }
 }
 
 #[test]

@@ -1198,7 +1198,7 @@ fn step_refusal(rt: &Runtime, error: StepError) -> KernelRunStop {
 }
 
 /// Takes the hypercalls that the hypervisor got in the last step of `rt` into
-/// the trail of their thread, and reports them.
+/// the trail of their thread, and reports what the step recorded.
 fn take_hypercalls(
     rt: &Runtime,
     threads: Threads,

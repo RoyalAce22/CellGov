@@ -614,7 +614,7 @@ fn stalled_error(
         StepError::MaxStepsExceeded => "step cap".to_string(),
         StepError::HypercallRefused => rt.hypervisor().refusal().map_or_else(
             || "hypercall refused".to_string(),
-            |refusal| format!("hypercall refused: {refusal}"),
+            |refusal| format!("hypercall refused: {}", crate::refusal_text(&refusal)),
         ),
         other => format!("{other:?}"),
     };
@@ -862,7 +862,7 @@ fn report_sysutil_seed_witness(
     sink.report(Stream::Warnings, Level::Debug, now(rt), counters);
 }
 
-/// Note the twenty most-hit PCs with their instruction words.
+/// Report the twenty most-hit PCs with their instruction words.
 ///
 /// The function reports a space miss as an error and skips the disassembly.
 /// The miss does not change the module's result.

@@ -53,11 +53,6 @@ impl Lv2Host {
         let Some(seed) = self.derived.system_state_seeds.get(&ipc_key) else {
             return Vec::new();
         };
-        // `seed` borrows the host, so `assume` cannot run here.
-        self.obs.assumed.get_or_insert(Gap::not_modelled(
-            System::Lv2,
-            "the data that a system process writes in shared memory",
-        ));
         self.derived.system_seeds_applied.insert(ipc_key);
         self.derived.system_seed_bases.insert(ipc_key, base_addr);
         let handle_size = self
@@ -66,7 +61,8 @@ impl Lv2Host {
             .get(mem_id)
             .map(|h| h.size)
             .unwrap_or(0);
-        seed.writes
+        let writes = seed
+            .writes
             .iter()
             .map(|(offset, bytes)| {
                 debug_assert!(
@@ -81,7 +77,13 @@ impl Lv2Host {
                     tick,
                 )
             })
-            .collect()
+            .collect();
+        // `seed` borrows the host until here.
+        self.assume(Gap::not_modelled(
+            System::Lv2,
+            "the data that a system process writes in shared memory",
+        ));
+        writes
     }
 
     /// Maps shared memory at the address that the caller selects.
@@ -93,8 +95,8 @@ impl Lv2Host {
     /// # Errors
     ///
     /// Listed in the order they fire, as the `lv2_mmapper_map` (an area
-    /// of 1 MiB pages) and `lv2_mmapper_map_64k` captures show. `flags`
-    /// is not checked: both captures map under 0x999 and read-only.
+    /// of 1 MiB pages) and `lv2_mmapper_map_64k` captures show. No value of
+    /// `flags` gets a refusal: both captures map under 0x999 and read-only.
     ///
     /// - `CELL_EINVAL` when no area the caller's 330 reserved holds
     ///   `addr`.

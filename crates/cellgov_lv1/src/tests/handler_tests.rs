@@ -2,6 +2,7 @@ use super::*;
 use crate::{HypercallAnswer, HypercallRefusal};
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
+use cellgov_ps3_abi::lv1::call::UNLISTED_ALIASES;
 use cellgov_time::GuestTicks;
 
 fn request(number: u64) -> HypercallRequest {
@@ -48,6 +49,12 @@ fn every_number_with_no_handler_takes_the_null_backend_by_number() {
         if answers(number) {
             continue;
         }
+        assert!(
+            !UNLISTED_ALIASES
+                .iter()
+                .any(|row| u64::from(row.0) == number),
+            "{number} has a name that the gap of an unmodelled call does not give"
+        );
         let r = request(number);
         assert_eq!(
             answer(&r, None),

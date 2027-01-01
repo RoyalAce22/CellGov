@@ -10,7 +10,7 @@ use cellgov_log::{
     about_call, args_text, call_name, call_source, gap_line, is_exit, pc_text, result_text,
     thread_text, CallEnd, RecentCall, RecentCalls,
 };
-use cellgov_ps3_abi::lv2::syscall::TTY_WRITE;
+use cellgov_lv2::dispatch::UNREADABLE_TTY_TEXT;
 
 use crate::{now, BootSink, Stream};
 
@@ -56,8 +56,8 @@ pub(crate) fn report_pending_breaks(rt: &mut Runtime, sink: &dyn BootSink) {
     rt.lv2_host_mut().mark_pending_invariant_breaks_reported();
 }
 
-/// Puts the last step of `rt`, and `pc`, which it gives for `thread`, into the
-/// history of `sink`.
+/// Puts the step count of `rt`, and the `pc` of `thread`, into the history of
+/// `sink`.
 pub(crate) fn note_pc(rt: &Runtime, sink: &dyn BootSink, thread: Thread, pc: Option<u64>) {
     let step = rt.steps_taken() as u64;
     match (sink.recent_calls(), pc) {
@@ -132,7 +132,7 @@ fn made(call: &CallRecord) -> (Stream, Level, Place, Event) {
         Outcome::Missing(_) if is_hypercall => (Stream::LogOnly, Level::Fatal),
         Outcome::Missing(_) if call.first_at_site => (Stream::Warnings, Level::Error),
         // `report_dropped_text` gives the warning, with the reason.
-        Outcome::Stubbed(_) if drops_text(call) => (Stream::LogOnly, Level::Debug),
+        Outcome::Stubbed(gap) if gap == UNREADABLE_TTY_TEXT => (Stream::LogOnly, Level::Debug),
         Outcome::Stubbed(_) if call.first_at_site => (Stream::Warnings, Level::Warn),
         Outcome::Handled | Outcome::Stubbed(_) | Outcome::Missing(_) => {
             (Stream::LogOnly, Level::Debug)
@@ -178,18 +178,6 @@ fn made(call: &CallRecord) -> (Stream, Level, Place, Event) {
     (stream, level, at, event)
 }
 
-/// Whether the stubbed `call` is a `sys_tty_write` whose text LV2 did not get.
-///
-/// LV2 refuses an argument wider than 32 bits before it reads the text, so such
-/// a call lacks another part.
-fn drops_text(call: &CallRecord) -> bool {
-    let [channel, buffer, length, written, ..] = call.args;
-    call.number == CallNumber::System(TTY_WRITE)
-        && [channel, buffer, length, written]
-            .iter()
-            .all(|&argument| u32::try_from(argument).is_ok())
-}
-
 fn returned(rt: &Runtime, end: &CallReturn) -> (Stream, Level, Place, Event) {
     let thread = Thread::Unit(end.unit);
     let event = event!(
@@ -230,12 +218,13 @@ fn reserved_read(read: &ReservedRead) -> (Stream, Level, Place, Event) {
     (stream, level, at, event)
 }
 
-/// The level of `taken`, when `call` is the last call of its unit in the step.
+/// The stream and level of `taken`, when `call` is the last call of its unit in
+/// the step.
 ///
-/// It is an error, because CellGov itself failed. It is a detail if an earlier
-/// break had the same site, or if the warning about `call` names the part that
-/// the host lacked. That warning does not name a break after the answer, such as
-/// a child image that does not load.
+/// The break is an error, because CellGov itself failed. It is a detail if an
+/// earlier break had the same site, or if the warning about `call` names the
+/// part that the host lacked. That warning does not name a break after the
+/// answer, such as a child image that does not load.
 fn break_level(taken: &HostInvariantBreak, call: Option<&CallRecord>) -> (Stream, Level) {
     let is_warned = |call: &CallRecord| call.first_at_site && call.outcome.gap().is_some();
     let is_reported = taken.in_answer && call.is_some_and(is_warned);
@@ -243,6 +232,29 @@ fn break_level(taken: &HostInvariantBreak, call: Option<&CallRecord>) -> (Stream
         (Stream::Warnings, Level::Error)
     } else {
         (Stream::LogOnly, Level::Debug)
+    }
+}
+
+/// The thread of `taken`, with `call`, the last call of its unit in the step.
+///
+/// The name of `call` is left out if the break is about that call, because the
+/// details then start with it.
+fn break_source(taken: &HostInvariantBreak, call: Option<&CallRecord>) -> String {
+    match (call, taken.unit) {
+        (Some(call), _) => {
+            let values = format!(
+                "args {}, pc {}, {}",
+                args_text(&call.args),
+                pc_text(call.pc),
+                thread_text(thread_of(call.unit, call.thread)),
+            );
+            let is_named = taken.broken.call == Some(call.number);
+            about_call((!is_named).then_some(call.number), &values)
+        }
+        (None, Some(unit)) => thread_text(Thread::Unit(unit)),
+        // A break of a thread's call can also come here, if a timer or a
+        // device event fires before the runtime takes it.
+        (None, None) => "thread unknown".to_owned(),
     }
 }
 
@@ -260,19 +272,7 @@ fn invariant_break(rt: &Runtime, taken: &HostInvariantBreak) -> (Stream, Level, 
         "lv2 host invariant break at {site}: {detail}: {from}",
         site = broken.site,
         detail = about_call(broken.call, &broken.details),
-        from = match (call, unit) {
-            (Some(call), _) => format!(
-                "{} args {}, pc {}, {}",
-                call_name(call.number),
-                args_text(&call.args),
-                pc_text(call.pc),
-                thread_text(thread_of(call.unit, call.thread)),
-            ),
-            (None, Some(unit)) => thread_text(Thread::Unit(*unit)),
-            // A break of a thread's call can also come here, if a timer or a
-            // device event fires before the runtime takes it.
-            (None, None) => "thread unknown".to_owned(),
-        },
+        from = break_source(taken, call),
     );
     let at = Place {
         thread: unit.map(Thread::Unit),

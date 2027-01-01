@@ -55,10 +55,18 @@ fn an_unsourced_byte_stop_names_its_addresses_and_the_call_that_left_it() {
                 "Fatal memory: Stopped: not modelled: the value of a byte that a hypercall left \
                  in memory\n\
                  Debug memory: hardware thread 1{at}, real address 0x1234620, EA \
-                 0x80000000e0007620: hypercall 67 left a copy of MFC_DAR"
+                 0x80000000e0007620: get_spe_interrupt_status (67) left a copy of MFC_DAR"
             )
         );
     }
+
+    let queued = KernelRunStop::SpuMfc(cellgov_core::RefusedSpuMfc {
+        spu: 3,
+        stop: cellgov_core::SpuMfcStop::UnsourcedMainStorage { real: 0x10, origin },
+    });
+    let text = stop_text(&queued);
+    let call = ": get_spe_interrupt_status (67) left a copy of MFC_DAR";
+    assert!(text.ends_with(call), "{text}");
 }
 
 #[test]
@@ -136,7 +144,7 @@ fn a_partition_shutdown_is_a_planned_stop_with_no_gap() {
     assert_eq!(
         stop_text(&stop),
         "Info lv1: Stopped: the partition ends, with command 0x100\n\
-         Debug lv1: hypercall 44 from UnitId(1) at pc 0x0000000000000040"
+         Debug lv1: shutdown_logical_partition (44) from UnitId(1) at pc 0x0000000000000040"
     );
     // The stop itself has the last calls of the run, and its place has none.
     let records = stop_records(&boot_stopped_by(stop), 100);
@@ -169,7 +177,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         hypercall_sites: Default::default(),
         progress: Default::default(),
     };
-    let place = "hypercall 245 from UnitId(1) at pc 0x80000000000aacc4";
+    let place = "storage_read (245) from UnitId(1) at pc 0x80000000000aacc4";
     // The regions of the volumes that the options of the command give.
     let rows = [
         ((3, 1), "not provided: /dev_hdd0 (needs: --dev-hdd0)"),

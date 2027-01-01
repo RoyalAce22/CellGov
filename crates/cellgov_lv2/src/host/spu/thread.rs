@@ -91,19 +91,7 @@ impl Lv2Host {
                     return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
                 }
                 Err(UserImageRefusal::Invalid(site)) => {
-                    self.log_invariant_break(
-                        site,
-                        format_args!(
-                            "sys_spu_thread_initialize refused the user image record at \
-                             0x{img_ptr:08x}"
-                        ),
-                    );
-                    if site == SEGMENT_END {
-                        self.assume(Gap::not_modelled(
-                            System::Lv2,
-                            "an SPU segment that ends past the local store",
-                        ));
-                    }
+                    self.note_refused_user_image(site, img_ptr);
                     return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
                 }
             },
@@ -207,6 +195,22 @@ impl Lv2Host {
         Lv2Dispatch::Immediate {
             code: 0,
             effects: vec![effect],
+        }
+    }
+
+    /// Records the refusal at `site` of the user image record at `img_ptr`.
+    fn note_refused_user_image(&mut self, site: &'static str, img_ptr: u32) {
+        self.log_invariant_break(
+            site,
+            format_args!(
+                "sys_spu_thread_initialize refused the user image record at 0x{img_ptr:08x}"
+            ),
+        );
+        if site == SEGMENT_END {
+            self.assume(Gap::not_modelled(
+                System::Lv2,
+                "an SPU segment that ends past the local store",
+            ));
         }
     }
 }

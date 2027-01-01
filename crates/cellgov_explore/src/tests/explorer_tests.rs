@@ -19,7 +19,7 @@ fn a_result_carries_the_exploration_s_first_invariant_break_for_its_driver_to_re
         explore(branching_runtime, &ExplorationConfig::default()).expect("the workload branches");
     assert_eq!(
         clean.first_invariant_break, None,
-        "an exploration that broke no invariant gives its driver no line to report"
+        "an exploration that broke no invariant gives its driver no break to report"
     );
 
     let broken = explore(
@@ -75,12 +75,12 @@ fn a_replay_restore_rewinds_the_host_break_record() {
         rt.lv2_host().observability().first_invariant_break(),
         None,
         "a replay restores the whole LV2 host, so an exploration that read the \
-         line only after its replays would lose a break the baseline found"
+         record only after its replays would lose a break the baseline found"
     );
 }
 
 #[test]
-fn the_break_line_reaches_the_result_through_a_run_that_replays() {
+fn the_break_reaches_the_result_through_a_run_that_replays() {
     // Every replay restores a break recorded before the snapshot.
     let result = explore(
         || {

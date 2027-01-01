@@ -22,6 +22,7 @@ pub const PACKAGE_CELLGOV_SET_VBLANK_HANDLER: u32 = 0x8000_010C;
 pub const PACKAGE_CELLGOV_SET_USER_HANDLER: u32 = 0x8000_010D;
 
 /// The gap of a flip that names no registered buffer.
+///
 /// The console keeps the old offset for such a buffer id, and CellGov flips to a slot.
 ///
 /// Facts: `lv1.gpu.flips.buffer`.
@@ -290,7 +291,7 @@ impl Lv2Host {
     }
 
     /// Returns `CELL_EINVAL` in place of package behavior that CellGov does not implement.
-    /// The kernel gives the same error for an id outside [`kernel_has_package`].
+    /// The kernel gives the same error for an id for which [`kernel_has_package`] is false.
     ///
     /// Facts: `lv2.rsx.attribute.unsupported_cursor`, `lv2.rsx.attribute.unsupported_tile`.
     fn sys_rsx_attribute_unknown(&mut self, package_id: u32) -> Lv2Dispatch {

@@ -109,7 +109,7 @@ fn kernel_call(number: u64, args: &[u64], thread: u64) -> HypercallRequest {
 fn answered(disposition: HypercallDisposition, what: &str) -> HypercallAnswer {
     match disposition {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("{what}: {refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{what}: {refusal:?}"),
     }
 }
 

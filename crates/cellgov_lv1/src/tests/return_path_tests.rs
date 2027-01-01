@@ -29,7 +29,7 @@ fn returned_at(firmware: &str, request: &HypercallRequest) -> ReturnRegisters {
     hv.set_firmware(firmware);
     match hv.dispatch(request) {
         HypercallDisposition::Answered(answer) => answer.return_registers(request, Some(firmware)),
-        HypercallDisposition::Refused(refusal) => panic!("{firmware}: {refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{firmware}: {refusal:?}"),
     }
 }
 

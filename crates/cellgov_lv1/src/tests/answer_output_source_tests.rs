@@ -37,7 +37,7 @@ fn answered(request: &HypercallRequest) -> HypercallAnswer {
     );
     match disposition {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
     }
 }
 

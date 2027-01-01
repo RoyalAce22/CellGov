@@ -210,7 +210,7 @@ pub(crate) fn end_of_interrupt(
 ///
 /// # Errors
 ///
-/// Returns the case of the refusal:
+/// Returns the case of the refusal when:
 /// - CellGov does not model the node;
 /// - [`io_irq_node_raise`] cannot resolve the device line;
 /// - [`type_0_spe_node_raise`] cannot read the status register;

@@ -251,6 +251,10 @@ fn each_way_that_a_run_ends_leaves_its_last_calls_and_pcs_in_the_history() {
             // The `sc` after the four instructions of the first call.
             let refused = Place::of_unit(end.at.step, UnitId::new(0), Some(0x10));
             assert_eq!(end.at, refused, "{name}");
+            let report = cellgov_log::message(&end.event);
+            let case = report.lines().last();
+            let call = "  write_htab_entry (1) from problem state of UnitId(0) at pc 0x";
+            assert_eq!(case, Some(format!("{call}{:016x}", 0x10).as_str()));
         }
         let Some(history) = log.recent.text() else {
             assert_eq!(line, "recent calls: none", "{name}");

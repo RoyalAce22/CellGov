@@ -190,15 +190,16 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             command.starts_with("cellgov dev repository-census --log-dir .. "),
             "{command}"
         );
-        // The start of the path depends on where the checkout is: the log writes
-        // a path below the home folder from there.
+        // The start of the path depends on where the checkout is, because the log
+        // writes a path below the home folder relative to that folder.
         assert!(
             logged_title.starts_with("none, the LV2 kernel ")
                 && logged_title.ends_with(&below_store),
             "{logged_title}"
         );
         assert_eq!(logged_fw, *fw);
-        // The scratch folder has the folder of the logs.
+        // The log writes the scratch folder, two levels above the run folder, as
+        // `..` twice.
         let up = Path::new("..").join("..").display().to_string();
         let printed = stdout.replace(&output.display().to_string(), &up);
         let mut logged = boot_log_messages::messages(&report);

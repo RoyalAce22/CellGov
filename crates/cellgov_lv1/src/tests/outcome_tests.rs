@@ -31,7 +31,6 @@ fn request(number: u64) -> HypercallRequest {
     }
 }
 
-/// The outcome of `request` at the firmware version `firmware`.
 fn outcome_at(request: &HypercallRequest, firmware: Option<&str>) -> Outcome {
     let groups = GroupStates::default();
     let memory = GuestMemory::new(0);

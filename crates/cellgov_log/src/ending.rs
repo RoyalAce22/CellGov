@@ -47,8 +47,8 @@ impl End {
     }
 }
 
-/// Copies a panic of the process to the log. It never waits for a lock, which
-/// the panicking thread can hold.
+/// Copies a panic of the process to the log. It never waits for the lock of the
+/// log, which the panicking thread can hold.
 pub fn panicked(info: &PanicHookInfo<'_>) {
     let level = if ENDS_THE_RUN.get() {
         Level::Fatal

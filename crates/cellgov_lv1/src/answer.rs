@@ -55,8 +55,8 @@ pub struct HypercallAnswer {
     /// The writes whose bytes no source gives, which the runtime marks after
     /// it lands [`Self::effects`].
     pub unsourced: Vec<UnsourcedWrite>,
-    /// The part that would give a value that the handler assumed, or that
-    /// would do what the handler left out, or `None`.
+    /// The part whose value the handler assumed, or that the handler left out,
+    /// or `None`.
     ///
     /// A value that CellGov declares for its own console, such as the MAC
     /// address or the clock origin, is not assumed: it differs per console.
@@ -226,12 +226,6 @@ impl HypercallAnswer {
 
     /// The part that the answer to `request` lacks, or `None` when each value
     /// has a source and the handler left out no part.
-    ///
-    /// The part is one of these:
-    ///
-    /// - [`Self::assumed`];
-    /// - a memory write of [`Self::unsourced`];
-    /// - a register that [`Self::output_source`] leaves out.
     ///
     /// The result covers no change that a handler makes to CTR, CR or the
     /// reservation; see [`return_path::table`].
@@ -488,47 +482,29 @@ pub enum HypercallRefusal {
     },
 }
 
-impl std::error::Error for HypercallRefusal {}
-
-/// Where the run stopped, and the values of the case: its ids and addresses.
-impl std::fmt::Display for HypercallRefusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}: {}", self.place(), self.case())
-    }
-}
-
 impl HypercallRefusal {
-    /// The call or the interrupt at which the run stopped.
+    /// Where the run stopped.
+    ///
+    /// For a call, the text continues a sentence that starts with the name of
+    /// the hypercall [`Self::number`]. The printer adds that name. For an interrupt or an
+    /// event, the text is whole.
     pub fn place(&self) -> String {
-        let call = |number: u64, unit: &UnitId, pc: &u64| {
-            format!("hypercall {number} from {unit:?} at pc 0x{pc:016x}")
-        };
         match self {
-            Self::Unmodelled { number, unit, pc }
-            | Self::UnmodelledInput {
-                number, unit, pc, ..
+            Self::Unmodelled { unit, pc, .. }
+            | Self::UnmodelledInput { unit, pc, .. }
+            | Self::DeviceOwnedByte { unit, pc, .. }
+            | Self::RepositoryNode { unit, pc, .. }
+            | Self::SystemManagerRequest { unit, pc, .. }
+            | Self::DispatcherRequest { unit, pc, .. }
+            | Self::StorageCommand { unit, pc, .. }
+            | Self::PartitionShutdown { unit, pc, .. } => {
+                format!("from {unit:?} at pc 0x{pc:016x}")
             }
-            | Self::DeviceOwnedByte {
-                number, unit, pc, ..
-            } => call(*number, unit, pc),
-            Self::ProblemState { number, unit, pc } => {
-                format!("problem-state {}", call(*number, unit, pc))
-            }
-            Self::RepositoryNode { unit, pc, .. } => {
-                format!("repository read from {unit:?} at pc 0x{pc:016x}")
+            Self::ProblemState { unit, pc, .. } => {
+                format!("from problem state of {unit:?} at pc 0x{pc:016x}")
             }
             Self::RepositorySecondValueUnobserved { unit, pc, lr, .. } => {
-                format!("repository read from {unit:?} at pc 0x{pc:016x}, lr 0x{lr:016x}")
-            }
-            Self::SystemManagerRequest { unit, pc, .. }
-            | Self::DispatcherRequest { unit, pc, .. } => {
-                call(lv1_call::WRITE_VIRTUAL_UART, unit, pc)
-            }
-            Self::StorageCommand { unit, pc, .. } => {
-                call(lv1_call::STORAGE_SEND_DEVICE_COMMAND, unit, pc)
-            }
-            Self::PartitionShutdown { unit, pc, .. } => {
-                call(lv1_call::SHUTDOWN_LOGICAL_PARTITION, unit, pc)
+                format!("from {unit:?} at pc 0x{pc:016x}, lr 0x{lr:016x}")
             }
             Self::MediatedExternal { unit, pc, .. } => {
                 format!("the mediated external interrupt that {unit:?} took at pc 0x{pc:016x}")
@@ -572,15 +548,12 @@ impl HypercallRefusal {
         })
     }
 
-    /// The ids and the addresses of the case.
-    pub fn case(&self) -> String {
+    /// The case of the stop, with its ids and addresses, or `None` when the
+    /// call itself is the case.
+    pub fn case(&self) -> Option<String> {
         let node = |key: &RepositoryKey| format!("repository node {key}");
-        match self {
-            Self::Unmodelled { number, .. } | Self::ProblemState { number, .. } => {
-                let name = lv1_call::lookup(*number).map_or("", |row| row.name);
-                let space = if name.is_empty() { "" } else { " " };
-                format!("hypercall {number}{space}{name}")
-            }
+        Some(match self {
+            Self::Unmodelled { .. } | Self::ProblemState { .. } => return None,
             Self::UnmodelledInput { what, .. }
             | Self::MediatedExternal { what, .. }
             | Self::DeviceInterrupt { what, .. }
@@ -633,7 +606,7 @@ impl HypercallRefusal {
             Self::PartitionShutdown { command, .. } => {
                 format!("the partition ends, with command 0x{command:x}")
             }
-        }
+        })
     }
 
     /// The hypercall number the refusal names, or `None` for the take of

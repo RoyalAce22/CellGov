@@ -210,8 +210,8 @@ fn run(number: u64, lev: u8, supervisor: bool) -> Records {
 const CALL_PLACE: &str = "args 0x0 0x80 0x4 0x0 0x0 0x0 0x0 0x0, pc 0x14";
 
 /// Whether the hypervisor refused hypercall `number` from the `sc` at
-/// [`SC_PC`], and the history has it as a hypercall. A runtime with no firmware
-/// answers no hypercall.
+/// [`SC_PC`]. A runtime with no firmware answers no hypercall. Asserts that the
+/// history has the call as a hypercall.
 fn refused(number: u64, records: &Records) -> bool {
     let name = cellgov_log::Hypercall(number);
     let name = match name.name() {

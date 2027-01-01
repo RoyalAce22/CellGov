@@ -677,7 +677,8 @@ impl Runtime {
             if let Err(err) = mem.mark_unsourced(range, origin) {
                 debug_assert!(
                     false,
-                    "{origin} for {unit:?}, which the space refuses: {err}"
+                    "hypercall {} left {what} for {unit:?}, which the space refuses: {err}",
+                    request.number
                 );
                 self.lv2_host.log_call_break(
                     "dispatch.hypervisor_unsourced_write_refused",
@@ -712,7 +713,7 @@ impl Runtime {
         let spu = self.spu_areas.spu_of(unit);
         debug_assert!(
             spu.is_some(),
-            "{origin}, which a transfer of {unit:?} reads: only a unit behind an SPU area \
+            "{origin:?}, which a transfer of {unit:?} reads: only a unit behind an SPU area \
              queues one in a run whose hypervisor enables an SPE"
         );
         let stop = SpuMfcStop::UnsourcedMainStorage { real, origin };

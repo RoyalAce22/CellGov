@@ -46,7 +46,7 @@ fn the_hw_config_read_answers_status_0_and_the_captured_node_values() {
     hv.set_firmware(&row[0]);
     let answer = match hv.dispatch(&request) {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
     };
     assert_eq!(answer.r3, 0, "r3");
     let outputs = answer.outputs().expect("r4 to r10");

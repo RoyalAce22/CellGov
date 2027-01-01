@@ -1,7 +1,7 @@
 //! The calls of the guest, for the log.
 //!
-//! Each record comes from the point that gives `cellgov_trace` the same call,
-//! in every mode. No guest state depends on a record.
+//! The runtime makes the record of a call where it traces that call, and makes
+//! it in every mode. No guest state depends on a record.
 
 use std::collections::BTreeMap;
 
@@ -118,7 +118,7 @@ impl CallTally {
     }
 }
 
-/// A system call that the trace holds and LV2 did not answer yet.
+/// A system call that the runtime entered and LV2 did not answer yet.
 ///
 /// [`Runtime::note_system_call`] takes it with the outcome.
 #[derive(Debug)]
@@ -293,7 +293,7 @@ fn is_open_call_of(call: &CallRecord, unit: UnitId) -> bool {
     call.unit == unit && call.result.is_none() && matches!(call.number, CallNumber::System(_))
 }
 
-/// The part that would give the value of a reserved read at `read` in
+/// The missing part that would give the value of the reserved read `read` in
 /// `memory`.
 pub(super) fn reserved_gap(memory: &GuestMemory, read: &ProvisionalRead) -> Gap {
     const RSX: Gap = Gap::not_modelled(System::Gpu, "the memory and the registers of the RSX");

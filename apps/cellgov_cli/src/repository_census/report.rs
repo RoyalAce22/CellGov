@@ -7,6 +7,7 @@ use cellgov_boot::kernel::{
     DeviceOwnedCause, KernelPosition, KernelRun, KernelRunStop, KernelStorageRequest, KernelWork,
     SpeAreaAccess, SpeAreaCause,
 };
+use cellgov_boot::{refusal_place_text, refusal_text, spu_mfc_text, unsourced_text};
 use cellgov_diag::{Gap, System};
 use cellgov_install::manifest::Sha256;
 use cellgov_log::{gap_line, stop_line, StopReason};
@@ -63,26 +64,7 @@ pub(super) fn stop_records(boot: &KernelRun, max_steps: usize) -> Vec<Record> {
     let mut places = places_of(stop);
     let mut also = Vec::new();
     if let Some(missing) = &boot.missing_sectors {
-        let sectors = match missing_gap(missing) {
-            Some(gap) => StopReason::Gap(gap),
-            None => StopReason::Event(System::Storage, missing.to_string()),
-        };
-        if matches!(stop, KernelRunStop::Refused(_)) {
-            if matches!(sectors, StopReason::Gap(_)) {
-                places.push(missing.to_string());
-            }
-            reason = sectors;
-        } else {
-            // The commit of a step that faults can also complete a storage
-            // request. The fault is then the stop.
-            let source = sectors.source();
-            also = match &sectors {
-                StopReason::Gap(gap) => {
-                    vec![Record::gap(gap), Record::new(Level::Debug, source, missing)]
-                }
-                StopReason::Event(_, text) => vec![Record::new(Level::Warn, source, text)],
-            };
-        }
+        also = add_missing_sectors(stop, missing, &mut reason, &mut places);
     }
     let level = match stop {
         KernelRunStop::StepCap
@@ -98,6 +80,37 @@ pub(super) fn stop_records(boot: &KernelRun, max_steps: usize) -> Vec<Record> {
     records.extend(places.map(|place| Record::new(Level::Debug, reason.source(), place)));
     records.extend(also);
     records
+}
+
+/// Puts `missing` into the stop `stop`. The sectors that a refusal is for
+/// become its `reason`, with their place in `places`. Otherwise the result has
+/// records of their own.
+fn add_missing_sectors(
+    stop: &KernelRunStop,
+    missing: &MissingSectors,
+    reason: &mut StopReason,
+    places: &mut Vec<String>,
+) -> Vec<Record> {
+    let sectors = match missing_gap(missing) {
+        Some(gap) => StopReason::Gap(gap),
+        None => StopReason::Event(System::Storage, missing.to_string()),
+    };
+    if !matches!(stop, KernelRunStop::Refused(_)) {
+        // The commit of a step that faults can also complete a storage
+        // request. The fault is then the stop.
+        let source = sectors.source();
+        return match &sectors {
+            StopReason::Gap(gap) => {
+                vec![Record::gap(gap), Record::new(Level::Debug, source, missing)]
+            }
+            StopReason::Event(_, text) => vec![Record::new(Level::Warn, source, text)],
+        };
+    }
+    if matches!(sectors, StopReason::Gap(_)) {
+        places.push(missing.to_string());
+    }
+    *reason = sectors;
+    Vec::new()
 }
 
 /// The missing part behind `missing`, with the option that gives it. It is
@@ -141,7 +154,12 @@ fn fault_text(stop: &KernelRunStop) -> Option<String> {
 /// The reason of a stop with no gap.
 fn event_of(stop: &KernelRunStop, max_steps: usize) -> StopReason {
     let (system, text) = match stop {
-        KernelRunStop::Refused(refusal) => (System::Lv1, refusal.case()),
+        KernelRunStop::Refused(refusal) => (
+            System::Lv1,
+            refusal
+                .case()
+                .unwrap_or_else(|| refusal_place_text(refusal)),
+        ),
         KernelRunStop::HostWriteUnsettled(stop) => {
             (System::Boot, format!("a refused host write: {stop}"))
         }
@@ -169,11 +187,11 @@ fn event_of(stop: &KernelRunStop, max_steps: usize) -> StopReason {
 fn places_of(stop: &KernelRunStop) -> Vec<String> {
     match stop {
         KernelRunStop::Refused(refusal) => vec![match refusal.gap() {
-            Some(gap) if refusal.case() != gap.thing => refusal.to_string(),
+            Some(gap) if refusal.case().as_deref() != Some(gap.thing) => refusal_text(refusal),
             // The reason has the whole case.
-            _ => refusal.place(),
+            _ => refusal_place_text(refusal),
         }],
-        KernelRunStop::SpuMfc(refused) => vec![refused.to_string()],
+        KernelRunStop::SpuMfc(refused) => vec![spu_mfc_text(refused)],
         KernelRunStop::GpuCommand(refused) => vec![refused.to_string()],
         KernelRunStop::Fault { fault, .. } | KernelRunStop::UnitFault { fault, .. } => {
             let what = stop.gap().and_then(|_| fault_text(stop));
@@ -238,8 +256,9 @@ fn places_of(stop: &KernelRunStop) -> Vec<String> {
             real,
             origin,
         } => vec![format!(
-            "hardware thread {thread}{}, real address 0x{real:x}, EA 0x{ea:016x}: {origin}",
-            at_pc(*pc)
+            "hardware thread {thread}{}, real address 0x{real:x}, EA 0x{ea:016x}: {}",
+            at_pc(*pc),
+            unsourced_text(origin)
         )],
         KernelRunStop::NoWake { paused } => {
             let wake = |wakes: bool| {

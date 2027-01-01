@@ -10,7 +10,6 @@ use cellgov_terminal::ending::{record_ends, EndRecorder};
 use super::terminal::show_warning;
 use crate::guest_output::{GuestOutputError, GuestReceiver};
 
-/// The build of this program.
 const BUILD: Build = Build {
     version: env!("CARGO_PKG_VERSION"),
     commit: env!("BUILD_COMMIT"),

@@ -87,7 +87,7 @@ fn the_storage_search_reads_answer_status_0_and_the_unread_node_values() {
         assert_eq!((row[0].as_str(), row[1].as_str()), ("4.93", "1"));
         let answer = match dispatch_4_93(&read(n, lr)) {
             HypercallDisposition::Answered(answer) => answer,
-            HypercallDisposition::Refused(refusal) => panic!("{n:x?}: {refusal}"),
+            HypercallDisposition::Refused(refusal) => panic!("{n:x?}: {refusal:?}"),
         };
         assert_eq!(answer.r3, 0, "r3 of {n:x?}");
         let outputs = answer.outputs().expect("r4 to r10");

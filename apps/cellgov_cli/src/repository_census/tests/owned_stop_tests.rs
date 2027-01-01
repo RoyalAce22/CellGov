@@ -51,8 +51,8 @@ fn an_owned_byte_stop_names_its_ea_its_real_address_and_the_owning_device() {
     assert_eq!(
         stop_text(&KernelRunStop::Refused(refusal)),
         "Fatal lv1: Stopped: not modelled: the value of a byte that a device owns\n\
-         Debug lv1: hypercall 95 from UnitId(1) at pc 0x0000000000000040: a page table read at \
-         real 0x0000000000000080, a byte that the device of the register file at real \
+         Debug lv1: read_htab_entries (95) from UnitId(1) at pc 0x0000000000000040: a page table \
+         read at real 0x0000000000000080, a byte that the device of the register file at real \
          0x0000000000000100 owns (owners: 2)"
     );
 }

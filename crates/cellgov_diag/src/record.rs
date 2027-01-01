@@ -45,7 +45,7 @@ impl Place {
     /// The place of an event before the first step.
     pub const START: Self = Self::at_step(0);
 
-    /// The place of an event of no thread, when the runtime took `step` steps.
+    /// The place of an event of no thread, after the runtime took `step` steps.
     #[must_use]
     pub const fn at_step(step: u64) -> Self {
         Self {

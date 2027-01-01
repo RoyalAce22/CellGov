@@ -21,7 +21,7 @@ const START: &str = "sink test: ";
 /// earlier step, as the record of a hypercall that the runtime answers late.
 const STEP: u64 = 7;
 
-/// Prints a record of each level on each stream with `sink`.
+/// Prints with `sink` a record at Warn, Info and Debug on each stream.
 fn print_with(name: &'static str, sink: &dyn BootSink) {
     for level in [Level::Warn, Level::Info, Level::Debug] {
         for stream in [
@@ -104,8 +104,8 @@ fn a_sink_prints_a_record_on_its_stream_at_any_level() {
     );
     let run = std::fs::read_to_string(log.join(LATEST_FILE)).expect("read the pointer");
     let run = log.join(run.trim_end());
-    // The log has each other stream down to its level, and the dump file has
-    // the dumps of each level.
+    // The log has each stream but TerminalOnly, down to Info. The dump file has
+    // the dumps of all three levels.
     let streams = |levels: &'static [&'static str], text: fn(&str) -> String| -> Vec<String> {
         let sinks = ["console", "stderr"].into_iter();
         let lines = sinks.flat_map(move |sink| {

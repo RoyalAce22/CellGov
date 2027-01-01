@@ -47,8 +47,8 @@ pub enum CallEnd {
 /// The last calls and PCs of one run, and each call that is still open.
 ///
 /// The boot thread fills it. A panic and Ctrl-C can read it on another thread,
-/// which is the reason for the lock. The boot holds the lock only while it
-/// changes the lists, and a reader gives up after a bounded number of tries.
+/// which is the reason for the lock. A reader gives up after a bounded number
+/// of tries.
 #[derive(Debug, Default)]
 pub struct RecentCalls {
     /// The step count of the run. It has no lock, so each line of the log can

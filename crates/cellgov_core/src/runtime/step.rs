@@ -635,7 +635,7 @@ impl Runtime {
         super::StepIndex::new(self.steps_taken as u64)
     }
 
-    /// Record the reserved-zero reads every address space logged since
+    /// Record the reserved-zero reads that every address space logged since
     /// the previous drain, attributed to `unit` at the current step.
     ///
     /// Drained in every mode so the per-memory log never outlives one

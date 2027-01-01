@@ -1,5 +1,5 @@
-//! The transcript's numbering and line shape, and the redactor that
-//! keeps console identifiers out of it.
+//! The transcript's numbering and line shape, and the mask of console
+//! identifiers in it.
 
 use cellgov_log::redact::{MASKED_ID, MASKED_MAC};
 

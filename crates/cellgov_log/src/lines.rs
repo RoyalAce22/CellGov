@@ -79,7 +79,8 @@ impl Message {
         let runs_the_boot = RUNS_THE_BOOT.get();
         let calls = match level {
             _ if runs_the_boot => recent::for_record(level),
-            // The record changes nothing that a later one of the boot has.
+            // This read does not change the history that a later record of the
+            // boot gets.
             Level::Fatal | Level::Error => recent::recent_calls().text(),
             _ => None,
         };
@@ -236,8 +237,8 @@ pub fn hold(show: fn(&str)) {
 /// at [`Level::Error`] or [`Level::Fatal`] also gets the history of
 /// [`recent_calls`](crate::recent_calls).
 ///
-/// A message of a thread that does not run the boot comes after the last record
-/// of the log.
+/// A message of a thread that does not run the boot has no step count. It comes
+/// after the last record of the log.
 pub fn copy(level: Level, text: &str) {
     // An empty line sets parts of the output apart on a terminal.
     if !text.trim().is_empty() {
@@ -315,13 +316,14 @@ pub struct Program {
 /// held messages come first. The log has the messages from
 /// [`Level::Fatal`] down to `lowest`. The result takes the guest's text.
 ///
-/// `started` runs when the log is open. The caller gives [`panicked`] and
-/// [`interrupted`] the abnormal ends of the process there.
+/// `started` runs when the log is open. There the caller installs the hooks
+/// that call [`panicked`] and [`interrupted`].
 ///
 /// [`panicked`]: crate::panicked
 /// [`interrupted`]: crate::interrupted
 ///
-/// A refusal of the host gives a warning, and the boot gets no log.
+/// If the host refuses the folder or a file of the log, `open` shows a warning,
+/// and the boot gets no log.
 pub fn open(
     log_dir: &Path,
     subject: &Subject,

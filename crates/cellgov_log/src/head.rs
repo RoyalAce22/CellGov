@@ -8,12 +8,6 @@ use crate::lines::Program;
 use crate::record::one_line;
 
 /// The number of the format that `docs/reference/boot_log.md` describes.
-/// The earlier formats:
-/// - Format 1 had no mark on the bytes of guest memory.
-/// - Format 2 had no `debug.log`.
-/// - Format 3 had numbers with no name.
-/// - Format 4 had no recent calls.
-/// - Format 5 had a host time on each line, and other files.
 const FORMAT: u32 = 6;
 /// The last line of the head.
 const END: &str = "---";
@@ -84,7 +78,7 @@ impl Build {
 }
 
 /// The system family, the processor type and the thread count. The head names
-/// nothing else of the host, so that it does not tell whose log this is.
+/// nothing else of the host, so that the host fields do not identify the user.
 fn host_text(threads: Option<usize>) -> String {
     let threads = threads.map_or_else(|| UNKNOWN.to_string(), |count| count.to_string());
     let (system, processor) = (std::env::consts::OS, std::env::consts::ARCH);

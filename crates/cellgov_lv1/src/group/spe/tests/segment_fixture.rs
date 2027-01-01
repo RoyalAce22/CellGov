@@ -258,7 +258,7 @@ impl World {
     pub(crate) fn call(&mut self, number: u64, inputs: [u64; 3]) -> HypercallAnswer {
         match self.dispatch(number, inputs) {
             HypercallDisposition::Answered(answer) => answer,
-            HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+            HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
         }
     }
 

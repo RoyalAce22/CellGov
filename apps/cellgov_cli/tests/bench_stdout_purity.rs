@@ -262,9 +262,8 @@ fn the_boot_run_bar_never_changes_what_stdout_says() {
         "a threshold line landed on the result stream"
     );
 
-    // Two equal boots have equal logs apart from the head, also with a bar in one
-    // of them, whose lines have a host time. The terminal has each line of the
-    // log.
+    // Two equal boots have equal logs apart from the head, also if one draws a
+    // bar. A bar line has a host time. The terminal has each line of the log.
     let runs = run_folders(&log);
     let [first, second] = &runs[..] else {
         panic!("two runs: {runs:?}");

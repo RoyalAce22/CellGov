@@ -73,8 +73,8 @@ pub const FAULT_UNSOURCED_STORAGE: u32 = FAULT_UNMODELLED | 5;
 /// The class half of a fault code.
 const CLASS_MASK: u32 = 0xFFFF_0000;
 
-/// The part of the PPU that CellGov does not model, or `None` for a code of
-/// another cause.
+/// The part that CellGov does not model behind a PPU fault, or `None` for a
+/// code of another cause.
 ///
 /// The code of [`crate::exec::PpuFault::Unmodelled`] does not hold the name of
 /// the state. The step's diagnostics hold it.

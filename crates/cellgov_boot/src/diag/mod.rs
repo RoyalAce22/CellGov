@@ -1,5 +1,5 @@
-//! Diagnostic formatting for a boot: reads runtime state, produces
-//! strings.
+//! Diagnostics for a boot: reads runtime state, and produces report text
+//! and events.
 //!
 //! `pc_ring` readers assume a single-threaded stepper; a concurrent
 //! writer would tear reads.

@@ -351,10 +351,10 @@ impl Runtime {
     /// fanout.
     ///
     /// A write into a shared view of `space` would leave the sibling
-    /// views incoherent. The guard logs `site` as an invariant break, so
-    /// the witness stays loud in a release build, then fails a debug
-    /// assertion. `what` names the write and `replication` names the
-    /// missing replication.
+    /// views incoherent. The guard logs `site` as an invariant break, which
+    /// a release build also records, then fails a debug assertion. `what`
+    /// names the write, and `replication` names what gets no cross-space
+    /// replication.
     #[inline]
     pub(in crate::runtime) fn guard_unreplicated_write(
         &mut self,

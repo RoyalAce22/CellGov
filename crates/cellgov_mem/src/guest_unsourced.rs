@@ -24,12 +24,6 @@ pub struct UnsourcedOrigin {
     pub what: &'static str,
 }
 
-impl std::fmt::Display for UnsourcedOrigin {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "hypercall {} left {}", self.hypercall, self.what)
-    }
-}
-
 /// Unsourced bytes `[start, end)` that one write left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct UnsourcedSpan {

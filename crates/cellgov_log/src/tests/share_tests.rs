@@ -88,7 +88,7 @@ fn a_bundle_has_the_bytes_of_each_log_and_no_dump_of_memory() {
         .collect();
     assert_eq!(unpacked(&bundle.bytes), expected);
 
-    // A boot compresses a log after the list of the files.
+    // A boot can compress a log after `share` lists it.
     let folder = scratch.join(RUN);
     let read = read(&folder, KERNEL_FILE.to_owned()).expect("read the gzip file");
     assert_eq!(read, ("kernel.tty.gz".to_owned(), b"packed".to_vec()));

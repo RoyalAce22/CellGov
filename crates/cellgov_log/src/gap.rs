@@ -19,7 +19,8 @@ fn name_of(system: System) -> &'static str {
 }
 
 /// The text of `gap` inside a sentence:
-/// `not modelled: <thing>, when <case> (needs: <part>)`.
+/// `<label>: <thing>, when <case> (needs: <part>)`. The label is `not modelled`
+/// or `not provided`.
 pub fn gap_text(gap: &Gap) -> String {
     let label = match gap.kind {
         GapKind::NotModelled => "not modelled",

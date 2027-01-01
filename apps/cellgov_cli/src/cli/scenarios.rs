@@ -158,7 +158,12 @@ pub(crate) fn report(name: &str, result: &ScenarioResult) -> String {
         ScenarioOutcome::MaxStepsExceeded => "MaxStepsExceeded".to_owned(),
         ScenarioOutcome::TimeOverflow => "TimeOverflow".to_owned(),
         ScenarioOutcome::CommitRefused(e) => format!("CommitRefused ({e})"),
-        ScenarioOutcome::HypercallRefused(e) => format!("HypercallRefused ({e})"),
+        ScenarioOutcome::HypercallRefused(refusal) => {
+            format!(
+                "HypercallRefused ({})",
+                cellgov_boot::refusal_text(&refusal)
+            )
+        }
         ScenarioOutcome::HostWriteUnsettled(e) => format!("HostWriteUnsettled ({e})"),
         ScenarioOutcome::GpuCommandRefused(e) => format!("GpuCommandRefused ({e})"),
     };

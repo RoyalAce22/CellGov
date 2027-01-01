@@ -447,7 +447,7 @@ fn a_refused_repository_read_names_its_key_as_text() {
     assert_eq!(
         stop_text(&stop),
         "Fatal lv1: Stopped: not modelled: the values of a repository node\n\
-         Debug lv1: repository read from UnitId(1) at pc 0x800000000000ce3c: repository node lpar \
-         2 bi.rgntotal"
+         Debug lv1: read_repository_node (91) from UnitId(1) at pc 0x800000000000ce3c: repository \
+         node lpar 2 bi.rgntotal"
     );
 }

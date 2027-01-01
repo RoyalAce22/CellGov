@@ -99,8 +99,8 @@ fn an_unsourced_write_over_the_source_of_a_queued_transfer_stops_the_run_at_the_
         if let Some(stop) = stop.filter(|_| at == MARKED) {
             assert_eq!(
                 stop.to_string(),
-                "the MFC of physical SPU 3: hypercall 67 left a copy of a register at real \
-                 0x0000000000001010, which a queued command reads"
+                "the MFC of physical SPU 3: a queued command reads the unknown value at real \
+                 0x0000000000001010"
             );
         }
     }

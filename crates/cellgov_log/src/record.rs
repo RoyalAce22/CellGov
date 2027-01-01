@@ -40,8 +40,9 @@ fn source_of(level: Level) -> &'static str {
     }
 }
 
-/// The record of the message `text`, written after `step` steps, or `None` for
-/// a message with no place among the steps. Each of its lines has a line end.
+/// The record of the message `text`, written after `step` steps. `step` is
+/// `None` for a message with no place among the steps. Each line of the record
+/// has a line end.
 pub(crate) fn record(step: Option<u64>, level: Level, text: &str) -> String {
     let step = step.map_or_else(|| "-".to_owned(), |step| step.to_string());
     let mut out = format!("{step:>12} {:<5}", name_of(level));

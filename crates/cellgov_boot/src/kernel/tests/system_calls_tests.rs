@@ -184,8 +184,8 @@ fn sc_of(number: u64) -> u64 {
     0x1_0000 + 8 * number
 }
 
-/// The records of a run whose step `n` is the entry `n - 1` of `steps`. The
-/// history of the run has the same ends.
+/// The records of a run whose step `n` is the entry `n - 1` of `steps`. Also
+/// checks that the history of the run has the same ends.
 fn records_of(steps: &[Do]) -> Vec<Said> {
     let sink = Records::default();
     let mut log = SystemCallLog::new(&sink, "4.93");

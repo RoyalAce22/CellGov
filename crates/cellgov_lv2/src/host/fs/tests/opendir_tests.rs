@@ -1,4 +1,4 @@
-//! `sys_fs_opendir` dispatch tests: mount-backed directory resolution and the EFAULT/ENOENT/ENOTDIR rejection paths.
+//! `sys_fs_opendir` dispatch tests.
 
 use cellgov_diag::{Gap, Outcome, System};
 use cellgov_event::UnitId;

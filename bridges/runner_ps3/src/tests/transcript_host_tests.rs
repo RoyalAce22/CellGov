@@ -1,6 +1,5 @@
-//! The redactor keeps the console's address out of the transcript in
-//! each form a run can carry. Every address is a documentation address
-//! (RFC 5737).
+//! The transcript masks the host that the runner reaches the console by.
+//! Every address is a documentation address (RFC 5737).
 
 use super::*;
 

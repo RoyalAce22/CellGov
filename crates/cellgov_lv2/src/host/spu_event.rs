@@ -214,7 +214,7 @@ impl Lv2Host {
             .bind_thread_queue(thread_id, queue_number, queue_id)
         {
             Ok(()) => {
-                // A queue keeps no type, so CellGov cannot refuse one.
+                // A queue keeps no type, so CellGov cannot refuse a queue by its type.
                 self.assume(Gap::not_modelled(
                     System::Lv2,
                     "the type of the queue that an SPU thread binds",

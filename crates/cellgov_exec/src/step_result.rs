@@ -160,7 +160,7 @@ impl LocalDiagnostics {
         }
     }
 
-    /// Diagnostics carrying only the program counter.
+    /// Diagnostics with only the program counter.
     #[inline]
     pub const fn with_pc(pc: u64) -> Self {
         Self {
@@ -178,7 +178,7 @@ impl LocalDiagnostics {
         }
     }
 
-    /// Diagnostics carrying program counter and faulting effective address.
+    /// Diagnostics with the program counter and the faulting effective address.
     #[inline]
     pub const fn with_pc_ea(pc: u64, ea: u64) -> Self {
         Self {
@@ -196,7 +196,7 @@ impl LocalDiagnostics {
         }
     }
 
-    /// Diagnostics carrying program counter and link register.
+    /// Diagnostics with the program counter and the link register.
     #[inline]
     pub const fn with_pc_lr(pc: u64, lr: u64) -> Self {
         Self {
@@ -214,7 +214,7 @@ impl LocalDiagnostics {
         }
     }
 
-    /// Diagnostics carrying program counter, link register, and syscall LEV field.
+    /// Diagnostics with the program counter, the link register and the syscall LEV field.
     #[inline]
     pub const fn with_pc_lr_syscall_lev(pc: u64, lr: u64, syscall_lev: u8) -> Self {
         Self {
@@ -232,7 +232,7 @@ impl LocalDiagnostics {
         }
     }
 
-    /// Diagnostics carrying program counter, faulting EA, and register dump.
+    /// Diagnostics with the program counter, the faulting EA and a register dump.
     #[inline]
     pub const fn with_fault(pc: u64, ea: u64, regs: FaultRegisterDump) -> Self {
         Self {

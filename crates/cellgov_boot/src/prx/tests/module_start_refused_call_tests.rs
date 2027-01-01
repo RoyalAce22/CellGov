@@ -130,7 +130,7 @@ fn a_module_start_logs_each_call_once_and_its_error_names_the_refused_hypercall(
     assert_eq!(*sink.0.borrow(), expected);
     // Only the log has the record of the refused call, so the error names it.
     let error = error.to_string();
-    let refused = "hypercall refused: problem-state hypercall 74 from ";
+    let refused = "hypercall refused: get_logical_partition_id (74) from problem state of ";
     assert!(error.contains(refused), "{error}");
 
     let history = sink.1.text().expect("a history");

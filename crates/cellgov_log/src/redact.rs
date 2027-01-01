@@ -83,9 +83,9 @@ fn replace_spans(chars: &[char], mut spans: Vec<Span>) -> String {
 }
 
 /// Each run of at least [`ID_HEX_DIGITS`] hex digits that starts within
-/// [`ID_SEARCH_WINDOW`] characters after a keyword. Every such run is
-/// masked, not only the first: a table with the labels in one row and
-/// the values in the next puts both values after the `PSID` label.
+/// [`ID_SEARCH_WINDOW`] characters after a keyword. The function masks all of
+/// these runs. A table with the labels in one row and the values in the next
+/// puts both values after the `PSID` label.
 fn id_spans(chars: &[char]) -> Vec<(usize, usize, &'static str)> {
     let mut spans = Vec::new();
     for keyword in ID_KEYWORDS {
@@ -108,7 +108,7 @@ fn id_spans(chars: &[char]) -> Vec<(usize, usize, &'static str)> {
 }
 
 /// Pushes each run of at least [`ID_HEX_DIGITS`] hex digits that starts within
-/// [`ID_SEARCH_WINDOW`] characters at `from`.
+/// [`ID_SEARCH_WINDOW`] characters of `from`.
 fn push_id_runs(chars: &[char], from: usize, spans: &mut Vec<(usize, usize, &'static str)>) {
     let window_end = (from + ID_SEARCH_WINDOW).min(chars.len());
     let mut run_start = from;
@@ -208,8 +208,9 @@ fn octet_run(
     Some(ends)
 }
 
-/// Each dotted IPv4 address that no alphanumeric character, dot or
-/// further dotted field touches. A span leaves out a port after a colon.
+/// Each dotted IPv4 address with no dot before it, and no alphanumeric
+/// character or further dotted field against it. A span leaves out a port
+/// after a colon.
 fn dotted_host_spans(chars: &[char]) -> Vec<Span> {
     let mut spans = Vec::new();
     let mut at = 0;

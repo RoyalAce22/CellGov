@@ -342,9 +342,8 @@ impl Runtime {
 
         // Breaks logged after the dispatch-time drain (apply_lv2_effects
         // inside the dispatch folds, the RSX mirror failures above) must
-        // trace inside this commit's window: fire_timer_wakes drains only
-        // when its queue is non-empty, and on a process-exit final commit
-        // there is no later boundary to pick them up.
+        // trace inside this commit's window: a process-exit final commit has
+        // no later boundary to pick them up.
         self.drain_invariant_breaks_of(Some(source), None);
         // Host-side reads of a reserved region during this commit (an
         // LV2 arm or the RSX model reading guest memory) attribute to

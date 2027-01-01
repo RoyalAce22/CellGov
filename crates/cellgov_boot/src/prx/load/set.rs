@@ -314,7 +314,7 @@ fn report_unbound_variables(sink: &dyn BootSink, at: Place, stats: &GotPatchStat
 }
 
 /// Report the loaded set, the variable imports left unbound, and each
-/// export namespace two libraries published.
+/// export namespace that two libraries published.
 fn report_load(
     sink: &dyn BootSink,
     at: Place,

@@ -9,15 +9,25 @@ use cellgov_ps3_abi::lv2::syscall::{
 use std::num::NonZeroU8;
 
 #[test]
-fn a_break_about_a_system_call_carries_its_number_and_leaves_it_out_of_the_details() {
+fn a_break_about_a_call_carries_its_number_and_leaves_it_out_of_the_details() {
     const ZEROS: &str = "(r3=0x0 r4=0x0 r5=0x0 r6=0x0 r7=0x0 r8=0x0 r9=0x0 r10=0x0)";
     let args = [0; 8];
     let mut wide = args;
     wide[0] = 0x1_0000_2000;
     let cases = [
         (
+            Lv2Request::Hypercall {
+                lev: NonZeroU8::new(1).unwrap(),
+                r11: 91,
+                args,
+            },
+            CallNumber::Hypercall(91),
+            "dispatch.hypercall_rejected",
+            format!("with LEV 1 from PS3 usermode; hypercalls are a programming error {ZEROS}"),
+        ),
+        (
             Lv2Request::Unsupported { number: 900, args },
-            900,
+            CallNumber::System(900),
             "dispatch.unsupported_stub",
             format!("has no dispatch handler {ZEROS}; returning CELL_ENOSYS"),
         ),
@@ -26,7 +36,7 @@ fn a_break_about_a_system_call_carries_its_number_and_leaves_it_out_of_the_detai
                 number: SYS_PRX_UNLOAD_MODULE,
                 args: wide,
             },
-            SYS_PRX_UNLOAD_MODULE,
+            CallNumber::System(SYS_PRX_UNLOAD_MODULE),
             "dispatch.arg_high_bits",
             "u32 field id=0x0000000100002000 carries high bits; returning CELL_EINVAL instead \
              of answering about 0x00002000"
@@ -37,7 +47,7 @@ fn a_break_about_a_system_call_carries_its_number_and_leaves_it_out_of_the_detai
                 number: SYSCALL_TABLE_SLOTS,
                 args,
             },
-            SYSCALL_TABLE_SLOTS,
+            CallNumber::System(SYSCALL_TABLE_SLOTS),
             "dispatch.no_such_syscall",
             format!("is outside the LV2 syscall table {ZEROS}; returning CELL_ENOSYS"),
         ),
@@ -47,12 +57,12 @@ fn a_break_about_a_system_call_carries_its_number_and_leaves_it_out_of_the_detai
                 reason: "a wide argument",
                 args,
             },
-            22,
+            CallNumber::System(22),
             "dispatch.malformed_syscall",
             format!("rejected: a wide argument {ZEROS}"),
         ),
     ];
-    for (request, number, site, details) in cases {
+    for (request, call, site, details) in cases {
         let mut host = Lv2Host::new();
         let _ = host.dispatch(request, UnitId::new(0), &FakeRuntime::new(256));
         let breaks: Vec<_> = host
@@ -60,7 +70,6 @@ fn a_break_about_a_system_call_carries_its_number_and_leaves_it_out_of_the_detai
             .iter()
             .map(|broken| (broken.site, broken.call, broken.details.as_str()))
             .collect();
-        let call = CallNumber::System(number);
         assert_eq!(breaks, [(site, Some(call), details.as_str())]);
     }
 }

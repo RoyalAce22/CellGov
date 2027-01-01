@@ -72,8 +72,7 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
             None,
             None,
             REQUEST_PART,
-            "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: the \
-             reply to request 0x5002 of service 0x5000 on the dispatcher manager's port (a reply of this service, which the dispatcher manager relays from the service or \
+            "the reply to request 0x5002 of service 0x5000 on the dispatcher manager's port (a reply of this service, which the dispatcher manager relays from the service or \
              gives from its own state)",
         ),
         (
@@ -82,8 +81,7 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
             None,
             Some(0x48C06),
             EEPROM_OFFSET_PART,
-            "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: the \
-             reply to request 0x600b for the EEPROM offset 0x48c06 of service 0x6000 on the \
+            "the reply to request 0x600b for the EEPROM offset 0x48c06 of service 0x6000 on the \
              dispatcher manager's port (a reply for this EEPROM offset)",
         ),
         (
@@ -92,8 +90,7 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
             None,
             Some(0x2F00),
             EEPROM_OFFSET_PART,
-            "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: the \
-             reply to request 0x600c for the EEPROM offset 0x02f00 of service 0x6000 on the \
+            "the reply to request 0x600c for the EEPROM offset 0x02f00 of service 0x6000 on the \
              dispatcher manager's port (a reply for this EEPROM offset)",
         ),
         (
@@ -102,8 +99,7 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
             Some(0x12),
             None,
             AUTHORITY_PART,
-            "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: the \
-             reply to request 0x19003 with the authority id 0x0000000000000012 of service 0x19000 \
+            "the reply to request 0x19003 with the authority id 0x0000000000000012 of service 0x19000 \
              on the dispatcher manager's port (the status of the reply for the \
              request's authority id)",
         ),
@@ -131,7 +127,9 @@ fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() 
             "{request:#x}"
         );
         assert_eq!(refusal.number(), Some(163), "{request:#x}");
-        assert_eq!(refusal.to_string(), message, "{request:#x}");
+        let place = "from UnitId(0) at pc 0x8000000000016fd8";
+        assert_eq!(refusal.place(), place, "{request:#x}");
+        assert_eq!(refusal.case().as_deref(), Some(message), "{request:#x}");
     }
 }
 
@@ -147,10 +145,11 @@ fn the_refusal_of_a_request_with_no_request_id_says_so() {
         part: SERVICE_REQUEST_PART,
     };
     assert_eq!(
-        refusal.to_string(),
-        "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: the reply to a \
-         request with no request id of service 0x19000 on the dispatcher manager's port (a reply \
-         of this request, which a service of lv1 gives)"
+        refusal.case().as_deref(),
+        Some(
+            "the reply to a request with no request id of service 0x19000 on the dispatcher \
+             manager's port (a reply of this request, which a service of lv1 gives)"
+        )
     );
 }
 

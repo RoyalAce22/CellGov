@@ -65,7 +65,7 @@ pub struct Lv2Observability {
     ///
     /// The runtime drains these entries after dispatch. [`super::Lv2Host::clear_observability`] preserves entries that arrive after the drain.
     pub(in crate::host) pending_invariant_breaks: Vec<InvariantBreak>,
-    /// The part that would give a result that the running dispatch assumes.
+    /// The gap behind a result that the running dispatch assumes.
     /// See [`super::Lv2Host::assume`].
     pub(in crate::host) assumed: Option<Gap>,
     /// Captured `sys_tty_write` byte stream.

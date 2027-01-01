@@ -3,7 +3,7 @@ use cellgov_testkit::scratch::scratch_labeled;
 use super::*;
 use crate::folder::{GAME_FILE, LOG_FILE, TIMELINE_FILE};
 
-/// The name and the bytes of each file in `run`, sorted by the name.
+/// The name and the text of each file in `run`, sorted by the name.
 fn files(run: &Path) -> Vec<(String, String)> {
     let mut files: Vec<(String, String)> = std::fs::read_dir(run)
         .expect("read the folder")

@@ -509,26 +509,26 @@ impl Lv2Host {
         else {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         };
-        match self.state.prx_registry.lookup_by_id(id) {
-            None => Lv2Dispatch::immediate(errno::CELL_ESRCH.into()),
-            Some(entry) => match entry.state() {
-                PrxState::Initialized | PrxState::Stopped => {
-                    let removed = self.state.prx_registry.withdraw_removable(id);
-                    debug_assert!(removed.is_some(), "lookup said present and removable");
-                    Lv2Dispatch::immediate(0)
+        let Some(entry) = self.state.prx_registry.lookup_by_id(id) else {
+            return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
+        };
+        match entry.state() {
+            PrxState::Initialized | PrxState::Stopped => {
+                let removed = self.state.prx_registry.withdraw_removable(id);
+                debug_assert!(removed.is_some(), "lookup said present and removable");
+                Lv2Dispatch::immediate(0)
+            }
+            state @ (PrxState::Started | PrxState::Starting | PrxState::Stopping) => {
+                if state == PrxState::Stopping {
+                    self.assume(Gap::not_modelled(
+                        System::Lv2,
+                        "the unload of a module that is stopping",
+                    ));
                 }
-                state @ (PrxState::Started | PrxState::Starting | PrxState::Stopping) => {
-                    if state == PrxState::Stopping {
-                        self.assume(Gap::not_modelled(
-                            System::Lv2,
-                            "the unload of a module that is stopping",
-                        ));
-                    }
-                    self.obs.prx_unload_rejections += 1;
-                    self.state.prx_registry.withdraw(id);
-                    Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_NOT_REMOVABLE))
-                }
-            },
+                self.obs.prx_unload_rejections += 1;
+                self.state.prx_registry.withdraw(id);
+                Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_NOT_REMOVABLE))
+            }
         }
     }
 }

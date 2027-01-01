@@ -2,7 +2,7 @@
 //!
 //! Nothing below this module writes to a console. A boot narrates
 //! through a [`BootSink`] the caller supplies, and the caller decides
-//! where each channel lands.
+//! where each stream lands.
 
 use std::fmt;
 
@@ -141,7 +141,7 @@ pub(crate) fn tty_text(taken: Vec<u8>, buffer: Vec<u8>) -> Vec<u8> {
     }
 }
 
-/// A [`BootSink`] that drops every channel.
+/// A [`BootSink`] that drops every record and every guest text.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NullSink;
 

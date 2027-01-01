@@ -84,7 +84,7 @@ fn a_request_of_service_0x0a_that_stores_bytes_is_the_refusal_that_names_service
 fn dispatch(hv: &mut Hypervisor, r: &HypercallRequest, bytes: &[u8]) -> HypercallAnswer {
     match hv.dispatch_with(r, &storage(bytes)) {
         HypercallDisposition::Answered(answer) => answer,
-        HypercallDisposition::Refused(refusal) => panic!("{refusal}"),
+        HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
     }
 }
 
