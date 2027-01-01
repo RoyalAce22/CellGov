@@ -7,6 +7,7 @@ use std::rc::Rc;
 use cellgov_core::{AddressSpaceId, Runtime};
 use cellgov_diag::{Level, Record, Value};
 use cellgov_event::UnitId;
+use cellgov_log::RecentCalls;
 use cellgov_lv2::PpuThreadAttrs;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::sprx::LoadedOpd;
@@ -33,9 +34,9 @@ const CALLS: [u32; 6] = [
 ];
 
 /// The stream, the level and the name of each call that a run reports, and the
-/// number of rows of its summary of the gaps.
+/// number of rows of its summary of the gaps. Then the history of the run.
 #[derive(Default)]
-struct Calls(RefCell<Vec<(Stream, Level, String)>>);
+struct Calls(RefCell<Vec<(Stream, Level, String)>>, RecentCalls);
 
 impl BootSink for Calls {
     fn record(&self, stream: Stream, record: &Record) {
@@ -54,6 +55,9 @@ impl BootSink for Calls {
         self.0.borrow_mut().push(call);
     }
     fn guest_text(&self, _stream: GuestStream, _bytes: &[u8]) {}
+    fn recent_calls(&self) -> Option<&RecentCalls> {
+        Some(&self.1)
+    }
 }
 
 #[test]
@@ -128,4 +132,18 @@ fn a_module_start_logs_each_call_once_and_its_error_names_the_refused_hypercall(
     let error = error.to_string();
     let refused = "hypercall refused: problem-state hypercall 74 from ";
     assert!(error.contains(refused), "{error}");
+
+    let history = sink.1.text().expect("a history");
+    let starts = [
+        "recent calls:",
+        "  lv2: sys_process_getpid (1) returned ",
+        "  lv2: system call 900 returned ",
+        "  lv1: get_logical_partition_id (74) did not return: ",
+        "recent pcs:",
+        "  unit 0: 0x10004 0x1000c",
+    ];
+    assert_eq!(history.lines().count(), starts.len(), "{history}");
+    for (line, start) in history.lines().zip(starts) {
+        assert!(line.starts_with(start), "{start:?} in {history}");
+    }
 }

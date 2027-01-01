@@ -380,7 +380,8 @@ fn event_flag_wake_with_null_result_ptr_writes_nothing() {
 fn a_break_logged_during_a_commit_traces_before_that_commits_checkpoints() {
     use cellgov_trace::{TraceReader, TraceRecord};
     let mut rt = build(256, 5, 100);
-    rt.registry_mut()
+    let unit = rt
+        .registry_mut()
         .register_with(|id| CountingUnit::new(id, 10));
     let mut s = rt.step().unwrap();
     // The commit must drain reports even with no timers or a later dispatch.
@@ -389,6 +390,11 @@ fn a_break_logged_during_a_commit_traces_before_that_commits_checkpoints() {
         format_args!("buffered before commit_step"),
     );
     rt.commit_step(&mut s).unwrap();
+    let [taken] = rt.observations().invariant_breaks.as_slice() else {
+        panic!("not one break: {:?}", rt.observations().invariant_breaks);
+    };
+    assert_eq!(taken.unit, Some(unit), "the unit whose commit it is");
+    assert_eq!(taken.broken.site, "test.commit_boundary_attribution");
     let bytes = rt.trace().bytes().to_vec();
     let records: Vec<TraceRecord> = TraceReader::new(&bytes)
         .map(|r| r.expect("decode"))

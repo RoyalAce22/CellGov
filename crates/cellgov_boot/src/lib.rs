@@ -28,6 +28,7 @@ mod mounts;
 mod prescan_format;
 mod sink;
 mod stack_walk;
+mod stage;
 
 pub mod classifier_context;
 pub mod compose;

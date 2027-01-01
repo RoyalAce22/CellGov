@@ -64,5 +64,4 @@ fn a_hypercall_in_a_module_start_is_not_a_system_call() {
     assert_eq!(stats.steps, 3);
     assert_eq!(stats.lv2_calls, BTreeMap::from([(1, 1)]));
     assert_eq!(stats.hle_calls, BTreeMap::new());
-    assert_eq!(stats.sc_ring.iter().collect::<Vec<_>>(), [(1, 0x40)]);
 }

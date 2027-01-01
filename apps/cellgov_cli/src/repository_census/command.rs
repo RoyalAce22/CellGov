@@ -198,7 +198,11 @@ fn write_record(
     mut out: impl std::io::Write,
     record: &Record,
 ) -> Result<(), RepositoryCensusError> {
-    crate::boot_log::copy(record.level, &record.line);
+    if record.is_end {
+        crate::boot_log::copy_end(record.level, &record.line);
+    } else {
+        crate::boot_log::copy(record.level, &record.line);
+    }
     writeln!(out, "{}", record.line).map_err(|source| RepositoryCensusError::Stdout { source })
 }
 

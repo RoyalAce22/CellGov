@@ -48,10 +48,7 @@ pub fn bench_boot_runs(
     }
     // The anchor check uses run 1 because the determinism check compares each later run with it.
     let first = runs[0];
-    if let Some(line) = streams[0]
-        .lines()
-        .find(|line| line.contains("invariant break at"))
-    {
+    if let Some(line) = invariant_break_summary(&streams[0]) {
         eprintln!("{line}");
     }
     let anchor = anchor_verdict(&opts, &first, &streams[0]);
@@ -82,6 +79,13 @@ pub fn bench_boot_runs(
         anchor,
         determinism_failures,
     })
+}
+
+/// The line of a run's `stderr` that counts its invariant breaks. A line for a
+/// single break can come before it.
+fn invariant_break_summary(stderr: &str) -> Option<&str> {
+    let mut lines = stderr.lines().rev();
+    lines.find(|line| line.contains("invariant break at"))
 }
 
 /// The banner's optional trailing tokens, each carrying its own leading
@@ -196,3 +200,7 @@ fn print_anchor_line(anchor: &AnchorVerdict, opts: &BenchOptions<'_>) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/runs_tests.rs"]
+mod tests;

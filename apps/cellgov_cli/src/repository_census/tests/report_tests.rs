@@ -50,7 +50,7 @@ fn a_census_report_names_each_sector_source_and_the_first_process_and_refuses_a_
         assert_eq!(
             shown(&progress_records(&past_first_process)),
             format!(
-                "Info boot: first process at 0x10230, step 7\n\
+                "Debug boot: first process at 0x10230, step 7\n\
                  Debug boot: first process: hardware thread 1{text}, after 20 instructions, 30 \
                  guest ticks\n\
                  Debug boot: 10 steps, 40 instructions, 50 guest ticks"

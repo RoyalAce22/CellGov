@@ -27,5 +27,5 @@ mod record;
 
 pub use event::{Event, Field, Value};
 pub use gap::{Gap, GapKind, System};
-pub use outcome::Outcome;
+pub use outcome::{CallNumber, Outcome};
 pub use record::{Level, Place, Record, Thread};

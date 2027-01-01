@@ -200,10 +200,9 @@ impl Runtime {
                     continue;
                 }
                 // Execution units and the FIFO advance pass emit these
-                // variants, and no LV2 handler does. A boot prints the
-                // detail line of its first break alone, so each variant
-                // logs under its own site and the per-site count
-                // identifies it.
+                // variants, and no LV2 handler does. A boot warns only
+                // about the first break of each site, so each variant
+                // logs under its own site.
                 Effect::MailboxReceiveAttempt { .. } => {
                     "runtime.apply_lv2_effects_unsupported_mailbox_receive_attempt"
                 }

@@ -1,17 +1,14 @@
 use super::*;
 
 #[test]
-fn a_process_exit_names_the_code_and_the_calls() {
+fn a_process_exit_names_the_code_and_its_place() {
     let exit = ProcessExitInfo {
         code: 0x8001_0005,
         call_pc: 0x100,
     };
-    let mut calls = SyscallRing::new();
-    calls.push((22, 0x100));
     assert_eq!(
-        format_process_exit(&exit, None, 6578, &PcRing::new(), &calls),
-        "PROCESS_EXIT(code=CELL_ESRCH (0x80010005)) at step 6578 (PC=0x00000100)\n  \
-         last 1 syscalls:\n    LV2 sys_process_exit (22) at 0x00000100"
+        format_process_exit(&exit, None, 6578),
+        "PROCESS_EXIT(code=CELL_ESRCH (0x80010005)) at step 6578 (PC=0x00000100)"
     );
 }
 

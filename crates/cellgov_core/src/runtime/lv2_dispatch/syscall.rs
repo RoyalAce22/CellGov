@@ -10,7 +10,7 @@ use crate::runtime::calls::EnteredCall;
 use crate::runtime::types::RuntimeMode;
 use crate::runtime::{
     trace_bridge::{traced_invariant_break_reason, MemoryView},
-    Runtime,
+    HostInvariantBreak, Runtime,
 };
 
 use super::checks::{disposition_from_request, writes_output_in_order};
@@ -207,22 +207,39 @@ impl Runtime {
     }
 
     /// Drain buffered LV2 invariant breaks at the boundary that
-    /// produced them. Always drains so the buffer stays bounded; only
-    /// emits trace records under modes that write a trace stream
-    /// (FaultDriven consults `invariant_break_count` via the boot
-    /// summary). Called after every host dispatch and after timer-wake
-    /// firing, so a break logged during expiry is not attributed to
-    /// the next syscall's dispatch boundary.
+    /// produced them, into the observations of the step. Always drains
+    /// so the buffer stays bounded; only emits trace records under modes
+    /// that write a trace stream. Called after every host dispatch and
+    /// after timer-wake firing, so a break logged during expiry is not
+    /// attributed to the next syscall's dispatch boundary.
     pub(in crate::runtime) fn drain_invariant_breaks_to_trace(&mut self) {
-        if self.mode == RuntimeMode::FaultDriven {
-            for _ in self.lv2_host.drain_pending_invariant_breaks() {}
-        } else {
-            let reasons: Vec<_> = self.lv2_host.drain_pending_invariant_breaks().collect();
-            for reason in reasons {
+        self.drain_invariant_breaks_of(None, None);
+    }
+
+    /// The drain of [`Self::drain_invariant_breaks_to_trace`] in the work for
+    /// `unit`. The host logged the breaks from the index `answer` on while it
+    /// answered a system call of `unit`.
+    pub(in crate::runtime) fn drain_invariant_breaks_of(
+        &mut self,
+        unit: Option<UnitId>,
+        answer: Option<usize>,
+    ) {
+        let traces = self.mode != RuntimeMode::FaultDriven;
+        let pending = self.lv2_host.drain_pending_invariant_breaks();
+        for (index, broken) in pending.enumerate() {
+            if traces {
                 self.trace.record(&TraceRecord::HostInvariantBreak {
-                    reason: traced_invariant_break_reason(reason),
+                    reason: traced_invariant_break_reason(broken.reason),
                 });
             }
+            if broken.is_reported {
+                continue;
+            }
+            self.observations.invariant_breaks.push(HostInvariantBreak {
+                unit,
+                in_answer: answer.is_some_and(|first| index >= first),
+                broken,
+            });
         }
     }
 
@@ -263,12 +280,13 @@ impl Runtime {
             registry: &self.registry,
             current_tick: self.time,
         };
+        let logged_before = self.lv2_host.pending_invariant_breaks().len();
         let Lv2Answer { dispatch, outcome } =
             self.lv2_host.answer(request, source, &memory, ordinal);
         if let Some(entered) = entered {
             self.note_system_call(entered, outcome);
         }
-        self.drain_invariant_breaks_to_trace();
+        self.drain_invariant_breaks_of(Some(source), Some(logged_before));
         self.install_pending_shm_regions(source);
         self.install_pending_large_page_areas(source);
         // A 670 maps its context window in the caller's space before the

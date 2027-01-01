@@ -100,7 +100,7 @@ mod config_listener_pad_data_console_tests;
 #[path = "tests/uart_get_params_console_tests.rs"]
 mod uart_get_params_console_tests;
 
-pub use diagnostics::InvariantBreakReason;
+pub use diagnostics::{InvariantBreak, InvariantBreakReason};
 pub use lv2_host::{FirmwareIdentity, Lv2Host};
 pub use mmapper::SystemStateSeed;
 pub use observability::{Lv2Observability, UnsupportedSyscallWitness};

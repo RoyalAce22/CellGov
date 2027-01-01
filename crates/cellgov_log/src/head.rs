@@ -12,7 +12,8 @@ use crate::mask::Mask;
 /// - Format 1 had no mark on the bytes of guest memory.
 /// - Format 2 had no `debug.log`.
 /// - Format 3 had numbers with no name.
-pub(crate) const FORMAT: u32 = 4;
+/// - Format 4 had no recent calls.
+pub(crate) const FORMAT: u32 = 5;
 /// The first line of a log, up to the number of its format.
 const FIRST: &str = "CellGov log, format ";
 /// The last line of the head.

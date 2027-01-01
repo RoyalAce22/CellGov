@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use crate::diag::{ProcessExitInfo, TtyCapture};
 use crate::manifest;
-use crate::step_loop::ring::{PcRing, SyscallRing};
+use crate::step_loop::ring::PcRing;
 use crate::step_loop::timing::StepTiming;
 use crate::{BootSink, ChildInitPlans};
 
@@ -30,8 +30,6 @@ pub struct StepLoopCtx<'a> {
     pub last_tty: Option<TtyCapture>,
     /// Last process-exit syscall seen.
     pub last_exit: Option<ProcessExitInfo>,
-    /// Last syscalls dispatched.
-    pub syscall_ring: SyscallRing,
     /// Retire count per `(space, PC)`. On max-steps, the top entries
     /// name the busy-loop bodies.
     pub pc_hits: &'a mut std::collections::BTreeMap<(cellgov_core::AddressSpaceId, u64), u64>,

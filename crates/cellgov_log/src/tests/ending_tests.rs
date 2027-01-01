@@ -3,14 +3,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::Instant;
 
+use cellgov_diag::{CallNumber, Thread};
+use cellgov_ps3_abi::lv2::syscall::{PROCESS_GETPID, TIMER_USLEEP};
 use cellgov_terminal::ending::{record_ends, EndRecorder};
 use cellgov_testkit::scratch::scratch_labeled;
 
 use super::*;
 use crate::capped::Limits;
-use crate::folder::{DEBUG_FILE, LATEST_FILE, TTY_FILE};
+use crate::folder::{DEBUG_FILE, LATEST_FILE, REPORT_FILE, TTY_FILE};
 use crate::head::Subject;
 use crate::lines::{copy, hold, inside_a_write, limit, open, show, Program, TtyLog};
+use crate::recent::{recent_calls, CallEnd, RecentCall};
 
 #[test]
 fn the_last_record_says_the_exit_the_outcome_the_steps_and_the_time() {
@@ -63,11 +66,40 @@ fn open_in(dir: &Path) -> TtyLog {
     open(dir, dir, &subject, &program, watch).expect("open the log")
 }
 
+/// The lines of the history of [`note_calls`].
+const HISTORY: [&str; 6] = [
+    "| recent calls:",
+    "|   lv2: sys_process_getpid (1) returned 0x1000300: args 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0, \
+     pc 0x10004, thread 0, step 2",
+    "| no return seen:",
+    "|   lv2: sys_timer_usleep (141): args 0x32 0x0 0x0 0x0 0x0 0x0 0x0 0x0, pc 0x10004, \
+     thread 1, step 1",
+    "| recent pcs:",
+    "|   thread 0: 0x10008",
+];
+
+/// Notes a call that blocks, a call that returns, and a PC.
+fn note_calls() {
+    let call = |number, thread, step, first| RecentCall {
+        number: CallNumber::System(number),
+        thread: Thread::Hardware(thread),
+        step,
+        pc: Some(0x1_0004),
+        args: [first, 0, 0, 0, 0, 0, 0, 0],
+    };
+    let calls = recent_calls();
+    calls.made(call(TIMER_USLEEP, 1, 1, 50), None);
+    let returned = CallEnd::Returned(0x100_0300);
+    calls.made(call(PROCESS_GETPID, 0, 2, 0), Some(returned));
+    calls.at_pc(Thread::Hardware(0), 0x1_0008, 3);
+}
+
 /// Opens a log in `dir` and ends in the named way.
 fn end_by(way: &str, dir: &Path) {
     hold(show);
     open_in(dir);
     copy(Level::Info, "test: before");
+    note_calls();
     let boot = |work: fn()| {
         let named = std::thread::Builder::new().name("boot".to_string());
         named.spawn(work).expect("start a thread").join()
@@ -91,6 +123,21 @@ fn end_by(way: &str, dir: &Path) {
             drop(boot(|| inside_a_write(|| panic!("beside"))));
             copy(Level::Info, "test: after");
             close(0, false);
+        }
+        "a panic inside a change of the history" => drop(boot(|| {
+            let _log = CloseOnPanic::new();
+            recent_calls().inside_a_change(|| panic!("inside"));
+        })),
+        "Ctrl-C while a change of the history hangs" => {
+            let (locked, is_locked) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                recent_calls().inside_a_change(|| {
+                    locked.send(()).expect("the test waits");
+                    std::thread::sleep(2 * LIMIT);
+                });
+            });
+            is_locked.recv().expect("the lock is held");
+            cellgov_terminal::interrupt::exit_interrupted();
         }
         "Ctrl-C" => cellgov_terminal::interrupt::exit_interrupted(),
         "Ctrl-C while a write to the log hangs" => {
@@ -247,7 +294,7 @@ fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() 
 
     let report = &files[DEBUG_FILE];
     let cut = "WARN  boot log: cut: debug.log, limit 1500 bytes\n";
-    assert!(report.starts_with("CellGov log, format 4\n"), "{report}");
+    assert!(report.starts_with("CellGov log, format 5\n"), "{report}");
     assert!(report.ends_with(cut), "{report}");
     let [(oldest, first), (newest, last)] = ends("debug")[..] else {
         panic!("two end files: {:?}", files.keys());
@@ -271,20 +318,31 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
     }
     let before = "INFO  test: before";
     let panicked = "INFO  run: ended, exit 101, panic";
-    let interrupted = "INFO  run: ended, Ctrl-C";
-    let rows: [(&str, bool, &[&str]); 8] = [
-        ("Ctrl-C", true, &[before, interrupted]),
-        (
-            "Ctrl-C while a write to stderr hangs",
-            true,
-            &[before, interrupted],
-        ),
+    let interrupted = &[
+        before,
+        "INFO  run: stopped by Ctrl-C",
+        "<history>",
+        "INFO  run: ended, Ctrl-C",
+    ][..];
+    let in_use = "| recent calls: in use";
+    let goes_on = &[
+        before,
+        "ERROR panic: thread 'boot': beside",
+        "|   at ",
+        "<history>",
+        "INFO  test: after",
+        "INFO  run: ended, exit 0",
+    ][..];
+    let rows: [(&str, bool, &[&str]); 10] = [
+        ("Ctrl-C", true, interrupted),
+        ("Ctrl-C while a write to stderr hangs", true, interrupted),
         ("Ctrl-C while a write to the log hangs", true, &[before]),
         (
-            "Ctrl-C while the command ends",
+            "Ctrl-C while a change of the history hangs",
             true,
-            &[before, interrupted],
+            &[before, interrupted[1], in_use, interrupted[3]],
         ),
+        ("Ctrl-C while the command ends", true, interrupted),
         (
             "a panic",
             false,
@@ -292,6 +350,7 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
                 before,
                 "FATAL panic: thread 'boot': no file <vfs>/x",
                 "|   at ",
+                "<history>",
                 panicked,
             ],
         ),
@@ -302,30 +361,30 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
                 before,
                 "FATAL panic: thread 'boot': inside",
                 "|   at ",
+                "<history>",
+                panicked,
+            ],
+        ),
+        (
+            "a panic inside a change of the history",
+            false,
+            &[
+                before,
+                "FATAL panic: thread 'boot': inside",
+                "|   at ",
+                in_use,
                 panicked,
             ],
         ),
         (
             "a panic of a thread that the command goes on without",
             false,
-            &[
-                before,
-                "ERROR panic: thread 'boot': beside",
-                "|   at ",
-                "INFO  test: after",
-                "INFO  run: ended, exit 0",
-            ],
+            goes_on,
         ),
         (
             "a panic inside a write to the log that the command goes on without",
             false,
-            &[
-                before,
-                "ERROR panic: thread 'boot': beside",
-                "|   at ",
-                "INFO  test: after",
-                "INFO  run: ended, exit 0",
-            ],
+            goes_on,
         ),
     ];
     let scratch = scratch_labeled("boot_log_ends");
@@ -338,9 +397,14 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
             by_interrupt,
             "{way}: {status}"
         );
-        let report = files(&run_of(&dir)).remove(DEBUG_FILE);
-        let report = report.expect("the report");
-        let mut found = records(&report);
+        let mut files = files(&run_of(&dir));
+        let report = files.remove(DEBUG_FILE).expect("the report");
+        let brief = files.remove(REPORT_FILE).expect("the brief log");
+        let histories = |log: &str| records(log).join("\n").matches(&HISTORY.join("\n")).count();
+        assert_eq!(histories(&brief), histories(&report), "{way}: {brief}");
+        let lines = records(&report).join("\n");
+        let lines = lines.replace(&HISTORY.join("\n"), "<history>");
+        let mut found: Vec<String> = lines.split('\n').map(str::to_owned).collect();
         for record in &mut found {
             if let Some(place) = record.strip_prefix("|   at ") {
                 assert!(place.contains("ending_tests.rs:"), "{way}: {report}");

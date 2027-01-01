@@ -126,6 +126,22 @@ pub struct StepObservations {
     /// A call that waited for a runnable clock is here in the step that
     /// answered it.
     pub calls: Vec<CallEvent>,
+    /// The invariant breaks of the LV2 host that the runtime took, in order.
+    pub invariant_breaks: Vec<HostInvariantBreak>,
+}
+
+/// One invariant break of the LV2 host, as the runtime took it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostInvariantBreak {
+    /// The unit whose call or step the runtime handled when it took the break.
+    /// It is `None` if the runtime took the break in the pass of a timer or a
+    /// device, or between two steps.
+    pub unit: Option<UnitId>,
+    /// Whether the host logged the break while it answered a system call of
+    /// `unit`. The outcome of that call can then state the same missing part.
+    pub in_answer: bool,
+    /// The break.
+    pub broken: cellgov_lv2::InvariantBreak,
 }
 
 impl StepObservations {
@@ -138,6 +154,7 @@ impl StepObservations {
             problem_state_accesses,
             dma_completions,
             calls,
+            invariant_breaks,
         } = self;
         *stamp = step;
         host_writes.clear();
@@ -145,5 +162,10 @@ impl StepObservations {
         problem_state_accesses.clear();
         dma_completions.clear();
         calls.clear();
+        invariant_breaks.clear();
     }
 }
+
+#[cfg(test)]
+#[path = "tests/break_in_answer_tests.rs"]
+mod break_in_answer_tests;

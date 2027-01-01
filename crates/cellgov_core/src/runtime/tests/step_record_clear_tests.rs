@@ -11,7 +11,8 @@ use cellgov_trace::HostWriter;
 use strum::VariantArray;
 
 use crate::runtime::{
-    AddressSpaceId, CallEvent, CallNumber, CallReturn, HostWrite, Runtime, StepError,
+    AddressSpaceId, CallEvent, CallNumber, CallReturn, HostInvariantBreak, HostWrite, Runtime,
+    StepError,
 };
 
 fn range(addr: u64, len: u64) -> ByteRange {
@@ -80,6 +81,17 @@ fn seed_records(rt: &mut Runtime) {
         made_at: 0,
         result: 0,
     })];
+    rt.observations.invariant_breaks = vec![HostInvariantBreak {
+        unit: Some(unit),
+        in_answer: false,
+        broken: cellgov_lv2::InvariantBreak {
+            reason: cellgov_lv2::InvariantBreakReason::Unspecified,
+            site: "test.site",
+            details: String::new(),
+            first_at_site: true,
+            is_reported: false,
+        },
+    }];
 }
 
 fn assert_records_empty(rt: &Runtime, refusal: StepError) {
@@ -100,6 +112,7 @@ fn assert_records_empty(rt: &Runtime, refusal: StepError) {
         "{refusal:?}: problem-state accesses"
     );
     assert!(rt.observations().calls.is_empty(), "{refusal:?}: calls");
+    assert_eq!(rt.observations().invariant_breaks, [], "{refusal:?}");
 }
 
 /// A runtime whose next step answers `refusal`, with no event queued.

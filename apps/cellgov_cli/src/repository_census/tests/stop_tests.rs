@@ -1,4 +1,4 @@
-use super::tests::{shown, stop_text};
+use super::tests::{boot_stopped_by, shown, stop_text};
 use super::*;
 use cellgov_boot::kernel::KernelPosition;
 use cellgov_effects::FaultKind;
@@ -117,6 +117,10 @@ fn a_partition_shutdown_is_a_planned_stop_with_no_gap() {
         "Info lv1: Stopped: the partition ends, with command 0x100\n\
          Debug lv1: hypercall 44 from UnitId(1) at pc 0x0000000000000040"
     );
+    // The stop itself has the last calls of the run, and its place has none.
+    let records = stop_records(&boot_stopped_by(stop), 100);
+    let ends: Vec<bool> = records.iter().map(|record| record.is_end).collect();
+    assert_eq!(ends, [true, false]);
 }
 
 #[test]
@@ -279,10 +283,21 @@ fn parked_at(pc: u64) -> KernelPosition {
 }
 
 #[test]
-fn the_step_cap_is_a_planned_stop_and_the_error_names_the_option() {
+fn a_refused_commit_is_fatal_and_a_step_cap_is_not_and_its_error_names_the_option() {
     assert_eq!(
         stop_text(&KernelRunStop::StepCap),
         "Info boot: Stopped: the step cap of 100"
+    );
+    let refused = KernelRunStop::Commit {
+        unit: cellgov_event::UnitId::new(5),
+        pc: Some(0x40),
+        error: cellgov_core::CommitError::OutOfRange { effect_index: 0 },
+    };
+    assert_eq!(
+        stop_text(&refused),
+        "Fatal boot: Stopped: a commit refusal: effect[0]: write target escapes \
+         regions\n\
+         Debug boot: unit 5 at pc 0x0000000000000040"
     );
     let error = RepositoryCensusError::StepCap {
         max_steps: 10,

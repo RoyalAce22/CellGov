@@ -366,7 +366,7 @@ fn bi_rgntotal() -> cellgov_ps3_abi::lv1::repository::RepositoryKey {
 /// The level and the line of each of `records`, in lines.
 pub(super) fn shown(records: &[Record]) -> String {
     let lines = records.iter();
-    let lines = lines.map(|Record { level, line }| format!("{level:?} {line}"));
+    let lines = lines.map(|Record { level, line, .. }| format!("{level:?} {line}"));
     lines.collect::<Vec<_>>().join("\n")
 }
 

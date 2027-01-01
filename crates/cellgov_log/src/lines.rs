@@ -12,6 +12,7 @@ use crate::folder::{
 };
 use crate::head::{self, Build, Subject};
 use crate::mask::{CommandLine, Mask};
+use crate::recent;
 use crate::record::message_of;
 use crate::Level;
 
@@ -73,8 +74,41 @@ impl Start {
 #[derive(Debug)]
 struct Held {
     at: Duration,
+    message: Message,
+}
+
+/// A message with the history of the run at its time.
+#[derive(Debug)]
+struct Message {
     level: Level,
     text: String,
+    calls: Option<String>,
+}
+
+impl Message {
+    /// The message `text`, with the history that its level gives it.
+    fn new(level: Level, text: &str) -> Self {
+        Self {
+            level,
+            text: text.to_owned(),
+            calls: recent::for_record(level),
+        }
+    }
+
+    /// The message `text`, which ends the run, with the whole history.
+    fn of_end(level: Level, text: &str) -> Self {
+        Self {
+            level,
+            text: text.to_owned(),
+            calls: recent::for_record(Level::Fatal),
+        }
+    }
+
+    /// Writes the record of the message to `report`.
+    fn write(&self, report: &mut Report, mask: &Mask, at: Duration) -> std::io::Result<()> {
+        let calls = self.calls.as_deref().map(|calls| mask.line(calls));
+        report.message(at, self.level, &mask.line(&self.text), calls.as_deref())
+    }
 }
 
 /// The log of the one boot that a process runs.
@@ -104,10 +138,10 @@ struct OpenReport {
 }
 
 impl OpenReport {
-    /// Writes the record of the message `text`.
-    fn message(&mut self, level: Level, text: &str) -> std::io::Result<()> {
+    /// Writes the record of `message`.
+    fn message(&mut self, message: &Message) -> std::io::Result<()> {
         let at = self.start.clock.elapsed();
-        self.report.message(at, level, &self.mask.line(text))
+        message.write(&mut self.report, &self.mask, at)
     }
 
     /// Writes the records of the texts that [`copy_or_leave`] left.
@@ -117,8 +151,8 @@ impl OpenReport {
         // forever.
         let texts = std::mem::take(&mut *left());
         let mut first = Ok(());
-        for (level, text) in texts {
-            first = both(first, self.message(level, &text));
+        for message in &texts {
+            first = both(first, self.message(message));
         }
         first
     }
@@ -171,32 +205,46 @@ pub fn hold(show: fn(&str)) {
 /// Copies `text` to the log as one record, or does nothing in a command with
 /// no log or for an empty `text`. The record hides host paths, the name of the
 /// user and console identifiers.
+///
+/// A record at [`Level::Error`] or [`Level::Fatal`] also gets the history of
+/// [`recent_calls`](crate::recent_calls).
 pub fn copy(level: Level, text: &str) {
     // An empty line sets parts of the output apart on a terminal.
     if !text.trim().is_empty() {
-        copy_to(lines(), level, text);
+        copy_to(lines(), || Message::new(level, text));
     }
+}
+
+/// Copies `text` as [`copy`] does, for the end of a run. The record has the
+/// history of the run at any `level`.
+pub fn copy_end(level: Level, text: &str) {
+    copy_to(lines(), || Message::of_end(level, text));
 }
 
 /// Copies the panic `text` as [`copy`] does, but never waits for the lock of
 /// the log. The panicking thread itself can hold it. The next message or the
 /// end of the log then takes the text first.
-pub(crate) fn copy_or_leave(level: Level, text: String) {
+pub(crate) fn copy_or_leave(level: Level, text: &str) {
+    let message = || Message::new(level, text);
     match LINES.try_lock() {
-        Ok(state) => copy_to(state, level, &text),
-        Err(TryLockError::Poisoned(state)) => copy_to(state.into_inner(), level, &text),
-        Err(TryLockError::WouldBlock) => left().push((level, text)),
+        Ok(state) => copy_to(state, message),
+        Err(TryLockError::Poisoned(state)) => copy_to(state.into_inner(), message),
+        Err(TryLockError::WouldBlock) => {
+            let message = message();
+            left().push(message);
+        }
     }
 }
 
-/// The panic texts that [`copy_or_leave`] left, with their levels.
-static LEFT: Mutex<Vec<(Level, String)>> = Mutex::new(Vec::new());
+/// The messages that [`copy_or_leave`] left.
+static LEFT: Mutex<Vec<Message>> = Mutex::new(Vec::new());
 
-fn left() -> MutexGuard<'static, Vec<(Level, String)>> {
+fn left() -> MutexGuard<'static, Vec<Message>> {
     LEFT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn copy_to(mut state: MutexGuard<'static, Lines>, level: Level, text: &str) {
+/// Copies the result of `message`, which a command with no log does not call.
+fn copy_to(mut state: MutexGuard<'static, Lines>, message: impl FnOnce() -> Message) {
     let (written, show) = match &mut *state {
         Lines::Off => return,
         Lines::Held {
@@ -204,14 +252,13 @@ fn copy_to(mut state: MutexGuard<'static, Lines>, level: Level, text: &str) {
         } => {
             messages.push(Held {
                 at: start.clock.elapsed(),
-                level,
-                text: text.to_string(),
+                message: message(),
             });
             return;
         }
         Lines::Open(open) => {
             let left = open.take_left();
-            (both(left, open.message(level, text)), open.show)
+            (both(left, open.message(&message())), open.show)
         }
     };
     drop(state);
@@ -373,8 +420,8 @@ fn create_files(
     for line in head::lines(mask, date, program, subject) {
         report.head(&line)?;
     }
-    for Held { at, level, text } in held {
-        report.message(*at, *level, &mask.line(text))?;
+    for Held { at, message } in held {
+        message.write(&mut report, mask, *at)?;
     }
     Ok((report, tty))
 }
@@ -406,6 +453,9 @@ fn lines_in_time() -> Option<MutexGuard<'static, Lines>> {
     }
 }
 
+/// The message with the history of a run that Ctrl-C ends.
+const INTERRUPTED: &str = "run: stopped by Ctrl-C";
+
 /// Writes the last record of the log, which says `end`, and closes the log, if
 /// there is one.
 pub(crate) fn finish(end: End) {
@@ -420,10 +470,14 @@ pub(crate) fn finish(end: End) {
     // The lock stays until the files close. A `close` on another thread waits
     // for it, so the process does not exit there during the write.
     if let Lines::Open(mut open) = std::mem::replace(&mut *state, Lines::Off) {
-        let left = open.take_left();
+        let mut written = open.take_left();
+        if end == End::Interrupt {
+            let stopped = Message::of_end(Level::Info, INTERRUPTED);
+            written = both(written, open.message(&stopped));
+        }
         let text = end.text(open.stop, open.start.clock.elapsed());
-        let last = open.message(Level::Info, &text);
-        refused = both(left, last).err().map(|error| (open.show, error));
+        written = both(written, open.message(&Message::new(Level::Info, &text)));
+        refused = written.err().map(|error| (open.show, error));
     }
     if end == End::Interrupt {
         // The other threads still run until Ctrl-C ends the process. Each one

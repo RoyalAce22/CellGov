@@ -35,8 +35,8 @@ pub use fs_store::{
     NoMountFiles, SeekWhence,
 };
 pub use host::{
-    InvariantBreakReason, Lv2Host, Lv2Observability, Lv2Runtime, ProcessEntry, ProcessTable,
-    SystemStateSeed,
+    InvariantBreak, InvariantBreakReason, Lv2Host, Lv2Observability, Lv2Runtime, ProcessEntry,
+    ProcessTable, SystemStateSeed,
 };
 pub use image::{ContentStore, LsSegment, SpuImageHandle, SpuImageRecord, UserSpuImage};
 pub use ppu_thread::{

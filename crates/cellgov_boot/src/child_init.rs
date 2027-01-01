@@ -16,7 +16,9 @@ use cellgov_diag::event;
 use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;
 
+use crate::call_log::report_pending_breaks;
 use crate::prx::{run_module_start_batch, ModuleStartEnv, ModuleStartError, PrxLoadInfo, TlsArea};
+use crate::stage::{enter_stage, Stage};
 use crate::{now, BootSink};
 
 /// Why a spawned child's init pass did not finish.
@@ -121,6 +123,8 @@ fn run_child_init(
         .iter()
         .filter(|p| p.module_start.is_some())
         .count();
+    let init = Stage::ModuleStart(Some(pending.pid));
+    enter_stage(sink.as_ref(), now(rt), init);
     sink.note(
         now(rt),
         event!(
@@ -155,6 +159,7 @@ fn run_child_init(
         source: Box::new(source),
     })?;
     rt.release_child_init(pending.primary_unit);
+    enter_stage(sink.as_ref(), now(rt), Stage::Child(pending.pid));
 
     if !faulted.is_empty() {
         sink.error(
@@ -206,6 +211,8 @@ fn run_child_init(
             ),
         );
     }
+    // The next step would give these breaks to a call of its own unit.
+    report_pending_breaks(rt, sink.as_ref());
     Ok(())
 }
 
@@ -244,3 +251,7 @@ fn restore_units(rt: &mut Runtime, held: Vec<(UnitId, Option<UnitStatus>)>) {
 #[cfg(test)]
 #[path = "tests/child_init_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/child_init_break_tests.rs"]
+mod break_tests;

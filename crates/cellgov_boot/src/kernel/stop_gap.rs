@@ -53,7 +53,7 @@ impl KernelRunStop {
             | Self::NoWake { .. }
             | Self::StepCap
             | Self::Step(_)
-            | Self::Commit(_) => None,
+            | Self::Commit { .. } => None,
         }
     }
 }

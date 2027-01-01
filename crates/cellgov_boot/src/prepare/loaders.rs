@@ -20,6 +20,7 @@ use crate::prx::{
     install_kernel_context_opd, install_unresolved_trampolines_only, load_firmware_set_from,
     pre_init_tls, FirmwareCandidates, PrxLoadInfo, TlsArea,
 };
+use crate::stage::{enter_stage, Stage};
 
 /// Library name -> NID -> OPD of a loaded firmware set.
 type ExportMap = BTreeMap<String, BTreeMap<u32, u32>>;
@@ -269,6 +270,7 @@ impl SpawnLoader {
         space: cellgov_core::AddressSpaceId,
         at: Place,
     ) -> Result<cellgov_core::SpawnedProcessImage, cellgov_core::ProcessSpawnLoadError> {
+        enter_stage(self.sink.as_ref(), at, Stage::ChildImage(space));
         self.thread_shadow.withdraw();
         let plaintext = decrypt_child_self(self.keys.as_ref(), elf_bytes)?;
         let elf_bytes: &[u8] = &plaintext;
@@ -611,3 +613,7 @@ mod thread_shadow_tests;
 #[cfg(test)]
 #[path = "tests/spawn_shadow_tests.rs"]
 mod spawn_shadow_tests;
+
+#[cfg(test)]
+#[path = "tests/spawn_stage_tests.rs"]
+mod spawn_stage_tests;

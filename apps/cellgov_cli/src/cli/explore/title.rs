@@ -18,6 +18,7 @@ use cellgov_explore::{
 };
 
 use super::window::{never_opened, start_past_cap};
+use crate::boot_log::show_recent_calls;
 use crate::cli::boot_cmd::{anchor_plan, firmware_module_dir, plan_max_steps, resolve_boot_inputs};
 use crate::cli::compare::{report_first_invariant_break, report_first_mfc_exception};
 use crate::cli::exit::{CommandError, CommandExitCode};
@@ -164,6 +165,7 @@ fn prepared_runtime(
             taps: Rc::new(cellgov_boot::NoTaps),
         },
     })
+    .inspect_err(|_| show_recent_calls())
     .map_err(|error| CommandError::failed(format!("{SUBCMD}: {error}")))?;
     Ok(prepared.rt)
 }

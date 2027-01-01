@@ -358,6 +358,11 @@ type Levels<'a> = &'a [(&'a str, &'a str)];
 /// in its last record and its levels.
 type LevelRow<'a> = (&'a str, &'a [u8], &'a [&'a str], i32, &'a str, Levels<'a>);
 
+/// Whether `text` has the calls and the PCs of a run from its first step on.
+fn whole_history(text: &str) -> bool {
+    text.contains("\nrecent calls:") && text.contains("\nrecent pcs:\n  unit 0: 0x100")
+}
+
 #[test]
 fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same() {
     // Primary opcode 0 is no instruction of the PPU.
@@ -400,7 +405,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             "step cap, 1 steps",
             &[
                 ("INFO", "steps: 1"),
-                ("INFO", "outcome: "),
+                ("INFO", "outcome: MAX_STEPS "),
                 ("DEBUG", "mem[0x10000]"),
                 ("DEBUG", "mem[0x7fff0000]: unmapped"),
                 ("DEBUG", "mem[0xffffffffffffffff]: invalid address range"),
@@ -438,7 +443,10 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("INFO", "steps: 5"),
                 ("INFO", "outcome: "),
                 ("WARN", "tty_oob_captures_dropped: 1"),
-                ("ERROR", "lv2 host invariant break at "),
+                ("WARN", "sys_tty_write: dropped 8 bytes at 0x7fff0000: "),
+                // The call names the missing part, and the warning the reason.
+                ("DEBUG", "lv2: Not modelled: the text of a TTY write"),
+                ("DEBUG", "lv2 host invariant break at "),
             ],
         ),
         (
@@ -452,8 +460,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("TRACE", "       -> HLE #0: "),
                 ("TRACE", "       -> hypercall 65536"),
                 ("FATAL", "outcome: "),
-                ("ERROR", "lv2 host invariant break at "),
-                ("WARN", "lv2: Not modelled: the text of a TTY write"),
+                ("WARN", "sys_tty_write: dropped 8 bytes at "),
                 ("ERROR", "lv2: Not modelled: an import with no name"),
                 ("FATAL", "lv1: Not modelled: a hypercall from problem state"),
                 ("INFO", "gaps:"),
@@ -469,7 +476,6 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("TRACE", "       -> LV2 tty_write (4 bytes)"),
                 ("TRACE", "       -> LV2 tty_write (oob, 0/8 readable)"),
                 ("TRACE", "       -> LV2 sys_process_exit (22)"),
-                ("ERROR", "lv2 host invariant break at "),
             ],
         ),
     ];
@@ -503,6 +509,9 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
         assert_eq!(logged_code, code, "{row}: {stderr}");
         let moved = |line: &str| debug_on_stderr.iter().any(|start| line.starts_with(start));
         assert!(!stdout.lines().any(moved), "{row}: {stdout}");
+        // The boot that the command refuses ran no instruction.
+        let ran = code != 1;
+        assert_eq!(whole_history(&stdout), ran, "{row}: {stdout}");
         if flags.contains(&"--profile") {
             for start in debug_on_stderr {
                 let found = stderr.lines().any(|line| line.starts_with(start));
@@ -528,6 +537,19 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 .collect();
             assert_eq!(found, [*level], "{row}: {start:?}:\n{report}");
         }
+        let stages: Vec<_> = messages
+            .iter()
+            .filter_map(|(level, text)| Some((level.as_str(), text.strip_prefix("stage: ")?)))
+            .collect();
+        let expected_stages = [
+            ("INFO", "image"),
+            ("INFO", "firmware modules"),
+            ("INFO", "module_start"),
+            ("INFO", "title at 0x10000"),
+        ];
+        // The boot that the command refuses stops in its first stage.
+        let reached = if code == 1 { 1 } else { expected_stages.len() };
+        assert_eq!(stages, expected_stages[..reached], "{row}:\n{report}");
         for failure in ["FATAL", "ERROR"] {
             let found = messages.iter().filter(|(level, _)| level == failure);
             let expected = expected.iter().filter(|(level, _)| *level == failure);
@@ -536,12 +558,23 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
         let brief = std::fs::read_to_string(run.join("CellGov.log")).expect("read the brief log");
         let brief = boot_log_messages::messages(&brief);
         assert!(brief.len() <= MOST_RECORDS, "{row}:\n{brief:?}");
-        assert!(
-            brief
-                .iter()
-                .all(|(level, text)| level != "DEBUG" && level != "TRACE" && !text.contains('\n')),
-            "{row}: {brief:?}"
-        );
+        for (level, text) in &brief {
+            assert!(level != "DEBUG" && level != "TRACE", "{row}: {text}");
+            // The history is all that has further lines.
+            let further = text.split_once('\n').map(|(_, further)| further);
+            let has_history = further.is_some_and(|text| text.starts_with("recent calls"));
+            assert_eq!(has_history, further.is_some(), "{row}: {text}");
+        }
+        for (level, text) in messages.iter().chain(&brief) {
+            let has_history = text.contains("\nrecent calls");
+            let failed = level == "FATAL" || level == "ERROR" || text.starts_with("outcome: ");
+            assert_eq!(has_history, failed && ran, "{row}: {text}");
+        }
+        for log in [&messages, &brief] {
+            let end = log.iter().find(|(_, text)| text.starts_with("outcome: "));
+            let whole = end.is_some_and(|(_, text)| whole_history(text));
+            assert_eq!(whole, ran, "{row}: {end:?}");
+        }
     }
 }
 
@@ -598,8 +631,9 @@ fn with_interrupt_ignored(command: &std::process::Command) -> std::process::Comm
 }
 
 /// Sends SIGINT to a boot with no end of its own, after the log of the boot
-/// has its budget line. Returns the status of a boot that ends within `limit`
-/// after the signal, and the log. It kills a boot that continues.
+/// has the stage of the title. A boot has no history before its first step.
+/// Returns the status of a boot that ends within `limit` after the signal, and
+/// the log. It kills a boot that continues.
 #[cfg(unix)]
 fn interrupt_a_boot(
     ignored: bool,
@@ -634,7 +668,7 @@ fn interrupt_a_boot(
         run.and_then(|run| std::fs::read_to_string(run.join("debug.log")).ok())
             .unwrap_or_default()
     };
-    while start.elapsed() < START_LIMIT && !report().contains(" budget: ") {
+    while start.elapsed() < START_LIMIT && !report().contains(" stage: title at ") {
         std::thread::sleep(POLL);
     }
     let pid = Pid::from_u32(child.id());
@@ -669,11 +703,18 @@ fn ctrl_c_ends_a_boot_and_its_log_unless_the_boot_started_with_it_ignored() {
         cellgov_terminal::interrupt::was_interrupted(status),
         "{status}:\n{report}"
     );
-    assert_eq!(take_end(&mut messages(&report)), "Ctrl-C", "{report}");
+    let mut messages = messages(&report);
+    assert_eq!(take_end(&mut messages), "Ctrl-C", "{report}");
+    let (level, text) = messages.last().expect("the stop");
+    assert_eq!(level, "INFO", "{report}");
+    assert!(
+        text.starts_with("run: stopped by Ctrl-C\nrecent calls"),
+        "{report}"
+    );
 
     let (status, report) = interrupt_a_boot(true, GOES_ON);
     assert_eq!(status, None, "{report}");
-    assert!(report.contains(" budget: "), "{report}");
+    assert!(report.contains(" stage: title at "), "{report}");
     assert!(!report.contains("run: ended"), "{report}");
 }
 
@@ -696,7 +737,7 @@ fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are()
 
     let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
     let mut messages = messages(&report);
-    let refused = "tty_oob: step ";
+    let refused = "sys_tty_write: dropped ";
     let levels: Vec<&str> = messages
         .iter()
         .filter(|(_, text)| text.starts_with("guest: ") || text.starts_with(refused))

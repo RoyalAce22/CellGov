@@ -218,7 +218,12 @@ impl Program {
     /// The program at its entry, with a port at each lower object id that
     /// the kernel's boot holds before its first type 0 construct.
     fn start(&self) -> (Runtime, Threads) {
-        let (mut rt, threads) = start_kernel(&self.elf(), "4.93", 10_000).unwrap();
+        Self::start_elf(&self.elf())
+    }
+
+    /// [`Self::start`] for the program in `elf`.
+    fn start_elf(elf: &[u8]) -> (Runtime, Threads) {
+        let (mut rt, threads) = start_kernel(elf, "4.93", 10_000).unwrap();
         let first = game_os_spe_call("4.93", TYPE_0_SC).unwrap().id;
         for id in GAME_OS_IO_IRQ_OUTLETS[0].first_object_id..first {
             let port = InterruptChange::PortConstructed(EventReceivePort::new(id));
@@ -261,6 +266,9 @@ mod reset;
 
 #[path = "from_entry_spe_area_run_tests.rs"]
 mod run;
+
+#[path = "from_entry_spe_area_console_text_tests.rs"]
+mod console_text;
 
 #[path = "from_entry_spe_area_status_tests.rs"]
 mod status;

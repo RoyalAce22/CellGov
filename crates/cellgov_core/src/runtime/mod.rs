@@ -69,7 +69,7 @@ pub use code_writes::{CodeWrite, CodeWriteWitness};
 pub use construction::DEFAULT_DMA_LATENCY_TICKS;
 pub use host_write::{HostWrite, UnsettledHostWrite};
 pub use mfc_exception::MfcException;
-pub use observations::{StepIndex, StepObservations, StepToken};
+pub use observations::{HostInvariantBreak, StepIndex, StepObservations, StepToken};
 pub use rsx_channels::{GpuCommandStop, RefusedGpuCommand};
 pub use snapshot::RuntimeSnapshot;
 pub use spaces::{AddressSpaceId, SpaceError};

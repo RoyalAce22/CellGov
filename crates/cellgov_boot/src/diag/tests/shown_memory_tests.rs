@@ -13,7 +13,7 @@ use cellgov_ps3_abi::lv2::syscall::TTY_WRITE;
 use cellgov_time::{Budget, InstructionCost};
 
 use super::*;
-use crate::step_loop::{PcRing, SyscallRing};
+use crate::step_loop::PcRing;
 use crate::{BootSink, GuestStream, Stream};
 use cellgov_diag::Record;
 use cellgov_log::{message, without_marks};
@@ -166,8 +166,7 @@ fn an_exit_report_and_a_trace_mark_each_byte_that_they_show() {
         code: 0,
         call_pc: PC,
     };
-    let rings = (PcRing::new(), SyscallRing::new());
-    let report = format_process_exit(&exit, Some(&tty), 3, &rings.0, &rings.1);
+    let report = format_process_exit(&exit, Some(&tty), 3);
     let hex = "70 61 73 73 20 37 0d 0a  31 32 33 34 35";
     let rows = [
         (
@@ -186,7 +185,7 @@ fn an_exit_report_and_a_trace_mark_each_byte_that_they_show() {
         raw_bytes: vec![0x01, 0x02],
         ..tty
     };
-    let report = format_process_exit(&exit, Some(&tty), 3, &rings.0, &rings.1);
+    let report = format_process_exit(&exit, Some(&tty), 3);
     let rows = [
         (format!("    {} ", bytes(2, "01 02")), "    01 02 "),
         (

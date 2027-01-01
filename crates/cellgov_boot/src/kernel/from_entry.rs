@@ -8,9 +8,10 @@ use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use cellgov_core::{
-    CallEvent, CallNumber, RefusedGpuCommand, RefusedSpuMfc, Runtime, RuntimeMode, SpuAreaError,
-    StepError, UnsettledHostWrite,
+    CallEvent, CallNumber, CommitError, RefusedGpuCommand, RefusedSpuMfc, Runtime, RuntimeMode,
+    SpuAreaError, StepError, UnsettledHostWrite,
 };
+use cellgov_diag::Thread;
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, UnitStatus};
@@ -54,8 +55,9 @@ use super::spe_area::{
     SpeAreaAccess,
 };
 use super::system_calls::SystemCallLog;
-use crate::call_log::{report_calls, report_gaps};
-use crate::{BootSink, GuestStream, NullSink};
+use crate::call_log::{note_pc, report_calls, report_gaps, report_pending_breaks};
+use crate::stage::{enter_stage, Stage};
+use crate::{now, BootSink, GuestStream, NullSink};
 
 /// The budget of one step of either unit.
 const STEP_BUDGET: u64 = 256;
@@ -174,8 +176,15 @@ pub enum KernelRunStop {
     StepCap,
     /// The runtime refused a step for another reason.
     Step(StepError),
-    /// The runtime refused to commit a step, for the reason given.
-    Commit(String),
+    /// The runtime refused to commit a step.
+    Commit {
+        /// The unit that made the step.
+        unit: UnitId,
+        /// The address of the step's last instruction, when the unit named it.
+        pc: Option<u64>,
+        /// The effect that the runtime refused, and why.
+        error: CommitError,
+    },
 }
 
 /// What a kernel run from its entry produced.
@@ -418,7 +427,7 @@ impl ConsoleFeed<'_> {
 }
 
 /// Who gets what a run gives while it steps.
-struct RunOutput<'a> {
+pub(super) struct RunOutput<'a> {
     console: ConsoleFeed<'a>,
     system_calls: SystemCallLog<'a>,
     /// See [`run_kernel_watched`].
@@ -426,7 +435,7 @@ struct RunOutput<'a> {
 }
 
 impl<'a> RunOutput<'a> {
-    fn new(
+    pub(super) fn new(
         sink: &'a dyn BootSink,
         firmware: &'a str,
         watch: &'a mut dyn FnMut(&Runtime, UnitId),
@@ -778,7 +787,7 @@ pub(super) fn run_started_kernel(rt: &mut Runtime, firmware: &str, threads: Thre
 }
 
 /// The run of [`run_started_kernel`], which goes to `output`.
-fn run_started_kernel_to(
+pub(super) fn run_started_kernel_to(
     rt: &mut Runtime,
     firmware: &str,
     threads: Threads,
@@ -786,6 +795,10 @@ fn run_started_kernel_to(
 ) -> KernelRun {
     let mut trails = [KernelTrail::default(), KernelTrail::default()];
     let mut first_process = None;
+    if let Some(unit) = ppu_unit(rt, threads.0[0]) {
+        let entry = Stage::Kernel(unit.state().pc);
+        enter_stage(output.console.sink, now(rt), entry);
+    }
     let stop = drive(
         rt,
         firmware,
@@ -795,6 +808,7 @@ fn run_started_kernel_to(
         &mut output,
     );
     output.system_calls.finish(rt.steps_taken());
+    report_pending_breaks(rt, output.console.sink);
     report_gaps(rt, output.console.sink);
     let hypercall_sites = trails
         .each_mut()
@@ -1004,16 +1018,20 @@ fn drive(
             Ok(step) => step,
             Err(error) => {
                 take_hypercalls(rt, threads, trails, output);
+                output.console.send_new(rt);
                 return step_refusal(rt, error);
             }
         };
         let thread = threads.thread_of(step.unit);
+        let step_pc = step.result.local_diagnostics.pc;
+        let runs_on = thread.map_or(Thread::Unit(step.unit), Thread::Hardware);
+        note_pc(rt, output.console.sink, runs_on, step_pc);
         let fault = step.result.fault.map(|fault| match thread {
             Some(thread) => fault_stop(rt, firmware, thread, fault, &step.result),
             None => KernelRunStop::UnitFault {
                 unit: step.unit,
                 fault,
-                pc: step.result.local_diagnostics.pc,
+                pc: step_pc,
             },
         });
         // The run stops before the commit, so no refused store lands.
@@ -1021,13 +1039,18 @@ fn drive(
             thread.and_then(|thread| refused_spe_area_access(rt, firmware, thread, &step))
         {
             take_hypercalls(rt, threads, trails, output);
+            output.console.send_new(rt);
             return KernelRunStop::SpeArea(access);
         }
         let committed = rt.commit_step(&mut step);
         take_hypercalls(rt, threads, trails, output);
         output.console.send_new(rt);
         if let Err(error) = committed {
-            return KernelRunStop::Commit(error.to_string());
+            return KernelRunStop::Commit {
+                unit: step.unit,
+                pc: step_pc,
+                error,
+            };
         }
         if let Some(stop) = fault {
             return stop;
@@ -1052,11 +1075,12 @@ fn drive(
         if let (None, Some(entry)) = (&first_process, problem_state_pc(unit)) {
             *first_process = Some(FirstProcess {
                 thread,
-                from: step.result.local_diagnostics.pc,
+                from: step_pc,
                 entry,
                 step: rt.steps_taken(),
                 work: threads.work(rt),
             });
+            enter_stage(output.console.sink, now(rt), Stage::FirstProcess(entry));
         }
         (output.watch)(rt, step.unit);
     }

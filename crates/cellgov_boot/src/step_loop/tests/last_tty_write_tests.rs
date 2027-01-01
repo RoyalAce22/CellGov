@@ -15,7 +15,7 @@ use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
 use crate::manifest::CheckpointTrigger;
-use crate::step_loop::{step_loop, PcRing, StepLoopCtx, SyscallRing};
+use crate::step_loop::{step_loop, PcRing, StepLoopCtx};
 use crate::{BootSink, ChildInitPlans, GuestStream};
 
 const TEXT_ADDR: u64 = 0x80;
@@ -68,7 +68,7 @@ impl BootSink for Narration {
 
 /// The SPU is unit 0, so it runs first and queues the put before the
 /// first write. The PPU is unit 1.
-fn runtime() -> Runtime {
+pub(super) fn runtime() -> Runtime {
     let mut mem = GuestMemory::new(0x1000);
     for (word, addr) in WRITE_LOOP.iter().zip((0u64..).step_by(4)) {
         let range = ByteRange::new(GuestAddr::new(addr), 4).expect("range");
@@ -113,7 +113,6 @@ fn a_write_whose_commit_raises_an_mfc_exception_still_reaches_the_sink() {
         pc_ring: PcRing::new(),
         last_tty: None,
         last_exit: None,
-        syscall_ring: SyscallRing::new(),
         pc_hits: &mut pc_hits,
         checkpoint: CheckpointTrigger::ProcessExit,
         tty_oob_count: 0,
@@ -124,9 +123,9 @@ fn a_write_whose_commit_raises_an_mfc_exception_still_reaches_the_sink() {
         progress: &(),
         sink,
     };
-    let (report, outcome) = step_loop(&mut rt, &mut ctx).expect("the loop runs");
-    assert_eq!(outcome, BootOutcome::Fault);
-    assert!(report.starts_with("SPU_MFC_EXCEPTION"), "{report}");
+    let end = step_loop(&mut rt, &mut ctx).expect("the loop runs");
+    assert_eq!(end.outcome, BootOutcome::Fault);
+    assert_eq!(end.event.name, "mfc_exception");
     let notes = narration.notes.borrow();
     assert_eq!(
         notes.last().map(String::as_str),

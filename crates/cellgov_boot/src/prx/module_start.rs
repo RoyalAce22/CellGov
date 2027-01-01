@@ -7,20 +7,21 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use cellgov_core::{AddressSpaceId, Runtime, RuntimeStep, StepError};
-use cellgov_diag::{event, Event, Gap, Level, Place, System};
+use cellgov_diag::{event, Event, Gap, Level, Place, System, Thread};
 use cellgov_event::UnitId;
 use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::sprx::LoadedOpd;
 use cellgov_ppu::PpuExecutionUnit;
 
+use crate::call_log::{note_pc, report_calls, report_dropped_text, report_gaps};
 use crate::diag::{
-    append_pc_ring_with_decode, append_syscall_ring, fetch_raw_at, format_fault, is_hypercall,
-    ranked, raw_and_mnemonic, raw_word_text,
+    append_pc_ring_with_decode, fetch_raw_at, format_fault, is_hypercall, ranked, raw_and_mnemonic,
+    raw_word_text,
 };
 use crate::sink::{now_in, tty_taken_since, tty_text};
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
-use crate::step_loop::{system_ipc_fields, system_ipc_keys, PcRing, SyscallRing};
+use crate::step_loop::{system_ipc_fields, system_ipc_keys, PcRing};
 use crate::{now, BootSink, GuestProcess, GuestStream, Stream};
 
 use super::tls::TlsArea;
@@ -58,8 +59,6 @@ const HLE_STUBBED_MODULE_STARTS: &[&str] = &["cellSysutil_Library"];
 #[derive(Debug, thiserror::Error)]
 pub enum ModuleStartError {
     /// Per-module step cap reached without the LR=0 return sentinel.
-    /// `detail` carries the same rings as [`Self::Stalled`]: a spin
-    /// names the dependency it polled through its syscall ring.
     #[error(
         "module_start: {module} did not return in {budget} steps, last pc=0x{last_pc:016x}{detail}"
     )]
@@ -70,7 +69,7 @@ pub enum ModuleStartError {
         budget: usize,
         /// The last PC it retired.
         last_pc: u64,
-        /// Its last PCs and syscalls, already rendered.
+        /// Its last PCs, already rendered.
         detail: String,
     },
     /// The unit faulted at something other than the LR=0 sentinel.
@@ -95,8 +94,6 @@ pub enum ModuleStartError {
     },
     /// Runtime scheduler reached a non-runnable state (stall / max-
     /// steps from `rt.max_steps`) before the module returned.
-    /// `detail` carries the last-PC and syscall rings so the stall
-    /// names the wait site it parked at.
     #[error("module_start: {module} stalled after {steps} steps: {reason}{detail}")]
     Stalled {
         /// The module whose init stalled.
@@ -105,7 +102,7 @@ pub enum ModuleStartError {
         steps: usize,
         /// Which scheduler state it stopped in.
         reason: String,
-        /// Its last PCs and syscalls, already rendered.
+        /// Its last PCs, already rendered.
         detail: String,
     },
     /// The owner unit holds no PPU thread record, so the TLS header has
@@ -163,10 +160,9 @@ pub enum ModuleStartError {
     },
 }
 
-fn stall_detail(rt: &Runtime, pc_ring: &PcRing, sc_ring: &SyscallRing) -> String {
+fn stall_detail(rt: &Runtime, pc_ring: &PcRing) -> String {
     let mut text = String::new();
     append_pc_ring_with_decode(&mut text, rt, pc_ring);
-    append_syscall_ring(&mut text, sc_ring);
     text
 }
 
@@ -321,23 +317,25 @@ pub fn run_module_start(
                 module: prx_info.name.clone(),
                 budget: PER_MODULE_STEP_BUDGET,
                 last_pc: stats.last_pc,
-                detail: stall_detail(rt, &stats.pc_ring, &stats.sc_ring),
+                detail: stall_detail(rt, &stats.pc_ring),
             });
         }
         let mut step = match rt.step() {
             Ok(step) => step,
             Err(e) => {
-                crate::call_log::report_calls(rt, sink);
+                report_calls(rt, sink);
                 break Err(stalled_error(rt, &prx_info.name, e, &stats));
             }
         };
         stats.record_step(env.space, &step.result);
+        let pc = step.result.local_diagnostics.pc;
+        note_pc(rt, sink, Thread::Unit(step.unit), pc);
         if stats.steps.is_multiple_of(10_000) {
             sink.debug(now(rt), stats.progress());
         }
         let logged = rt.lv2_host().observability().tty_log.len();
         let committed = rt.commit_step(&mut step);
-        crate::call_log::report_calls(rt, sink);
+        report_calls(rt, sink);
         if let Err(e) = committed {
             let refused = event!(
                 "module_start_commit_refused",
@@ -445,7 +443,7 @@ pub(crate) fn run_module_start_batch(
             Err(ModuleStartError::Faulted { module, .. }) => faulted.push(module),
             Err(e) => {
                 // The error ends the run before its summary.
-                crate::call_log::report_gaps(rt, env.sink.as_ref());
+                report_gaps(rt, env.sink.as_ref());
                 return Err(e);
             }
         }
@@ -525,7 +523,6 @@ struct ModuleStartStats {
     lv2_calls: BTreeMap<u64, usize>,
     pc_hits: BTreeMap<u64, u64>,
     pc_ring: PcRing,
-    sc_ring: SyscallRing,
     last_pc: u64,
 }
 
@@ -538,7 +535,6 @@ impl ModuleStartStats {
             lv2_calls: BTreeMap::new(),
             pc_hits: BTreeMap::new(),
             pc_ring: PcRing::new(),
-            sc_ring: SyscallRing::new(),
             last_pc: entry_pc,
         }
     }
@@ -565,8 +561,6 @@ impl ModuleStartStats {
         } else {
             *self.lv2_calls.entry(args[0]).or_insert(0) += 1;
         }
-        let sc_pc = result.local_diagnostics.pc.unwrap_or(0);
-        self.sc_ring.push((args[0], sc_pc));
     }
 
     /// Return the periodic progress event.
@@ -634,7 +628,7 @@ fn stalled_error(
         module: module.to_string(),
         steps: stats.steps,
         reason,
-        detail: stall_detail(rt, &stats.pc_ring, &stats.sc_ring),
+        detail: stall_detail(rt, &stats.pc_ring),
     }
 }
 
@@ -720,7 +714,7 @@ fn classify_ms_fault(
     })
 }
 
-/// Render `unit`'s fault with the loop's PC and syscall rings.
+/// Render `unit`'s fault with the loop's PC ring.
 fn fault_report(
     rt: &Runtime,
     env: &ModuleStartEnv,
@@ -729,7 +723,7 @@ fn fault_report(
     fault: &cellgov_effects::FaultKind,
     stats: &ModuleStartStats,
 ) -> String {
-    let mut fault_text = format_fault(
+    format_fault(
         rt,
         unit,
         result,
@@ -737,9 +731,7 @@ fn fault_report(
         stats.steps,
         &stats.pc_ring,
         &env.dump_mem_fault_ranges,
-    );
-    append_syscall_ring(&mut fault_text, &stats.sc_ring);
-    fault_text
+    )
 }
 
 /// Render the instruction word at the fault PC for the report.
@@ -971,16 +963,7 @@ fn handle_module_start_tty(
             sink.guest_text(stream, &bytes);
         }
         TtyCaptureDecision::Oob { buf, len, reason } => {
-            sink.warn(
-                at,
-                event!(
-                    "module_start_tty_dropped",
-                    "module_start: TTY dropped, buf=0x{buf:x}+0x{len:x}: {reason}",
-                    buf,
-                    len,
-                    reason = reason.to_string(),
-                ),
-            );
+            report_dropped_text(sink, at, buf, len, &reason);
         }
     }
 }

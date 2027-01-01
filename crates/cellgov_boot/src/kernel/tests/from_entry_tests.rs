@@ -98,6 +98,9 @@ mod unit_fault;
 #[path = "from_entry_call_records_tests.rs"]
 mod call_records;
 
+#[path = "from_entry_run_end_tests.rs"]
+mod run_end;
+
 /// A firmware for which CellGov serves the repository values of the
 /// psdevwiki dump.
 const FW: &str = "1.50";

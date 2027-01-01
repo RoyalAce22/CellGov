@@ -16,9 +16,25 @@ pub enum InvariantBreakReason {
     Unspecified,
 }
 
+/// One host-side invariant break.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvariantBreak {
+    /// The category.
+    pub reason: InvariantBreakReason,
+    /// The name of the place in the host.
+    pub site: &'static str,
+    /// What broke. It can hold text of the guest.
+    pub details: String,
+    /// Whether it is the first break at `site`.
+    pub first_at_site: bool,
+    /// Whether the log already has it. The runtime then puts it in the trace
+    /// alone.
+    pub is_reported: bool,
+}
+
 impl Lv2Host {
     /// Drains pending invariant breaks.
-    pub fn drain_pending_invariant_breaks(&mut self) -> std::vec::Drain<'_, InvariantBreakReason> {
+    pub fn drain_pending_invariant_breaks(&mut self) -> std::vec::Drain<'_, InvariantBreak> {
         self.obs.pending_invariant_breaks.drain(..)
     }
 
@@ -115,17 +131,33 @@ impl Lv2Host {
 
     /// Record an invariant break on a path reachable by ordinary guest input.
     ///
-    /// The first break formats `details`. Every break updates the counts.
+    /// Every break updates the counts.
     pub fn log_invariant_break(&mut self, site: &'static str, details: std::fmt::Arguments<'_>) {
         if self.obs.first_invariant_break.is_none() {
             self.obs.first_invariant_break = Some(format!("{site}: {details}"));
         }
-        self.obs
-            .pending_invariant_breaks
-            .push(InvariantBreakReason::Unspecified);
         self.obs.invariant_break_count = self.obs.invariant_break_count.saturating_add(1);
         let slot = self.obs.invariant_break_sites.entry(site).or_insert(0);
         *slot = slot.saturating_add(1);
+        self.obs.pending_invariant_breaks.push(InvariantBreak {
+            reason: InvariantBreakReason::Unspecified,
+            site,
+            details: details.to_string(),
+            first_at_site: *slot == 1,
+            is_reported: false,
+        });
+    }
+
+    /// Marks each invariant break that the runtime did not take yet as reported.
+    pub fn mark_pending_invariant_breaks_reported(&mut self) {
+        for broken in &mut self.obs.pending_invariant_breaks {
+            broken.is_reported = true;
+        }
+    }
+
+    /// The invariant breaks that the runtime did not take yet.
+    pub fn pending_invariant_breaks(&self) -> &[InvariantBreak] {
+        &self.obs.pending_invariant_breaks
     }
 
     /// Makes the running dispatch a stub, because it assumes a result that the

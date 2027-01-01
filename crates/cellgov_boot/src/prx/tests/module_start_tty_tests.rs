@@ -178,3 +178,6 @@ fn text_stored_in_the_step_of_its_write_reaches_the_sink_before_the_count_covers
     let texts: Vec<_> = sink.0.borrow().iter().map(|(_, b)| b.clone()).collect();
     assert_eq!(texts, [b"hey\n"]);
 }
+
+#[path = "module_start_tty_dropped_tests.rs"]
+mod dropped;

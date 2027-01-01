@@ -9,6 +9,7 @@ use std::fmt;
 use cellgov_core::Runtime;
 use cellgov_diag::{Event, Level, Place, Record};
 use cellgov_event::UnitId;
+use cellgov_log::RecentCalls;
 
 /// The process that wrote a text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -67,6 +68,12 @@ pub trait BootSink {
     /// The next bytes that the guest sent to `stream`, unchanged. They can end
     /// mid-line, and they can hold control bytes of a terminal.
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]);
+
+    /// Where the boot puts its last calls and PCs, or `None` for a sink that
+    /// wants none.
+    fn recent_calls(&self) -> Option<&RecentCalls> {
+        None
+    }
 }
 
 impl dyn BootSink + '_ {

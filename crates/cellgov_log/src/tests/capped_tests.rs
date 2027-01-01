@@ -174,21 +174,27 @@ fn a_file_that_refuses_bytes_gives_the_error_one_time() {
     let mut report = refused_report();
     assert!(report.head("1").is_err());
     assert!(report.head("2").is_ok());
-    assert!(report.message(Duration::ZERO, Level::Info, long).is_ok());
+    assert!(report
+        .message(Duration::ZERO, Level::Info, long, None)
+        .is_ok());
 
     // The host refuses the record that says where the file is cut.
     let mut report = refused_report();
-    let refused = report.message(Duration::ZERO, Level::Info, long);
+    let refused = report.message(Duration::ZERO, Level::Info, long, None);
     let refused = refused.expect_err("the host refuses both logs").to_string();
     let named = refused.split_once("; ").expect("two errors");
     assert!(named.0.starts_with("debug.log: "), "{refused}");
     assert!(named.1.starts_with("CellGov.log: "), "{refused}");
-    assert!(report.message(Duration::ZERO, Level::Info, long).is_ok());
+    assert!(report
+        .message(Duration::ZERO, Level::Info, long, None)
+        .is_ok());
 
     // The host refuses the record of the guest's text.
     let mut report = refused_report();
     report.guest_printed(Duration::ZERO, 0, 3);
-    assert!(report.message(Duration::ZERO, Level::Info, long).is_err());
+    assert!(report
+        .message(Duration::ZERO, Level::Info, long, None)
+        .is_err());
 
     // The other log says one time that the host refused the debug log.
     let run = scratch.join("one refused");
@@ -197,9 +203,10 @@ fn a_file_that_refuses_bytes_gives_the_error_one_time() {
         brief: LogFile::create(&run, REPORT_FILE, LIMITS).expect("create it"),
         ..refused_report()
     };
-    let refused = report.message(Duration::ZERO, Level::Debug, "a: b");
+    let refused = report.message(Duration::ZERO, Level::Debug, "a: b", None);
     let refused = refused.expect_err("the host refuses the debug log");
-    assert!(report.message(Duration::ZERO, Level::Info, "a: c").is_ok());
+    let written = report.message(Duration::ZERO, Level::Info, "a: c", None);
+    assert!(written.is_ok());
     let brief = format!(
         "    0.000000 WARN  {}\n    0.000000 INFO  a: c\n",
         refusal(&refused)
@@ -236,30 +243,38 @@ fn the_debug_log_has_one_record_for_the_guests_writes_between_two_messages_and_t
         report.guest_printed(Duration::from_micros(byte + 1), byte, 1);
     }
     let at = Duration::from_micros;
-    report.message(at(5001), Level::Info, "a: b").unwrap();
+    let add = |report: &mut Report, micros, level, text, calls| {
+        let added = report.message(at(micros), level, text, calls);
+        added.expect("write the record");
+    };
+    let calls = Some("calls:\n  one");
+    add(&mut report, 5001, Level::Info, "a: b", None);
     // A guest can print no bytes.
     report.guest_printed(at(5001), 5000, 0);
-    report.message(at(5002), Level::Info, "a: c").unwrap();
+    add(&mut report, 5002, Level::Info, "a: c", None);
     report.guest_printed(at(5002), 5000, 7);
-    report.message(at(5003), Level::Warn, "a: d\n  e").unwrap();
-    report
-        .message(at(5004), Level::Error, "a: f\n\n  g")
-        .unwrap();
-    report.message(at(5005), Level::Trace, "a: h").unwrap();
-    report.message(at(5006), Level::Fatal, "a: i").unwrap();
+    add(&mut report, 5003, Level::Warn, "a: d\n  e", None);
+    add(&mut report, 5004, Level::Error, "a: f\n\n  g", calls);
+    add(&mut report, 5005, Level::Trace, "a: h", None);
+    add(&mut report, 5006, Level::Info, "a: j", calls);
+    add(&mut report, 5006, Level::Fatal, "a: i", calls);
     let whole = "    0.000001 DEBUG guest: 5000 bytes at 0 of TTY.log\n    \
                  0.005001 INFO  a: b\n    \
                  0.005002 INFO  a: c\n    \
                  0.005002 DEBUG guest: 7 bytes at 5000 of TTY.log\n    \
                  0.005003 WARN  a: d\n             |   e\n    \
-                 0.005004 ERROR a: f\n             |\n             |   g\n    \
+                 0.005004 ERROR a: f\n             |\n             |   g\n             \
+                 | calls:\n             |   one\n    \
                  0.005005 TRACE a: h\n    \
-                 0.005006 FATAL a: i\n";
+                 0.005006 INFO  a: j\n             | calls:\n             |   one\n    \
+                 0.005006 FATAL a: i\n             | calls:\n             |   one\n";
     let brief = "    0.005001 INFO  a: b\n    \
                  0.005002 INFO  a: c\n    \
                  0.005003 WARN  a: d (1 more line in debug.log)\n    \
-                 0.005004 ERROR a: f (2 more lines in debug.log)\n    \
-                 0.005006 FATAL a: i\n";
+                 0.005004 ERROR a: f (2 more lines in debug.log)\n             \
+                 | calls:\n             |   one\n    \
+                 0.005006 INFO  a: j\n             | calls:\n             |   one\n    \
+                 0.005006 FATAL a: i\n             | calls:\n             |   one\n";
     assert_eq!(
         files(&scratch),
         owned(&[(REPORT_FILE, brief), (DEBUG_FILE, whole)])
@@ -290,7 +305,7 @@ fn a_cut_report_has_each_record_whole_and_says_what_is_missing() {
     let mut report = Report::create(&scratch, limits).expect("create it");
     let mut add = |micros: u64, text: &str| {
         let at = Duration::from_micros(micros);
-        let added = report.message(at, Level::Info, &format!("a: {text}"));
+        let added = report.message(at, Level::Info, &format!("a: {text}"), None);
         added.expect("write the record");
     };
     add(1, "one");

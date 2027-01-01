@@ -306,4 +306,7 @@ fn a_pass_that_a_refusal_ends_before_its_wakes_still_traces_its_invariant_breaks
         .filter(|record| matches!(record, TraceRecord::HostInvariantBreak { .. }))
         .count();
     assert_eq!(breaks, 1);
+    let taken = &rt.observations().invariant_breaks;
+    let units: Vec<_> = taken.iter().map(|taken| taken.unit).collect();
+    assert_eq!(units, [None], "a device event serves no unit's call");
 }

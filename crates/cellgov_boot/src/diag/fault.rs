@@ -9,7 +9,7 @@ use cellgov_mem::GuestMemory;
 use crate::stack_walk::append_stack_walk;
 use crate::step_loop::{block_reason_label, PcRing};
 
-use super::rings::{append_pc_ring_terse, append_pc_ring_with_decode};
+use super::rings::append_pc_ring_with_decode;
 use super::{
     ascii_safe_preview, fetch_raw_at, hex_row, longest_readable_prefix, raw_word_text,
     region_label_at,
@@ -328,7 +328,7 @@ pub(crate) fn format_commit_fault(
 ///
 /// The report walks the unit registry, so it also names the SPU units
 /// that wait on a mailbox or a DMA.
-pub(crate) fn format_deadlock(rt: &Runtime, steps: usize, pc_ring: &PcRing) -> String {
+pub(crate) fn format_deadlock(rt: &Runtime, steps: usize) -> String {
     let mut out = format!("DEADLOCK after {steps} steps:");
     let mut blocked_count = 0usize;
     let blocked_ids: Vec<_> = rt
@@ -365,7 +365,6 @@ pub(crate) fn format_deadlock(rt: &Runtime, steps: usize, pc_ring: &PcRing) -> S
     } else {
         out.push_str(&format!("\n  {blocked_count} blocked units"));
     }
-    append_pc_ring_terse(&mut out, pc_ring);
     out
 }
 

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use cellgov_boot::{BootSink, GuestStream, Stream};
 use cellgov_diag::{event, Record};
-use cellgov_log::message;
+use cellgov_log::{message, recent_calls, RecentCalls};
 
 use crate::boot_log::{copy, err_line, out_line};
 use crate::guest_output::GuestOutput;
@@ -25,6 +25,10 @@ impl BootSink for ConsoleSink {
         print(record.level, &message(&record.event));
     }
 
+    fn recent_calls(&self) -> Option<&RecentCalls> {
+        Some(recent_calls())
+    }
+
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
         self.guest.write(stream, bytes);
     }
@@ -43,6 +47,10 @@ impl BootSink for StderrSink {
             Stream::LogOnly => copy,
         };
         print(record.level, &message(&record.event));
+    }
+
+    fn recent_calls(&self) -> Option<&RecentCalls> {
+        Some(recent_calls())
     }
 
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {

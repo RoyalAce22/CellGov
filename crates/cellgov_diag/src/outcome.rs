@@ -2,6 +2,15 @@
 
 use crate::Gap;
 
+/// The number of a call, with the kind of the call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CallNumber {
+    /// A system call of LV2, from r11.
+    System(u64),
+    /// A hypercall of LV1, from r11.
+    Hypercall(u64),
+}
+
 /// What CellGov did with one call, as the site that answers it states.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]

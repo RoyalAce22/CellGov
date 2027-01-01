@@ -1,6 +1,6 @@
 //! Prints a message on the terminal, and copies it to the log of its boot.
 
-use cellgov_log::{copy, copy_block, without_marks, Level};
+use cellgov_log::{copy, copy_block, copy_end, recent_calls, without_marks, Level};
 
 /// `std::println!`, with a copy of the message in the log of the boot, at
 /// [`Level::Info`].
@@ -35,6 +35,24 @@ macro_rules! eprintln {
 pub(crate) fn out_line(level: Level, line: &str) {
     std::println!("{}", without_marks(line));
     copy(level, line);
+}
+
+/// Prints `line`, the end of a run, and the last calls of the run on stdout.
+/// The copy is one record with both.
+pub(crate) fn out_end(level: Level, line: &str) {
+    std::println!("{}", without_marks(line));
+    if let Some(calls) = recent_calls().text() {
+        std::println!("{calls}");
+    }
+    copy_end(level, line);
+}
+
+/// Prints the last calls of the run on stderr. The record of the error that
+/// ends the run has them in the log.
+pub(crate) fn show_recent_calls() {
+    if let Some(calls) = recent_calls().text() {
+        std::eprintln!("{calls}");
+    }
 }
 
 /// Prints `line` on stderr and copies it.

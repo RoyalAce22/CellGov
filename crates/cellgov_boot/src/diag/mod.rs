@@ -16,7 +16,7 @@ pub(crate) use helpers::{
     ascii_safe_preview, fetch_raw_at, format_hle_idx, hex_row, is_hypercall,
     longest_readable_prefix, ranked, raw_and_mnemonic, raw_word_text, region_label_at, space_tag,
 };
-pub(crate) use rings::{append_orphan_exit_info, append_pc_ring_with_decode, append_syscall_ring};
+pub(crate) use rings::{append_orphan_exit_info, append_pc_ring_with_decode};
 pub(crate) use trace::report_trace_line;
 
 pub use exit::{format_max_steps, format_process_exit, ProcessExitInfo, TtyCapture};

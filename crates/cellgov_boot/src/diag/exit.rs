@@ -4,9 +4,8 @@
 use cellgov_core::Runtime;
 use cellgov_lv2::{PendingResponse, PpuThreadState};
 
-use crate::step_loop::{block_reason_label, PcRing, SyscallRing};
+use crate::step_loop::block_reason_label;
 
-use super::rings::{append_pc_ring_terse, append_syscall_ring};
 use super::{ascii_safe_preview, hex_row};
 use cellgov_log::{guest_bytes, CellError};
 
@@ -36,8 +35,6 @@ pub fn format_process_exit(
     exit: &ProcessExitInfo,
     last_tty: Option<&TtyCapture>,
     steps: usize,
-    pc_ring: &PcRing,
-    syscall_ring: &SyscallRing,
 ) -> String {
     let mut out = format!(
         "PROCESS_EXIT(code={}) at step {} (PC=0x{:08x})",
@@ -68,23 +65,13 @@ pub fn format_process_exit(
             out.push_str(" (all non-printable)");
         }
     }
-
-    append_pc_ring_terse(&mut out, pc_ring);
-    append_syscall_ring(&mut out, syscall_ring);
     out
 }
 
 /// The terminal report for a run that hit its step cap.
-pub fn format_max_steps(
-    rt: &Runtime,
-    steps: usize,
-    pc_ring: &PcRing,
-    syscall_ring: &SyscallRing,
-) -> String {
+pub fn format_max_steps(rt: &Runtime, steps: usize) -> String {
     let mut out = format!("MAX_STEPS after {} steps", steps);
     append_unit_state_summary(&mut out, rt);
-    append_pc_ring_terse(&mut out, pc_ring);
-    append_syscall_ring(&mut out, syscall_ring);
     out
 }
 

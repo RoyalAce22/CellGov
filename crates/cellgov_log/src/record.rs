@@ -44,12 +44,26 @@ pub fn record(at: Duration, level: Level, text: &str) -> String {
         let _ = write!(out, " {}:", source_of(level));
     }
     push_text(&mut out, first);
-    for line in lines {
-        out.push_str("\n             |");
-        push_text(&mut out, line);
-    }
     out.push('\n');
+    for line in lines {
+        push_further(&mut out, line);
+    }
     out
+}
+
+/// The lines of `text` as further lines of a record.
+pub fn further_lines(text: &str) -> String {
+    let mut out = String::new();
+    for line in in_log(text).split('\n') {
+        push_further(&mut out, line);
+    }
+    out
+}
+
+fn push_further(out: &mut String, line: &str) {
+    out.push_str("             |");
+    push_text(out, line);
+    out.push('\n');
 }
 
 /// The message of the record of `level` that starts with `line`, or `None` for

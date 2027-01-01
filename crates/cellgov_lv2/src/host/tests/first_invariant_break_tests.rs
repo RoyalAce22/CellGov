@@ -39,6 +39,9 @@ fn a_later_break_does_not_replace_the_first_message() {
     assert_eq!(host.invariant_break_site_count("test.second"), 1);
 }
 
+#[path = "pending_invariant_break_tests.rs"]
+mod pending;
+
 #[test]
 fn clear_observability_rearms_the_first_message_with_the_count() {
     let mut host = Lv2Host::new();

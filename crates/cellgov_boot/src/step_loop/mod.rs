@@ -11,12 +11,17 @@ mod bench;
 mod block_reason;
 mod ctx;
 mod driver;
+mod end;
 mod ring;
 mod timing;
 mod verdict;
 mod witnesses;
 
 pub(crate) mod tty;
+
+#[cfg(test)]
+#[path = "tests/run_support.rs"]
+pub(crate) mod run_support;
 
 pub(crate) use block_reason::block_reason_label;
 
@@ -32,7 +37,8 @@ pub use anomalies::RunAnomalies;
 pub use bench::bench_step_loop;
 pub use ctx::StepLoopCtx;
 pub use driver::{step_loop, step_loop_ends_at};
-pub use ring::{PcRing, Ring, SyscallRing};
+pub use end::RunEnd;
+pub use ring::{PcRing, Ring};
 pub use timing::{compute_untracked, pct, StepTiming};
 pub use verdict::{rsx_checkpoint_addr, rsx_reserved_write};
 pub(crate) use witnesses::{system_ipc_fields, system_ipc_keys};

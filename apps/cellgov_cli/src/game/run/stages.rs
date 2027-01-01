@@ -9,9 +9,7 @@ use cellgov_boot::diag::{
 };
 use cellgov_boot::manifest::TitleManifest;
 use cellgov_boot::prepare::{prepare, BootServices, PrepareOptions, PreparedBoot};
-use cellgov_boot::step_loop::{
-    step_loop, PcRing, RunAnomalies, StepLoopCtx, StepTiming, SyscallRing,
-};
+use cellgov_boot::step_loop::{step_loop, PcRing, RunAnomalies, RunEnd, StepLoopCtx, StepTiming};
 use cellgov_boot::taps::{StateHashCensus, WithPpuTap};
 use cellgov_boot::{BootSink, ChildInitPlans, DebugTaps};
 use cellgov_compare::BootOutcome;
@@ -20,8 +18,9 @@ use cellgov_core::{AddressSpaceId, Runtime};
 use super::artifacts::{save_artifacts, RunError, RunFacts};
 use super::options::{RunArtifacts, RunExecution, RunReporting};
 use super::report::{self, InsnPair, RunSpans, FREQUENCY_ROWS};
-use crate::boot_log::{err_block, err_line, out_block, out_line, Level};
-use crate::game::sink::report_first_invariant_break;
+use crate::boot_log::{
+    err_block, err_line, out_block, out_end, out_line, show_recent_calls, Level,
+};
 
 /// Terminal-state summary from [`run_game`].
 pub struct RunSummary {
@@ -100,7 +99,7 @@ pub fn run_game(
             title,
             identity,
             elf_data: &elf_data,
-            outcome: loop_out.boot_outcome,
+            outcome: loop_out.end.outcome,
             steps: loop_out.steps,
             step_budget,
         },
@@ -113,7 +112,7 @@ pub fn run_game(
     }
 
     Ok(RunSummary {
-        outcome: loop_out.boot_outcome,
+        outcome: loop_out.end.outcome,
         steps: loop_out.steps,
         had_critical_anomaly: counters.had_critical_anomaly(),
     })
@@ -164,7 +163,7 @@ fn prepare_boot(
     reporting
         .progress
         .phase(crate::progress::BootPhase::Loading.code());
-    Ok(prepare(PrepareOptions {
+    let prepared = prepare(PrepareOptions {
         title: execution.title,
         execution: execution.limits,
         diagnostics: reporting.boot,
@@ -173,14 +172,13 @@ fn prepare_boot(
             keys: Rc::new(crate::cli::keys::ProcessKeyVault),
             taps,
         },
-    })?)
+    });
+    Ok(prepared.inspect_err(|_| show_recent_calls())?)
 }
 
 struct LoopOutput {
-    /// The loop's own account of why it stopped.
-    outcome: String,
-    /// That account as the harness's terminal state.
-    boot_outcome: BootOutcome,
+    /// Why the loop stopped.
+    end: RunEnd,
     steps: usize,
     hle_calls: BTreeMap<u32, usize>,
     insn_coverage: BTreeMap<&'static str, usize>,
@@ -215,7 +213,6 @@ fn drive_step_loop(
         pc_ring: PcRing::new(),
         last_tty: None,
         last_exit: None,
-        syscall_ring: SyscallRing::new(),
         pc_hits: &mut pc_hits,
         checkpoint: title.checkpoint_trigger(),
         tty_oob_count: 0,
@@ -230,13 +227,7 @@ fn drive_step_loop(
         reporting.progress,
         crate::game::within_runtime_cap(reporting.finish_line, rt),
     );
-    let (outcome, boot_outcome) = match step_loop(rt, &mut ctx) {
-        Ok(output) => output,
-        Err(error) => {
-            report_first_invariant_break(rt, sink.as_ref());
-            return Err(error.into());
-        }
-    };
+    let end = step_loop(rt, &mut ctx).inspect_err(|_| show_recent_calls())?;
     let t_loop = loop_start.elapsed();
     // End progress reporting before the caller prints its result.
     // See `ProgressSink::finished`.
@@ -244,8 +235,7 @@ fn drive_step_loop(
     let tty_oob_dropped = ctx.tty_oob_count;
     let tty_bogus_fd = ctx.bogus_fd_count;
     Ok(LoopOutput {
-        outcome,
-        boot_outcome,
+        end,
         steps,
         hle_calls,
         insn_coverage,
@@ -259,15 +249,15 @@ fn drive_step_loop(
 
 fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) -> RunAnomalies {
     let counters = RunAnomalies::read(rt, loop_out.tty_oob_dropped, loop_out.tty_bogus_fd);
-    out_line(
-        outcome_level(loop_out.boot_outcome),
-        &format!("outcome: {}", loop_out.outcome),
+    let end = &loop_out.end;
+    out_end(
+        outcome_level(end.outcome),
+        &cellgov_log::message(&end.event),
     );
     println!("steps: {}", loop_out.steps);
     for line in report::anomaly_lines(&counters) {
         out_line(Level::Warn, &line);
     }
-    report_first_invariant_break(rt, sink);
     let at = cellgov_boot::now(rt);
     report_hle_summary(at, &loop_out.hle_calls, sink);
     report_insn_coverage(at, &loop_out.insn_coverage, sink);
@@ -279,7 +269,7 @@ fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) 
 }
 
 /// The level of the `outcome:` message. A step cap is a planned end of a run,
-/// so it is at [`Level::Info`], also for the default `--max-steps`.
+/// so it is at [`Level::Info`].
 fn outcome_level(outcome: BootOutcome) -> Level {
     match outcome {
         BootOutcome::Fault | BootOutcome::TimeOverflow => Level::Fatal,

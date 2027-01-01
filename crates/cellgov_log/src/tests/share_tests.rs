@@ -8,7 +8,7 @@ use super::*;
 use crate::folder::end_file;
 
 const RUN: &str = "20261225T120626.345Z-t-fw1.00-p1";
-const HEAD: &str = "CellGov log, format 4\ncommand   cellgov boot run\n---\n";
+const HEAD: &str = "CellGov log, format 5\ncommand   cellgov boot run\n---\n";
 const END: &str = "    0.500000 INFO  run: ended, exit 0, 0.5 s\n";
 
 fn gzip(bytes: &[u8]) -> Vec<u8> {
@@ -250,13 +250,13 @@ fn a_run_that_the_command_cannot_check_gives_no_copy() {
     let (old, brief, new) = (
         format("CellGov log, format 1"),
         format("CellGov log, format 2"),
-        format("CellGov log, format 5"),
+        format("CellGov log, format 6"),
     );
     let oldest = format("command: cellgov boot run");
     let zipped = gzip(HEAD.as_bytes());
     let end = end_file(DEBUG_FILE, 100);
     type Files<'a> = &'a [(&'a str, &'a [u8])];
-    let format_only = "copies only format 4. Boot again, and copy the new run";
+    let format_only = "copies only format 5. Boot again, and copy the new run";
     let rows: [(&str, Option<&str>, Files<'_>, &str); 8] = [
         (
             "format 1",
@@ -275,7 +275,7 @@ fn a_run_that_the_command_cannot_check_gives_no_copy() {
             "a later format",
             None,
             &[(DEBUG_FILE, new.as_bytes())],
-            "has format 5, and",
+            "has format 6, and",
         ),
         (
             "no format",

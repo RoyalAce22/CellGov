@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+pub use cellgov_diag::CallNumber;
 use cellgov_diag::{Gap, Outcome, System};
 use cellgov_event::UnitId;
 use cellgov_mem::{GuestMemory, ProvisionalRead};
@@ -12,15 +13,6 @@ use cellgov_trace::TraceRecord;
 
 use super::types::RuntimeMode;
 use super::Runtime;
-
-/// The number of a call, with the kind of the call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum CallNumber {
-    /// A system call that CellGov's LV2 answers, from r11.
-    System(u64),
-    /// A hypercall that CellGov's hypervisor answers, from r11.
-    Hypercall(u64),
-}
 
 /// One call, as the step that answered it left it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

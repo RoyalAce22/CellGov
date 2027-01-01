@@ -49,7 +49,7 @@ fn format_commit_fault_includes_error_and_step_and_pc_ring() {
 #[test]
 fn format_deadlock_with_empty_registry_flags_drift() {
     let rt = rt_with_layout();
-    let out = format_deadlock(&rt, 99, &PcRing::new());
+    let out = format_deadlock(&rt, 99);
     assert!(
         out.starts_with("DEADLOCK after 99 steps:\n  no blocked units"),
         "got {out}"
@@ -88,7 +88,7 @@ fn format_deadlock_dumps_ppu_unit_with_lv2_reason_and_spu_unit_without() {
         .state = PpuThreadState::Blocked(GuestBlockReason::WaitingOnLwMutex { id: 7 });
     // unit_b has no PpuThread record (models SPU/non-PPU shape).
 
-    let out = format_deadlock(&rt, 42, &PcRing::new());
+    let out = format_deadlock(&rt, 42);
     assert!(out.contains("DEADLOCK after 42 steps:"), "got {out}");
     assert!(
         out.contains(&format!("unit {} (PPU thread", unit_a.raw())),

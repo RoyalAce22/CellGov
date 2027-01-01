@@ -60,10 +60,10 @@ pub struct Lv2Observability {
     pub invariant_break_sites: BTreeMap<&'static str, u64>,
     /// First invariant break, formatted as `site: details` for [`Self::first_invariant_break_line`].
     pub first_invariant_break: Option<String>,
-    /// One pending trace entry per invariant break.
+    /// The invariant breaks that the runtime did not take yet.
     ///
     /// The runtime drains these entries after dispatch. [`super::Lv2Host::clear_observability`] preserves entries that arrive after the drain.
-    pub(in crate::host) pending_invariant_breaks: Vec<super::diagnostics::InvariantBreakReason>,
+    pub(in crate::host) pending_invariant_breaks: Vec<super::diagnostics::InvariantBreak>,
     /// The part that would give a result that the running dispatch assumes.
     /// See [`super::Lv2Host::assume`].
     pub(in crate::host) assumed: Option<Gap>,

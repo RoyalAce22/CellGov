@@ -12,7 +12,7 @@ use cellgov_ppu::shadow::PredecodedShadow;
 use super::thread_shadow_tests::created_thread;
 use super::{SpawnFirmware, SpawnLoader, ThreadShadow};
 use crate::child_init::ChildInitPlans;
-use crate::{KeyVaultSource, NoTaps, NullSink};
+use crate::{BootSink, KeyVaultSource, NoTaps, NullSink};
 
 /// `li r3,1 ; blr`.
 const TEXT: [u8; 8] = [0x38, 0x60, 0x00, 0x01, 0x4E, 0x80, 0x00, 0x20];
@@ -26,7 +26,8 @@ impl KeyVaultSource for EmptyVault {
     }
 }
 
-fn spawn_loader(thread_shadow: ThreadShadow) -> SpawnLoader {
+/// A loader with no firmware and no keys, which reports to `sink`.
+pub(super) fn spawn_loader(thread_shadow: ThreadShadow, sink: Rc<dyn BootSink>) -> SpawnLoader {
     SpawnLoader {
         thread_shadow,
         firmware: SpawnFirmware {
@@ -37,7 +38,7 @@ fn spawn_loader(thread_shadow: ThreadShadow) -> SpawnLoader {
         plans: ChildInitPlans::default(),
         run_hle_stubbed: false,
         profile_mode: false,
-        sink: Rc::new(NullSink),
+        sink,
         keys: Rc::new(EmptyVault(KeyVault::empty())),
         taps: Rc::new(NoTaps),
     }
@@ -48,7 +49,7 @@ fn a_refused_spawn_leaves_a_later_thread_without_the_shadow() {
     let shadow = PredecodedShadow::build(0, &TEXT);
     let thread_shadow = ThreadShadow::default();
     thread_shadow.offer(Some(&shadow));
-    let loader = spawn_loader(thread_shadow.clone());
+    let loader = spawn_loader(thread_shadow.clone(), Rc::new(NullSink));
     let mut child_mem = GuestMemory::from_regions(Vec::new()).expect("no regions to overlap");
 
     let space = AddressSpaceId::new(1);

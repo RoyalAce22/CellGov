@@ -12,7 +12,9 @@ mod process;
 mod users;
 
 pub(crate) use cellgov_log::{
-    close, copy, stopped, CloseOnPanic, Level, Mask, Stop, Subject, TtyLog, GZIP,
+    close, copy, copy_end, stopped, CloseOnPanic, Level, Mask, Stop, Subject, TtyLog, GZIP,
 };
 pub(crate) use process::{hold, mask_of_process, open, share};
-pub(crate) use terminal::{err_block, err_line, err_line_as, out_block, out_line, warn_line};
+pub(crate) use terminal::{
+    err_block, err_line, err_line_as, out_block, out_end, out_line, show_recent_calls, warn_line,
+};

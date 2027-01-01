@@ -1,9 +1,6 @@
 //! The system calls in the log are those in the trace of the same run.
 
-use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::rc::Rc;
-use std::time::Instant;
 
 use cellgov_compare::BootOutcome;
 use cellgov_core::{Runtime, RuntimeMode};
@@ -17,9 +14,8 @@ use cellgov_ps3_abi::lv2::syscall::{
 use cellgov_time::Budget;
 use cellgov_trace::{TraceReader, TraceRecord};
 
-use crate::manifest::CheckpointTrigger;
-use crate::step_loop::{step_loop, PcRing, StepLoopCtx, SyscallRing};
-use crate::{BootSink, ChildInitPlans, GuestStream, Stream};
+use crate::step_loop::run_support::run_to_end;
+use crate::{ChildInitPlans, Stream};
 
 /// A number that CellGov's LV2 does not know.
 const UNKNOWN: u64 = 900;
@@ -34,17 +30,6 @@ const CALLS: [(u64, u64); 7] = [
     (UNKNOWN, 2),
     (PROCESS_EXIT, 0),
 ];
-
-/// Each record of a run.
-#[derive(Default)]
-struct Log(RefCell<Vec<(Stream, Record)>>);
-
-impl BootSink for Log {
-    fn record(&self, stream: Stream, record: &Record) {
-        self.0.borrow_mut().push((stream, record.clone()));
-    }
-    fn guest_text(&self, _: GuestStream, _: &[u8]) {}
-}
 
 /// `li r3`, `li r11` and `sc` for each of [`CALLS`].
 fn runtime() -> Runtime {
@@ -65,33 +50,10 @@ fn runtime() -> Runtime {
 }
 
 fn run(rt: &mut Runtime) -> Vec<(Stream, Record)> {
-    let log = Rc::new(Log::default());
-    let sink: Rc<dyn BootSink> = log.clone();
-    let mut ctx = StepLoopCtx {
-        steps: &mut 0,
-        hle_calls: &mut BTreeMap::new(),
-        insn_coverage: &mut BTreeMap::new(),
-        trace: false,
-        timing: &mut None,
-        loop_start: Instant::now(),
-        pc_ring: PcRing::new(),
-        last_tty: None,
-        last_exit: None,
-        syscall_ring: SyscallRing::new(),
-        pc_hits: &mut BTreeMap::new(),
-        checkpoint: CheckpointTrigger::ProcessExit,
-        tty_oob_count: 0,
-        bogus_fd_count: 0,
-        dump_mem_fault_ranges: &[],
-        obs_null_sink: false,
-        child_init: &ChildInitPlans::default(),
-        progress: &(),
-        sink,
-    };
-    let (_, outcome) = step_loop(rt, &mut ctx).expect("the loop runs");
-    assert_eq!(outcome, BootOutcome::ProcessExit);
-    drop(ctx);
-    log.0.take()
+    let log = Rc::default();
+    let end = run_to_end(rt, &ChildInitPlans::default(), &log);
+    assert_eq!(end.outcome, BootOutcome::ProcessExit);
+    log.records.take()
 }
 
 fn text(record: &Record, field: &str) -> String {

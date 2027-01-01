@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use cellgov_diag::{Record, Value};
 use cellgov_event::UnitId;
 use cellgov_exec::{InterruptRecord, LocalDiagnostics, YieldReason};
+use cellgov_log::RECENT_CALLS;
 use cellgov_ppu::supervisor::{SlbEntry, SupervisorState};
 use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_SYSTEM_CALL;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_SF, SLB_VALID};
@@ -12,7 +13,7 @@ use super::*;
 use crate::GuestStream;
 
 #[derive(Default)]
-struct Records(RefCell<Vec<Record>>);
+struct Records(RefCell<Vec<Record>>, RecentCalls);
 
 impl BootSink for Records {
     fn record(&self, stream: Stream, record: &Record) {
@@ -20,6 +21,44 @@ impl BootSink for Records {
         self.0.borrow_mut().push(record.clone());
     }
     fn guest_text(&self, _: GuestStream, _: &[u8]) {}
+    fn recent_calls(&self) -> Option<&RecentCalls> {
+        Some(&self.1)
+    }
+}
+
+/// Checks that the history `text` has each call of `said`, with the same end.
+fn check_history(said: &[Said], text: Option<&str>) {
+    let mut ends = Vec::new();
+    let mut open = Vec::new();
+    for said in said {
+        match *said {
+            Said::Return(_, _, from, to, _) => {
+                ends.push((" returned ", format!("step {from} to {to}")));
+            }
+            Said::Open(PPU_THREAD_EXIT, step, _) => {
+                ends.push((" did not return: ", format!("step {step}")));
+            }
+            Said::Open(_, step, NOT_SEEN) | Said::OpenInUnknownSpace(_, step, NOT_SEEN) => {
+                open.push(format!("step {step}"));
+            }
+            Said::Open(_, step, end) | Said::OpenInUnknownSpace(_, step, end) => {
+                ends.push((end, format!("step {step} to ")));
+            }
+            Said::Ambiguous(..) | Said::UnknownSpace(_) => {}
+        }
+    }
+    let text = text.unwrap_or("recent calls: none");
+    let (ended, unended) = text.split_once("\nno return seen:").unwrap_or((text, ""));
+    let steps = |line: &str| line.rsplit_once(", ").map(|(_, steps)| steps.to_owned());
+    let shown: Vec<_> = unended.lines().skip(1).filter_map(steps).collect();
+    assert_eq!(shown, open, "{text}");
+    let ended: Vec<&str> = ended.lines().skip(1).collect();
+    assert_eq!(ended.len(), ends.len().min(RECENT_CALLS), "{text}");
+    for (end, steps) in &ends[ends.len() - ended.len()..] {
+        let mut lines = ended.iter();
+        let found = lines.any(|line| line.contains(end) && format!("{line} ").contains(steps));
+        assert!(found, "{end}{steps} in {text}");
+    }
 }
 
 /// The values of one record that a test checks.
@@ -145,7 +184,8 @@ fn sc_of(number: u64) -> u64 {
     0x1_0000 + 8 * number
 }
 
-/// The records of a run whose step `n` is the entry `n - 1` of `steps`.
+/// The records of a run whose step `n` is the entry `n - 1` of `steps`. The
+/// history of the run has the same ends.
 fn records_of(steps: &[Do]) -> Vec<Said> {
     let sink = Records::default();
     let mut log = SystemCallLog::new(&sink, "4.93");
@@ -162,6 +202,7 @@ fn records_of(steps: &[Do]) -> Vec<Said> {
                 let pc = sc_of(number);
                 log.call(OpenCall {
                     call: KernelSystemCall { number, pc, step },
+                    args: [0; 8],
                     thread,
                     return_pc: pc + 4,
                     r1: by.r1,
@@ -177,7 +218,9 @@ fn records_of(steps: &[Do]) -> Vec<Said> {
         }
     }
     log.finish(steps.len());
-    said(&sink)
+    let said = said(&sink);
+    check_history(&said, sink.1.text().as_deref());
+    said
 }
 
 const NOT_SEEN: &str = "no return seen";

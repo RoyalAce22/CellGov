@@ -82,7 +82,9 @@ fn stored_kernels(root: &Path) -> BTreeMap<String, (String, PathBuf)> {
 /// records of the calls in `messages`. A write of no bytes is left out.
 fn console_writes(messages: &[(String, String)]) -> Vec<usize> {
     let calls = messages.iter().filter_map(|(_, text)| {
-        let (_, args) = text.split_once("undocumented_function_107 (107) returned 0x0: args ")?;
+        // The further lines of a stop also name calls.
+        let own = text.lines().next()?;
+        let (_, args) = own.split_once("undocumented_function_107 (107) returned 0x0: args ")?;
         args.split(' ').nth(1)
     });
     let size = |arg: &str| {
@@ -216,6 +218,14 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             .position(|(_, text)| text.starts_with("firmware: "));
         let mut boot = logged;
         let logged = boot.split_off(report_at.expect("the start of the report"));
+        // This kernel stops before its first process.
+        let is_stage = |(_, text): &mut (String, String)| text.starts_with("stage: ");
+        let stages: Vec<_> = boot.extract_if(.., is_stage).collect();
+        let [(level, stage)] = &stages[..] else {
+            panic!("{stages:?}");
+        };
+        assert_eq!(level, "INFO");
+        assert!(stage.starts_with("stage: kernel at 0x"), "{stage}");
         let gaps = take_gaps(&mut boot);
         let lines: Vec<_> = gaps.iter().flat_map(|(_, text)| text.lines()).collect();
         assert_eq!(boot_lines, lines);
@@ -225,7 +235,12 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         // `messages` leaves out a `boot:` that the log can have added.
         let bare = |line: &str| line.strip_prefix("boot: ").unwrap_or(line).to_string();
         let printed: Vec<String> = printed.lines().map(bare).collect();
-        let logged = logged.iter().flat_map(|(_, text)| text.lines());
+        // Only the log has the history of the stop.
+        let logged = logged.iter().flat_map(|(level, text)| {
+            let (own, history) = text.split_once("\nrecent calls:").unwrap_or((text, ""));
+            assert_eq!(history.is_empty(), level != "FATAL", "{text}");
+            own.lines()
+        });
         assert_eq!(logged.map(bare).collect::<Vec<_>>(), printed);
         let brief = boot_log_messages::messages(&read(&run.join("CellGov.log")));
         let stops = brief.iter().filter(|(level, _)| level == "FATAL");
@@ -371,17 +386,18 @@ fn kernels_process(memory: &GuestMemory, sup: &SupervisorState) -> u64 {
     kernel_doubleword(memory, sup, kernels_thread(memory, sup) + 128)
 }
 
-/// The names of the records about hypercalls and about what CellGov lacks.
-const HYPERCALL_RECORDS: [&str; 3] = ["call", "call_with_gap", "gaps"];
+/// The names of the records about hypercalls, about what CellGov lacks and about
+/// the stages of a boot.
+const OTHER_RECORDS: [&str; 4] = ["call", "call_with_gap", "gaps", "stage"];
 
 /// The records of a boot that the test did not read yet, without
-/// [`HYPERCALL_RECORDS`], and the process of each text of a program.
+/// [`OTHER_RECORDS`], and the process of each text of a program.
 #[derive(Default)]
 struct Records(RefCell<Vec<Record>>, RefCell<Vec<GuestProcess>>);
 
 impl BootSink for Records {
     fn record(&self, _: Stream, record: &Record) {
-        if !HYPERCALL_RECORDS.contains(&record.event.name) {
+        if !OTHER_RECORDS.contains(&record.event.name) {
             self.0.borrow_mut().push(record.clone());
         }
     }

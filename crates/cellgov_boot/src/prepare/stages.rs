@@ -7,7 +7,8 @@ use cellgov_diag::Place;
 use super::types::{BootDebugOptions, PrepareOptions, PreparedBoot, StartupTimings};
 use super::{entry, finish, firmware, host, image, loaders, module_start, params, providers};
 use crate::prx::{install_kernel_context_opd, pre_init_tls};
-use crate::BootError;
+use crate::stage::{enter_stage, Stage};
+use crate::{now, BootError};
 
 /// Bring a title from decrypted ELF bytes to a runtime whose primary
 /// unit is one `step()` from its first instruction.
@@ -35,9 +36,11 @@ pub fn prepare(opts: PrepareOptions<'_>) -> Result<PreparedBoot, BootError> {
     let sink = services.sink.as_ref();
 
     // 1. Guest address space, with the title image loaded into it.
+    enter_stage(sink, Place::START, Stage::Image);
     let mut image = image::load_image(&title, &execution, &diagnostics, sink, &elf_data, t_start)?;
 
     // 2. The firmware PRX set the title's import tables name.
+    enter_stage(sink, Place::START, Stage::FirmwareModules);
     let firmware::FirmwareSet {
         prx_modules,
         verified,
@@ -143,12 +146,14 @@ pub fn prepare(opts: PrepareOptions<'_>) -> Result<PreparedBoot, BootError> {
     )?;
     thread_shadow.offer(shadow.as_ref());
     let entry_r1 = state.gpr[1];
+    let entry_pc = state.pc;
 
     // 12. The primary unit, held non-runnable until module_start ends.
     let primary_unit_id =
         entry::register_primary_unit(&mut rt, state, shadow, debug_opts, &params, image.entry)?;
 
     // 13. Every loaded PRX's module_start.
+    enter_stage(sink, now(&rt), Stage::ModuleStart(None));
     let counts = module_start::run_module_starts(
         &mut rt,
         &prx_modules,
@@ -173,6 +178,7 @@ pub fn prepare(opts: PrepareOptions<'_>) -> Result<PreparedBoot, BootError> {
 
     // 16. The RSX settings the manifest opts into, before the first step.
     finish::apply_rsx_settings(&mut rt, title.manifest, execution.strict_reserved);
+    enter_stage(sink, now(&rt), Stage::Title(entry_pc));
 
     Ok(PreparedBoot {
         rt,

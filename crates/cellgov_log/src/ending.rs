@@ -59,7 +59,7 @@ pub fn panicked(info: &PanicHookInfo<'_>) {
     } else {
         Level::Error
     };
-    copy_or_leave(level, panic_text(info));
+    copy_or_leave(level, &panic_text(info));
 }
 
 /// Ends the log when Ctrl-C ends the process, if there is a log.

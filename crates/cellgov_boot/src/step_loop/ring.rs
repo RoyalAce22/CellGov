@@ -3,13 +3,10 @@
 use cellgov_core::AddressSpaceId;
 
 const PC_RING_SIZE: usize = 64;
-const SYSCALL_RING_SIZE: usize = 32;
 
 /// Last `(space, PC)` pairs a stepper attempted; the space rides along
 /// because equal PCs in different spaces never alias.
 pub type PcRing = Ring<(AddressSpaceId, u64), PC_RING_SIZE>;
-/// Last `(syscall number, call PC)` pairs a stepper dispatched.
-pub type SyscallRing = Ring<(u64, u64), SYSCALL_RING_SIZE>;
 
 /// Fixed-capacity overwrite ring: the newest entry replaces the
 /// oldest once `N` are held.

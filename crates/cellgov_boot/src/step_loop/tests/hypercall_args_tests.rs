@@ -9,6 +9,7 @@ use std::time::Instant;
 use cellgov_compare::BootOutcome;
 use cellgov_core::Runtime;
 use cellgov_event::UnitId;
+use cellgov_log::RecentCalls;
 use cellgov_lv1::HypercallRefusal;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::instruction::encode::encode;
@@ -21,7 +22,7 @@ use cellgov_time::Budget;
 
 use crate::diag::{ProcessExitInfo, TtyCapture};
 use crate::manifest::CheckpointTrigger;
-use crate::step_loop::{step_loop, PcRing, StepLoopCtx, SyscallRing};
+use crate::step_loop::{step_loop, PcRing, StepLoopCtx};
 use crate::{BootSink, ChildInitPlans, GuestProcess, GuestStream};
 
 /// The step cap of every run: well past the longest program's step count.
@@ -44,6 +45,7 @@ const HLE_BASE: u64 = 0x1_0000;
 /// What a run wrote to each sink channel.
 #[derive(Default)]
 struct Narration {
+    recent: RecentCalls,
     notes: RefCell<Vec<String>>,
     guest_text: RefCell<Vec<(GuestStream, Vec<u8>)>>,
 }
@@ -58,6 +60,9 @@ impl BootSink for Narration {
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
         self.guest_text.borrow_mut().push((stream, bytes.to_vec()));
     }
+    fn recent_calls(&self) -> Option<&RecentCalls> {
+        Some(&self.recent)
+    }
 }
 
 /// What a traced [`step_loop`] run left in its context, its sink and its
@@ -67,7 +72,8 @@ struct Records {
     last_exit: Option<ProcessExitInfo>,
     last_tty: Option<TtyCapture>,
     tty_oob_count: usize,
-    syscalls: Vec<(u64, u64)>,
+    /// The call in the history of the run.
+    recent_call: String,
     hle_calls: BTreeMap<u32, usize>,
     /// The trace's lines for the call each step dispatched.
     call_lines: Vec<String>,
@@ -159,7 +165,6 @@ fn run(number: u64, lev: u8, supervisor: bool) -> Records {
         pc_ring: PcRing::new(),
         last_tty: None,
         last_exit: None,
-        syscall_ring: SyscallRing::new(),
         pc_hits: &mut pc_hits,
         checkpoint: CheckpointTrigger::ProcessExit,
         tty_oob_count: 0,
@@ -170,12 +175,16 @@ fn run(number: u64, lev: u8, supervisor: bool) -> Records {
         progress: &(),
         sink,
     };
-    let (_, outcome) = step_loop(&mut rt, &mut ctx).expect("the loop runs");
+    let outcome = step_loop(&mut rt, &mut ctx).expect("the loop runs").outcome;
     let last_exit = ctx.last_exit.take();
     let last_tty = ctx.last_tty.take();
     let tty_oob_count = ctx.tty_oob_count;
-    let syscalls = ctx.syscall_ring.iter().collect();
     drop(ctx);
+    let recent = narration.recent.text().expect("a history");
+    let recent: Vec<&str> = recent.lines().collect();
+    let ["recent calls:", recent_call, "recent pcs:", ..] = recent[..] else {
+        panic!("not one call: {recent:?}");
+    };
     let call_lines = narration
         .notes
         .borrow()
@@ -189,7 +198,7 @@ fn run(number: u64, lev: u8, supervisor: bool) -> Records {
         last_exit,
         last_tty,
         tty_oob_count,
-        syscalls,
+        recent_call: recent_call.to_owned(),
         hle_calls,
         call_lines,
         guest_text,
@@ -197,9 +206,20 @@ fn run(number: u64, lev: u8, supervisor: bool) -> Records {
     }
 }
 
+/// The arguments and the PC of the program's call in the history.
+const CALL_PLACE: &str = "args 0x0 0x80 0x4 0x0 0x0 0x0 0x0 0x0, pc 0x14";
+
 /// Whether the hypervisor refused hypercall `number` from the `sc` at
-/// [`SC_PC`]. A runtime with no firmware answers no hypercall.
+/// [`SC_PC`], and the history has it as a hypercall. A runtime with no firmware
+/// answers no hypercall.
 fn refused(number: u64, records: &Records) -> bool {
+    let name = cellgov_log::Hypercall(number);
+    let name = match name.name() {
+        Some(_) => name.to_string(),
+        None => format!("hypercall {number}"),
+    };
+    let line = format!("  lv1: {name} did not return: {CALL_PLACE}, thread 1, step 6");
+    assert_eq!(records.recent_call, line);
     matches!(
         records.refusal,
         Some(HypercallRefusal::Unmodelled { number: n, pc: SC_PC, .. }) if n == number
@@ -213,7 +233,6 @@ fn a_hypercall_numbered_as_an_lv2_exit_records_no_exit_and_no_syscall() {
         assert!(refused(number, &records), "hypercall {number} reached lv1");
         assert_eq!(records.outcome, BootOutcome::Fault, "hypercall {number}");
         assert!(records.last_exit.is_none(), "hypercall {number}");
-        assert_eq!(records.syscalls, [], "hypercall {number}");
     }
 }
 
@@ -223,7 +242,6 @@ fn a_hypercall_numbered_as_sys_tty_write_captures_no_tty_text() {
     assert!(refused(TTY_WRITE, &records));
     assert!(records.last_tty.is_none());
     assert_eq!(records.tty_oob_count, 0);
-    assert_eq!(records.syscalls, []);
 }
 
 #[test]
@@ -231,7 +249,6 @@ fn a_hypercall_number_at_the_hle_base_counts_no_hle_call() {
     let records = run(HLE_BASE, 1, true);
     assert!(refused(HLE_BASE, &records));
     assert_eq!(records.hle_calls, BTreeMap::new());
-    assert_eq!(records.syscalls, []);
 }
 
 #[test]
@@ -253,7 +270,9 @@ fn an_lv2_sys_process_exit_records_the_exit_and_the_syscall() {
         records.last_exit.map(|exit| (exit.code, exit.call_pc)),
         Some((0, SC_PC))
     );
-    assert_eq!(records.syscalls, [(PROCESS_EXIT, SC_PC)]);
+    let end = "did not return";
+    let line = format!("  lv2: sys_process_exit (22) {end}: {CALL_PLACE}, unit 0, step 6");
+    assert_eq!(records.recent_call, line);
     assert_eq!(records.call_lines, ["       -> LV2 sys_process_exit (22)"]);
 }
 
@@ -267,7 +286,10 @@ fn an_lv2_sys_tty_write_captures_the_text_and_gives_its_bytes_to_the_sink_once()
             .map(|tty| (tty.fd, tty.raw_bytes, tty.call_pc)),
         Some((0, TEXT.to_vec(), SC_PC))
     );
-    assert_eq!(records.syscalls, [(TTY_WRITE, SC_PC)]);
+    // The call has no address for the count.
+    let end = "returned CELL_EFAULT (0x8001000d)";
+    let line = format!("  lv2: sys_tty_write (403) {end}: {CALL_PLACE}, unit 0, step 6");
+    assert_eq!(records.recent_call, line);
     assert_eq!(records.call_lines, ["       -> LV2 tty_write (4 bytes)"]);
     let stream = GuestStream::Tty {
         process: GuestProcess::Id(WRITER_PID),

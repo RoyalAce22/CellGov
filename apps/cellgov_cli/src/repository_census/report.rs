@@ -27,6 +27,9 @@ pub(super) struct Record {
     /// The part of the machine or of CellGov that the text is about, and the
     /// text.
     pub(super) line: String,
+    /// Whether it says why the run ended. Its copy then has the last calls of
+    /// the run at each level.
+    pub(super) is_end: bool,
 }
 
 impl Record {
@@ -34,6 +37,7 @@ impl Record {
         Self {
             level,
             line: format!("{source}: {text}"),
+            is_end: false,
         }
     }
 
@@ -42,6 +46,7 @@ impl Record {
         Self {
             level: Level::Warn,
             line: gap_line(gap),
+            is_end: false,
         }
     }
 }
@@ -87,6 +92,7 @@ pub(super) fn stop_records(boot: &KernelRun, max_steps: usize) -> Vec<Record> {
     let mut records = vec![Record {
         level,
         line: stop_line(&reason),
+        is_end: true,
     }];
     let places = places.iter();
     records.extend(places.map(|place| Record::new(Level::Debug, reason.source(), place)));
@@ -147,7 +153,7 @@ fn event_of(stop: &KernelRunStop, max_steps: usize) -> StopReason {
         ),
         KernelRunStop::StepCap => (System::Boot, format!("the step cap of {max_steps}")),
         KernelRunStop::Step(error) => (System::Boot, format!("a step refusal: {error}")),
-        KernelRunStop::Commit(error) => (System::Boot, format!("a commit refusal: {error}")),
+        KernelRunStop::Commit { error, .. } => (System::Boot, format!("a commit refusal: {error}")),
         KernelRunStop::SpuMfc(_)
         | KernelRunStop::GpuCommand(_)
         | KernelRunStop::DeviceMmio(_)
@@ -244,10 +250,12 @@ fn places_of(stop: &KernelRunStop) -> Vec<String> {
                 })
                 .collect()
         }
-        KernelRunStop::HostWriteUnsettled(_)
-        | KernelRunStop::StepCap
-        | KernelRunStop::Step(_)
-        | KernelRunStop::Commit(_) => Vec::new(),
+        KernelRunStop::Commit { unit, pc, .. } => {
+            vec![format!("unit {}{}", unit.raw(), at_pc(*pc))]
+        }
+        KernelRunStop::HostWriteUnsettled(_) | KernelRunStop::StepCap | KernelRunStop::Step(_) => {
+            Vec::new()
+        }
     }
 }
 
@@ -360,8 +368,9 @@ pub(super) fn progress_records(boot: &KernelRun) -> Vec<Record> {
     };
     let mut records = match &boot.progress.first_process {
         Some(first) => vec![
+            // The stage record of the first process is at `Level::Info`.
             Record::new(
-                Level::Info,
+                Level::Debug,
                 "boot",
                 format!("first process at 0x{:x}, step {}", first.entry, first.step),
             ),

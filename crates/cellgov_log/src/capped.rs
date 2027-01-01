@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use crate::folder::{end_file, remove_if_there, DEBUG_FILE, REPORT_FILE, TTY_FILE};
 use crate::lines::refusal;
-use crate::record::{one_line, record};
+use crate::record::{further_lines, one_line, record};
 use crate::Level;
 
 /// The most bytes that the files of one log hold, so that a guest that prints
@@ -295,6 +295,8 @@ impl Report {
     /// Adds the record of the message `text`, written `at` this time after the
     /// start of the run. The guest's text before it gets its record first.
     ///
+    /// The lines of `calls`, the history of the run, end the record in both logs.
+    ///
     /// The lines of [`REPORT_FILE`] can point to [`DEBUG_FILE`], so it gets a
     /// warning if the host refuses that log.
     ///
@@ -302,9 +304,17 @@ impl Report {
     ///
     /// Returns the host's error one time for each log, if it refuses a record.
     /// The error names the log.
-    pub(crate) fn message(&mut self, at: Duration, level: Level, text: &str) -> io::Result<()> {
+    pub(crate) fn message(
+        &mut self,
+        at: Duration,
+        level: Level,
+        text: &str,
+        calls: Option<&str>,
+    ) -> io::Result<()> {
         let printed = self.record_printed();
-        let text = record(at, level, text);
+        let own = record(at, level, text);
+        let calls = calls.map(further_lines).unwrap_or_default();
+        let text = format!("{own}{calls}");
         let full = both(printed, take(&mut self.file, at, &text));
         let warned = match &full {
             Err(error) => {
@@ -315,7 +325,8 @@ impl Report {
         };
         let brief = match level {
             Level::Fatal | Level::Error | Level::Warn | Level::Info => {
-                take(&mut self.brief, at, &first_line(&text))
+                let brief = first_line(&own) + calls.as_str();
+                take(&mut self.brief, at, &brief)
             }
             Level::Debug | Level::Trace => Ok(()),
         };

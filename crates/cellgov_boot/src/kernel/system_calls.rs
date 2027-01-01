@@ -5,9 +5,9 @@
 //! thread can also block on one hardware thread and continue on the other.
 //! [`Caller`] therefore matches each return to its call.
 
-use cellgov_diag::{event, Event, Level, Place, Thread};
+use cellgov_diag::{event, CallNumber, Event, Level, Place, Thread};
 use cellgov_exec::{ExecutionStepResult, ProblemStateEntry};
-use cellgov_log::{CellError, SystemCall};
+use cellgov_log::{is_exit, CallEnd, CellError, RecentCall, RecentCalls, SystemCall};
 use cellgov_mem::GuestMemory;
 use cellgov_ppu::mmu::vsid_of;
 use cellgov_ppu::PpuExecutionUnit;
@@ -45,6 +45,8 @@ struct Caller {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct OpenCall {
     call: KernelSystemCall,
+    /// r3 to r10 at the call.
+    args: [u64; 8],
     /// The hardware thread that made the call.
     thread: u8,
     /// The address of the instruction after the `sc`.
@@ -78,6 +80,7 @@ impl OpenCall {
         let r1 = state.gpr[1];
         Some(Self {
             call,
+            args: std::array::from_fn(|index| state.gpr[3 + index]),
             thread,
             return_pc: interrupt.srr0,
             r1,
@@ -99,6 +102,26 @@ impl OpenCall {
     /// names no thread, because a program sets r13 after its start.
     fn is_of_thread(&self, r13: u64, vsid: Option<u64>) -> bool {
         r13 != 0 && vsid.is_some() && (self.r13, self.vsid) == (r13, vsid)
+    }
+
+    /// Puts this call into the history of the run.
+    fn keep(&self, recent: &RecentCalls) {
+        let KernelSystemCall { number, pc, step } = self.call;
+        let number = CallNumber::System(number);
+        let call = RecentCall {
+            number,
+            thread: Thread::Hardware(self.thread),
+            step: step as u64,
+            pc: Some(pc),
+            args: self.args,
+        };
+        recent.made(call, is_exit(number).then_some(CallEnd::NoReturn));
+    }
+
+    /// Gives this call its end, in the step `step`, in the history of the run.
+    fn keep_end(&self, recent: &RecentCalls, end: CallEnd, step: usize) {
+        let thread = Thread::Hardware(self.thread);
+        recent.end(thread, self.call.step as u64, end, step as u64);
     }
 
     /// The event of this call, which ended with `end`.
@@ -304,8 +327,20 @@ impl<'a> SystemCallLog<'a> {
 
     fn call(&mut self, call: OpenCall) {
         let (thread, step) = (call.thread, call.call.step);
+        let recent = self.sink.recent_calls();
+        let made = call.clone();
         for (earlier, end) in self.open.call(call) {
             self.report(thread, earlier.call.pc, step, earlier.ended(end));
+            let end = match end {
+                End::Unclear => CallEnd::Unclear,
+                End::Missed | End::NotSeen => CallEnd::Missed,
+            };
+            if let Some(recent) = recent {
+                earlier.keep_end(recent, end, step);
+            }
+        }
+        if let Some(recent) = recent {
+            made.keep(recent);
         }
     }
 
@@ -332,6 +367,9 @@ impl<'a> SystemCallLog<'a> {
                     vsid
                 );
                 self.report(thread, pc, step, returned);
+                if let Some(recent) = self.sink.recent_calls() {
+                    open.keep_end(recent, CallEnd::Returned(entry.r3), step);
+                }
             }
             Entry::Ambiguous(calls) => {
                 let ambiguous = event!(

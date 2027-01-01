@@ -3,7 +3,7 @@
 use cellgov_diag::{Gap, System};
 use cellgov_mem::{GuestMemory, ProvisionalRead};
 use cellgov_ps3_abi::lv1::call::GET_LOGICAL_PARTITION_ID;
-use cellgov_ps3_abi::lv2::syscall::TIMER_CREATE;
+use cellgov_ps3_abi::lv2::syscall::{PROCESS_EXIT, TIMER_CREATE, UNRESOLVED_IMPORT};
 use cellgov_time::Budget;
 
 use super::*;
@@ -22,6 +22,19 @@ const LV2_CALL: CallRecord = CallRecord {
     outcome: Outcome::Handled,
     first_at_site: false,
     result: Some(0),
+};
+
+/// A write of 4 bytes to channel 0.
+const WRITE: CallRecord = CallRecord {
+    number: CallNumber::System(TTY_WRITE),
+    args: [0, 0x100, 4, 0x200, 0, 0, 0, 0],
+    ..LV2_CALL
+};
+
+/// [`WRITE`] with a channel above 32 bits.
+const WIDE_WRITE: CallRecord = CallRecord {
+    args: [1 << 32, 0x100, 4, 0x200, 0, 0, 0, 0],
+    ..WRITE
 };
 
 const HYPERCALL: CallRecord = CallRecord {
@@ -66,6 +79,15 @@ fn the_level_follows_the_outcome_and_only_the_first_call_of_a_site_is_a_warning(
             false,
             Stream::LogOnly,
             Level::Debug,
+        ),
+        // The warning about the dropped text comes from another place.
+        (WRITE, Stubbed(TIMER), true, Stream::LogOnly, Level::Debug),
+        (
+            WIDE_WRITE,
+            Stubbed(TIMER),
+            true,
+            Stream::Warnings,
+            Level::Warn,
         ),
         (HYPERCALL, Handled, false, Stream::LogOnly, Level::Debug),
         (
@@ -213,6 +235,9 @@ fn a_late_return_and_a_reserved_read_have_a_message_of_their_own() {
         );
     }
 }
+
+#[path = "call_log_break_tests.rs"]
+mod breaks;
 
 #[test]
 fn a_row_of_the_summary_counts_the_calls_of_a_site() {

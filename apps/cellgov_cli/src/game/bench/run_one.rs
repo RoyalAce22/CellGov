@@ -6,6 +6,7 @@ use std::time::Instant;
 use cellgov_compare::bench::{format_bench_result, BenchBootResult};
 
 use super::options::BenchOptions;
+use crate::boot_log::show_recent_calls;
 use crate::game::sink::report_first_invariant_break;
 use crate::guest_output::GuestOutput;
 use cellgov_boot::prepare::{
@@ -112,7 +113,8 @@ fn bench_boot(
             keys: std::rc::Rc::new(crate::cli::keys::ProcessKeyVault),
             taps: std::rc::Rc::new(cellgov_boot::NoTaps),
         },
-    })?;
+    })
+    .inspect_err(|_| show_recent_calls())?;
     let mut rt = prepared.rt;
     let authid_source = prepared.authid_source;
     let child_init = prepared.child_init;
@@ -138,6 +140,8 @@ fn bench_boot(
         Ok(outcome) => outcome,
         Err(error) => {
             report_first_invariant_break(&rt, sink.as_ref());
+            // The error of a child's `module_start` does not name the calls.
+            show_recent_calls();
             return Err(error.into());
         }
     };

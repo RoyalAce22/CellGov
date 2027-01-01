@@ -112,7 +112,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     );
     let report = std::fs::read_to_string(run.join(DEBUG_FILE)).unwrap();
     let lines: Vec<&str> = report.lines().collect();
-    assert_eq!(lines[0], "CellGov log, format 4");
+    assert_eq!(lines[0], "CellGov log, format 5");
     assert_eq!(
         lines[5..8],
         ["title     unknown", "firmware  4.93 <vfs>/log", "---"]
