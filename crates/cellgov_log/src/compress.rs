@@ -9,7 +9,7 @@ use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 
-use super::folder::{
+use crate::folder::{
     ended_runs, gzip_part_end, is_log_file, remove_gzip_parts, remove_if_there, RunFolder, GZIP,
 };
 
@@ -31,7 +31,7 @@ const CHUNK: usize = 64 << 10;
 ///
 /// Returns the host's error if it does not list `log_dir`, or else its first
 /// refusal. It still compresses the logs of the other runs.
-pub(super) fn compress_old_runs(log_dir: &Path) -> io::Result<()> {
+pub(crate) fn compress_old_runs(log_dir: &Path) -> io::Result<()> {
     let (mut runs, mut first) = ended_runs(log_dir)?;
     runs.pop();
     for run in runs {
@@ -131,7 +131,7 @@ fn write_gzip(log: &Path, gzip: &Path) -> io::Result<()> {
 ///
 /// Returns the host's error if it reads neither file, or an error if the gzip
 /// file is damaged.
-pub(super) fn read_log(log: &Path) -> io::Result<Vec<u8>> {
+pub(crate) fn read_log(log: &Path) -> io::Result<Vec<u8>> {
     match std::fs::read(log) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         bytes => return bytes,

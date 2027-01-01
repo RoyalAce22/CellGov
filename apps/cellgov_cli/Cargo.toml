@@ -27,6 +27,7 @@ cellgov_exec = { path = "../../crates/cellgov_exec" }
 cellgov_fuzz = { path = "../../crates/cellgov_fuzz" }
 cellgov_explore = { path = "../../crates/cellgov_explore" }
 cellgov_install = { path = "../cellgov_install" }
+cellgov_log = { path = "../../crates/cellgov_log" }
 cellgov_lv1 = { path = "../../crates/cellgov_lv1" }
 cellgov_archive = { path = "../../crates/cellgov_archive" }
 cellgov_facts_archive = { path = "../../crates/cellgov_facts_archive" }
@@ -56,9 +57,6 @@ clap_complete = "4"
 # Chosen over memmap2 because its map call is not `unsafe fn`, keeping
 # the workspace's forbid(unsafe_code) intact.
 filebuffer = "1"
-# Gzip for the logs of old boots. `cellgov_install` links the same crate for
-# its `decrypt` feature.
-flate2 = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"

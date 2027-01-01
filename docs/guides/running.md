@@ -90,8 +90,7 @@ or `ERROR`. The terminal shows neither. When the guest prints, `debug.log` gets 
 record such as
 `guest: 143 bytes at 628 of TTY.log`, so you can see which messages came before
 the text and which came after it.
-[The format of a boot log](../reference/boot_log.md) describes the head and the
-records.
+[Boot logs](../reference/boot_log.md) explains the lines.
 
 The head says `changed files` if the program was built from source that differed
 from its commit. A debug build names no commit.
@@ -157,8 +156,7 @@ The copy is one text file with the messages of `debug.log` and then the guest's 
 user names and what can be an identifier or an address of a console. It leaves
 out each dump of guest memory and each line that CellGov cannot check. Its head
 lists what was taken out.
-[The format page](../reference/boot_log.md#the-copy-for-another-person) has all
-of the rules.
+[Boot logs](../reference/boot_log.md#the-copy-for-another-person) has a summary.
 
 No filter finds everything. For example, the guest can print a name that CellGov
 does not know, or an identifier in several lines. Read the copy before you send

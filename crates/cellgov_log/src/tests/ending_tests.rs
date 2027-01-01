@@ -3,16 +3,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::Instant;
 
-use cellgov_boot::GuestStream;
+use cellgov_terminal::ending::{record_ends, EndRecorder};
 use cellgov_testkit::scratch::scratch_labeled;
 
-use super::super::capped::Limits;
-use super::super::folder::{DEBUG_FILE, LATEST_FILE, TTY_FILE};
-use super::super::head::Subject;
-use super::super::lines::{copy, hold, inside_a_write, limit, open};
-use super::super::record::Level;
 use super::*;
-use crate::guest_output::GuestReceiver;
+use crate::capped::Limits;
+use crate::folder::{DEBUG_FILE, LATEST_FILE, TTY_FILE};
+use crate::head::Subject;
+use crate::lines::{copy, hold, inside_a_write, limit, open, show, Program, TtyLog};
+use crate::Level;
 
 #[test]
 fn the_last_record_says_the_exit_the_outcome_the_steps_and_the_time() {
@@ -53,10 +52,22 @@ const POLL: Duration = Duration::from_millis(5);
 /// More than a command takes from the end of its log to its exit.
 const COMMAND_END: Duration = Duration::from_millis(200);
 
+/// Opens a log in `dir` that gets the ends of this process.
+fn open_in(dir: &Path) -> TtyLog {
+    let (subject, program) = (Subject::default(), Program::default());
+    let watch = || {
+        record_ends(EndRecorder {
+            panicked,
+            interrupted,
+        });
+    };
+    open(dir, dir, &subject, &program, watch).expect("open the log")
+}
+
 /// Opens a log in `dir` and ends in the named way.
 fn end_by(way: &str, dir: &Path) {
-    hold();
-    open(dir, dir, &Subject::default()).expect("open the log");
+    hold(show);
+    open_in(dir);
     copy(Level::Info, "test: before");
     let boot = |work: fn()| {
         let named = std::thread::Builder::new().name("boot".to_string());
@@ -92,7 +103,7 @@ fn end_by(way: &str, dir: &Path) {
         "Ctrl-C while a write to stderr hangs" => {
             let (locked, is_locked) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
-                let _held = crate::guest_output::host_stderr().lock();
+                let _held = std::io::stderr().lock();
                 locked.send(()).expect("the test waits");
                 std::thread::sleep(2 * LIMIT);
             });
@@ -190,11 +201,11 @@ fn guest_text(index: u32) -> String {
 
 /// Logs 100 messages and 100 texts of the guest, and dies with no end.
 fn print_and_die(dir: &Path) {
-    hold();
-    let mut tty = open(dir, dir, &Subject::default()).expect("open the log");
+    hold(show);
+    let mut tty = open_in(dir);
     limit(&mut tty, SMALL);
     for index in 0..100 {
-        tty.write(GuestStream::LogicalConsole, guest_text(index).as_bytes());
+        tty.write(guest_text(index).as_bytes());
         copy(Level::Info, &format!("test: message {index}"));
     }
     // This ends the process without the end of the log, as a kill does. An

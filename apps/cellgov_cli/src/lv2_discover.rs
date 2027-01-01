@@ -3,7 +3,7 @@
 use cellgov_ppu::lv2_stub::{self, Lv2StubClassification, Lv2StubClassificationError};
 use cellgov_ppu::lv2_table::{self, Lv2TableDiscovery};
 
-use crate::boot_log::Mask;
+use crate::boot_log::mask_of_process;
 use crate::cli::exit::CommandError;
 use crate::cli::keys::install_root_of;
 use crate::cli::parse::{Lv2DiscoverArgs, OutputFormat};
@@ -117,7 +117,7 @@ pub(crate) fn run(
 /// `doc` as JSON, with the directories of the host hidden. `store` encloses
 /// the PS3 VFS root.
 fn to_json(mut doc: Lv2DiscoverDoc, store: &std::path::Path) -> serde_json::Result<String> {
-    doc.input = Mask::of_process(store, &[]).host_path(&doc.input);
+    doc.input = mask_of_process(store, &[]).host_path(&doc.input);
     serde_json::to_string_pretty(&doc)
 }
 

@@ -6,11 +6,11 @@
 
 use std::borrow::Cow;
 
-use runner_ps3::transcript::{redact, redact_identifiers, MASKED_HOST, MASKED_ID, MASKED_MAC};
+use crate::redact::{redact, redact_identifiers, MASKED_HOST, MASKED_ID, MASKED_MAC};
 
-use super::mask::{Mask, CWD, HEX, HOME, IDENTITY, OTHER, TMP, USER, VFS};
-use super::record::{find_bytes, one_line};
-use crate::guest_output::push_rendered;
+use crate::mask::{Mask, CWD, HEX, HOME, IDENTITY, OTHER, TMP, USER, VFS};
+use crate::record::{find_bytes, one_line};
+use crate::shown_bytes::push_rendered;
 
 /// The most bytes of a guest's line that a copy can have. CellGov chose this
 /// limit. A normal line of text is shorter. The time of the search for paths in
@@ -69,7 +69,7 @@ impl LeftOut {
 
 /// Cleans the lines of one run, and counts what it takes out.
 #[derive(Debug)]
-pub(super) struct Cleaner {
+pub(crate) struct Cleaner {
     mask: Mask,
     memory: LeftOut,
     lines: LeftOut,
@@ -77,7 +77,7 @@ pub(super) struct Cleaner {
 }
 
 impl Cleaner {
-    pub(super) fn new(mask: Mask) -> Self {
+    pub(crate) fn new(mask: Mask) -> Self {
         Self {
             mask,
             memory: LeftOut::default(),
@@ -87,7 +87,7 @@ impl Cleaner {
     }
 
     /// A line of `debug.log` for the copy.
-    pub(super) fn report_line(&mut self, line: &[u8]) -> String {
+    pub(crate) fn report_line(&mut self, line: &[u8]) -> String {
         let text = self.checked(line);
         let Some((out, memory)) = text.and_then(|text| self.without_dumps(&text)) else {
             return self.leave_out_line(line);
@@ -132,7 +132,7 @@ impl Cleaner {
     }
 
     /// A line of the guest's text for the copy.
-    pub(super) fn guest_line(&mut self, line: &[u8]) -> String {
+    pub(crate) fn guest_line(&mut self, line: &[u8]) -> String {
         let is_short = line.len() <= LINE_BYTES;
         let text = is_short.then(|| self.checked(line)).flatten();
         let text = text.and_then(|text| {
@@ -150,7 +150,7 @@ impl Cleaner {
     }
 
     /// Counts `line` as left out, and gives the text that takes its place.
-    pub(super) fn leave_out_line(&mut self, line: &[u8]) -> String {
+    pub(crate) fn leave_out_line(&mut self, line: &[u8]) -> String {
         self.lines.add(line.len() as u64);
         format!("<line of {} bytes: left out>", line.len())
     }
@@ -170,7 +170,7 @@ impl Cleaner {
     }
 
     /// The lines that say what `body`, the cleaned lines, does not have.
-    pub(super) fn summary(&self, body: &str) -> Vec<String> {
+    pub(crate) fn summary(&self, body: &str) -> Vec<String> {
         let masked = MARKS.iter().filter_map(|(mark, meaning)| {
             let count = body.matches(mark).count();
             (count > 0).then(|| format!("masked    {mark} ({count}), {meaning}"))

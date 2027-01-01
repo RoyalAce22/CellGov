@@ -7,7 +7,7 @@ use cellgov_install::keys::{version_label, KeyVault, KeyVaultError};
 use cellgov_install::manifest::{sha256_of, Sha256};
 use cellgov_install::store::{KernelAbsence, KernelRecord};
 
-use crate::boot_log::Mask;
+use crate::boot_log::mask_of_process;
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::keys::install_root_of;
 use crate::cli::parse::{Lv2ExtractArgs, OutputFormat};
@@ -112,7 +112,7 @@ pub(crate) fn run(
 /// `output` becomes the name of the file. The caller gave its directory, so it
 /// can still open the file.
 fn to_json(mut doc: Lv2ExtractDoc, store: &Path) -> serde_json::Result<String> {
-    doc.source = Mask::of_process(store, &[]).host_path(&doc.source);
+    doc.source = mask_of_process(store, &[]).host_path(&doc.source);
     doc.output = output_name(&doc.firmware);
     serde_json::to_string_pretty(&doc)
 }

@@ -1,11 +1,13 @@
 use super::*;
 
 const IDENTITY_VALUE: &str = "132,0x8,02:00:00:00:00:AB";
+/// The same identity as the boot prints it.
+const PRINTED_IDENTITY: &str = "0x84,0x8,02:00:00:00:00:ab";
 
 /// A Windows host. The store is below the working directory, which is below
 /// the home directory.
 pub(super) fn windows() -> Mask {
-    let args = ["cellgov", "--console-identity", IDENTITY_VALUE].map(str::to_string);
+    let identities = [IDENTITY_VALUE, PRINTED_IDENTITY].map(str::to_string);
     // A shorter directory is first, so the first match is not the longest one.
     let roots = [
         ("<cwd>", r"C:\Users\Ada Example\work"),
@@ -26,7 +28,7 @@ pub(super) fn windows() -> Mask {
     ];
     let given = host_paths(given.iter().map(|path| path.to_string()));
     let users = ["Ada Example", "adaex"].map(str::to_string);
-    Mask::new(&roots, &args, &given, &users, true)
+    Mask::new(&roots, &identities, &given, &users, true)
 }
 
 /// A Unix host. The working directory is above the home directory.
@@ -335,12 +337,9 @@ fn a_command_line_masks_each_argument_by_itself() {
         ),
     ];
     for (args, masked) in rows {
-        let args = args.iter().map(|arg| arg.to_string());
-        assert_eq!(windows().command(args), masked);
+        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+        assert_eq!(windows().command(&args), masked);
     }
-    let joined = ["cellgov".to_string(), long.clone()];
-    let mask = Mask::new(&[], &joined, &[], &[], false);
-    assert_eq!(mask.line(IDENTITY_VALUE), IDENTITY);
 }
 
 #[test]
@@ -467,15 +466,20 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
     let store = cwd.join("a store");
     let climbing = cwd.join("other").join("..").join("my store");
     let paths = ["/no/games a=b/x/a.iso", "/dev_hdd0/my a=b/x.iso"].map(PathBuf::from);
-    let mask = Mask::of_process(&store, &paths);
+    let mask = Mask::of_process(&store, &paths, &CommandLine::default());
     let below = |path: &Path| path.join("a").display().to_string();
     assert_eq!(
-        Mask::of_process(&climbing, &[]).line(&below(&climbing)),
+        Mask::of_process(&climbing, &[], &CommandLine::default()).line(&below(&climbing)),
         "<vfs>/a"
     );
     let guest = "in /dev_hdd0/my store/a";
     assert_eq!(
-        Mask::of_process(Path::new("/dev_hdd0/my store"), &[]).line(guest),
+        Mask::of_process(
+            Path::new("/dev_hdd0/my store"),
+            &[],
+            &CommandLine::default()
+        )
+        .line(guest),
         if cfg!(windows) { guest } else { "in <vfs>/a" }
     );
     let share = "//dev_nas/media/other/../my store";

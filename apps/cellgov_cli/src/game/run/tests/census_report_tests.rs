@@ -1,6 +1,6 @@
 use super::*;
 
-use cellgov_boot::MessagePart;
+use cellgov_log::MessagePart;
 
 #[test]
 fn the_census_block_names_each_count_and_each_sample() {
@@ -28,7 +28,7 @@ fn the_census_block_names_each_count_and_each_sample() {
         ]
     );
     assert_eq!(lines.len(), 8);
-    let parts = cellgov_boot::message_parts(&lines[7]);
+    let parts = cellgov_log::message_parts(&lines[7]);
     let [MessagePart::Text("  sample 4: ["), MessagePart::GuestBytes { count, shown }, MessagePart::Text("]")] =
         parts[..]
     else {

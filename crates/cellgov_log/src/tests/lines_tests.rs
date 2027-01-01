@@ -2,12 +2,10 @@ use std::path::PathBuf;
 
 use cellgov_testkit::scratch::scratch_labeled;
 
-use super::super::capped::Limits;
-use super::super::ending::close;
-use super::super::folder::{DEBUG_FILE, REPORT_FILE};
 use super::*;
-use crate::cli::parse::{try_parse, BootCommand, Command, DevCommand};
-use crate::guest_output::GuestOutput;
+use crate::capped::Limits;
+use crate::ending::close;
+use crate::folder::{DEBUG_FILE, REPORT_FILE};
 
 /// The least time between the hold and the open of a log.
 const HOLD: Duration = Duration::from_millis(50);
@@ -17,19 +15,6 @@ const HOLD: Duration = Duration::from_millis(50);
 const LIMIT: Duration = Duration::from_secs(8);
 /// The time between two looks at a folder.
 const POLL: Duration = Duration::from_millis(5);
-
-/// A receiver that warns about each text that it gets.
-struct Refuses;
-
-impl GuestReceiver for Refuses {
-    fn write(&mut self, _stream: GuestStream, _bytes: &[u8]) {
-        warn_line("log test: refused");
-    }
-
-    fn finish(&mut self) -> Result<(), GuestOutputError> {
-        Ok(())
-    }
-}
 
 /// The entries of `dir`, sorted.
 fn entries(dir: &Path) -> Vec<PathBuf> {
@@ -65,22 +50,24 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     let dir = scratch.join("log");
 
     // A command with no log.
-    warn_line("log test: before");
+    copy(Level::Warn, "log test: before");
     let subject = Subject {
         id: Some(format!("in {}", dir.display())),
         title: None,
         firmware: Some(format!("4.93 {}", dir.display())),
         paths: Vec::new(),
     };
-    assert!(open(&dir, &scratch, &subject).is_none());
+    let program = Program::default();
+    let no_start = || panic!("no log is open");
+    assert!(open(&dir, &scratch, &subject, &program, no_start).is_none());
     assert!(!dir.exists());
 
     // A folder that the host refuses: the boot goes on without a log.
     let file = scratch.join("file");
     std::fs::write(&file, "").expect("write a file");
-    hold();
-    assert!(open(&file, &scratch, &subject).is_none());
-    out_line(Level::Info, "log test: no log takes this");
+    hold(show);
+    assert!(open(&file, &scratch, &subject, &program, no_start).is_none());
+    copy(Level::Info, "log test: no log takes this");
     close(0, false);
 
     // Two runs that ended, each with a large log.
@@ -91,23 +78,27 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
         run.path.clone()
     });
 
-    hold();
-    warn_line(&format!("log test: held {}", dir.display()));
+    hold(show);
+    copy(Level::Warn, &format!("log test: held {}", dir.display()));
     std::thread::sleep(HOLD);
-    let mut tty = open(&dir, &scratch, &subject).expect("open the log");
+    let mut started = false;
+    let tty = open(&dir, &scratch, &subject, &program, || started = true);
+    let mut tty = tty.expect("open the log");
+    assert!(started);
     tty.file.limits = Limits { start: 18, end: 10 };
-    let guest = GuestOutput::to(vec![Box::new(Refuses)]).with_log(Some(tty));
-    println!("log test: outcome {}", dir.display());
-    eprintln!("log test: more");
+    copy(Level::Info, &format!("log test: outcome {}", dir.display()));
     let block = ["", "log test: one", "  | log test", ""].map(str::to_string);
-    out_block(Level::Debug, &block);
-    err_block(Level::Error, &block[..2]);
-    err_block(Level::Error, &block[..1]);
-    err_line(Level::Error, "");
-    let sink = crate::game::console_sink(std::rc::Rc::new(GuestOutput::muted()));
-    sink.note_at(cellgov_boot::LineLevel::Warn, "log test: at a level");
-    guest.write(GuestStream::LogicalConsole, b"lv2(2): \x1b\r\n");
-    guest.write(GuestStream::LogicalConsole, b"part");
+    copy_block(Level::Debug, &block);
+    copy_block(Level::Error, &block[..2]);
+    copy_block(Level::Error, &block[..1]);
+    copy(Level::Error, "");
+    // A message ends the record of the guest's text.
+    let mut print = |bytes: &[u8]| {
+        tty.write(bytes);
+        copy(Level::Warn, "log test: next");
+    };
+    print(b"lv2(2): \x1b\r\n");
+    print(b"part");
     let name = std::fs::read_to_string(dir.join(LATEST_FILE)).expect("read the pointer");
     let name = name.trim_end();
     let run = dir.join(name);
@@ -129,15 +120,13 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     let mut printed = vec![
         "WARN  log test: held <vfs>/log\n",
         "INFO  log test: outcome <vfs>/log\n",
-        "INFO  log test: more\n",
         "DEBUG log test: one\n",
         "|   | log test\n",
         "ERROR log test: one\n",
-        "WARN  log test: at a level\n",
         "DEBUG guest: 11 bytes at 0 of TTY.log\n",
-        "WARN  log test: refused\n",
+        "WARN  log test: next\n",
         "DEBUG guest: 4 bytes at 11 of TTY.log\n",
-        "WARN  log test: refused\n",
+        "WARN  log test: next\n",
     ];
     assert_eq!(own(&report), printed);
     // An empty line and a block of only empty lines write no record.
@@ -158,16 +147,16 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     let waited = time_of("log test: outcome") - time_of("log test: held");
     assert!(waited >= HOLD.as_secs_f64() / 2.0, "{report}");
     // The first file takes three of these bytes, and an end file the others.
-    guest.write(GuestStream::LogicalConsole, b"past the cap");
-    guest.write(GuestStream::LogicalConsole, b"more text of it");
+    print(b"past the cap");
+    print(b"more text of it");
     printed.extend([
         "DEBUG guest: 12 bytes at 15 of TTY.log\n",
         "WARN  boot log: TTY.log is cut: it holds the first 18 bytes of the guest's text, \
          and the end files hold the last ones\n",
-        "WARN  log test: refused\n",
+        "WARN  log test: next\n",
         "DEBUG guest: 15 bytes at 27 of TTY.log\n",
         "WARN  boot log: cut: 10 bytes are missing between TTY.log and TTY.end-000000000028.log\n",
-        "WARN  log test: refused\n",
+        "WARN  log test: next\n",
     ]);
     // A thread of the open compresses the older of the two. After the close,
     // this run could count as the newest ended one.
@@ -179,7 +168,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     assert_eq!(entries(&old[0]), gzip);
     assert_eq!(entries(&old[1]), [old[1].join(TTY_FILE)]);
     close(0, false);
-    err_line(Level::Error, "log test: after");
+    copy(Level::Error, "log test: after");
     let after = std::fs::read_to_string(run.join(DEBUG_FILE)).unwrap();
     assert_eq!(own(&after), printed);
     let brief = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
@@ -206,50 +195,17 @@ fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
     // One of the files exists, so the host refuses to create it.
     let folder = RunFolder::create(&scratch, now.date, "t-fw1.00", 1).expect("create the run");
     std::fs::write(folder.path.join(REPORT_FILE), "").expect("write a file");
-    let mask = Mask::of_process(&scratch, &[]);
-    let refused = fill(folder, mask, &Subject::default(), &[], now);
+    let mask = Mask::of_process(&scratch, &[], &CommandLine::default());
+    let refused = fill(
+        folder,
+        mask,
+        &Subject::default(),
+        &Program::default(),
+        &[],
+        now,
+        show,
+    );
     let refused = refused.expect_err("the report file is there");
     assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
     assert!(entries(&scratch).is_empty());
-}
-
-/// Whether `argv` turns the log off, and its log folder for `vfs_root`.
-fn parsed(argv: &[&str], vfs_root: &Path) -> Result<(bool, PathBuf), clap::error::ErrorKind> {
-    let argv: Vec<String> = argv.iter().map(|arg| arg.to_string()).collect();
-    let log = match try_parse(&argv).map_err(|e| e.kind())?.command {
-        Command::Boot(BootCommand::Run(args)) => args.log,
-        Command::Dev(DevCommand::RepositoryCensus(args)) => args.log,
-        _ => panic!("{argv:?} parsed as another command"),
-    };
-    Ok((log.no_log, log.directory(vfs_root)))
-}
-
-#[test]
-fn both_boots_log_beside_the_vfs_root_unless_a_flag_moves_the_log_or_turns_it_off() {
-    let boots: [&[&str]; 2] = [
-        &["cellgov", "boot", "run", "--title", "t"],
-        &[
-            "cellgov",
-            "dev",
-            "repository-census",
-            "kernel.elf",
-            "--fw",
-            "4.93",
-            "--pup-sha256",
-            "0",
-        ],
-    ];
-    let root = Path::new("store").join("dev_hdd0");
-    for boot in boots {
-        let with = |extra: &[&str]| parsed(&[boot, extra].concat(), &root);
-        let beside = Path::new("store").join("log");
-        assert_eq!(with(&["--quiet"]), Ok((false, beside.clone())));
-        let moved = with(&["--log-dir", "elsewhere"]);
-        assert_eq!(moved, Ok((false, PathBuf::from("elsewhere"))));
-        assert_eq!(with(&["--no-log"]), Ok((true, beside)));
-        assert_eq!(
-            with(&["--no-log", "--log-dir", "elsewhere"]).unwrap_err(),
-            clap::error::ErrorKind::ArgumentConflict
-        );
-    }
 }

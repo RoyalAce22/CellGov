@@ -3,8 +3,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use cellgov_testkit::scratch::scratch_labeled;
 
-use super::super::folder::{end_file, REPORT_FILE, TTY_FILE};
 use super::*;
+use crate::folder::{end_file, REPORT_FILE, TTY_FILE};
 
 /// A log of `length` bytes, which are not the same in each part of it.
 fn text(length: u64) -> Vec<u8> {

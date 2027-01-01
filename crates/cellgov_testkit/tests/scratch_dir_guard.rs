@@ -27,7 +27,7 @@ const ALLOWED: [(&str, &str); 4] = [
         "asserts where the helper puts a directory",
     ),
     (
-        "apps/cellgov_cli/src/boot_log/mask.rs",
+        "crates/cellgov_log/src/mask.rs",
         "the boot log hides the name of the temp directory and writes \
          nothing there",
     ),

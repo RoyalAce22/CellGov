@@ -3,7 +3,7 @@
 
 use cellgov_mem::GuestMemory;
 
-use crate::guest_bytes;
+use cellgov_log::guest_bytes;
 
 pub(crate) fn ascii_safe_preview(bytes: &[u8]) -> String {
     bytes

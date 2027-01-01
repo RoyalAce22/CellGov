@@ -120,7 +120,7 @@ fn render(fault: &PpuFault) -> String {
         syscall_args: None,
     };
     let out = format_fault(&rt, UnitId::new(0), &result, &kind, 7, &PcRing::new(), &[]);
-    crate::without_marks(&out).into_owned()
+    cellgov_log::without_marks(&out).into_owned()
 }
 
 #[test]

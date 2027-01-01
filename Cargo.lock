@@ -167,6 +167,7 @@ dependencies = [
  "cellgov_event",
  "cellgov_exec",
  "cellgov_install",
+ "cellgov_log",
  "cellgov_lv1",
  "cellgov_lv2",
  "cellgov_mem",
@@ -201,6 +202,7 @@ dependencies = [
  "cellgov_facts_archive",
  "cellgov_fuzz",
  "cellgov_install",
+ "cellgov_log",
  "cellgov_lv1",
  "cellgov_lv1_archive",
  "cellgov_lv2_archive",
@@ -217,7 +219,6 @@ dependencies = [
  "clap",
  "clap_complete",
  "filebuffer",
- "flate2",
  "runner_ps3",
  "serde",
  "serde_json",
@@ -396,6 +397,16 @@ dependencies = [
  "sha2",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "cellgov_log"
+version = "0.0.0"
+dependencies = [
+ "cellgov_terminal",
+ "cellgov_testkit",
+ "flate2",
+ "thiserror",
 ]
 
 [[package]]
@@ -1430,6 +1441,7 @@ name = "runner_ps3"
 version = "0.0.0"
 dependencies = [
  "cellgov_compare",
+ "cellgov_log",
  "cellgov_micro_suite",
  "cellgov_observation",
  "cellgov_ps3_abi",

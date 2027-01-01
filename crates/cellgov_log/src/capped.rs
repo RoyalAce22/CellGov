@@ -8,23 +8,23 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::folder::{end_file, remove_if_there, DEBUG_FILE, REPORT_FILE, TTY_FILE};
-use super::lines::refusal;
-use super::record::{one_line, record, Level};
+use crate::folder::{end_file, remove_if_there, DEBUG_FILE, REPORT_FILE, TTY_FILE};
+use crate::lines::refusal;
+use crate::record::{one_line, record, Level};
 
 /// The most bytes that the files of one log hold, so that a guest that prints
 /// in a loop cannot fill the disk.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Limits {
+pub(crate) struct Limits {
     /// The most bytes of the first file.
-    pub(super) start: u64,
+    pub(crate) start: u64,
     /// The most bytes of each end file.
-    pub(super) end: u64,
+    pub(crate) end: u64,
 }
 
 /// An end file of 8 MiB still opens in a common editor. It has room for about
 /// a hundred thousand steps of `--trace`.
-pub(super) const LIMITS: Limits = Limits {
+pub(crate) const LIMITS: Limits = Limits {
     start: 64 << 20,
     end: 8 << 20,
 };
@@ -81,7 +81,7 @@ impl<W: Write> Part<W> {
 
 /// The bytes that a log lost between its first file and its oldest end file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Gap {
+pub(crate) struct Gap {
     bytes: u64,
     /// The offset in the log of the first byte of the oldest end file.
     until: u64,
@@ -89,7 +89,7 @@ pub(super) struct Gap {
 
 impl Gap {
     /// The record text for the gap in the log `name`.
-    pub(super) fn text(self, name: &str) -> String {
+    pub(crate) fn text(self, name: &str) -> String {
         let Self { bytes, until } = self;
         let end = end_file(name, until);
         format!("boot log: cut: {bytes} bytes are missing between {name} and {end}")
@@ -98,11 +98,11 @@ impl Gap {
 
 /// A log in a first file and end files.
 #[derive(Debug)]
-pub(super) struct LogFile {
+pub(crate) struct LogFile {
     run: PathBuf,
     /// The name of the first file.
     name: &'static str,
-    pub(super) limits: Limits,
+    pub(crate) limits: Limits,
     /// The file that takes the next byte.
     part: Part,
     /// The number of bytes in the files before `part`, the removed ones too.
@@ -122,7 +122,7 @@ impl LogFile {
     /// # Errors
     ///
     /// Returns the host's error if it refuses the file.
-    pub(super) fn create(run: &Path, name: &'static str, limits: Limits) -> io::Result<Self> {
+    pub(crate) fn create(run: &Path, name: &'static str, limits: Limits) -> io::Result<Self> {
         Ok(Self {
             run: run.to_path_buf(),
             name,
@@ -136,16 +136,16 @@ impl LogFile {
     }
 
     /// The number of bytes that the log took, and the offset of the next one.
-    pub(super) fn taken(&self) -> u64 {
+    pub(crate) fn taken(&self) -> u64 {
         self.before + self.part.taken
     }
 
     /// Whether the first file is full and the log continues in end files.
-    pub(super) fn is_cut(&self) -> bool {
+    pub(crate) fn is_cut(&self) -> bool {
         self.start.is_some()
     }
 
-    pub(super) fn gap(&self) -> Option<Gap> {
+    pub(crate) fn gap(&self) -> Option<Gap> {
         let (start, until) = (self.start?, *self.ends.front()?);
         (until > start).then(|| Gap {
             bytes: until - start,
@@ -158,7 +158,7 @@ impl LogFile {
     /// # Errors
     ///
     /// Returns the host's error one time, if it refuses a byte or a file.
-    pub(super) fn write(&mut self, mut bytes: &[u8]) -> io::Result<()> {
+    pub(crate) fn write(&mut self, mut bytes: &[u8]) -> io::Result<()> {
         while !bytes.is_empty() && !self.refused {
             if self.left() == 0 {
                 self.next_part()?;
@@ -224,11 +224,11 @@ impl LogFile {
 /// The command's own messages, after a head, in two logs. A record is never in
 /// two files of one log.
 #[derive(Debug)]
-pub(super) struct Report {
+pub(crate) struct Report {
     /// Each message.
-    pub(super) file: LogFile,
+    pub(crate) file: LogFile,
     /// The first line of each message at [`Level::Info`] and above.
-    pub(super) brief: LogFile,
+    pub(crate) brief: LogFile,
     /// The guest's text since the last record.
     printed: Option<Printed>,
 }
@@ -249,7 +249,7 @@ fn count_message(bytes: u64, offset: u64) -> String {
 
 /// The end offset of the guest's text that `message` counts, or `None` if
 /// [`count_message`] did not make `message`.
-pub(super) fn counted_end(message: &str) -> Option<u64> {
+pub(crate) fn counted_end(message: &str) -> Option<u64> {
     let counted = message.strip_prefix("guest: ")?;
     let (bytes, offset) = counted.split_once(" bytes at ")?;
     let offset = offset.strip_suffix(TTY_FILE)?.strip_suffix(" of ")?;
@@ -264,7 +264,7 @@ impl Report {
     /// # Errors
     ///
     /// Returns the host's error if it refuses a file.
-    pub(super) fn create(run: &Path, limits: Limits) -> io::Result<Self> {
+    pub(crate) fn create(run: &Path, limits: Limits) -> io::Result<Self> {
         Ok(Self {
             file: LogFile::create(run, DEBUG_FILE, limits)?,
             brief: LogFile::create(run, REPORT_FILE, limits)?,
@@ -278,7 +278,7 @@ impl Report {
     ///
     /// Returns the host's error one time for each log, if it refuses the line.
     /// The error names the log.
-    pub(super) fn head(&mut self, text: &str) -> io::Result<()> {
+    pub(crate) fn head(&mut self, text: &str) -> io::Result<()> {
         let line = format!("{}\n", one_line(text));
         let full = take(&mut self.file, Duration::ZERO, &line);
         both(full, take(&mut self.brief, Duration::ZERO, &line))
@@ -294,7 +294,7 @@ impl Report {
     ///
     /// Returns the host's error one time for each log, if it refuses a record.
     /// The error names the log.
-    pub(super) fn message(&mut self, at: Duration, level: Level, text: &str) -> io::Result<()> {
+    pub(crate) fn message(&mut self, at: Duration, level: Level, text: &str) -> io::Result<()> {
         let printed = self.record_printed();
         let text = record(at, level, text);
         let full = both(printed, take(&mut self.file, at, &text));
@@ -319,7 +319,7 @@ impl Report {
     ///
     /// The next message writes one record for all of the text since the last
     /// record, so a guest that prints in a loop does not fill the file.
-    pub(super) fn guest_printed(&mut self, at: Duration, offset: u64, bytes: u64) {
+    pub(crate) fn guest_printed(&mut self, at: Duration, offset: u64, bytes: u64) {
         if let Some(printed) = &mut self.printed {
             printed.bytes += bytes;
         } else if bytes > 0 {
@@ -351,7 +351,7 @@ fn first_line(record: &str) -> Cow<'_, str> {
 }
 
 /// The errors of two writes as one, so that no refusal of a log is lost.
-pub(super) fn both(first: io::Result<()>, second: io::Result<()>) -> io::Result<()> {
+pub(crate) fn both(first: io::Result<()>, second: io::Result<()>) -> io::Result<()> {
     match (first, second) {
         (Err(first), Err(second)) => {
             let kind = first.kind();

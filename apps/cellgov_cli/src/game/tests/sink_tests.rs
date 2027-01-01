@@ -1,7 +1,7 @@
 use super::*;
 
-use cellgov_boot::MessagePart::{GuestBytes, Text};
 use cellgov_core::Runtime;
+use cellgov_log::MessagePart::{GuestBytes, Text};
 use cellgov_mem::GuestMemory;
 use cellgov_time::Budget;
 
@@ -18,7 +18,7 @@ const LEVELS: [LineLevel; 3] = [LineLevel::Warn, LineLevel::Info, LineLevel::Deb
 fn print_with(name: &str, sink: &dyn BootSink) {
     // The mark of guest memory is for the log, so a stream shows only its text.
     let line = |method: &str| {
-        let marked = cellgov_boot::guest_bytes(method.len() as u64, method);
+        let marked = cellgov_log::guest_bytes(method.len() as u64, method);
         format!("{START}{name} {marked}")
     };
     sink.note(&line("note"));
@@ -100,7 +100,7 @@ fn an_invariant_break_keeps_its_site_and_marks_its_detail() {
     ];
     for (row, line, parts) in rows {
         let marked = with_detail_marked(line);
-        assert_eq!(cellgov_boot::message_parts(&marked), parts, "{row}");
+        assert_eq!(cellgov_log::message_parts(&marked), parts, "{row}");
     }
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 1);
     rt.lv2_host_mut()
@@ -110,7 +110,7 @@ fn an_invariant_break_keeps_its_site_and_marks_its_detail() {
     let said = warnings.0.into_inner();
     let parts: Vec<_> = said
         .iter()
-        .map(|line| cellgov_boot::message_parts(line))
+        .map(|line| cellgov_log::message_parts(line))
         .collect();
     assert_eq!(
         parts,

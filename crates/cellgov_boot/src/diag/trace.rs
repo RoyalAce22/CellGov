@@ -6,7 +6,8 @@ use super::{
     ascii_safe_preview, fetch_raw_at, format_hle_idx, is_hypercall, longest_readable_prefix,
     raw_word_text,
 };
-use crate::{guest_bytes, BootSink};
+use crate::BootSink;
+use cellgov_log::guest_bytes;
 
 /// Report the step `unit` just retired: its PC, the raw word there, and
 /// the syscall or hypercall it dispatched.

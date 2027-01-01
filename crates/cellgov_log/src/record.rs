@@ -4,11 +4,11 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use cellgov_boot::{message_parts, MessagePart};
+use crate::shown_bytes::{message_parts, MessagePart};
 
 /// How serious a message is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Level {
+pub enum Level {
     /// The boot or the command failed.
     Error,
     /// The boot goes on past something that is not right.
@@ -45,7 +45,7 @@ impl Level {
 
 /// The record of the message `text`, written `at` this time after the start
 /// of the run. Each of its lines has a line end.
-pub(super) fn record(at: Duration, level: Level, text: &str) -> String {
+pub fn record(at: Duration, level: Level, text: &str) -> String {
     let mut out = format!(
         "{:>5}.{:06} {:<5}",
         at.as_secs(),
@@ -70,7 +70,7 @@ pub(super) fn record(at: Duration, level: Level, text: &str) -> String {
 /// The message of the record of `level` that starts with `line`, or `None` for
 /// a record of another level and for a further line of a record. [`record`]
 /// writes this form.
-pub(super) fn message_of(line: &str, level: Level) -> Option<&str> {
+pub fn message_of(line: &str, level: Level) -> Option<&str> {
     // The time is before the first space. A further line has a `|` there.
     let (time, rest) = line.trim_start().split_once(' ')?;
     if time == "|" {
@@ -84,7 +84,7 @@ pub(super) fn message_of(line: &str, level: Level) -> Option<&str> {
 /// An escape breaks each such form in the unmarked text. An escape also replaces
 /// each `>` in a marked part. Thus a reader can find each part and its end.
 ///
-/// [`guest_bytes`]: cellgov_boot::guest_bytes
+/// [`guest_bytes`]: crate::shown_bytes::guest_bytes
 fn in_log(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for part in message_parts(text) {
@@ -114,15 +114,17 @@ const BYTES: &str = "<bytes ";
 
 /// The first marked part in a line of a log.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct FoundBytes<'a> {
-    pub(super) before: &'a str,
+pub struct FoundBytes<'a> {
+    /// The text before the part.
+    pub before: &'a str,
     /// How many bytes of guest memory the part shows.
-    pub(super) count: u64,
-    /// `None` if the line ends inside the part.
-    pub(super) after: Option<&'a str>,
+    pub count: u64,
+    /// The text after the part, or `None` if the line ends inside the part.
+    pub after: Option<&'a str>,
 }
 
-pub(super) fn find_bytes(line: &str) -> Option<FoundBytes<'_>> {
+/// The first marked part of `line`, or `None` if it has none.
+pub fn find_bytes(line: &str) -> Option<FoundBytes<'_>> {
     line.match_indices(BYTES).find_map(|(at, form)| {
         // A search for the colon through the whole line, at each start of the
         // form, would be quadratic in the length of the line.
@@ -138,7 +140,7 @@ pub(super) fn find_bytes(line: &str) -> Option<FoundBytes<'_>> {
 }
 
 /// `text` on one line, with an escape for each control character.
-pub(super) fn one_line(text: &str) -> String {
+pub fn one_line(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {

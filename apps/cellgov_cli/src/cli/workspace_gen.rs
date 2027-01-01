@@ -178,6 +178,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "explore",
             "fuzz",
             "install",
+            "log",
             "runner_ps3",
             "boot",
         ],

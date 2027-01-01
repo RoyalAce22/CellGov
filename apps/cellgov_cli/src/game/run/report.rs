@@ -158,7 +158,7 @@ pub(super) fn census_lines(r: &CensusReport) -> Vec<String> {
     for (index, lanes) in &r.samples {
         let row: Vec<String> = lanes.iter().map(|l| format!("0x{l:x}")).collect();
         let bytes = std::mem::size_of_val(lanes) as u64;
-        let row = cellgov_boot::guest_bytes(bytes, &row.join(", "));
+        let row = cellgov_log::guest_bytes(bytes, &row.join(", "));
         out.push(format!("  sample {index}: [{row}]"));
     }
     out

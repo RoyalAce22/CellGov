@@ -32,7 +32,7 @@ graph BT
     lv2_archive; lv1_archive; facts_archive
   end
   subgraph Host tooling
-    ref_db; micro_suite; terminal; testkit; observation; compare; explore; fuzz; install; runner_ps3; boot
+    ref_db; micro_suite; terminal; testkit; observation; compare; explore; fuzz; install; log; runner_ps3; boot
   end
   subgraph Binaries
     cli; rpcs3_to_observation
@@ -80,9 +80,11 @@ graph BT
   spu --> fuzz
   ps3_abi --> install
   terminal --> install
+  log --> runner_ps3
   observation --> runner_ps3
   compare --> boot
   install --> boot
+  log --> boot
   spu --> boot
   boot --> cli
   explore --> cli
@@ -111,7 +113,7 @@ Every layer that consumes PS3 ABI literals depends on it.
 
 ### Structural rules
 
-Eight structural rules:
+Nine structural rules:
 
 - `cellgov_lv2` does not depend on `cellgov_core`. The runtime calls
   the host through the narrow `Lv2Runtime` trait, and the host never
@@ -131,6 +133,14 @@ Eight structural rules:
   workspace dependency, and no runtime crate depends on it.
   *Why:* it reads the host clock, the process environment and the
   console size, so no guest-visible path reaches it.
+- `cellgov_log` holds the form and the words of a log, and the log files of
+  a run. It has no workspace dependency. It writes files, so it is above
+  the host line. No runtime crate depends on it, directly or through
+  another crate, and `host_line_guard` checks that. The command gives it
+  the console identities, the names of the console's users, its command
+  line and the function that shows a warning, so the crate opens no
+  terminal.
+  *Why:* a change of the form of a log then touches one crate.
 - `cellgov_boot` owns the PS3 process boot and the two step drivers.
   It sits above `cellgov_core` and `cellgov_install` and below
   `cellgov_cli`. `cellgov_boot`'s dependency on `cellgov_install`
@@ -149,7 +159,7 @@ Eight structural rules:
   thin shim over the library crates; its crate documentation states
   which concerns it keeps and when a function belongs in a library.
 - `runner_ps3` links no runtime. It reaches the console over
-  `std::net` and depends on `cellgov_observation` and
+  `std::net` and depends on `cellgov_log`, `cellgov_observation` and
   `cellgov_ps3_abi` alone; `runner_footprint_guard` fails if its normal
   dependencies reach `cellgov_core`, `cellgov_ppu`, `cellgov_lv1`,
   `cellgov_lv2` or `cellgov_testkit`. `cellgov_cli` depends on it for `cellgov ps3`.
@@ -230,40 +240,41 @@ dependencies are intentionally absent. The workspace lints set
 
 <!-- workspace-gen:external:start -->
 
-| Crate                   | Direct external dependencies                                                       |
-| ----------------------- | ---------------------------------------------------------------------------------- |
-| `cellgov_ps3_abi`       | none                                                                               |
-| `cellgov_micro_suite`   | thiserror                                                                          |
-| `cellgov_testkit`       | tempfile, thiserror                                                                |
-| `cellgov_core`          | strum, thiserror                                                                   |
-| `cellgov_dma`           | thiserror                                                                          |
-| `cellgov_event`         | strum                                                                              |
-| `cellgov_time`          | derive_more, serde                                                                 |
-| `cellgov_mem`           | derive_more, serde, thiserror                                                      |
-| `cellgov_effects`       | none                                                                               |
-| `cellgov_sync`          | derive_more                                                                        |
-| `cellgov_exec`          | strum, thiserror                                                                   |
-| `cellgov_lv1`           | thiserror                                                                          |
-| `cellgov_lv2`           | num_enum, strum, thiserror                                                         |
-| `cellgov_trace`         | num_enum, strum, thiserror                                                         |
-| `cellgov_ppu`           | derive_more, strum, thiserror                                                      |
-| `cellgov_float`         | thiserror                                                                          |
-| `cellgov_compare`       | serde, serde_json, strum, thiserror, toml                                          |
-| `cellgov_observation`   | serde, serde_json, sha2, strum, thiserror, toml                                    |
-| `cellgov_spu`           | strum, thiserror                                                                   |
-| `cellgov_explore`       | serde, serde_json, strum, thiserror                                                |
-| `cellgov_facts_archive` | thiserror                                                                          |
-| `cellgov_archive`       | thiserror                                                                          |
-| `cellgov_lv1_archive`   | thiserror                                                                          |
-| `cellgov_lv2_archive`   | strum, thiserror                                                                   |
-| `cellgov_boot`          | serde, serde_json, strum, thiserror, toml                                          |
-| `cellgov_install`       | aes, cbc, ctr, flate2, hmac, serde, sha1, sha2, thiserror, toml                    |
-| `cellgov_terminal`      | ctrlc, terminal_size                                                               |
-| `cellgov_ref_db`        | rusqlite, tempfile, thiserror                                                      |
-| `cellgov_fuzz`          | serde, serde_json, thiserror                                                       |
-| `cellgov_cli`           | clap, clap_complete, filebuffer, flate2, serde, serde_json, strum, thiserror, toml |
-| `runner_ps3`            | serde, serde_json, strum, thiserror, toml                                          |
-| `rpcs3_to_observation`  | serde, serde_json, thiserror, toml                                                 |
+| Crate                   | Direct external dependencies                                               |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `cellgov_ps3_abi`       | none                                                                       |
+| `cellgov_micro_suite`   | thiserror                                                                  |
+| `cellgov_testkit`       | tempfile, thiserror                                                        |
+| `cellgov_core`          | strum, thiserror                                                           |
+| `cellgov_dma`           | thiserror                                                                  |
+| `cellgov_event`         | strum                                                                      |
+| `cellgov_time`          | derive_more, serde                                                         |
+| `cellgov_mem`           | derive_more, serde, thiserror                                              |
+| `cellgov_effects`       | none                                                                       |
+| `cellgov_sync`          | derive_more                                                                |
+| `cellgov_exec`          | strum, thiserror                                                           |
+| `cellgov_lv1`           | thiserror                                                                  |
+| `cellgov_lv2`           | num_enum, strum, thiserror                                                 |
+| `cellgov_trace`         | num_enum, strum, thiserror                                                 |
+| `cellgov_ppu`           | derive_more, strum, thiserror                                              |
+| `cellgov_float`         | thiserror                                                                  |
+| `cellgov_compare`       | serde, serde_json, strum, thiserror, toml                                  |
+| `cellgov_observation`   | serde, serde_json, sha2, strum, thiserror, toml                            |
+| `cellgov_spu`           | strum, thiserror                                                           |
+| `cellgov_explore`       | serde, serde_json, strum, thiserror                                        |
+| `cellgov_facts_archive` | thiserror                                                                  |
+| `cellgov_archive`       | thiserror                                                                  |
+| `cellgov_lv1_archive`   | thiserror                                                                  |
+| `cellgov_lv2_archive`   | strum, thiserror                                                           |
+| `cellgov_boot`          | serde, serde_json, strum, thiserror, toml                                  |
+| `cellgov_install`       | aes, cbc, ctr, flate2, hmac, serde, sha1, sha2, thiserror, toml            |
+| `cellgov_terminal`      | ctrlc, terminal_size                                                       |
+| `cellgov_log`           | flate2, thiserror                                                          |
+| `cellgov_ref_db`        | rusqlite, tempfile, thiserror                                              |
+| `cellgov_fuzz`          | serde, serde_json, thiserror                                               |
+| `cellgov_cli`           | clap, clap_complete, filebuffer, serde, serde_json, strum, thiserror, toml |
+| `runner_ps3`            | serde, serde_json, strum, thiserror, toml                                  |
+| `rpcs3_to_observation`  | serde, serde_json, thiserror, toml                                         |
 
 <!-- workspace-gen:external:end -->
 
@@ -293,6 +304,7 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_spu` | SPU interpreter and SPU ELF loader. |
 | `cellgov_fuzz` | Deterministic PPU, SPU and loader fuzz engines; the caller owns host policy. |
 | `cellgov_testkit` | Scenario fixtures, the test runner and scratch directories for workspace tests. |
+| `cellgov_log` | The form of a log, the marks and masks in its text, and the log files of a run. |
 | `cellgov_terminal` | Terminal capability detection and the shared progress bar for the host tools. |
 | `cellgov_micro_suite` | The microtest suite's layout: each microtest and console capture found by ID. |
 | `cellgov_observation` | The observation schema and its surrounding records, with no runtime behind them. |

@@ -48,7 +48,7 @@ fn an_unread_file_keeps_its_place_in_the_store_for_each_spelling_of_the_store() 
     let tree = Path::new("game").join("TEST00000").join("EBOOT.BIN");
     for (vfs_root, root, text) in rows {
         let store = install_root_of(&vfs_root);
-        let mask = Mask::of_process(&store, &[]);
+        let mask = mask_of_process(&store, &[]);
         assert_eq!(
             unread_path(&mask, [&store, &vfs_root], &root.join(&tree)),
             format!("{text}/game/TEST00000/EBOOT.BIN"),

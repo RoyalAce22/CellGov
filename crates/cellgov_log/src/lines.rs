@@ -4,89 +4,19 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant, SystemTime};
 
-use cellgov_boot::{without_marks, GuestStream};
-
-use super::capped::{both, LogFile, Report, LIMITS};
-use super::compress::compress_old_runs;
-use super::ending::{watch, End, Stop};
-use super::folder::{
+use crate::capped::{both, LogFile, Report, LIMITS};
+use crate::compress::compress_old_runs;
+use crate::ending::{End, Stop};
+use crate::folder::{
     point_to_newest, remove_old_runs, RunFolder, LATEST_FILE, RUNS_KEPT, TTY_FILE,
 };
-use super::head::{self, Subject};
-use super::mask::Mask;
-use super::record::Level;
-use crate::guest_output::{GuestOutputError, GuestReceiver};
+use crate::head::{self, Build, Subject};
+use crate::mask::{CommandLine, Mask};
+use crate::record::Level;
 
-/// `std::println!`, with a copy of the message in the log of the boot, at
-/// [`Level::Info`].
-macro_rules! println {
-    () => {
-        $crate::boot_log::out_line($crate::boot_log::Level::Info, "")
-    };
-    ($($arg:tt)*) => {
-        $crate::boot_log::out_line(
-            $crate::boot_log::Level::Info,
-            &::std::format!($($arg)*),
-        )
-    };
-}
-
-/// `std::eprintln!`, with a copy of the message in the log of the boot, at
-/// [`Level::Info`].
-macro_rules! eprintln {
-    () => {
-        $crate::boot_log::err_line($crate::boot_log::Level::Info, "")
-    };
-    ($($arg:tt)*) => {
-        $crate::boot_log::err_line(
-            $crate::boot_log::Level::Info,
-            &::std::format!($($arg)*),
-        )
-    };
-}
-
-/// Prints `line` on stdout and copies it. The copy keeps the marks of
-/// [`cellgov_boot::guest_bytes`], and the terminal does not show them.
-pub(crate) fn out_line(level: Level, line: &str) {
-    std::println!("{}", without_marks(line));
-    copy(level, line);
-}
-
-/// Prints `line` on stderr and copies it.
-pub(crate) fn err_line(level: Level, line: &str) {
-    err_line_as(level, line, line);
-}
-
-/// Prints `line` on stderr, without marks, and copies `logged` in its place.
-pub(crate) fn err_line_as(level: Level, line: &str, logged: &str) {
-    std::eprintln!("{}", without_marks(line));
-    copy(level, logged);
-}
-
-/// Prints the warning `line` on stderr and copies it.
-pub(crate) fn warn_line(line: &str) {
-    err_line(Level::Warn, line);
-}
-
-/// Prints `lines` on stdout and copies them as one message.
-pub(crate) fn out_block(level: Level, lines: &[String]) {
-    for line in lines {
-        std::println!("{}", without_marks(line));
-    }
-    copy_block(level, lines);
-}
-
-/// Prints `lines` on stderr and copies them as one message.
-pub(crate) fn err_block(level: Level, lines: &[String]) {
-    for line in lines {
-        std::eprintln!("{}", without_marks(line));
-    }
-    copy_block(level, lines);
-}
-
-/// Copies `lines` without the empty lines that set the block apart on a
-/// terminal.
-fn copy_block(level: Level, lines: &[String]) {
+/// Copies `lines` as one message, without the empty lines that set the block
+/// apart on a terminal.
+pub fn copy_block(level: Level, lines: &[String]) {
     let text = lines.join("\n");
     let text = text.trim_matches('\n');
     if !text.is_empty() {
@@ -98,7 +28,7 @@ fn copy_block(level: Level, lines: &[String]) {
 const GOES_ON: &str = "the boot goes on without it";
 
 /// The warning about `error`, which names the log that the host refused.
-pub(super) fn refusal(error: &std::io::Error) -> String {
+pub(crate) fn refusal(error: &std::io::Error) -> String {
     format!("boot log: {error}; {GOES_ON}")
 }
 
@@ -109,29 +39,17 @@ fn tty_refusal_start() -> String {
 
 /// Whether `line` of a log has the warning that the host refused a part of
 /// the guest's text.
-pub(super) fn is_tty_refusal(line: &str) -> bool {
+pub(crate) fn is_tty_refusal(line: &str) -> bool {
     line.contains(&tty_refusal_start()) && line.ends_with(GOES_ON)
 }
 
-/// Prints a warning about the log on stderr.
-///
-/// `std::eprintln!` panics on a closed stderr, and a refused log must not
-/// stop the boot.
-#[cfg(not(test))]
-fn show_warning(line: &str) {
-    use std::io::Write as _;
-    let _ = crate::guest_output::host_stderr().write_all(std::format!("{line}\n").as_bytes());
-}
+/// Shows a warning about a log to the user. It must not panic: a refused log
+/// does not stop the boot.
+type ShowWarning = fn(&str);
 
-/// Prints a warning where the test harness captures it.
-#[cfg(test)]
-fn show_warning(line: &str) {
-    std::eprintln!("{line}");
-}
-
-/// Prints a warning about the log on stderr and copies it.
-fn warn(line: &str) {
-    show_warning(line);
+/// Shows a warning about the log and copies it.
+fn warn(show: ShowWarning, line: &str) {
+    show(line);
     copy(Level::Warn, line);
 }
 
@@ -169,6 +87,7 @@ enum Lines {
     /// The boot is not certain yet. Its messages wait for [`open`].
     Held {
         start: Start,
+        show: ShowWarning,
         messages: Vec<Held>,
     },
     Open(Box<OpenReport>),
@@ -177,6 +96,7 @@ enum Lines {
 #[derive(Debug)]
 struct OpenReport {
     start: Start,
+    show: ShowWarning,
     report: Report,
     mask: Mask,
     stop: Option<Stop>,
@@ -212,16 +132,26 @@ fn lines() -> MutexGuard<'static, Lines> {
     LINES.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Shows a warning where the test harness captures it.
+#[cfg(test)]
+#[expect(
+    clippy::print_stderr,
+    reason = "the harness captures only the print macros"
+)]
+pub(crate) fn show(line: &str) {
+    eprintln!("{line}");
+}
+
 /// Runs `work` as a part of a write to the log.
 #[cfg(test)]
-pub(super) fn inside_a_write(work: impl FnOnce()) {
+pub(crate) fn inside_a_write(work: impl FnOnce()) {
     let _state = lines();
     work();
 }
 
 /// Gives each log of the open run these `limits`.
 #[cfg(test)]
-pub(super) fn limit(tty: &mut TtyLog, limits: super::capped::Limits) {
+pub(crate) fn limit(tty: &mut TtyLog, limits: crate::capped::Limits) {
     tty.file.limits = limits;
     if let Lines::Open(open) = &mut *lines() {
         open.report.file.limits = limits;
@@ -230,19 +160,20 @@ pub(super) fn limit(tty: &mut TtyLog, limits: super::capped::Limits) {
 }
 
 /// Starts the time of the run, and keeps the messages from here on for a log
-/// that [`open`] starts.
-pub(crate) fn hold() {
+/// that [`open`] starts. `show` shows each warning about the log, and it must
+/// not panic.
+pub fn hold(show: fn(&str)) {
     *lines() = Lines::Held {
         start: Start::now(),
+        show,
         messages: Vec::new(),
     };
-    cellgov_terminal::progress::copy_plain_lines(|line| copy(Level::Info, line));
 }
 
 /// Copies `text` to the log as one record, or does nothing in a command with
 /// no log or for an empty `text`. The record hides host paths, the name of the
 /// user and console identifiers.
-pub(crate) fn copy(level: Level, text: &str) {
+pub fn copy(level: Level, text: &str) {
     // An empty line sets parts of the output apart on a terminal.
     if !text.trim().is_empty() {
         copy_to(lines(), level, text);
@@ -252,7 +183,7 @@ pub(crate) fn copy(level: Level, text: &str) {
 /// Copies the panic `text` as [`copy`] does, but never waits for the lock of
 /// the log. The panicking thread itself can hold it. The next message or the
 /// end of the log then takes the text first.
-pub(super) fn copy_or_leave(text: String) {
+pub(crate) fn copy_or_leave(text: String) {
     match LINES.try_lock() {
         Ok(state) => copy_to(state, Level::Error, &text),
         Err(TryLockError::Poisoned(state)) => copy_to(state.into_inner(), Level::Error, &text),
@@ -268,26 +199,37 @@ fn left() -> MutexGuard<'static, Vec<String>> {
 }
 
 fn copy_to(mut state: MutexGuard<'static, Lines>, level: Level, text: &str) {
-    let refused = match &mut *state {
-        Lines::Off => Ok(()),
-        Lines::Held { start, messages } => {
+    let (written, show) = match &mut *state {
+        Lines::Off => return,
+        Lines::Held {
+            start, messages, ..
+        } => {
             messages.push(Held {
                 at: start.clock.elapsed(),
                 level,
                 text: text.to_string(),
             });
-            Ok(())
+            return;
         }
         Lines::Open(open) => {
             let left = open.take_left();
-            both(left, open.message(level, text))
+            (both(left, open.message(level, text)), open.show)
         }
     };
     drop(state);
-    if let Err(error) = refused {
+    if let Err(error) = written {
         // `Report::message` puts the refusal of one log in the other one.
-        show_warning(&refusal(&error));
+        show(&refusal(&error));
     }
+}
+
+/// The program that writes the log.
+#[derive(Debug, Clone, Default)]
+pub struct Program {
+    /// Its build, for the head of the log.
+    pub build: Build,
+    /// The command line that started it.
+    pub command: CommandLine,
 }
 
 /// Starts the log of a boot of `subject` in `log_dir`, if [`hold`] ran. The
@@ -296,19 +238,37 @@ fn copy_to(mut state: MutexGuard<'static, Lines>, level: Level, text: &str) {
 /// [`copy`]. `store` encloses the PS3 VFS root. The result takes the guest's
 /// text.
 ///
+/// `started` runs when the log is open. The caller gives [`panicked`] and
+/// [`interrupted`] the abnormal ends of the process there.
+///
+/// [`panicked`]: crate::panicked
+/// [`interrupted`]: crate::interrupted
+///
 /// A refusal of the host gives a warning, and the boot gets no log.
-pub(crate) fn open(log_dir: &Path, store: &Path, subject: &Subject) -> Option<TtyLog> {
+pub fn open(
+    log_dir: &Path,
+    store: &Path,
+    subject: &Subject,
+    program: &Program,
+    started: impl FnOnce(),
+) -> Option<TtyLog> {
     let mut state = lines();
-    let Lines::Held { start, messages } = std::mem::replace(&mut *state, Lines::Off) else {
+    let held = std::mem::replace(&mut *state, Lines::Off);
+    let Lines::Held {
+        start,
+        show,
+        messages,
+    } = held
+    else {
         return None;
     };
-    let mask = Mask::of_process(store, &subject.paths);
-    let started = start_run(log_dir, mask, subject, &messages, start);
-    let (open, tty, warnings) = match started {
-        Ok(started) => started,
+    let mask = Mask::of_process(store, &subject.paths, &program.command);
+    let run = start_run(log_dir, mask, subject, program, &messages, start, show);
+    let (open, tty, warnings) = match run {
+        Ok(run) => run,
         Err(error) => {
             drop(state);
-            show_warning(&format!(
+            show(&format!(
                 "boot log: {}: {error}; the boot goes on without a log",
                 log_dir.display()
             ));
@@ -317,24 +277,23 @@ pub(crate) fn open(log_dir: &Path, store: &Path, subject: &Subject) -> Option<Tt
     };
     *state = open;
     drop(state);
-    watch();
+    started();
     for warning in warnings {
-        warn(&warning);
+        warn(show, &warning);
     }
-    compress_aside(log_dir);
+    compress_aside(log_dir, show);
     Some(tty)
 }
 
 /// Compresses the old runs of `log_dir` on a thread of its own, because large
 /// logs take seconds. The end of the process stops the thread, and the next
 /// boot then finishes the work.
-fn compress_aside(log_dir: &Path) {
+fn compress_aside(log_dir: &Path, show: ShowWarning) {
     let dir = log_dir.to_path_buf();
-    let refused = |dir: &Path, error: std::io::Error| {
-        warn(&format!(
-            "boot log: an old run stays uncompressed in {}: {error}",
-            dir.display()
-        ));
+    let refused = move |dir: &Path, error: std::io::Error| {
+        let dir = dir.display();
+        let line = format!("boot log: an old run stays uncompressed in {dir}: {error}");
+        warn(show, &line);
     };
     let work = move || {
         if let Err(error) = compress_old_runs(&dir) {
@@ -355,13 +314,15 @@ fn start_run(
     log_dir: &Path,
     mask: Mask,
     subject: &Subject,
+    program: &Program,
     held: &[Held],
     start: Start,
+    show: ShowWarning,
 ) -> std::io::Result<Started> {
     let label = subject.label(&mask);
     let folder = RunFolder::create(log_dir, start.date, &label, std::process::id())?;
     let run = folder.path.clone();
-    let (open, tty) = fill(folder, mask, subject, held, start)?;
+    let (open, tty) = fill(folder, mask, subject, program, held, start, show)?;
     let mut warnings = Vec::new();
     if let Err(error) = remove_old_runs(log_dir, RUNS_KEPT, start.date) {
         let dir = log_dir.display();
@@ -379,13 +340,17 @@ fn fill(
     folder: RunFolder,
     mask: Mask,
     subject: &Subject,
+    program: &Program,
     held: &[Held],
     start: Start,
+    show: ShowWarning,
 ) -> std::io::Result<(Lines, TtyLog)> {
-    match create_files(&folder.path, &mask, subject, held, start.date) {
-        Ok((report, tty)) => {
+    match create_files(&folder.path, &mask, subject, program, held, start.date) {
+        Ok((report, file)) => {
+            let tty = TtyLog { file, show };
             let open = OpenReport {
                 start,
+                show,
                 report,
                 mask,
                 stop: None,
@@ -404,23 +369,23 @@ fn create_files(
     run: &Path,
     mask: &Mask,
     subject: &Subject,
+    program: &Program,
     held: &[Held],
     date: SystemTime,
-) -> std::io::Result<(Report, TtyLog)> {
-    let file = LogFile::create(run, TTY_FILE, LIMITS)?;
+) -> std::io::Result<(Report, LogFile)> {
+    let tty = LogFile::create(run, TTY_FILE, LIMITS)?;
     let mut report = Report::create(run, LIMITS)?;
-    let args = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned());
-    for line in head::lines(mask, date, args, subject) {
+    for line in head::lines(mask, date, program, subject) {
         report.head(&line)?;
     }
     for Held { at, level, text } in held {
         report.message(*at, *level, &mask.line(text))?;
     }
-    Ok((report, TtyLog { file }))
+    Ok((report, tty))
 }
 
 /// Keeps `stop` for the last record.
-pub(crate) fn stopped(stop: Stop) {
+pub fn stopped(stop: Stop) {
     if let Lines::Open(open) = &mut *lines() {
         open.stop = Some(stop);
     }
@@ -448,7 +413,7 @@ fn lines_in_time() -> Option<MutexGuard<'static, Lines>> {
 
 /// Writes the last record of the log, which says `end`, and closes the log, if
 /// there is one.
-pub(super) fn finish(end: End) {
+pub(crate) fn finish(end: End) {
     let state = match end {
         End::Interrupt => lines_in_time(),
         End::Exit { .. } | End::Panic => Some(lines()),
@@ -456,14 +421,14 @@ pub(super) fn finish(end: End) {
     let Some(mut state) = state else {
         return;
     };
-    let mut written = Ok(());
+    let mut refused = None;
     // The lock stays until the files close. A `close` on another thread waits
     // for it, so the process does not exit there during the write.
     if let Lines::Open(mut open) = std::mem::replace(&mut *state, Lines::Off) {
         let left = open.take_left();
         let text = end.text(open.stop, open.start.clock.elapsed());
         let last = open.message(Level::Info, &text);
-        written = both(left, last);
+        refused = both(left, last).err().map(|error| (open.show, error));
     }
     if end == End::Interrupt {
         // The other threads still run until Ctrl-C ends the process. Each one
@@ -473,19 +438,21 @@ pub(super) fn finish(end: End) {
     } else {
         drop(state);
     }
-    if let Err(error) = written {
-        show_warning(&format!("boot log: {error}"));
+    if let Some((show, error)) = refused {
+        show(&format!("boot log: {error}"));
     }
 }
 
 /// Takes the guest's bytes, unchanged, in the order of the writes.
 #[derive(Debug)]
-pub(crate) struct TtyLog {
+pub struct TtyLog {
     file: LogFile,
+    show: ShowWarning,
 }
 
-impl GuestReceiver for TtyLog {
-    fn write(&mut self, _stream: GuestStream, bytes: &[u8]) {
+impl TtyLog {
+    /// Takes the next `bytes` of the guest. A refused log fails no boot.
+    pub fn write(&mut self, bytes: &[u8]) {
         // The thread of the progress bar copies messages too. The lock keeps
         // them from landing between the text and its note in the report.
         let mut state = lines();
@@ -499,24 +466,21 @@ impl GuestReceiver for TtyLog {
         // `warn` takes the lock again.
         drop(state);
         if self.file.is_cut() && !was_cut {
-            warn(&format!(
+            let line = format!(
                 "boot log: {TTY_FILE} is cut: it holds the first {} bytes of the guest's text, \
                  and the end files hold the last ones",
                 self.file.limits.start
-            ));
+            );
+            warn(self.show, &line);
         }
         if let Some(gap) = self.file.gap().filter(|gap| Some(*gap) != old_gap) {
             // The terminal shows only the first cut.
             copy(Level::Warn, &gap.text(TTY_FILE));
         }
         if let Err(error) = wrote {
-            warn(&format!("{}{error}; {GOES_ON}", tty_refusal_start()));
+            let line = format!("{}{error}; {GOES_ON}", tty_refusal_start());
+            warn(self.show, &line);
         }
-    }
-
-    /// A refused log fails no boot.
-    fn finish(&mut self) -> Result<(), GuestOutputError> {
-        Ok(())
     }
 }
 

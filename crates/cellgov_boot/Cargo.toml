@@ -22,6 +22,7 @@ cellgov_lv1 = { path = "../cellgov_lv1" }
 cellgov_lv2 = { path = "../cellgov_lv2" }
 cellgov_mem = { path = "../cellgov_mem" }
 cellgov_ppu = { path = "../cellgov_ppu" }
+cellgov_log = { path = "../cellgov_log" }
 cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
 cellgov_spu = { path = "../cellgov_spu" }
 cellgov_terminal = { path = "../cellgov_terminal" }

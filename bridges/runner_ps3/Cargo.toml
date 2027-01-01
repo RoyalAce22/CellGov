@@ -24,6 +24,8 @@ path = "src/main.rs"
 ps3-hardware = []
 
 [dependencies]
+# The mask of console identifiers and the text of a date.
+cellgov_log = { path = "../../crates/cellgov_log" }
 # The observation schema, the manifest, the console profiles and the
 # capture records, without the runtime `cellgov_compare` links.
 cellgov_observation = { path = "../../crates/cellgov_observation" }

@@ -1,0 +1,40 @@
+//! The form and the words of CellGov's logs, and the log files of a run.
+//!
+//! Each boot gets one folder for its run in the log folder. A log that the
+//! host refuses gives a warning, and the boot goes on. The log is host
+//! output: no boot depends on what a log says. The crate also compresses the
+//! logs of old runs and makes the shared copy of a run.
+//!
+//! The copy of a message starts with its time and its [`Level`]. It hides the
+//! directories of the host, the name of the user and the identity of a console.
+//!
+//! The crate writes files, so it is above the host line and no runtime crate
+//! depends on it. It opens no terminal: the caller of [`hold`] gives the
+//! function that shows a warning about the log.
+//!
+//! `docs/reference/boot_log.md` describes the logs for a reader.
+
+#![cfg_attr(test, allow(clippy::unwrap_used))]
+
+mod capped;
+mod clean;
+mod compress;
+pub mod date;
+mod ending;
+mod folder;
+mod head;
+mod lines;
+mod mask;
+mod record;
+pub mod redact;
+mod share;
+pub mod shown_bytes;
+
+pub use ending::{close, interrupted, panicked, CloseOnPanic, Stop};
+pub use folder::{DEBUG_FILE, GZIP, LATEST_FILE, REPORT_FILE, TTY_FILE};
+pub use head::{Build, Subject};
+pub use lines::{copy, copy_block, hold, open, stopped, Program, TtyLog};
+pub use mask::{CommandLine, Mask};
+pub use record::Level;
+pub use share::{share, ShareError, SharedCopy};
+pub use shown_bytes::{guest_bytes, message_parts, without_marks, MessagePart};

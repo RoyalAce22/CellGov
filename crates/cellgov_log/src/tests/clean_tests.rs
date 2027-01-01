@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::mask::CommandLine;
 
 /// A cleaner for this process that also knows the user `Ada Example`.
 fn cleaner() -> Cleaner {
@@ -8,7 +9,7 @@ fn cleaner() -> Cleaner {
 }
 
 fn cleaner_for(users: &[&str]) -> Cleaner {
-    let mut mask = Mask::of_process(Path::new("store"), &[]);
+    let mut mask = Mask::of_process(Path::new("store"), &[], &CommandLine::default());
     mask.also_hide(
         &users
             .iter()

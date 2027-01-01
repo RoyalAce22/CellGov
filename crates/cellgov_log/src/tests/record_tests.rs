@@ -1,4 +1,4 @@
-use cellgov_boot::guest_bytes;
+use crate::guest_bytes;
 
 use super::*;
 

@@ -8,7 +8,7 @@
 use cellgov_ppu::instruction::PpuDecodeError;
 use cellgov_ppu::prescan::{CoverageMode, ElfTextCoverage, PrescanGap, PrescanReport};
 
-use crate::guest_bytes;
+use cellgov_log::guest_bytes;
 
 /// True for raw words whose primary opcode is reserved/illegal in
 /// the PowerPC PPU ISA. Primary 0 only.
@@ -24,7 +24,7 @@ pub fn is_reserved_primary(raw: u32) -> bool {
 /// `data-in-text` line; all other gaps print verbatim. Other
 /// coverage modes do not bucket.
 ///
-/// The lines hold the marks of [`crate::without_marks`].
+/// The lines hold the marks of [`cellgov_log::without_marks`].
 pub fn format_prescan_report(
     report: &PrescanReport,
     coverage: &ElfTextCoverage,

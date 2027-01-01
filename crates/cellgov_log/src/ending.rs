@@ -3,26 +3,26 @@
 use std::panic::PanicHookInfo;
 use std::time::Duration;
 
-use cellgov_terminal::ending::{record_ends, EndRecorder};
-
-use super::lines::{copy_or_leave, finish};
+use crate::lines::{copy_or_leave, finish};
 
 /// The exit code of a process whose main thread panics.
 const PANIC_EXIT: u8 = 101;
 
 /// How the message of the last record starts.
-pub(super) const ENDED: &str = "run: ended, ";
+pub(crate) const ENDED: &str = "run: ended, ";
 
 /// Where a boot stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Stop {
-    pub(crate) outcome: &'static str,
-    pub(crate) steps: usize,
+pub struct Stop {
+    /// How it stopped, in a few words.
+    pub outcome: &'static str,
+    /// The number of steps before it.
+    pub steps: usize,
 }
 
 /// How a run ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum End {
+pub(crate) enum End {
     /// `failed` says that the command ended with an error.
     Exit {
         code: u8,
@@ -35,7 +35,7 @@ pub(super) enum End {
 impl End {
     /// The text of the last record of a run that took `time`. `stop` is where
     /// its boot stopped, if the boot got that far.
-    pub(super) fn text(self, stop: Option<Stop>, time: Duration) -> String {
+    pub(crate) fn text(self, stop: Option<Stop>, time: Duration) -> String {
         let how = match (self, stop) {
             (Self::Exit { code, failed: true }, _) => format!("exit {code}, error"),
             (Self::Exit { code, .. }, None) => format!("exit {code}"),
@@ -49,12 +49,15 @@ impl End {
     }
 }
 
-/// Gives the log each panic of the process, and its end by Ctrl-C.
-pub(super) fn watch() {
-    record_ends(EndRecorder {
-        panicked: |info| copy_or_leave(panic_text(info)),
-        interrupted: || finish(End::Interrupt),
-    });
+/// Copies a panic of the process to the log. It never waits for a lock, which
+/// the panicking thread can hold.
+pub fn panicked(info: &PanicHookInfo<'_>) {
+    copy_or_leave(panic_text(info));
+}
+
+/// Ends the log when Ctrl-C ends the process, if there is a log.
+pub fn interrupted() {
+    finish(End::Interrupt);
 }
 
 /// The message, the thread and the source line of a panic.
@@ -77,7 +80,7 @@ fn panic_text(info: &PanicHookInfo<'_>) -> String {
 
 /// Ends the log with the exit code of the process, if there is a log.
 /// `failed` says that the command ended with an error.
-pub(crate) fn close(code: u8, failed: bool) {
+pub fn close(code: u8, failed: bool) {
     finish(End::Exit { code, failed });
 }
 
@@ -85,7 +88,8 @@ pub(crate) fn close(code: u8, failed: bool) {
 ///
 /// The panicking thread holds no lock of the log by then, also after a panic
 /// inside a write to the log.
-pub(crate) struct CloseOnPanic;
+#[derive(Debug)]
+pub struct CloseOnPanic;
 
 impl Drop for CloseOnPanic {
     fn drop(&mut self) {

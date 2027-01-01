@@ -4,8 +4,8 @@ use std::io::Write as _;
 use cellgov_testkit::scratch::scratch_labeled;
 use flate2::write::GzEncoder;
 
-use super::super::folder::end_file;
 use super::*;
+use crate::folder::end_file;
 
 const RUN: &str = "20261225T120626.345Z-t-fw1.00-p1";
 const HEAD: &str = "CellGov log, format 3\ncommand   cellgov boot run\n---\n";
@@ -15,6 +15,11 @@ fn gzip(bytes: &[u8]) -> Vec<u8> {
     let mut encoder = GzEncoder::new(Vec::new(), flate2::Compression::default());
     encoder.write_all(bytes).expect("compress");
     encoder.finish().expect("compress")
+}
+
+/// Copies a run as a command with no arguments does.
+fn share_plain(log_dir: &Path, run: Option<&str>, store: &Path) -> Result<SharedCopy, ShareError> {
+    share(log_dir, run, store, &[], &CommandLine::default())
 }
 
 /// Writes the run [`RUN`] with these `files` in `log_dir`.
@@ -194,7 +199,7 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
         let log_dir = scratch.join(index.to_string());
         let run = write_run(&log_dir, &logs);
         let before = files(&run);
-        let copy = share(&log_dir, None, &scratch, &scratch).expect(row);
+        let copy = share_plain(&log_dir, None, &scratch).expect(row);
         assert_eq!(copy.run, RUN, "{row}");
         assert_eq!(body(&copy), expected, "{row}");
         let no_end = "\nend       the log has no last record: the boot still ran, was killed or \
@@ -209,30 +214,30 @@ fn a_copy_has_the_report_and_the_guests_text_of_each_form_of_a_run() {
 }
 
 #[test]
-fn a_copy_hides_the_users_of_the_console() {
+fn a_copy_hides_the_users_of_the_console_and_the_identity_of_the_command() {
     let scratch = scratch_labeled("boot_log_share_users");
     let log = scratch.join("log");
     let report = format!("{HEAD}{END}");
     // No word here is a likely account name, because the copy hides such a name.
-    let text = b"slot Example Player\nslot example_two\nslot three\n";
+    let text =
+        b"slot Example Player\nslot example_two\nslot three\nslot 132,0x8,02:00:00:00:00:AB\n";
     write_run(&log, &[(DEBUG_FILE, report.as_bytes()), (TTY_FILE, text)]);
-    let vfs = scratch.join("dev_hdd0");
-    let home = vfs.join("home");
-    for (user, name) in [
-        ("00000001", "Example Player"),
-        ("00000002", "example_two\0\n"),
-    ] {
-        std::fs::create_dir_all(home.join(user)).expect("create the user");
-        std::fs::write(home.join(user).join("localusername"), name).expect("write the name");
-    }
-    std::fs::create_dir(home.join("00000003")).expect("create a user with no name");
-    std::fs::write(home.join("file"), "three").expect("write a file");
-    let copy = share(&log, Some(RUN), &scratch, &vfs).expect("copy the run");
+    let users = ["Example Player", "example_two"].map(str::to_string);
+    let command = CommandLine {
+        identities: vec!["132,0x8,02:00:00:00:00:AB".to_string()],
+        ..CommandLine::default()
+    };
+    let copy = share(&log, Some(RUN), &scratch, &users, &command).expect("copy the run");
     let guest = body(&copy)
         .split_once("guest's text\n")
         .expect("the text")
         .1;
-    let expected = "         0 | slot <user>\n        20 | slot <user>\n        37 | slot three\n";
+    let expected = concat!(
+        "         0 | slot <user>\n",
+        "        20 | slot <user>\n",
+        "        37 | slot three\n",
+        "        48 | slot <console-identity>\n",
+    );
     assert_eq!(guest, expected);
 }
 
@@ -299,7 +304,7 @@ fn a_run_that_the_command_cannot_check_gives_no_copy() {
     for (index, (row, run, logs, expected)) in rows.into_iter().enumerate() {
         let log_dir = scratch.join(index.to_string());
         write_run(&log_dir, logs);
-        let refused = share(&log_dir, run, &scratch, &scratch).expect_err(row);
+        let refused = share_plain(&log_dir, run, &scratch).expect_err(row);
         let text = refused.to_string();
         assert!(text.contains(expected), "{row}: {text}");
         let is_format = matches!(refused, ShareError::Format { .. });
@@ -309,7 +314,7 @@ fn a_run_that_the_command_cannot_check_gives_no_copy() {
             "{row}: {text}"
         );
     }
-    let nothing = share(&scratch.join("none"), None, &scratch, &scratch);
+    let nothing = share_plain(&scratch.join("none"), None, &scratch);
     assert!(
         matches!(nothing, Err(ShareError::NoRun { .. })),
         "{nothing:?}"

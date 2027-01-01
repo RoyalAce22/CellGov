@@ -1,33 +1,18 @@
-//! Keeps the guest's text and the command's own lines of each boot on disk.
+//! The command's side of the log of a boot. `cellgov_log` has the form of the
+//! log and its files.
 //!
-//! Each boot gets one folder for its run in the log folder. A log that the
-//! host refuses gives a warning, and the boot goes on. The log is host
-//! output: no boot depends on what a log says. The module also compresses the
-//! logs of old runs and makes the shared copy of a run.
-//!
-//! The copy of a message starts with its time and its [`Level`]. It hides the
+//! The terminal shows a message as it is. The copy in the log hides the
 //! directories of the host, the name of the user and the identity of a console.
-//! The terminal shows the message as it is.
 
-mod capped;
-mod clean;
-mod compress;
-mod ending;
-mod folder;
-mod head;
+// The macros of this module reach only the modules after it.
 #[macro_use]
-mod lines;
-mod mask;
-mod record;
-mod share;
+mod terminal;
 
-pub(crate) use ending::{close, CloseOnPanic, Stop};
-pub(crate) use folder::GZIP;
-pub(crate) use head::Subject;
-pub(crate) use lines::{
-    copy, err_block, err_line, err_line_as, hold, open, out_block, out_line, stopped, warn_line,
-    TtyLog,
+mod process;
+mod users;
+
+pub(crate) use cellgov_log::{
+    close, copy, stopped, CloseOnPanic, Level, Mask, Stop, Subject, TtyLog, GZIP,
 };
-pub(crate) use mask::Mask;
-pub(crate) use record::Level;
-pub(crate) use share::share;
+pub(crate) use process::{hold, mask_of_process, open, share};
+pub(crate) use terminal::{err_block, err_line, err_line_as, out_block, out_line, warn_line};

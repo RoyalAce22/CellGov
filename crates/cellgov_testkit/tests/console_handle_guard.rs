@@ -42,7 +42,7 @@ struct Site {
     reason: &'static str,
 }
 
-const SITES: [Site; 14] = [
+const SITES: [Site; 15] = [
     Site {
         path: "apps/cellgov_cli/src/cli/cli_gen.rs",
         count: 1,
@@ -106,6 +106,12 @@ const SITES: [Site; 14] = [
         count: 1,
         shield: Shield::Reason,
         reason: "`dev spu-disasm` binds stdout; the tests call `write_words` with a buffer",
+    },
+    Site {
+        path: "crates/cellgov_log/src/tests/ending_tests.rs",
+        count: 1,
+        shield: Shield::Reason,
+        reason: "a copy of the test binary holds the lock of stderr and writes nothing",
     },
     Site {
         path: "crates/cellgov_terminal/src/caps.rs",

@@ -8,7 +8,7 @@ use cellgov_observation::hardware_capture::ConsoleFacts;
 use super::*;
 use crate::console::{FailedField, StatusVerdict};
 use crate::load::{ConsoleLoad, Thermal};
-use crate::transcript::{MASKED_ID, MASKED_MAC};
+use cellgov_log::redact::{MASKED_ID, MASKED_MAC};
 
 fn facts() -> ConsoleFacts {
     ConsoleFacts {

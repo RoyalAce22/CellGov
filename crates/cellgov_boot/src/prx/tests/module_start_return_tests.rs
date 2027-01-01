@@ -140,7 +140,7 @@ fn a_trap_at_a_mapped_zero_reached_with_lr_zero_is_a_fault() {
         panic!("the module_start did not fault: {outcome:?}");
     };
     // The word is guest memory, so it has the mark.
-    let word = crate::guest_bytes(4, &format!("0x{TW_ALWAYS:08x}"));
+    let word = cellgov_log::guest_bytes(4, &format!("0x{TW_ALWAYS:08x}"));
     let first = format!("0x{trap_to_31:08x} at pc=0x0 (raw={word})");
     assert_eq!(detail.lines().next(), Some(first.as_str()));
 }

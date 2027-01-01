@@ -104,7 +104,7 @@ pub(crate) fn warn_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dyn 
 fn with_detail_marked(line: &str) -> String {
     let (site, detail) = line.split_once(": ").unwrap_or(("", line));
     let separator = if site.is_empty() { "" } else { ": " };
-    let marked = cellgov_boot::guest_bytes(detail.len() as u64, detail);
+    let marked = cellgov_log::guest_bytes(detail.len() as u64, detail);
     format!("{site}{separator}{marked}")
 }
 

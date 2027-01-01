@@ -3,54 +3,72 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use cellgov_ps3_abi::format::hdd0::HOME_DIR;
-
-use super::capped::counted_end;
-use super::clean::Cleaner;
-use super::compress::read_log;
-use super::ending::ENDED;
-use super::folder::{files_of_log, newest_run, run_with_name, DEBUG_FILE, TTY_FILE};
-use super::head::{format_of, FORMAT};
-use super::lines::is_tty_refusal;
-use super::mask::Mask;
-use super::record::{message_of, Level};
-
-/// The file with the name of a user, in the directory of that user.
-const USER_NAME_FILE: &str = "localusername";
+use crate::capped::counted_end;
+use crate::clean::Cleaner;
+use crate::compress::read_log;
+use crate::ending::ENDED;
+use crate::folder::{files_of_log, newest_run, run_with_name, DEBUG_FILE, TTY_FILE};
+use crate::head::{format_of, FORMAT};
+use crate::lines::is_tty_refusal;
+use crate::mask::{CommandLine, Mask};
+use crate::record::{message_of, Level};
 
 /// The copy of one run.
 #[derive(Debug)]
-pub(crate) struct SharedCopy {
+pub struct SharedCopy {
     /// The folder name of the run.
-    pub(crate) run: String,
+    pub run: String,
     /// What the copy does not have, one line for each kind.
-    pub(crate) summary: Vec<String>,
+    pub summary: Vec<String>,
     /// The whole text of the copy.
-    pub(crate) text: String,
+    pub text: String,
 }
 
 /// Why there is no copy.
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum ShareError {
+pub enum ShareError {
+    /// The log folder has no run.
     #[error("no boot has a log in {}", log_dir.display())]
-    NoRun { log_dir: PathBuf },
+    NoRun {
+        /// The log folder.
+        log_dir: PathBuf,
+    },
+    /// The log folder has no run with the name.
     #[error("no run has the name {run} in {}", log_dir.display())]
-    UnknownRun { run: String, log_dir: PathBuf },
+    UnknownRun {
+        /// The name that no run has.
+        run: String,
+        /// The log folder.
+        log_dir: PathBuf,
+    },
+    /// The run has no log of its messages.
     #[error(
         "the run {run} has no {DEBUG_FILE}, so nothing says what its files hold. An older CellGov \
          writes none. Boot again, and copy the new run"
     )]
-    NoReport { run: String },
+    NoReport {
+        /// The folder name of the run.
+        run: String,
+    },
+    /// The log of the run has another format.
     #[error(
         "the {DEBUG_FILE} of the run {run} has {}, and this CellGov copies only format {FORMAT}. \
          A log of an older format does not mark the bytes of guest memory. Boot again, and copy \
          the new run",
         found.map_or_else(|| "no format number".to_string(), |found| format!("format {found}"))
     )]
-    Format { run: String, found: Option<u32> },
+    Format {
+        /// The folder name of the run.
+        run: String,
+        /// The format of its log, if the log names one.
+        found: Option<u32>,
+    },
+    /// The host refused a read.
     #[error("read {}: {source}", path.display())]
     Read {
+        /// The file or the folder.
         path: PathBuf,
+        /// The refusal of the host.
         #[source]
         source: io::Error,
     },
@@ -67,8 +85,9 @@ fn at<T>(path: &Path, result: io::Result<T>) -> Result<T, ShareError> {
 /// Copies the run with the folder name `run` in `log_dir`, or the newest one.
 /// The files of the run do not change.
 ///
-/// `vfs_root` is the PS3 VFS root, and `store` encloses it. The copy hides the
-/// directory `store` and the names of the users below `vfs_root`.
+/// `store` encloses the PS3 VFS root, and `users` are the names of the console's
+/// users, which the guest can print. The copy hides the directory `store`, the
+/// names `users`, and what the mask of `command` hides.
 ///
 /// # Errors
 ///
@@ -77,11 +96,12 @@ fn at<T>(path: &Path, result: io::Result<T>) -> Result<T, ShareError> {
 /// - There is no such run, or it has no report.
 /// - The report has another format.
 /// - The host does not read a file, or a gzip file is damaged.
-pub(crate) fn share(
+pub fn share(
     log_dir: &Path,
     run: Option<&str>,
     store: &Path,
-    vfs_root: &Path,
+    users: &[String],
+    command: &CommandLine,
 ) -> Result<SharedCopy, ShareError> {
     let run = find_run(log_dir, run)?;
     let name = run.file_name().unwrap_or_default().display().to_string();
@@ -95,8 +115,8 @@ pub(crate) fn share(
         return Err(ShareError::Format { run: name, found });
     }
     let guest = read_pieces(&run, TTY_FILE)?;
-    let mut mask = Mask::of_process(store, &[]);
-    mask.also_hide(&console_users(vfs_root)?);
+    let mut mask = Mask::of_process(store, &[], command);
+    mask.also_hide(users);
     Ok(compose(name, &report, &guest, Cleaner::new(mask)))
 }
 
@@ -117,33 +137,6 @@ fn find_run(log_dir: &Path, run: Option<&str>) -> Result<PathBuf, ShareError> {
         },
         None => ShareError::NoRun { log_dir },
     })
-}
-
-/// The names of the users in the home directories below `vfs_root`. The guest
-/// can print them.
-fn console_users(vfs_root: &Path) -> Result<Vec<String>, ShareError> {
-    let home = vfs_root.join(HOME_DIR);
-    let users = match std::fs::read_dir(&home) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        users => at(&home, users)?,
-    };
-    let mut names = Vec::new();
-    for user in users {
-        let file = at(&home, user)?.path().join(USER_NAME_FILE);
-        match std::fs::read(&file) {
-            // An entry can be a plain file, or the directory of a user with no
-            // name.
-            Err(error)
-                if [io::ErrorKind::NotFound, io::ErrorKind::NotADirectory]
-                    .contains(&error.kind()) => {}
-            name => {
-                let name = at(&file, name)?;
-                let name = String::from_utf8_lossy(&name);
-                names.push(name.trim_matches(char::is_control).to_string());
-            }
-        }
-    }
-    Ok(names)
 }
 
 /// Bytes of a log with no gap in them.

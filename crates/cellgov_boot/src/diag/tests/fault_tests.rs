@@ -273,7 +273,7 @@ fn the_pc_ring_decodes_each_entry_through_its_own_space() {
     ring.push((cellgov_core::AddressSpaceId::new(1), CHILD_PC));
 
     let out = format_commit_fault(&rt, &err, 7, child_unit, &ring);
-    let out = crate::without_marks(&out);
+    let out = cellgov_log::without_marks(&out);
     let boot_line = "0x00100000  raw=0x60000000  Ori";
     let child_line = "0x00100000  raw=0x4e800020  Bclr  space=1";
     assert!(

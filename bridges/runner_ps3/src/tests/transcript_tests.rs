@@ -1,6 +1,8 @@
 //! The transcript's numbering and line shape, and the redactor that
 //! keeps console identifiers out of it.
 
+use cellgov_log::redact::{MASKED_ID, MASKED_MAC};
+
 use super::*;
 
 /// A status page in the shape webMAN serves, with made-up identifiers.
@@ -52,33 +54,6 @@ fn a_status_page_leaves_no_identifier_in_the_transcript() {
     assert_eq!(stored.matches(MASKED_ID).count(), 2, "{stored}");
     assert_eq!(stored.matches(MASKED_MAC).count(), 2, "{stored}");
     assert!(stored.contains("4.93 CEX Cobra 8.5"), "{stored}");
-}
-
-#[test]
-fn identifiers_in_a_row_after_both_labels_are_all_masked() {
-    let page = concat!(
-        "<tr><th>IDPS</th><th>PSID</th></tr>",
-        "<tr><td>0000000100850009141C2F2E3D4A5B6C</td>",
-        "<td>7A6B5C4D3E2F1A0B9C8D7E6F5A4B3C2D</td></tr>",
-    );
-    let stored = redact(page);
-    assert_eq!(stored.matches(MASKED_ID).count(), 2, "{stored}");
-    assert!(!stored.contains("7A6B5C4D3E2F1A0B"), "{stored}");
-}
-
-#[test]
-fn a_hash_with_no_identifier_label_before_it_is_kept() {
-    let sha = "a".repeat(64);
-    assert_eq!(redact(&format!("frame {sha}")), format!("frame {sha}"));
-    assert_eq!(redact("IDPS unavailable"), "IDPS unavailable");
-}
-
-#[test]
-fn a_mac_shape_inside_a_longer_token_is_kept() {
-    assert_eq!(redact("x00:1F:A7:12:34:56"), "x00:1F:A7:12:34:56");
-    assert_eq!(redact("00:1F:A7:12:34:567"), "00:1F:A7:12:34:567");
-    assert_eq!(redact("00:1F-A7:12:34:56"), "00:1F-A7:12:34:56");
-    assert_eq!(redact("[00:1F:A7:12:34:56]"), "[<mac>]");
 }
 
 #[test]

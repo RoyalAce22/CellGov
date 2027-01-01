@@ -7,6 +7,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use cellgov_boot::GuestStream;
+use cellgov_log::shown_bytes::push_rendered;
 
 use crate::boot_log::TtyLog;
 use crate::cli::parse::GuestOutputArgs;
@@ -256,16 +257,6 @@ impl<W: Write> GuestReceiver for ShownText<W> {
     fn finish(&mut self) -> Result<(), GuestOutputError> {
         self.show_open();
         Ok(())
-    }
-}
-
-/// Adds `byte` to `line`: printable ASCII and a tab as they are, and any
-/// other byte as `\x` and two hex digits. A guest byte then cannot drive
-/// the terminal.
-pub(crate) fn push_rendered(line: &mut String, byte: u8) {
-    match byte {
-        b'\t' | b' '..=b'~' => line.push(char::from(byte)),
-        _ => line.push_str(&format!("\\x{byte:02x}")),
     }
 }
 

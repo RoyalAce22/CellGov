@@ -8,7 +8,7 @@ use crate::step_loop::{block_reason_label, PcRing, SyscallRing};
 
 use super::rings::{append_pc_ring_terse, append_syscall_ring};
 use super::{ascii_safe_preview, hex_row};
-use crate::guest_bytes;
+use cellgov_log::guest_bytes;
 
 /// The last guest TTY write a run captured.
 #[derive(Debug, Clone)]
@@ -31,7 +31,7 @@ pub struct ProcessExitInfo {
 }
 
 /// The terminal report for a run that reached `sys_process_exit`.
-/// The text holds the marks of [`crate::without_marks`].
+/// The text holds the marks of [`cellgov_log::without_marks`].
 pub fn format_process_exit(
     exit: &ProcessExitInfo,
     last_tty: Option<&TtyCapture>,

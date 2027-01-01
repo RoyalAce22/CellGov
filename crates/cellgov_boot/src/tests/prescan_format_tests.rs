@@ -94,9 +94,9 @@ fn segment_fallback_mode_buckets_primary_zero_too() {
     let lines = format_prescan_report(&r, &c, "<synth>");
     assert!(lines.iter().any(|l| l.contains("data-in-text")));
     assert!(lines.iter().any(|l| l.contains("missing mfdsisr")));
-    assert!(lines
-        .iter()
-        .any(|l| crate::without_marks(l).contains("no documented encoding for raw 0x38000000")));
+    assert!(lines.iter().any(
+        |l| cellgov_log::without_marks(l).contains("no documented encoding for raw 0x38000000")
+    ));
 }
 
 #[test]

@@ -9,7 +9,7 @@ use cellgov_install::store::StoreInventory;
 use cellgov_spu::census::SpuCensus;
 use cellgov_spu::disasm::SpuWordClass;
 
-use crate::boot_log::Mask;
+use crate::boot_log::{mask_of_process, Mask};
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::keys::install_root_of;
 use crate::cli::parse::{OutputFormat, SpuCensusArgs};
@@ -176,7 +176,7 @@ fn print_json(
     vfs_root: &Path,
 ) -> Result<(), CommandError> {
     let store = install_root_of(vfs_root);
-    let mask = Mask::of_process(&store, &[]);
+    let mask = mask_of_process(&store, &[]);
     // For a VFS root such as `..`, the store is `../..`, and a title with no
     // install record has a path that starts only with the VFS root.
     let roots = [store.as_path(), vfs_root];

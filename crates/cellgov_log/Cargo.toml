@@ -1,0 +1,22 @@
+[package]
+name = "cellgov_log"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Gzip for the logs of old boots. `cellgov_install` links the same crate for
+# its `decrypt` feature.
+flate2 = "1"
+thiserror = "2"
+
+[dev-dependencies]
+cellgov_terminal = { path = "../cellgov_terminal" }
+cellgov_testkit = { path = "../cellgov_testkit", features = ["scratch"] }

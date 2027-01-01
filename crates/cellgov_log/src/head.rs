@@ -3,13 +3,14 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use super::folder::{run_label, utc_text};
-use super::mask::Mask;
+use crate::folder::{run_label, utc_text};
+use crate::lines::Program;
+use crate::mask::Mask;
 
 /// The number of the format that `docs/reference/boot_log.md` describes.
 /// Format 1 had no mark on the bytes of guest memory, and format 2 had no
 /// `debug.log`.
-pub(super) const FORMAT: u32 = 3;
+pub(crate) const FORMAT: u32 = 3;
 /// The first line of a log, up to the number of its format.
 const FIRST: &str = "CellGov log, format ";
 /// The last line of the head.
@@ -19,19 +20,21 @@ const UNKNOWN: &str = "unknown";
 
 /// What a boot runs. `None` is a value that the command does not know.
 #[derive(Debug, Default)]
-pub(crate) struct Subject {
+pub struct Subject {
     /// A short name for the run folder, such as the title ID.
-    pub(crate) id: Option<String>,
-    pub(crate) title: Option<String>,
-    pub(crate) firmware: Option<String>,
+    pub id: Option<String>,
+    /// The name of the title.
+    pub title: Option<String>,
+    /// The version of the firmware.
+    pub firmware: Option<String>,
     /// The host paths of the boot that are not on the command line. The log
     /// hides them as it hides a path of the command line.
-    pub(crate) paths: Vec<PathBuf>,
+    pub paths: Vec<PathBuf>,
 }
 
 impl Subject {
     /// The label of the run folder. It hides what the head hides.
-    pub(super) fn label(&self, mask: &Mask) -> String {
+    pub(crate) fn label(&self, mask: &Mask) -> String {
         run_label(&shown(mask, &self.id), &shown(mask, &self.firmware))
     }
 }
@@ -44,26 +47,23 @@ fn shown(mask: &Mask, known: &Option<String>) -> String {
     }
 }
 
-/// The build of this program.
-#[derive(Debug, Clone, Copy)]
-struct Build<'a> {
-    version: &'a str,
-    commit: &'a str,
-    /// `yes`, `no`, or another text if the build script could not tell.
-    changed: &'a str,
-    debug: bool,
-    decrypt: bool,
+/// The build of the program that writes a log.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Build {
+    /// The version of its package.
+    pub version: &'static str,
+    /// The commit of its sources.
+    pub commit: &'static str,
+    /// Whether its sources differ from the commit: `yes`, `no`, or another text
+    /// if the build script could not tell.
+    pub changed: &'static str,
+    /// Whether it has debug assertions.
+    pub debug: bool,
+    /// Whether it can decrypt a SELF.
+    pub decrypt: bool,
 }
 
-impl Build<'_> {
-    const THIS: Self = Self {
-        version: env!("CARGO_PKG_VERSION"),
-        commit: env!("BUILD_COMMIT"),
-        changed: env!("BUILD_CHANGED"),
-        debug: cfg!(debug_assertions),
-        decrypt: cfg!(feature = "decrypt"),
-    };
-
+impl Build {
     fn text(self) -> String {
         let mut text = format!("{}, commit {}", self.version, self.commit);
         text.push_str(match self.changed {
@@ -89,25 +89,24 @@ fn host_text(threads: Option<usize>) -> String {
 
 /// The format of the log that starts with `line`, or `None` if the line names
 /// none. The oldest logs have no such line.
-pub(super) fn format_of(line: &[u8]) -> Option<u32> {
+pub(crate) fn format_of(line: &[u8]) -> Option<u32> {
     let line = std::str::from_utf8(line).ok()?;
     line.strip_prefix(FIRST)?.parse().ok()
 }
 
-/// The lines of the head of a run that started at `date` with the command line
-/// `args`.
-pub(super) fn lines(
+/// The lines of the head of a run of `program` that started at `date`.
+pub(crate) fn lines(
     mask: &Mask,
     date: SystemTime,
-    args: impl Iterator<Item = String>,
+    program: &Program,
     subject: &Subject,
 ) -> Vec<String> {
     let threads = std::thread::available_parallelism().ok();
     let fields = [
-        ("version", Build::THIS.text()),
+        ("version", program.build.text()),
         ("started", utc_text(date)),
         ("host", host_text(threads.map(usize::from))),
-        ("command", mask.command(args)),
+        ("command", mask.command(&program.command.args)),
         ("title", shown(mask, &subject.title)),
         ("firmware", shown(mask, &subject.firmware)),
     ];

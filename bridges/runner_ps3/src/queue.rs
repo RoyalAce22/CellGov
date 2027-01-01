@@ -6,8 +6,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::transcript;
-
 /// The longest a waiter waits for its turn, unless a test names another.
 pub const DEFAULT_WAIT: Duration = Duration::from_secs(30 * 60);
 
@@ -84,7 +82,7 @@ pub fn masked_command_line(words: &[String], host: &str) -> String {
             },
         );
     }
-    transcript::redact(&line.join(" "))
+    cellgov_log::redact::redact(&line.join(" "))
 }
 
 /// Why a waiter did not get its turn.

@@ -11,28 +11,26 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use cellgov_boot::{guest_bytes, message_parts, MessagePart};
-use cellgov_compare::ConsoleIdentityOverride;
-use runner_ps3::transcript::{redact_identifiers, MASKED_HOST, MASKED_ID, MASKED_MAC};
+use crate::redact::{redact_identifiers, MASKED_HOST, MASKED_ID, MASKED_MAC};
+use crate::shown_bytes::{guest_bytes, message_parts, MessagePart};
 
 /// What stands for the program's own path.
 const PROGRAM: &str = "cellgov";
 /// What stands for the directory that encloses the PS3 VFS root.
-pub(super) const VFS: &str = "<vfs>";
+pub(crate) const VFS: &str = "<vfs>";
 /// What stands for the working directory.
-pub(super) const CWD: &str = "<cwd>";
+pub(crate) const CWD: &str = "<cwd>";
 /// What stands for the temporary directory.
-pub(super) const TMP: &str = "<tmp>";
+pub(crate) const TMP: &str = "<tmp>";
 /// What stands for the directories of a path below no known directory.
-pub(super) const OTHER: &str = "<path>";
-pub(super) const HOME: &str = "<home>";
+pub(crate) const OTHER: &str = "<path>";
+pub(crate) const HOME: &str = "<home>";
 /// What stands for the name of the user outside of a known directory.
-pub(super) const USER: &str = "<user>";
+pub(crate) const USER: &str = "<user>";
 /// What stands for a console identity from the command line.
-pub(super) const IDENTITY: &str = "<console-identity>";
+pub(crate) const IDENTITY: &str = "<console-identity>";
 /// What stands for a number, or a row of numbers, that can be an identifier.
-pub(super) const HEX: &str = "<hex>";
-const IDENTITY_FLAG: &str = "--console-identity";
+pub(crate) const HEX: &str = "<hex>";
 /// The marks that can stand directly before a path.
 const OPENS_WORD: &str = "\"'`=([{<,;:|";
 
@@ -96,9 +94,18 @@ impl Names {
     }
 }
 
+/// The command line that started a process.
+#[derive(Debug, Clone, Default)]
+pub struct CommandLine {
+    /// Each argument, the program first.
+    pub args: Vec<String>,
+    /// Each spelling of a console identity that the arguments give.
+    pub identities: Vec<String>,
+}
+
 /// What the log or the document of one process hides.
 #[derive(Debug)]
-pub(crate) struct Mask {
+pub struct Mask {
     roots: Vec<Root>,
     /// Each path that the command line, a variable or the title gives, and its
     /// directory. Their names are known, so a line does not have to mark where
@@ -112,24 +119,23 @@ pub(crate) struct Mask {
 }
 
 impl Mask {
-    /// The mask for this process. `store` encloses the PS3 VFS root. `paths`
-    /// are host paths that the command line does not have.
-    pub(crate) fn of_process(store: &Path, paths: &[PathBuf]) -> Self {
+    /// The mask for this process, which `command` started. `store` encloses the
+    /// PS3 VFS root. `paths` are host paths that the command line does not have.
+    pub fn of_process(store: &Path, paths: &[PathBuf], command: &CommandLine) -> Self {
         let home = std::env::home_dir();
         let cwd = std::env::current_dir().ok();
         let roots = directory_roots(store, home.as_deref(), cwd.as_deref());
-        let args: Vec<String> = std::env::args_os().map(|arg| lossy(arg.as_ref())).collect();
-        let given = given_paths(&args, paths);
+        let given = given_paths(&command.args, paths);
         let users = account_names(home.as_deref());
-        Self::new(&roots, &args, &given, &users, cfg!(windows))
+        Self::new(&roots, &command.identities, &given, &users, cfg!(windows))
     }
 
     /// A mask for the directories `roots`, each with its label, the console
-    /// identities in `args`, the paths `given` and the names `users`. The first
+    /// `identities`, the paths `given` and the names `users`. The first
     /// of two equal directories wins.
     fn new(
         roots: &[(&'static str, String)],
-        args: &[String],
+        identities: &[String],
         given: &[String],
         users: &[String],
         windows: bool,
@@ -154,7 +160,7 @@ impl Mask {
                 .flat_map(|path| [path.directory(), Some(path)])
                 .flatten()
                 .collect(),
-            identities: identities(args),
+            identities: identities.to_vec(),
             users: Vec::new(),
             windows,
         };
@@ -163,7 +169,7 @@ impl Mask {
     }
 
     /// Masks each of `names` too, as the name of the user.
-    pub(super) fn also_hide(&mut self, names: &[String]) {
+    pub(crate) fn also_hide(&mut self, names: &[String]) {
         let names = names.iter().map(|name| name.trim().chars().collect());
         self.users
             .extend(names.filter(|name: &Vec<char>| !name.is_empty()));
@@ -171,8 +177,8 @@ impl Mask {
     }
 
     /// `text` as the log holds it. It keeps the marks of
-    /// [`cellgov_boot::guest_bytes`].
-    pub(crate) fn line(&self, text: &str) -> String {
+    /// [`crate::shown_bytes::guest_bytes`].
+    pub fn line(&self, text: &str) -> String {
         let parts = message_parts(text).into_iter().map(|part| match part {
             MessagePart::Text(text) => self.unmarked(text),
             MessagePart::GuestBytes { count, shown } => guest_bytes(count, &self.unmarked(shown)),
@@ -187,7 +193,7 @@ impl Mask {
 
     /// `text` with only its host paths and the identities of the command line
     /// masked. It can still have a name of the user outside of a path.
-    pub(super) fn directories(&self, text: &str) -> String {
+    pub(crate) fn directories(&self, text: &str) -> String {
         self.paths_and_identities(text, false)
     }
 
@@ -195,7 +201,7 @@ impl Mask {
     ///
     /// A text can hold guest paths, so [`Self::line`] keeps some absolute
     /// paths. This keeps none.
-    pub(crate) fn host_path(&self, path: &str) -> String {
+    pub fn host_path(&self, path: &str) -> String {
         let masked = self.mask(path, true);
         let is_absolute = Path::new(&masked)
             .components()
@@ -214,8 +220,8 @@ impl Mask {
     }
 
     /// The command line `args` as the log holds it.
-    pub(super) fn command(&self, args: impl Iterator<Item = String>) -> String {
-        let args = args.skip(1).map(|arg| self.mask(&arg, true));
+    pub(crate) fn command(&self, args: &[String]) -> String {
+        let args = args.iter().skip(1).map(|arg| self.mask(arg, true));
         std::iter::once(PROGRAM.to_string())
             .chain(args)
             .collect::<Vec<_>>()
@@ -239,7 +245,7 @@ impl Mask {
 
     /// `text` with [`USER`] in place of each name of the user, except in the
     /// marks that stand for another text.
-    pub(super) fn user_names(&self, text: &str) -> String {
+    pub(crate) fn user_names(&self, text: &str) -> String {
         let roots = self.roots.iter().map(|root| root.label);
         let marks: Vec<&str> = roots
             .filter(|label| label.starts_with('<'))
@@ -687,24 +693,6 @@ fn ends_root(chars: &[char], at: usize, end: Option<usize>) -> bool {
         Some('.') if chars.get(at + 1).is_some_and(|c| c.is_alphanumeric()) => false,
         Some(c) => !(c.is_alphanumeric() || "_-~$@+%&#".contains(*c)) && !goes_on(),
     }
-}
-
-/// Each spelling of the console identities that `args` gives: the argument,
-/// and the form that the boot prints.
-fn identities(args: &[String]) -> Vec<String> {
-    let mut found = Vec::new();
-    for (index, arg) in args.iter().enumerate() {
-        let value = match arg.strip_prefix(IDENTITY_FLAG) {
-            Some("") => args.get(index + 1).map(String::as_str),
-            Some(rest) => rest.strip_prefix('='),
-            None => None,
-        };
-        let Some(value) = value else { continue };
-        if let Ok(identity) = value.parse::<ConsoleIdentityOverride>() {
-            found.extend([value.to_string(), identity.to_string()]);
-        }
-    }
-    found
 }
 
 fn is_separator(c: Option<&char>) -> bool {

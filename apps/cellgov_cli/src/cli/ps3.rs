@@ -18,7 +18,7 @@ use runner_ps3::run::Reclaim;
 use runner_ps3::verbs::{self, Context, Report};
 use runner_ps3::RunnerPs3Error;
 
-use crate::boot_log::Mask;
+use crate::boot_log::mask_of_process;
 
 use super::confirm::{self, Answers};
 use super::exit::{CommandError, CommandExitCode};
@@ -85,7 +85,7 @@ pub(crate) fn run(
 /// In JSON, `out` is no absolute path of the host:
 ///
 /// - A path at or below `checkout` becomes relative to `checkout`.
-/// - [`Mask::host_path`] masks each other path.
+/// - [`cellgov_log::Mask::host_path`] masks each other path.
 ///
 /// The JSON keeps the reason of a recapture as the operator gave it.
 ///
@@ -109,7 +109,7 @@ fn lines_of(
             Err(_) => out,
         };
         // These verbs read no store, so no directory gets the mark `<vfs>`.
-        let mask = Mask::of_process(Path::new(""), &[]);
+        let mask = mask_of_process(Path::new(""), &[]);
         *out = mask.host_path(&below.display().to_string()).into();
     }
     report.render(json)

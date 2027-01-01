@@ -14,7 +14,7 @@ use super::{
     ascii_safe_preview, fetch_raw_at, hex_row, longest_readable_prefix, raw_word_text,
     region_label_at,
 };
-use crate::guest_bytes;
+use cellgov_log::guest_bytes;
 
 /// The report line for a PPU fault of `class`: the PPE interrupt with
 /// its SRR0, SRR1 cause bits, DSISR and DAR, or the CellGov stop.

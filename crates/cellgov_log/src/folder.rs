@@ -7,15 +7,15 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use runner_ps3::provenance::rfc3339;
+use crate::date::rfc3339;
 
 /// The guest's bytes, unchanged.
-pub(crate) const TTY_FILE: &str = "TTY.log";
+pub const TTY_FILE: &str = "TTY.log";
 /// The command line, and what a reader needs first: the messages at `INFO` and
 /// above, one line each.
-pub(crate) const REPORT_FILE: &str = "CellGov.log";
+pub const REPORT_FILE: &str = "CellGov.log";
 /// The command line and each line that the command prints.
-pub(crate) const DEBUG_FILE: &str = "debug.log";
+pub const DEBUG_FILE: &str = "debug.log";
 /// The first file of each log of a run.
 const FIRST_FILES: [&str; 3] = [TTY_FILE, REPORT_FILE, DEBUG_FILE];
 /// A boot holds a lock on this file while it runs, and removes it at its end.
@@ -28,29 +28,29 @@ const OFFSET_DIGITS: usize = 12;
 
 /// The name of the end file of the log `name` whose first byte is at `offset`
 /// of that log.
-pub(super) fn end_file(name: &str, offset: u64) -> String {
+pub(crate) fn end_file(name: &str, offset: u64) -> String {
     let stem = name.strip_suffix(".log").unwrap_or(name);
     format!("{stem}.end-{offset:0width$}.log", width = OFFSET_DIGITS)
 }
 
 /// The end of the name of a compressed log.
-pub(crate) const GZIP: &str = ".gz";
+pub const GZIP: &str = ".gz";
 /// The end of the name of a file that a boot has not finished yet.
 const PART: &str = ".part";
 
 /// The file of the log folder that names the newest run.
-pub(super) const LATEST_FILE: &str = "latest.txt";
+pub const LATEST_FILE: &str = "latest.txt";
 
 /// Whether a run has a plain log with the name `name`: a first file or an end
 /// file.
-pub(super) fn is_log_file(name: &str) -> bool {
+pub(crate) fn is_log_file(name: &str) -> bool {
     FIRST_FILES.contains(&name) || is_end_file(name)
 }
 
 /// The end of the name of the file in which the process `pid` compresses a log,
 /// after the name of the log. Each process has its own file, because the lock
 /// of a run can let two processes in. See [`RunFolder::claim`].
-pub(super) fn gzip_part_end(pid: u32) -> String {
+pub(crate) fn gzip_part_end(pid: u32) -> String {
     format!(".p{pid}{GZIP}{PART}")
 }
 
@@ -89,15 +89,15 @@ fn end_offset(name: &str) -> Option<u64> {
 const LABEL_LENGTH: usize = 40;
 
 /// How many runs a new boot leaves, itself included.
-pub(super) const RUNS_KEPT: usize = 10;
+pub(crate) const RUNS_KEPT: usize = 10;
 
 /// A boot has its lock and its first log well within this time of its start.
 const START_LIMIT: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The folder of one run, which no other boot removes while this lives.
 #[derive(Debug)]
-pub(super) struct RunFolder {
-    pub(super) path: PathBuf,
+pub(crate) struct RunFolder {
+    pub(crate) path: PathBuf,
     /// `None` after [`Drop`] takes it.
     lock: Option<File>,
 }
@@ -109,7 +109,7 @@ impl RunFolder {
     /// # Errors
     ///
     /// Returns the host's error if it refuses the folder or its lock.
-    pub(super) fn create(
+    pub(crate) fn create(
         log_dir: &Path,
         now: SystemTime,
         label: &str,
@@ -149,7 +149,7 @@ impl RunFolder {
     /// # Errors
     ///
     /// Returns the host's error if it refuses the lock.
-    pub(super) fn claim(path: &Path) -> io::Result<Option<Self>> {
+    pub(crate) fn claim(path: &Path) -> io::Result<Option<Self>> {
         let mut options = File::options();
         let lock = options.write(true).create(true).truncate(false);
         let lock = lock.open(path.join(LOCK_FILE))?;
@@ -165,7 +165,7 @@ impl RunFolder {
 
     /// Removes the folder of a boot that gets no log, so that refused boots
     /// do not fill the log folder.
-    pub(super) fn discard(self) {
+    pub(crate) fn discard(self) {
         let path = self.path.clone();
         drop(self);
         // The caller reports why the boot gets no log.
@@ -183,7 +183,7 @@ impl Drop for RunFolder {
 }
 
 /// The UTC time of `now` in the form of RFC 3339, to the millisecond.
-pub(super) fn utc_text(now: SystemTime) -> String {
+pub(crate) fn utc_text(now: SystemTime) -> String {
     let since = now.duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
     let seconds = rfc3339(since.as_secs());
     let whole = seconds.trim_end_matches('Z');
@@ -192,7 +192,7 @@ pub(super) fn utc_text(now: SystemTime) -> String {
 
 /// The label of a run in its folder name: what it boots, and the version of
 /// the firmware. A name from a manifest cannot add a path separator to it.
-pub(super) fn run_label(id: &str, firmware: &str) -> String {
+pub(crate) fn run_label(id: &str, firmware: &str) -> String {
     // Both parts are ASCII, so each cut is at a character.
     let mut firmware = format!("-fw{}", name_part(firmware));
     firmware.truncate(LABEL_LENGTH / 2);
@@ -276,7 +276,7 @@ fn runs(log_dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
 /// # Errors
 ///
 /// Returns the host's error if it does not list `log_dir`.
-pub(super) fn ended_runs(log_dir: &Path) -> io::Result<(Vec<PathBuf>, io::Result<()>)> {
+pub(crate) fn ended_runs(log_dir: &Path) -> io::Result<(Vec<PathBuf>, io::Result<()>)> {
     let mut ended = Vec::new();
     let mut first = Ok(());
     for (_, run) in runs(log_dir)? {
@@ -294,7 +294,7 @@ pub(super) fn ended_runs(log_dir: &Path) -> io::Result<(Vec<PathBuf>, io::Result
 /// # Errors
 ///
 /// Returns the host's error if it does not list the runs.
-pub(super) fn newest_run(log_dir: &Path) -> io::Result<Option<PathBuf>> {
+pub(crate) fn newest_run(log_dir: &Path) -> io::Result<Option<PathBuf>> {
     for (_, run) in runs(log_dir)?.into_iter().rev() {
         if has_log(&run)? {
             return Ok(Some(run));
@@ -308,7 +308,7 @@ pub(super) fn newest_run(log_dir: &Path) -> io::Result<Option<PathBuf>> {
 /// # Errors
 ///
 /// Returns the host's error if it does not list the runs.
-pub(super) fn run_with_name(log_dir: &Path, name: &str) -> io::Result<Option<PathBuf>> {
+pub(crate) fn run_with_name(log_dir: &Path, name: &str) -> io::Result<Option<PathBuf>> {
     let mut runs = runs(log_dir)?.into_iter().map(|(_, run)| run);
     Ok(runs.find(|run| run.file_name().is_some_and(|found| found == name)))
 }
@@ -319,7 +319,7 @@ pub(super) fn run_with_name(log_dir: &Path, name: &str) -> io::Result<Option<Pat
 /// # Errors
 ///
 /// Returns the host's error if it does not list `run`.
-pub(super) fn files_of_log(run: &Path, log: &str) -> io::Result<BTreeMap<u64, PathBuf>> {
+pub(crate) fn files_of_log(run: &Path, log: &str) -> io::Result<BTreeMap<u64, PathBuf>> {
     let mut files = BTreeMap::new();
     for name in run_files(run)? {
         let name = name.strip_suffix(GZIP).unwrap_or(&name);
@@ -340,7 +340,7 @@ pub(super) fn files_of_log(run: &Path, log: &str) -> io::Result<BTreeMap<u64, Pa
 /// # Errors
 ///
 /// Returns the host's error if it does not list the runs or refuses the file.
-pub(super) fn point_to_newest(log_dir: &Path, own: &Path) -> io::Result<()> {
+pub(crate) fn point_to_newest(log_dir: &Path, own: &Path) -> io::Result<()> {
     let part = own.join(format!("{LATEST_FILE}{PART}"));
     let mut named = None;
     // A boot that starts at the same time can write the file between the list
@@ -413,7 +413,7 @@ fn has_ended(path: &Path, may_start: bool) -> io::Result<bool> {
 ///
 /// Returns the host's error if it does not list `log_dir`, or else its first
 /// refusal of a run. That run stays, and the other old ones still go.
-pub(super) fn remove_old_runs(log_dir: &Path, kept: usize, now: SystemTime) -> io::Result<()> {
+pub(crate) fn remove_old_runs(log_dir: &Path, kept: usize, now: SystemTime) -> io::Result<()> {
     let runs = runs(log_dir)?;
     let old = runs.len().saturating_sub(kept);
     let limit = now.checked_sub(START_LIMIT).unwrap_or(UNIX_EPOCH);
@@ -454,7 +454,7 @@ fn run_files(run: &Path) -> io::Result<Vec<String>> {
 /// # Errors
 ///
 /// Returns the host's error if it does not remove the file.
-pub(super) fn remove_if_there(path: &Path) -> io::Result<()> {
+pub(crate) fn remove_if_there(path: &Path) -> io::Result<()> {
     match std::fs::remove_file(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         removed => removed,
@@ -467,7 +467,7 @@ pub(super) fn remove_if_there(path: &Path) -> io::Result<()> {
 /// # Errors
 ///
 /// Returns the host's error if it does not list `run` or remove a file.
-pub(super) fn remove_gzip_parts(run: &Path) -> io::Result<()> {
+pub(crate) fn remove_gzip_parts(run: &Path) -> io::Result<()> {
     for name in run_files(run)? {
         if is_gzip_part(&name) {
             remove_if_there(&run.join(name))?;

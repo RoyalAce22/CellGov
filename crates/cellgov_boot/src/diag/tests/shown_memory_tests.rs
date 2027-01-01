@@ -14,7 +14,8 @@ use cellgov_time::{Budget, InstructionCost};
 
 use super::*;
 use crate::step_loop::{PcRing, SyscallRing};
-use crate::{without_marks, BootSink, GuestStream};
+use crate::{BootSink, GuestStream};
+use cellgov_log::without_marks;
 
 const SIZE: u64 = 0x1_0000;
 /// `mcrxr cr5`, which the PPU refuses as illegal.
@@ -86,7 +87,7 @@ fn check(report: &str, rows: &[(String, &str)]) {
 }
 
 fn bytes(count: u64, shown: &str) -> String {
-    crate::guest_bytes(count, shown)
+    cellgov_log::guest_bytes(count, shown)
 }
 
 #[test]

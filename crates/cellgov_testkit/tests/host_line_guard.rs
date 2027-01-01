@@ -8,6 +8,9 @@
 //!
 //! - A runtime crate root drops the attribute.
 //! - A new member sits on neither side.
+//! - A runtime crate depends on a host crate outside its tests. Each member is
+//!   on one side, so the check of each direct dependency also finds a host crate
+//!   that comes through another member.
 //! - A runtime source keeps a `static` that is `mut`, or of an atomic,
 //!   lock or cell type. A const constructor builds such a static, so
 //!   no entry in the method list can catch it.
@@ -56,6 +59,7 @@ const HOST: &[&str] = &[
     "crates/cellgov_testkit",
     "crates/cellgov_explore",
     "crates/cellgov_fuzz",
+    "crates/cellgov_log",
     "crates/cellgov_terminal",
     "apps/cellgov_cli",
     "apps/cellgov_install",
@@ -551,6 +555,71 @@ fn every_runtime_crate_has_no_crate_root_but_its_library() {
             other.is_empty(),
             "{member} carries a crate root besides src/lib.rs, which no host-line \
              attribute covers: {other:?}"
+        );
+    }
+}
+
+/// The lines of `manifest`, outside a table for tests, that name a host member
+/// or a path to a crate that is not on the runtime side.
+fn host_dependencies(manifest: &str) -> Vec<String> {
+    let mut is_dev = false;
+    let mut found = Vec::new();
+    for line in without_toml_comments(manifest).lines() {
+        if line.trim_start().starts_with('[') {
+            is_dev = line.contains("dev-dependencies");
+        }
+        let names = |member: &&str| line.contains(member.rsplit('/').next().unwrap_or(member));
+        let path = line
+            .split_once("../")
+            .and_then(|(_, rest)| rest.split(['"', '\'']).next());
+        let is_runtime = |path: &str| RUNTIME.contains(&format!("crates/{path}").as_str());
+        let is_unlisted = path.is_some_and(|path| !is_runtime(path));
+        if !is_dev && (is_unlisted || HOST.iter().any(names)) {
+            found.push(line.trim().to_string());
+        }
+    }
+    found
+}
+
+#[test]
+fn no_runtime_crate_links_a_host_crate() {
+    let plain = "cellgov_log = { path = \"../cellgov_log\" }";
+    let renamed = "log = { package = \"cellgov_log\", path = \"../cellgov_log\" }";
+    let table = "[target.'cfg(windows)'.dependencies.cellgov_log]";
+    let unlisted = "cellgov_x = { path = \"../cellgov_x\" }";
+    let literal = "cellgov_x = { path = '../cellgov_x' }";
+    let runtime = "cellgov_mem = { path = \"../cellgov_mem\" }";
+    let rows: [(String, &[&str]); 9] = [
+        (format!("[dependencies]\n{plain}"), &[plain]),
+        (format!("[dependencies]\n{renamed}"), &[renamed]),
+        (format!("[build-dependencies]\n{plain}"), &[plain]),
+        (table.to_string(), &[table]),
+        (format!("[dependencies]\n{unlisted}"), &[unlisted]),
+        (format!("[dependencies]\n{literal}"), &[literal]),
+        (format!("[dependencies]\n{runtime}"), &[]),
+        (format!("[dependencies]\n# {plain}"), &[]),
+        (
+            format!("[dev-dependencies]\n{plain}\n[dependencies]\n{renamed}"),
+            &[renamed],
+        ),
+    ];
+    for (manifest, expected) in rows {
+        assert_eq!(host_dependencies(&manifest), expected, "{manifest}");
+    }
+
+    // A runtime crate could inherit a dependency that has another name there.
+    // The paths there start at the workspace root.
+    let workspace = read(&workspace_root().join("Cargo.toml"));
+    let (_, shared) = workspace
+        .split_once("[workspace.dependencies]")
+        .expect("the shared dependencies");
+    let shared = shared.replace("crates/", "../");
+    assert_eq!(host_dependencies(&shared), Vec::<String>::new());
+    for member in RUNTIME {
+        let found = host_dependencies(&read(&workspace_root().join(member).join("Cargo.toml")));
+        assert!(
+            found.is_empty(),
+            "{member} is below the host line and links a crate above it: {found:?}"
         );
     }
 }

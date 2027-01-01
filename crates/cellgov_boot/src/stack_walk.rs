@@ -16,12 +16,12 @@ use cellgov_ps3_abi::hw::address_space::PS3_USER_TEXT_FLOOR;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_BIT2;
 
 use crate::diag::hex_row;
-use crate::guest_bytes;
+use cellgov_log::guest_bytes;
 
 const MAX_BACK_CHAIN_FRAMES: usize = 32;
 
 /// Empty output means r1 sits below the user-text floor (NULL or trampoline-scratch).
-/// The text holds the marks of [`crate::without_marks`].
+/// The text holds the marks of [`cellgov_log::without_marks`].
 pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &FaultRegisterDump) {
     let r1 = regs.gprs[1];
     if r1 < PS3_USER_TEXT_FLOOR {
