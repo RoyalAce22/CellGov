@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::group::gpu::device_map::tests as map;
 use crate::group::memory::address_space::AddressSpace;
 use crate::group::state::GroupStates;
@@ -169,7 +169,7 @@ fn a_call_at_an_unread_firmware_is_refused_by_name() {
                 number: GPU_DEVICE_UNMAP,
                 unit: UnitId::new(1),
                 pc: KERNEL_SC,
-                what: "a gpu_device_unmap at a firmware whose lv1 handler is not read",
+                what: unmodelled("a gpu_device_unmap at a firmware whose lv1 handler is not read"),
             }),
             "{firmware:?}"
         );

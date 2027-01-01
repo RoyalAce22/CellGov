@@ -24,6 +24,7 @@
 
 use std::collections::BTreeMap;
 
+use cellgov_diag::{Gap, System};
 use cellgov_dma::MfcCommandError;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -267,10 +268,10 @@ pub enum SpuAreaError {
 pub enum SpuAreaRefusal {
     /// A load reaches a byte of the local store that no store wrote. No
     /// source gives the byte.
-    #[error("not modelled: a load of a local store byte that no store wrote")]
+    #[error("a load of a local store byte that no store wrote")]
     UnwrittenLocalStore,
     /// A load keeps these bits of a register, and no source gives them.
-    #[error("not modelled: the bits 0x{0:x} of the register")]
+    #[error("the bits 0x{0:x} of the register")]
     UnknownBits(u64),
     /// A load reaches an outbound mailbox that holds no message, and no
     /// source gives the word of the load. The outbound interrupt mailbox
@@ -288,22 +289,19 @@ pub enum SpuAreaRefusal {
     #[error("the register takes no store")]
     ReadOnly,
     /// A store sets these bits, which the model does not take.
-    #[error("not modelled: a store that sets the bits 0x{0:x} of the register")]
+    #[error("a store that sets the bits 0x{0:x} of the register")]
     StoreBits(u64),
     /// A store of this word to `SPU_RunCntl` asks for a change of the
     /// isolated state.
-    #[error(
-        "not modelled: a store of 0x{0:x} to SPU_RunCntl, which asks the SPU to change its isolated \
-         state"
-    )]
+    #[error("a store of 0x{0:x} to SPU_RunCntl, which asks the SPU to change its isolated state")]
     RunRequest(u32),
     /// An access to the count or the data of this SPU channel, which the
     /// model does not answer.
-    #[error("not modelled: this register for SPU channel {0}")]
+    #[error("this register for SPU channel {0}")]
     UnmodelledChannel(u8),
     /// A store of `value` to the count or the data of an SPU channel. The
     /// model does not hold the channel in that state.
-    #[error("not modelled: a store of 0x{value:x} to this register for SPU channel {channel}")]
+    #[error("a store of 0x{value:x} to this register for SPU channel {channel}")]
     ChannelStore {
         /// The channel that `SPU_ChnlIndex` selects.
         channel: u8,
@@ -312,14 +310,14 @@ pub enum SpuAreaRefusal {
     },
     /// A store to `SLB_Invalidate_Entry` names the segment of a valid entry
     /// and not its class. No source gives the effect.
-    #[error("not modelled: an SLB invalidate that names an entry's segment and another class")]
+    #[error("an SLB invalidate that names an entry's segment and another class")]
     SlbClass,
     /// A load of `MFC_CMDStatus` finds no whole sequence of parameters for
     /// a proxy command.
     #[error("the stores before the load of MFC_CMDStatus give no MFC proxy command in sequence")]
     ProxySequence,
     /// CellGov does not run the proxy command with this opcode.
-    #[error("not modelled: the MFC proxy command with the opcode 0x{0:x}")]
+    #[error("the MFC proxy command with the opcode 0x{0:x}")]
     ProxyOpcode(u16),
     /// The MFC refuses a parameter of the proxy command.
     #[error("the MFC refuses the MFC proxy command: {0}")]
@@ -332,11 +330,11 @@ pub enum SpuAreaRefusal {
     #[error("the MFC proxy command reads the local store at 0x{0:05x}, which nothing wrote")]
     ProxyLocalStore(u32),
     /// CellGov does not run the proxy command for this reason.
-    #[error("not modelled: the MFC proxy command, because {0}")]
+    #[error("the MFC proxy command, because {0}")]
     ProxyUnmodelled(&'static str),
     /// The access reaches a byte of the local store past the limit in
     /// `SPU_LSLR`. No source says which byte the access gets.
-    #[error("not modelled: an access to the local store past the limit in SPU_LSLR")]
+    #[error("an access to the local store past the limit in SPU_LSLR")]
     PastStorageLimit,
     /// `SPU_LSLR` cannot hold this limit.
     #[error("0x{0:x} is no local storage limit of the SPU")]
@@ -349,16 +347,63 @@ pub enum SpuAreaRefusal {
     StorageLimitInUse,
     /// The access reaches an implementation-dependent register, in the part
     /// of the area with this name.
-    #[error("not modelled: the bits of the implementation-dependent registers {0}")]
+    #[error("the bits of the implementation-dependent registers {0}")]
     ImplementationRegister(&'static str),
     /// The SPU reached an instruction that the model does not run, so the
     /// area holds no state that a console could show. A run that stops at
     /// the fault of the SPU does not reach this refusal.
-    #[error("not modelled: the instruction at which the SPU stopped")]
+    #[error("the instruction at which the SPU stopped")]
     SpuFaulted,
     /// The access takes a reservation or depends on one.
-    #[error("not modelled: a reservation on an SPU's area")]
+    #[error("a reservation on an SPU's area")]
     Reservation,
+}
+
+impl SpuAreaRefusal {
+    /// The part of the SPU that CellGov does not model.
+    pub const fn gap(&self) -> Gap {
+        const fn spu(thing: &'static str) -> Gap {
+            Gap::not_modelled(System::Spu, thing)
+        }
+        const LOAD: Gap = spu("a load from an SPU register");
+        const STORE: Gap = spu("a store to an SPU register");
+        const PROXY: Gap = spu("an MFC proxy command");
+        match self {
+            Self::UnwrittenLocalStore => spu("the value of a local store byte that nothing wrote"),
+            Self::UnknownBits(_) => LOAD.when("it keeps bits of unknown value"),
+            Self::EmptyMailbox => LOAD.when("the outbound mailbox holds no message"),
+            Self::PartialRegister => spu("an access to an SPU register")
+                .when("it is not one access of the whole register"),
+            Self::ReadOnly => STORE.when("the register is read-only"),
+            Self::StoreBits(_) => STORE.when("it sets bits that the model does not take"),
+            Self::RunRequest(_) => spu("a change of the isolated state of an SPU"),
+            Self::UnmodelledChannel(_) => spu("an SPU channel behind the channel registers"),
+            Self::ChannelStore { .. } => spu("the state of an SPU channel that a store sets"),
+            Self::SlbClass => {
+                spu("an SLB invalidate").when("it names an entry's segment and another class")
+            }
+            Self::ProxySequence => PROXY.when("its parameters come in another sequence"),
+            Self::ProxyOpcode(_) => PROXY.when("it is no get and no put"),
+            Self::ProxyParameter(_) => PROXY.when("the MFC refuses a parameter"),
+            Self::ProxyTranslation(error) => error.gap(),
+            Self::ProxyLocalStore(_) => {
+                PROXY.when("it reads a local store byte that nothing wrote")
+            }
+            Self::ProxyUnmodelled(reason) => PROXY.when(reason),
+            Self::PastStorageLimit => {
+                spu("an access to the local store").when("it is past the limit in SPU_LSLR")
+            }
+            Self::StorageLimitValue(_) => {
+                spu("a store to SPU_LSLR").when("the register cannot hold the limit")
+            }
+            Self::StorageLimitInUse => {
+                spu("a store to SPU_LSLR").when("the SPU runs or its MFC holds a command")
+            }
+            Self::ImplementationRegister(_) => spu("an implementation-dependent SPU register"),
+            Self::SpuFaulted => spu("the instruction at which the SPU stopped"),
+            Self::Reservation => spu("a reservation on an SPU's area"),
+        }
+    }
 }
 
 /// An access that the model of an SPU's area does not answer.

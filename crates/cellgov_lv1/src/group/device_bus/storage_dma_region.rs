@@ -26,10 +26,9 @@ const OTHER_STORAGE_DEVICE: UnmodelledError = UnmodelledError::new(
 
 /// A call at a firmware for which no lv1 read gives the allocator of the
 /// device.
-const NO_STORAGE_ALLOCATOR: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for storage device 2, 3 or 4 at a firmware whose lv1 address \
-     allocator for the device is not read",
-);
+const NO_STORAGE_ALLOCATOR: UnmodelledError = UnmodelledError::new("an allocate_device_dma_region")
+    .when("the device is storage device 2, 3 or 4")
+    .needs("a read of the device's address allocator in the lv1 of this firmware");
 
 /// A call while lv1's own regions and the partition's can fill the
 /// region table that the device uses.

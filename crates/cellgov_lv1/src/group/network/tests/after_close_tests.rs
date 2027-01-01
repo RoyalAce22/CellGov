@@ -241,7 +241,7 @@ fn before_the_first_open_each_network_call_stays_a_refusal() {
             matches!(
                 &disposition,
                 HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. })
-                    if what.contains("before the partition opened the network device")
+                    if what.thing.contains("before the partition opened the network device")
             ),
             "hypercall {number}: {disposition:?}"
         );

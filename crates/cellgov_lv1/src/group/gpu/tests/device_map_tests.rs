@@ -1,6 +1,6 @@
 use super::super::{GpuOpen, GpuRegions};
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
 
@@ -142,7 +142,7 @@ fn a_call_that_the_model_does_not_answer_is_refused_by_name() {
                 number: GPU_DEVICE_MAP,
                 unit: UnitId::new(1),
                 pc: KERNEL_SC,
-                what,
+                what: unmodelled(what),
             }),
             "{firmware:?} {device}"
         );

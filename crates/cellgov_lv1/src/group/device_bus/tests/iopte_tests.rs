@@ -3,6 +3,7 @@ use crate::answer::HypercallRefusal;
 use crate::group::device_bus::IoSegment;
 use crate::group::memory::region::real_mode_size;
 use crate::{answered_numbers, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{ALLOCATE_IO_SEGMENT, RELEASE_IO_SEGMENT};
 use cellgov_ps3_abi::lv1::device_bus::{
@@ -69,7 +70,7 @@ pub(super) fn changed(change: DeviceBusChange) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-pub(super) fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+pub(super) fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: PUT_IOPTE,
         unit: request.unit,

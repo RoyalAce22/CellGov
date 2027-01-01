@@ -260,7 +260,7 @@ fn a_refused_display_event_stays_due_and_stops_the_run() {
         assert_eq!(rt.steps_taken(), steps, "{row}");
         let refusal = HypercallRefusal::DisplayEvent {
             outlet: OUTLET,
-            what: NO_BITMAP,
+            what: cellgov_diag::Gap::not_modelled(cellgov_diag::System::Lv1, NO_BITMAP),
         };
         assert_eq!(rt.hypervisor().refusal(), Some(refusal), "{row}");
         assert_eq!(next_event(&rt), Some(2), "{row}");

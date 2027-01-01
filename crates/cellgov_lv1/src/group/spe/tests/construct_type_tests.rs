@@ -22,7 +22,7 @@ fn refusal_of(spe_type: u64) -> HypercallDisposition {
 
 fn what(disposition: &HypercallDisposition) -> &'static str {
     match disposition {
-        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => what,
+        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => what.thing,
         other => panic!("not an unmodelled-input refusal: {other:?}"),
     }
 }

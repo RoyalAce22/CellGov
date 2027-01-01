@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallAnswer;
+use crate::answer::{unmodelled, HypercallAnswer};
 use crate::group::interrupt::InterruptGroupState;
 use crate::group::memory::region::MemoryState;
 use crate::group::uart::write::write as write_virtual_uart;
@@ -211,7 +211,7 @@ fn a_reply_past_the_free_bytes_of_the_receive_buffer_is_a_refusal() {
             number: WRITE_VIRTUAL_UART,
             unit: UnitId::new(1),
             pc: KERNEL_SC,
-            what: RECEIVE_BUFFER_REFUSAL,
+            what: unmodelled(RECEIVE_BUFFER_REFUSAL),
         })
     );
 }

@@ -213,7 +213,10 @@ fn a_request_with_no_service_stops_the_run_at_its_first_step() {
         number: AUTHENTICATE_PROGRAM_SEGMENT,
         unit: UnitId::new(0),
         pc: REQUEST_SC,
-        what: "the program segment request of a type 1 SPE in a run that has no segment service",
+        what: cellgov_diag::Gap::not_modelled(
+            cellgov_diag::System::Lv1,
+            "the program segment request of a type 1 SPE in a run that has no segment service",
+        ),
     };
     // A paused thread leaves the step to the time warp. A running thread
     // passes its time in a commit, which can take the fast path.
@@ -265,5 +268,5 @@ fn a_request_whose_queue_the_spe_cannot_read_stops_the_run() {
         panic!("{:?}", rt.hypervisor().refusal());
     };
     assert_eq!(number, AUTHENTICATE_PROGRAM_SEGMENT);
-    assert_eq!(what, "a constructed miss");
+    assert_eq!(what.thing, "a constructed miss");
 }

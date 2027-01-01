@@ -2,6 +2,7 @@ use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::device_bus::IoSegment;
 use crate::{answered_numbers, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::ALLOCATE_IO_SEGMENT;
 use cellgov_ps3_abi::lv1::device_bus::{IO_SEGMENT_NO_SPACE_R3, IO_SEGMENT_RELEASE_RANGE_R3};
@@ -55,7 +56,7 @@ fn released(segment: IoSegment) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: RELEASE_IO_SEGMENT,
         unit: request.unit,

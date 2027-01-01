@@ -2,6 +2,7 @@
 
 use super::super::super::device_write::WRITE;
 use super::*;
+use crate::answer::unmodelled;
 use crate::group::storage::written_sectors::SectorPlace;
 use cellgov_mem::{DmaView, OwnedBytes, RegisterStore, RegisterWord};
 
@@ -51,7 +52,7 @@ fn write_refusal(what: &'static str) -> HypercallRefusal {
         number: STORAGE_WRITE,
         unit: UnitId::new(1),
         pc: KERNEL_WRITE_SC,
-        what,
+        what: unmodelled(what),
     }
 }
 
@@ -224,7 +225,7 @@ fn a_write_whose_sectors_the_disk_cannot_take_is_a_refusal_and_waits() {
             KERNEL_WRITE,
             owned_buffer(),
             None,
-            WRITE.refusals.buffer.what,
+            WRITE.refusals.buffer.what.thing,
         ),
     ];
     for (args, memory, missing, what) in rows {

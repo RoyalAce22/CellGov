@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_mem::hash::Fnv1aHasher;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
@@ -137,7 +138,7 @@ impl SegmentLoad {
 
     /// The refusal of this load for the case `what`, which names its
     /// hypercall 99.
-    pub(super) fn refusal(&self, what: &'static str) -> HypercallRefusal {
+    pub(crate) fn refusal(&self, what: Gap) -> HypercallRefusal {
         HypercallRefusal::UnmodelledInput {
             number: AUTHENTICATE_PROGRAM_SEGMENT,
             unit: self.unit,

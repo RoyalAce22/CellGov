@@ -26,10 +26,9 @@ const OTHER_STORAGE_DEVICE: UnmodelledError = UnmodelledError::new(
 ///
 /// lv1 finds the mapping in the regions of the controller, which the two
 /// devices share. No read follows the call past that lookup.
-const OTHER_DISK_DEVICE: UnmodelledError = UnmodelledError::new(
-    "an unmap_device_dma_region for storage device 3 or 4 at a mapping that the partition made \
-     for the other of the two devices, whose lv1 path is not read",
-);
+const OTHER_DISK_DEVICE: UnmodelledError = UnmodelledError::new("an unmap_device_dma_region")
+    .when("a call for storage device 3 names a mapping made for device 4, or the reverse")
+    .needs("a read of its lv1 path");
 
 /// A call at a bus address where lv1 can hold a region of its own.
 const LV1_STORAGE_REGION: UnmodelledError = UnmodelledError::new(

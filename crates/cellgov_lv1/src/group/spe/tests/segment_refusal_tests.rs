@@ -3,6 +3,7 @@
 
 use super::fixture::*;
 use super::*;
+use crate::answer::unmodelled;
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
 use crate::group::interrupt::event_port::EventReceivePort;
 use crate::group::interrupt::InterruptChange;
@@ -137,7 +138,7 @@ fn a_step_that_the_model_does_not_cover_is_refused_and_lands_nothing() {
             spu_area,
             "an SPE access to the area of a physical SPU that another SPE holds, in a program segment request",
         ),
-        (with_limit(1), OVER_LIMIT.what),
+        (with_limit(1), OVER_LIMIT.what.thing),
         (with_header_size(0x2001), SIZE),
         (with_header_size(0x17), SIZE),
         // A header of 24 bytes holds its size and no program header offset.
@@ -217,8 +218,9 @@ fn a_wait_for_a_block_is_refused_at_the_run_time_limit() {
         number: AUTHENTICATE_PROGRAM_SEGMENT,
         unit: UnitId::new(1),
         pc: PC,
-        what:
+        what: unmodelled(
             "a program segment request that passes the run time limit of its SPE, where lv1 ends it",
+        ),
     };
     assert_eq!(find(&mut world, 8_000 * 40), Err(refusal));
     assert_eq!(world.hv.refusal(), Some(refusal));
@@ -254,7 +256,7 @@ fn assert_refused(world: &mut World, what: &'static str) {
         number: AUTHENTICATE_PROGRAM_SEGMENT,
         unit: UnitId::new(1),
         pc: PC,
-        what,
+        what: unmodelled(what),
     };
     assert_eq!(world.step(), Err(refusal), "{what}");
     assert_eq!(world.hv.groups(), &before, "{what}");

@@ -4,10 +4,12 @@
 //! behind it is a record at [`Level::Debug`].
 
 use cellgov_boot::kernel::{
-    DeviceMmioCause, DeviceOwnedCause, GpuWindow, KernelPosition, KernelRun, KernelRunStop,
-    KernelStorageRequest, KernelWork, SpeAreaAccess, SpeAreaCause,
+    DeviceOwnedCause, KernelPosition, KernelRun, KernelRunStop, KernelStorageRequest, KernelWork,
+    SpeAreaAccess, SpeAreaCause,
 };
+use cellgov_diag::{Gap, System};
 use cellgov_install::manifest::Sha256;
+use cellgov_log::{gap_line, stop_line, StopReason};
 use cellgov_lv1::{HypercallRefusal, MissingSectors};
 use cellgov_ps3_abi::lv1::call as lv1_call;
 use cellgov_ps3_abi::lv1::disk_region::{DEV_HDD0_REGION, DEV_HDD1_REGION};
@@ -37,36 +39,11 @@ impl Record {
         }
     }
 
-    /// The warning that the boot goes on without `thing`.
-    pub(super) fn not_modelled(source: &str, thing: &str) -> Self {
-        Self::new(Level::Warn, source, format_args!("Not modelled: {thing}"))
-    }
-}
-
-/// Why a boot stopped.
-struct Stop {
-    level: Level,
-    source: &'static str,
-    /// The reason, in one short text.
-    problem: String,
-    /// Where the boot met the reason.
-    places: Vec<String>,
-}
-
-impl Stop {
-    fn bare(source: &'static str, problem: String) -> Self {
+    /// The warning that the boot goes on without the part of `gap`.
+    pub(super) fn gap(gap: &Gap) -> Self {
         Self {
-            level: Level::Fatal,
-            source,
-            problem,
-            places: Vec::new(),
-        }
-    }
-
-    fn at(source: &'static str, problem: String, place: String) -> Self {
-        Self {
-            places: vec![place],
-            ..Self::bare(source, problem)
+            level: Level::Warn,
+            line: gap_line(gap),
         }
     }
 }
@@ -75,46 +52,66 @@ impl Stop {
 /// Missing sectors that are not the stop have a warning of their own.
 /// `max_steps` is the step cap of the boot.
 pub(super) fn stop_records(boot: &KernelRun, max_steps: usize) -> Vec<Record> {
-    let mut stop = stop_of(&boot.stop, max_steps);
-    let mut also = None;
-    if let Some(missing) = boot.missing_sectors.as_ref().map(missing_text) {
-        if matches!(boot.stop, KernelRunStop::Refused(_)) {
-            stop.problem = missing;
-            stop.source = "storage";
+    let stop = &boot.stop;
+    let mut reason = match stop.gap() {
+        Some(gap) => StopReason::Gap(gap),
+        None => event_of(stop, max_steps),
+    };
+    let mut places = places_of(stop);
+    let mut also = Vec::new();
+    if let Some(missing) = &boot.missing_sectors {
+        let sectors = match missing_gap(missing) {
+            Some(gap) => StopReason::Gap(gap),
+            None => StopReason::Event(System::Storage, missing.to_string()),
+        };
+        if matches!(stop, KernelRunStop::Refused(_)) {
+            if matches!(sectors, StopReason::Gap(_)) {
+                places.push(missing.to_string());
+            }
+            reason = sectors;
         } else {
             // The commit of a step that faults can also complete a storage
             // request. The fault is then the stop.
-            also = Some(Record::new(Level::Warn, "storage", missing));
+            let source = sectors.source();
+            also = match &sectors {
+                StopReason::Gap(gap) => {
+                    vec![Record::gap(gap), Record::new(Level::Debug, source, missing)]
+                }
+                StopReason::Event(_, text) => vec![Record::new(Level::Warn, source, text)],
+            };
         }
     }
-    let text = format!("Stopped: {}", stop.problem);
-    let mut records = vec![Record::new(stop.level, stop.source, text)];
-    let places = stop.places.iter();
-    records.extend(places.map(|place| Record::new(Level::Debug, stop.source, place)));
+    let level = match stop {
+        KernelRunStop::StepCap
+        | KernelRunStop::Refused(HypercallRefusal::PartitionShutdown { .. }) => Level::Info,
+        _ => Level::Fatal,
+    };
+    let mut records = vec![Record {
+        level,
+        line: stop_line(&reason),
+    }];
+    let places = places.iter();
+    records.extend(places.map(|place| Record::new(Level::Debug, reason.source(), place)));
     records.extend(also);
     records
 }
 
-/// The option that gives `region` of the storage device `device` an image.
-fn image_option(device: u64, region: u64) -> Option<&'static str> {
-    match (device, region) {
-        (FLASH_DEVICE_ID, DEV_FLASH_REGION) => Some("--dev-flash"),
-        (FLASH_DEVICE_ID, DEV_FLASH2_REGION) => Some("--empty-dev-flash2"),
-        (FLASH_DEVICE_ID, DEV_FLASH3_REGION) => Some("--dev-flash3"),
-        (DISK_DEVICE_ID, DEV_HDD0_REGION | DEV_HDD1_REGION) => Some("--dev-hdd0"),
-        _ => None,
-    }
-}
-
-fn missing_text(missing: &MissingSectors) -> String {
-    match *missing {
-        MissingSectors::NoSource { device, region } => match image_option(device, region) {
-            Some(option) => format!("{missing} ({option})"),
-            // No option of the command gives this region.
-            None => format!("not modelled: region {region} of storage device {device}"),
-        },
-        _ => missing.to_string(),
-    }
+/// The missing part behind `missing`, with the option that gives it. It is
+/// `None` when the region's source gave no bytes.
+fn missing_gap(missing: &MissingSectors) -> Option<Gap> {
+    let MissingSectors::NoSource { device, region } = *missing else {
+        return missing.gap();
+    };
+    let image = |thing| Gap::not_provided(System::Storage, thing);
+    Some(match (device, region) {
+        (FLASH_DEVICE_ID, DEV_FLASH_REGION) => image("/dev_flash").needs("--dev-flash"),
+        (FLASH_DEVICE_ID, DEV_FLASH2_REGION) => image("/dev_flash2").needs("--empty-dev-flash2"),
+        (FLASH_DEVICE_ID, DEV_FLASH3_REGION) => image("/dev_flash3").needs("--dev-flash3"),
+        (DISK_DEVICE_ID, DEV_HDD0_REGION) => image("/dev_hdd0").needs("--dev-hdd0"),
+        (DISK_DEVICE_ID, DEV_HDD1_REGION) => image("/dev_hdd1").needs("--dev-hdd0"),
+        // No option of the command gives another region.
+        _ => Gap::not_modelled(System::Storage, "a storage region"),
+    })
 }
 
 /// ` at pc 0x...`, or nothing for an access with no known PC.
@@ -122,164 +119,141 @@ fn at_pc(pc: Option<u64>) -> String {
     pc.map_or(String::new(), |pc| format!(" at pc 0x{pc:016x}"))
 }
 
-/// `problem` as a case that CellGov does not model, unless `cause` says that the
-/// model of a register refused the access.
-fn access_problem(cause: DeviceMmioCause, thing: &str) -> String {
-    match cause {
-        DeviceMmioCause::Unmodelled => format!("not modelled: {thing}"),
-        DeviceMmioCause::Refused => format!("not modelled: this form of access to {thing}"),
+/// The fault of a hardware thread or of another unit.
+fn fault_text(stop: &KernelRunStop) -> Option<String> {
+    match stop {
+        KernelRunStop::Fault { thread, pc, .. } => {
+            Some(format!("a fault of hardware thread {thread}{}", at_pc(*pc)))
+        }
+        KernelRunStop::UnitFault { unit, pc, .. } => Some(format!(
+            "a fault of unit {}{}, which is no hardware thread",
+            unit.raw(),
+            at_pc(*pc)
+        )),
+        _ => None,
     }
 }
 
-/// The problem of a hypercall or a processor access that reaches the byte at
-/// `real`, which a device owns.
-fn owned_byte_problem(real: u64) -> String {
-    format!("not modelled: the value of a byte that a device owns, at real address 0x{real:x}")
+/// The reason of a stop with no gap.
+fn event_of(stop: &KernelRunStop, max_steps: usize) -> StopReason {
+    let (system, text) = match stop {
+        KernelRunStop::Refused(refusal) => (System::Lv1, refusal.case()),
+        KernelRunStop::HostWriteUnsettled(stop) => {
+            (System::Boot, format!("a refused host write: {stop}"))
+        }
+        KernelRunStop::Fault { .. } => (System::Ppu, fault_text(stop).unwrap_or_default()),
+        KernelRunStop::UnitFault { .. } => (System::Boot, fault_text(stop).unwrap_or_default()),
+        KernelRunStop::NoWake { .. } => (
+            System::Boot,
+            "each hardware thread is paused, and CellGov delivers no wake".to_string(),
+        ),
+        KernelRunStop::StepCap => (System::Boot, format!("the step cap of {max_steps}")),
+        KernelRunStop::Step(error) => (System::Boot, format!("a step refusal: {error}")),
+        KernelRunStop::Commit(error) => (System::Boot, format!("a commit refusal: {error}")),
+        KernelRunStop::SpuMfc(_)
+        | KernelRunStop::GpuCommand(_)
+        | KernelRunStop::DeviceMmio(_)
+        | KernelRunStop::DeviceOwned(_)
+        | KernelRunStop::Gpu(_)
+        | KernelRunStop::SpeArea(_)
+        | KernelRunStop::Unsourced { .. } => (System::Boot, format!("{stop:?}")),
+    };
+    StopReason::Event(system, text)
 }
 
-fn stop_of(stop: &KernelRunStop, max_steps: usize) -> Stop {
+/// Where the boot met the reason of `stop`, with each id and address.
+fn places_of(stop: &KernelRunStop) -> Vec<String> {
     match stop {
-        KernelRunStop::Refused(refusal @ HypercallRefusal::DeviceOwnedByte { addr, .. }) => {
-            Stop::at("lv1", owned_byte_problem(*addr), refusal.to_string())
+        KernelRunStop::Refused(refusal) => vec![match refusal.gap() {
+            Some(gap) if refusal.case() != gap.thing => refusal.to_string(),
+            // The reason has the whole case.
+            _ => refusal.place(),
+        }],
+        KernelRunStop::SpuMfc(refused) => vec![refused.to_string()],
+        KernelRunStop::GpuCommand(refused) => vec![refused.to_string()],
+        KernelRunStop::Fault { fault, .. } | KernelRunStop::UnitFault { fault, .. } => {
+            let what = stop.gap().and_then(|_| fault_text(stop));
+            what.into_iter().chain([format!("{fault:?}")]).collect()
         }
-        KernelRunStop::Refused(refusal) => {
-            let level = match refusal {
-                HypercallRefusal::PartitionShutdown { .. } => Level::Info,
-                _ => Level::Fatal,
-            };
-            Stop {
-                level,
-                ..Stop::at("lv1", refusal.problem(), refusal.place())
-            }
-        }
-        KernelRunStop::HostWriteUnsettled(stop) => {
-            Stop::bare("boot", format!("a refused host write: {stop}"))
-        }
-        KernelRunStop::SpuMfc(stop) => Stop::bare("spu", format!("a refused MFC command: {stop}")),
-        KernelRunStop::GpuCommand(stop) => Stop::bare("gpu", format!("a refused GPU FIFO: {stop}")),
-        KernelRunStop::Fault { thread, fault, pc } => Stop::at(
-            "ppu",
-            format!("a fault of hardware thread {thread}{}", at_pc(*pc)),
-            format!("{fault:?}"),
-        ),
-        KernelRunStop::UnitFault { unit, fault, pc } => Stop::at(
-            "boot",
-            format!(
-                "a fault of unit {}{}, which is no hardware thread",
-                unit.raw(),
-                at_pc(*pc)
-            ),
-            format!("{fault:?}"),
-        ),
         KernelRunStop::DeviceMmio(access) => {
             let region = &access.region;
-            Stop::at(
-                "mmio",
-                access_problem(
-                    access.cause,
-                    &format!(
-                        "bus address 0x{:x} of bus {} device {}",
-                        access.bus_address, region.bus, region.device
-                    ),
-                ),
-                format!(
-                    "hardware thread {}{}, region 0x{:x} (slot {}), real address 0x{:x}, EA \
-                     0x{:016x}",
-                    access.thread,
-                    at_pc(access.pc),
-                    region.address,
-                    region.slot,
-                    access.real,
-                    access.ea
-                ),
-            )
+            vec![format!(
+                "hardware thread {}{}, bus {} device {}, bus address 0x{:x} in region 0x{:x} \
+                 (slot {}), real address 0x{:x}, EA 0x{:016x}",
+                access.thread,
+                at_pc(access.pc),
+                region.bus,
+                region.device,
+                access.bus_address,
+                region.address,
+                region.slot,
+                access.real,
+                access.ea
+            )]
         }
         KernelRunStop::DeviceOwned(access) => {
             let reach = match access.cause {
                 DeviceOwnedCause::Storage { ea } => format!("an access at EA 0x{ea:016x}"),
                 DeviceOwnedCause::Table => "a page table search".to_string(),
             };
-            let mut stop = Stop::at(
-                "memory",
-                owned_byte_problem(access.real),
-                format!(
-                    "{reach} by hardware thread {}{}",
-                    access.thread,
-                    at_pc(access.pc)
-                ),
-            );
-            stop.places.extend(access.owners.iter().map(|owner| {
+            let mut places = vec![format!(
+                "{reach} by hardware thread {}{}, real address 0x{:x}",
+                access.thread,
+                at_pc(access.pc),
+                access.real
+            )];
+            places.extend(access.owners.iter().map(|owner| {
                 let region = &owner.region;
                 format!(
                     "the owner is bus {} device {}, bus address 0x{:x} in region 0x{:x} (slot {})",
                     region.bus, region.device, owner.bus_address, region.address, region.slot
                 )
             }));
-            stop
+            places
         }
-        KernelRunStop::Gpu(access) => {
-            let window = match access.window {
-                GpuWindow::Registers => "registers",
-                GpuWindow::LocalMemory => "local memory",
-            };
-            Stop::at(
-                "gpu",
-                access_problem(
-                    access.cause,
-                    &format!("offset 0x{:x} of the GPU's {window}", access.offset),
-                ),
-                format!(
-                    "hardware thread {}{}, real address 0x{:x}, EA 0x{:016x}",
-                    access.thread,
-                    at_pc(access.pc),
-                    access.real,
-                    access.ea
-                ),
-            )
-        }
-        KernelRunStop::SpeArea(access) => spe_area_stop(access),
+        KernelRunStop::Gpu(access) => vec![format!(
+            "hardware thread {}{}, offset 0x{:x}, real address 0x{:x}, EA 0x{:016x}",
+            access.thread,
+            at_pc(access.pc),
+            access.offset,
+            access.real,
+            access.ea
+        )],
+        KernelRunStop::SpeArea(access) => spe_area_places(access),
         KernelRunStop::Unsourced {
             thread,
             pc,
             ea,
             real,
             origin,
-        } => Stop::at(
-            "memory",
-            format!("not modelled: the value of the byte at real address 0x{real:x}"),
-            format!(
-                "hardware thread {thread}{}, EA 0x{ea:016x}: {origin}",
-                at_pc(*pc)
-            ),
-        ),
-        KernelRunStop::NoWake { paused } => Stop {
-            level: Level::Fatal,
-            source: "boot",
-            problem: "each hardware thread is paused, and CellGov delivers no wake".to_string(),
-            places: paused
-                .iter()
+        } => vec![format!(
+            "hardware thread {thread}{}, real address 0x{real:x}, EA 0x{ea:016x}: {origin}",
+            at_pc(*pc)
+        )],
+        KernelRunStop::NoWake { paused } => {
+            let wake = |wakes: bool| {
+                if wakes {
+                    "its decrementer wakes it"
+                } else {
+                    "no decrementer wake"
+                }
+            };
+            let threads = paused.iter();
+            threads
                 .map(|p| {
-                    let wake = if p.decrementer_wakes {
-                        "its decrementer wakes it"
-                    } else {
-                        "no decrementer wake"
-                    };
+                    let wake = wake(p.decrementer_wakes);
                     format!("hardware thread {}: {wake}", p.thread)
                 })
-                .collect(),
-        },
-        KernelRunStop::StepCap => Stop {
-            level: Level::Info,
-            source: "boot",
-            problem: format!("the step cap of {max_steps}"),
-            places: Vec::new(),
-        },
-        KernelRunStop::Step(error) => Stop::bare("boot", format!("a step refusal: {error}")),
-        KernelRunStop::Commit(error) => Stop::bare("boot", format!("a commit refusal: {error}")),
+                .collect()
+        }
+        KernelRunStop::HostWriteUnsettled(_)
+        | KernelRunStop::StepCap
+        | KernelRunStop::Step(_)
+        | KernelRunStop::Commit(_) => Vec::new(),
     }
 }
 
-fn spe_area_stop(access: &SpeAreaAccess) -> Stop {
+fn spe_area_places(access: &SpeAreaAccess) -> Vec<String> {
     let (part, base) = match access.offset {
         offset if offset >= LOGICAL_SPE_PRIV2_OFFSET => ("priv2 area", LOGICAL_SPE_PRIV2_OFFSET),
         offset if offset >= LOGICAL_SPE_PROBLEM_OFFSET => {
@@ -292,23 +266,20 @@ fn spe_area_stop(access: &SpeAreaAccess) -> Stop {
         "offset 0x{offset:x} of the {part} of physical SPU {}",
         access.spu
     );
-    let problem = match access.cause {
-        SpeAreaCause::Unmodelled => format!("not modelled: {place}"),
+    let case = match access.cause {
+        SpeAreaCause::Unmodelled => place,
         SpeAreaCause::Refused(refusal) => format!("{refusal}, at {place}"),
     };
     let ea = access
         .ea
         .map_or(String::new(), |ea| format!(", EA 0x{ea:016x}"));
-    Stop::at(
-        "spu",
-        problem,
-        format!(
-            "hardware thread {}{}, real address 0x{:x}{ea}",
-            access.thread,
-            at_pc(access.pc),
-            access.real
-        ),
-    )
+    let thread = format!(
+        "hardware thread {}{}, real address 0x{:x}{ea}",
+        access.thread,
+        at_pc(access.pc),
+        access.real
+    );
+    vec![case, thread]
 }
 
 /// One record for each part of the state of the hardware thread `thread` at

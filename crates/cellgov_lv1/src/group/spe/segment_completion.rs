@@ -108,18 +108,12 @@ pub(crate) struct StepOutcome {
 
 /// Why a step stops the run.
 #[derive(Debug)]
-pub(crate) struct StepRefusal {
-    /// The refusal of the request's hypercall 99.
-    pub(crate) refusal: HypercallRefusal,
+pub(crate) struct StepStop {
+    /// The case that the model does not cover.
+    pub(crate) error: UnmodelledError,
     /// The request that the service refused in this step. It is `None` for
-    /// [`SegmentRefusal::Unsupported`], whose case `refusal` names.
+    /// [`SegmentRefusal::Unsupported`], whose case `error` names.
     pub(crate) refused: Option<RefusedSegment>,
-}
-
-/// The case that ends a step, with the request of a [`StepRefusal`].
-struct StepStop {
-    error: UnmodelledError,
-    refused: Option<RefusedSegment>,
 }
 
 impl From<UnmodelledError> for StepStop {
@@ -485,8 +479,7 @@ fn reaches_bitmap(groups: &GroupStates, writes: &[RealWrite]) -> bool {
 ///
 /// # Errors
 ///
-/// Returns a [`StepRefusal`] with a [`HypercallRefusal::UnmodelledInput`] that
-/// names the request's hypercall 99, in these cases:
+/// Returns a [`StepStop`] in these cases:
 /// - the run has no service or no page table search;
 /// - the run time limit of the SPE is over;
 /// - the hypervisor holds no page table for the SPE's address space, or the
@@ -510,17 +503,6 @@ fn reaches_bitmap(groups: &GroupStates, writes: &[RealWrite]) -> bool {
 /// [`SegmentRefusal::NoKey`] and [`SegmentRefusal::Damaged`] are no error: the
 /// guest gets the value of a refused request.
 pub(crate) fn step_entry(
-    event: &SegmentEvent,
-    load: &SegmentLoad,
-    input: &StepInput<'_>,
-) -> Result<StepOutcome, StepRefusal> {
-    step(event, load, input).map_err(|stop| StepRefusal {
-        refusal: load.refusal(stop.error.what),
-        refused: stop.refused,
-    })
-}
-
-fn step(
     event: &SegmentEvent,
     load: &SegmentLoad,
     input: &StepInput<'_>,

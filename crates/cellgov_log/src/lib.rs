@@ -5,7 +5,8 @@
 //! output: no boot depends on what a log says. The crate also compresses the
 //! logs of old runs and makes the shared copy of a run.
 //!
-//! [`message`] gives the text of an event of `cellgov_diag`.
+//! [`message()`] gives the text of an event of `cellgov_diag`, and [`gap_line`]
+//! and [`stop_line`] the text of a gap and of a stop.
 //! The copy of a message starts with its time and its [`Level`]. It hides the
 //! directories of the host, the name of the user and the identity of a console.
 //!
@@ -23,6 +24,7 @@ mod compress;
 pub mod date;
 mod ending;
 mod folder;
+mod gap;
 mod head;
 mod lines;
 mod mask;
@@ -35,6 +37,7 @@ pub mod shown_bytes;
 pub use cellgov_diag::Level;
 pub use ending::{close, interrupted, panicked, CloseOnPanic, Stop};
 pub use folder::{DEBUG_FILE, GZIP, LATEST_FILE, REPORT_FILE, TTY_FILE};
+pub use gap::{gap_line, gap_text, stop_line, StopReason};
 pub use head::{Build, Subject};
 pub use lines::{copy, copy_block, hold, open, stopped, Program, TtyLog};
 pub use mask::{CommandLine, Mask};

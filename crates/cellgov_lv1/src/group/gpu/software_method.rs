@@ -11,6 +11,7 @@
 //!
 //! Facts: `lv1.gpu.fifo_interrupts.software_method`, `topic:lv1.gpu.flips`.
 
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ATTRIBUTE;
 use cellgov_ps3_abi::lv1::gpu::{gpu_context_handle, gpu_flip_method, GPU_FLIP_NONE};
@@ -46,10 +47,10 @@ pub struct GpuSoftwareMethod {
 /// lv1's answer to a [`GpuSoftwareMethod`] is a case that the model does not
 /// cover.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("not modelled: {what}")]
+#[error("{}", what.thing)]
 pub struct GpuSoftwareMethodError {
     /// The case that the model does not cover.
-    pub what: &'static str,
+    pub what: Gap,
 }
 
 impl From<UnmodelledError> for GpuSoftwareMethodError {
@@ -127,7 +128,7 @@ pub(crate) fn method_entry(
             with_returns(answer, input.firmware, groups, memory, msrs, running)
         }
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => {
-            Err(UnmodelledError::new(what))
+            Err(UnmodelledError { what })
         }
         HypercallDisposition::Refused(_) => Err(REFUSED_CALL),
     }

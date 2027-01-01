@@ -80,7 +80,7 @@ fn a_real_mode_bitmap_is_refused_when_no_source_gives_the_real_mode_size() {
             number: CONFIGURE_VIRTUAL_UART_IRQ,
             unit: r.unit,
             pc: r.pc,
-            what: "a virtual UART bitmap at a firmware with an unknown real mode size",
+            what: unmodelled("a virtual UART bitmap at a firmware with an unknown real mode size"),
         })
     );
 }

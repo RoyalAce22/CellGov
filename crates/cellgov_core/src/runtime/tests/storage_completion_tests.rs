@@ -103,7 +103,10 @@ fn a_due_request_whose_sectors_no_source_gives_stops_the_run_and_waits() {
         number: STORAGE_READ,
         unit: CALLER,
         pc: READ_SC,
-        what: "the completion of a storage_read of a storage region that has no sector source",
+        what: cellgov_diag::Gap::not_modelled(
+            cellgov_diag::System::Lv1,
+            "the completion of a storage_read of a storage region that has no sector source",
+        ),
     };
     // Each row: the thread, the time of the completion, whether trivial
     // commits take the fast path, the steps before the stop, and whether

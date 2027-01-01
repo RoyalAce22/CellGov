@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
+use cellgov_diag::{Gap, System};
+
 use crate::group::storage::StorageRequestKind;
 
 /// The bytes of one storage region.
@@ -71,7 +73,7 @@ pub enum SectorSourceError {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MissingSectors {
     /// The run has no source for the region.
-    #[error("not provided: an image of region {region} of storage device {device}")]
+    #[error("the image of region {region} of storage device {device}")]
     NoSource {
         /// The storage device id.
         device: u64,
@@ -84,9 +86,7 @@ pub enum MissingSectors {
     /// The kernel reads the regions of this device with the bit, and a source
     /// holds the bytes that it reads. No evidence shows the bytes of a
     /// transfer without the bit.
-    #[error(
-        "not modelled: a transfer of region {region} of storage device {device} without flag bit 2"
-    )]
+    #[error("a transfer of region {region} of storage device {device} without flag bit 2")]
     FlagClear {
         /// The storage device id.
         device: u64,
@@ -95,9 +95,7 @@ pub enum MissingSectors {
     },
     /// The call sets the bit of [`Self::FlagClear`], and the kernel reads the
     /// regions of this device without it.
-    #[error(
-        "not modelled: a transfer of region {region} of storage device {device} with flag bit 2"
-    )]
+    #[error("a transfer of region {region} of storage device {device} with flag bit 2")]
     FlagSet {
         /// The storage device id.
         device: u64,
@@ -117,6 +115,20 @@ pub enum MissingSectors {
 }
 
 impl MissingSectors {
+    /// The missing part, or `None` when the region's source gave no bytes.
+    pub const fn gap(&self) -> Option<Gap> {
+        const TRANSFER: Gap = Gap::not_modelled(System::Storage, "a storage transfer");
+        match self {
+            Self::NoSource { .. } => Some(Gap::not_provided(
+                System::Storage,
+                "the image of a storage region",
+            )),
+            Self::FlagClear { .. } => Some(TRANSFER.when("flag bit 2 is clear")),
+            Self::FlagSet { .. } => Some(TRANSFER.when("flag bit 2 is set")),
+            Self::Source { .. } => None,
+        }
+    }
+
     /// What the refusal of a request of `kind` names.
     pub(crate) const fn what(&self, kind: StorageRequestKind) -> &'static str {
         debug_assert!(

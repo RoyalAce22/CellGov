@@ -3,6 +3,7 @@
 use cellgov_ps3_abi::lv1::call::STORAGE_SEND_DEVICE_COMMAND;
 
 use super::*;
+use crate::answer::unmodelled;
 
 /// The `sc` of the kernel's device command
 /// [OFW-4.93 lv2_kernel a:0x80000000000AB390].
@@ -66,7 +67,7 @@ fn a_command_other_than_a_flush_with_no_buffer_gets_a_status_or_a_refusal_by_nam
         pc: KERNEL_COMMAND_SC,
         device: 4,
         command: 0x31,
-        what: "a flush of the flash device that names a command or a data buffer",
+        what: unmodelled("a flush of the flash device that names a command or a data buffer"),
     });
     // Each row: r6, the command length, and r8, the data length.
     for (command_bytes, data_bytes) in [(4, 0), (0, 4), (0, 1 << 32)] {
@@ -137,7 +138,9 @@ fn a_flush_whose_event_the_model_does_not_cover_names_the_command() {
         pc: KERNEL_COMMAND_SC,
         device: 4,
         command: 0x31,
-        what: "an event on a plug of a thread that registered no interrupt state bitmap",
+        what: unmodelled(
+            "an event on a plug of a thread that registered no interrupt state bitmap",
+        ),
     };
     let answer = complete(&mut hv, TICK + REQUEST_TIME.raw());
     assert_eq!(answer, Err(refused));

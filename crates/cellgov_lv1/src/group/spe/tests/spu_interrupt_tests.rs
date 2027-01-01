@@ -2,7 +2,7 @@
 //! the SPU.
 
 use super::*;
-use crate::answer::ThreadResume;
+use crate::answer::{unmodelled, ThreadResume};
 use crate::device_interrupt::fixture::{DELIVERY, KERNEL_MSR};
 use crate::group::interrupt::bitmap::{
     IrqStateBitmapKey, IrqStateBitmapRegistration, StatusShadowWrite,
@@ -231,7 +231,7 @@ fn an_interrupt_that_the_model_does_not_cover_is_kept_as_a_refusal_and_changes_n
         let refusal = HypercallRefusal::SpuInterrupt {
             spu: interrupt.spu,
             class: interrupt.class as u64,
-            what,
+            what: unmodelled(what),
         };
         assert_eq!(raise(&mut hv, &interrupt, &storage), Err(refusal));
         assert_eq!((hv.refusal(), refusal.number()), (Some(refusal), None));
@@ -248,7 +248,7 @@ fn an_interrupt_that_the_model_does_not_cover_is_kept_as_a_refusal_and_changes_n
         assert_eq!(hv.refusal(), Some(refusal));
     }
     let what = |hv: &mut Hypervisor| match raise(hv, &interrupt(2, 2), &whole()) {
-        Err(HypercallRefusal::SpuInterrupt { what, .. }) => what,
+        Err(HypercallRefusal::SpuInterrupt { what, .. }) => what.thing,
         other => panic!("{other:?}"),
     };
     // An SPE that was never enabled holds no physical SPU.

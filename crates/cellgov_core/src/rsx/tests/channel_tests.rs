@@ -301,24 +301,28 @@ fn a_scaled_image_copies_nothing_when_one_size_is_empty() {
 
 #[test]
 fn a_refusal_says_what_the_method_writes() {
+    const FLIP: Gap = Gap::not_modelled(System::Lv1, "a flip of head 9");
+    let method = Gap::not_modelled(System::Gpu, "a GPU method");
     let refusals = [
         (
             Refusal::Unmodelled(GpuObjectClass::ThreeD, Some("a report")),
-            "not modelled: the method of class 0x4097, which writes a report",
+            "the method of class 0x4097, which writes a report",
+            method,
         ),
         (
             Refusal::Unmodelled(GpuObjectClass::Lv1, None),
-            "not modelled: the method of lv1's own object",
+            "the method of lv1's own object",
+            method,
         ),
         (
-            Refusal::Lv1(GpuSoftwareMethodError {
-                what: "a flip of head 9",
-            }),
-            "not modelled: a flip of head 9",
+            Refusal::Lv1(GpuSoftwareMethodError { what: FLIP }),
+            "a flip of head 9",
+            FLIP,
         ),
     ];
-    for (refusal, text) in refusals {
+    for (refusal, text, gap) in refusals {
         assert_eq!(refusal.to_string(), text);
+        assert_eq!(refusal.gap(), gap);
     }
 }
 

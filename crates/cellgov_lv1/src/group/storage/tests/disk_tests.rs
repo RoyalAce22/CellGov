@@ -1,9 +1,11 @@
 //! The ATA command to the disk, which holds it with its reads.
 
+use cellgov_diag::Gap;
 use cellgov_ps3_abi::lv1::call::STORAGE_SEND_DEVICE_COMMAND;
 use cellgov_ps3_abi::lv1::disk_command::declared_identification;
 
 use super::*;
+use crate::answer::unmodelled;
 use crate::{IrqStateBitmapRegistration, PausedThread};
 
 /// The `sc` of the kernel's device command
@@ -60,7 +62,7 @@ fn send(hv: &mut Hypervisor, args: &[u64], memory: &GuestMemory) -> HypercallDis
     hv.dispatch_with(&request, memory)
 }
 
-fn command_refusal(command: u32, what: &'static str) -> HypercallRefusal {
+fn command_refusal(command: u32, what: Gap) -> HypercallRefusal {
     HypercallRefusal::StorageCommand {
         unit: UnitId::new(1),
         pc: KERNEL_COMMAND_SC,
@@ -112,7 +114,7 @@ fn a_queued_command_takes_its_block_when_the_request_before_it_completes() {
         assert_eq!(waiting.map(|held| held.due.raw()), Some(TICK + 2 * time));
         let read = complete_in(&mut hv, TICK + time, &holding(at_start));
         let what = "an ATA command to the disk other than IDENTIFY DEVICE";
-        let expected = (!started).then(|| command_refusal(2, what));
+        let expected = (!started).then(|| command_refusal(2, unmodelled(what)));
         let read = read.map(|answer| answer.is_some());
         assert_eq!(read, expected.map_or(Ok(true), Err), "{:#x}", at_start[11]);
     }
@@ -125,7 +127,7 @@ fn a_queued_command_whose_block_the_event_writes_is_a_refusal() {
         thread: 1,
     };
     let what = "a queued ATA command whose block the event of the request before it writes";
-    let refused = Some(command_refusal(2, what));
+    let refused = Some(command_refusal(2, unmodelled(what)));
     // Each row: the address of the thread's bitmap, whose first doubleword
     // the event of plug 9 writes, and the refusal.
     let rows = [
@@ -206,17 +208,16 @@ fn a_command_that_the_model_does_not_cover_is_a_refusal_by_name() {
     ];
     for (args, block, what) in rows {
         let mut hv = opened();
-        let refused = HypercallDisposition::Refused(command_refusal(2, what));
+        let refused = HypercallDisposition::Refused(command_refusal(2, unmodelled(what)));
         let answer = send(&mut hv, &args, &holding(block));
         assert_eq!(answer, refused, "{args:x?} {block:x?}");
         assert_eq!(hv.groups().storage().disk_requests().count(), 0);
     }
     for id in [0x10, 0x33] {
         let mut hv = opened();
-        let refused = HypercallDisposition::Refused(command_refusal(
-            id,
-            "a storage_send_device_command of a command id whose case is not read",
-        ));
+        let what = unmodelled("a storage_send_device_command")
+            .needs("a read of the case of its command id");
+        let refused = HypercallDisposition::Refused(command_refusal(id, what));
         let answer = send(&mut hv, &with(1, id.into()), &holding(IDENTIFY_BLOCK));
         assert_eq!(answer, refused, "{id:#x}");
     }

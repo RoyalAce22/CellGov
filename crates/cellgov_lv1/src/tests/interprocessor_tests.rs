@@ -1,4 +1,5 @@
 use super::*;
+use crate::answer::unmodelled;
 use crate::group::interrupt::bitmap::StatusShadowWrite;
 use crate::group::interrupt::InterruptChange;
 use crate::return_path::{ExternalDelivery, ExternalRaise, SavedMsrs};
@@ -147,7 +148,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
         number: r.number,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

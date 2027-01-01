@@ -2,6 +2,8 @@
 
 use cellgov_diag::{Event, Value};
 
+use crate::gap::gap_line;
+
 /// The text of `event`, with one more line for each of its rows.
 pub fn message(event: &Event) -> String {
     let mut out = String::new();
@@ -80,7 +82,7 @@ fn take_number(rest: &mut &str) -> Option<usize> {
     digits.parse().ok()
 }
 
-/// `value` in `form`, as [`std::format!`] shows it.
+/// `value` in `form`, as [`std::format!`] shows it. A gap has its whole line.
 fn shown(value: &Value, form: Form) -> String {
     let (text, is_number) = match value {
         Value::Unsigned(n) if form.hex => (format!("{n:x}"), true),
@@ -93,6 +95,7 @@ fn shown(value: &Value, form: Form) -> String {
         Value::Flag(yes) => (yes.to_string(), false),
         Value::Text(text) if form.quoted => (format!("{text:?}"), false),
         Value::Text(text) => (text.to_string(), false),
+        Value::Gap(gap) => (gap_line(gap), false),
     };
     let width = form.width;
     if form.zeros {

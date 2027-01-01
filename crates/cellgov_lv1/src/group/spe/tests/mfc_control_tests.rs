@@ -1,4 +1,5 @@
 use super::*;
+use crate::answer::unmodelled;
 use crate::group::spe::segment_completion::fixture::*;
 use crate::HypercallRefusal;
 use cellgov_event::UnitId;
@@ -25,7 +26,7 @@ fn refused(what: &'static str) -> HypercallDisposition {
         number: LOGICAL_SPU_GET_MFC_CONTROL,
         unit: UnitId::new(1),
         pc: 0x8000_0000_0004_EED8,
-        what,
+        what: unmodelled(what),
     })
 }
 

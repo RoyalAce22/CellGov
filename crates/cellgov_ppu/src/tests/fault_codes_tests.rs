@@ -68,6 +68,29 @@ fn every_class_yields_its_pinned_code_and_decodes_back_to_itself() {
         assert_eq!(fault.class(), class, "{fault:?}");
         assert_eq!(fault.guest_code(), want, "{class:?}");
         assert_eq!(PpuFaultClass::of_code(want), Some(class), "{class:?}");
+        let has_gap = matches!(
+            class,
+            PpuFaultClass::Unimplemented | PpuFaultClass::Unmodelled
+        );
+        let gap = fault_gap(FaultKind::Guest(want));
+        assert_eq!(gap.is_some(), has_gap, "{class:?}");
+    }
+}
+
+#[test]
+fn every_stop_of_the_unmodelled_class_has_a_gap() {
+    let (ea, ra) = (0x10, 0x20);
+    for fault in [
+        PpuFault::Unmodelled("x"),
+        PpuFault::UnmodelledStorage { ea, ra },
+        PpuFault::DeviceOwnedStorage { ea, ra },
+        PpuFault::RefusedRegister { ea, ra },
+        PpuFault::DeviceOwnedTable { ra },
+        PpuFault::UnsourcedStorage { ea, ra },
+    ] {
+        assert_eq!(fault.class(), PpuFaultClass::Unmodelled, "{fault:?}");
+        let gap = fault_gap(FaultKind::Guest(fault.guest_code()));
+        assert!(gap.is_some(), "add an arm to `fault_gap` for {fault:?}");
     }
 }
 

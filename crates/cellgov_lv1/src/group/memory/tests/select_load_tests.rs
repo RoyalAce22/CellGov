@@ -87,10 +87,8 @@ fn a_selection_refuses_where_no_storage_holds_the_whole_page_table() {
         assert!(
             matches!(
                 d,
-                HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-                    what: "a selection of an address space with no storage for its page table",
-                    ..
-                })
+                HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. })
+                    if what.thing == "a selection of an address space with no storage for its page table"
             ),
             "{d:?}"
         );

@@ -116,7 +116,7 @@ fn a_call_at_an_unread_firmware_is_refused() {
                     number: GET_RTC,
                     unit: r.unit,
                     pc: r.pc,
-                    what: "a get_rtc at a firmware whose lv1 handler is not read",
+                    what: unmodelled("a get_rtc at a firmware whose lv1 handler is not read"),
                 }),
                 "{firmware:?} tick {tick}"
             );

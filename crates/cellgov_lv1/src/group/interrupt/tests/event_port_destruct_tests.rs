@@ -54,7 +54,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
         number: DESTRUCT_EVENT_RECEIVE_PORT,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 
@@ -431,7 +431,7 @@ fn a_port_call_whose_captured_id_a_destruct_released_is_refused() {
             number: CONSTRUCT_EVENT_RECEIVE_PORT,
             unit: r.unit,
             pc: r.pc,
-            what: "an event receive port call at or above a released object id, which lv1 frees at an unknown time",
+            what: unmodelled("an event receive port call at or above a released object id, which lv1 frees at an unknown time"),
         })
     );
     assert_eq!(hv.event_receive_ports().port(id), None);

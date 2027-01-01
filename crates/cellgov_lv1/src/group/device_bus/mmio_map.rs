@@ -84,16 +84,14 @@ const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a map_device_mmio_region at a firmware whose lv1 handler is not read");
 
 /// The call for bus 2, 3 or 4.
-const OTHER_BUS: UnmodelledError = UnmodelledError::new(
-    "a map_device_mmio_region for bus 2, 3 or 4, whose path through lv1's map function is not \
-     read in full",
-);
+const OTHER_BUS: UnmodelledError = UnmodelledError::new("a map_device_mmio_region")
+    .when("the bus is 2, 3 or 4")
+    .needs("a full read of its path through lv1's map function");
 
 /// The call for a device of bus 1 above device 2.
-const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
-    "a map_device_mmio_region for a device of bus 1 other than devices 0, 1 and 2, whose lv1 \
-     lookup is not read",
-);
+const OTHER_DEVICE: UnmodelledError = UnmodelledError::new("a map_device_mmio_region")
+    .when("the device of bus 1 is not 0, 1 or 2")
+    .needs("a read of its lv1 lookup");
 
 /// The call for an open device whose regions no source gives.
 const UNREAD_REGIONS: UnmodelledError = UnmodelledError::new(

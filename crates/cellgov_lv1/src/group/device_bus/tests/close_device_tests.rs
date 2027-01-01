@@ -3,6 +3,7 @@
 use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::device_bus::{DmaMapping, DmaRegion, StorageBusOpen, StorageDeviceOpen};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
 
@@ -81,7 +82,7 @@ fn answered(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: CLOSE_DEVICE,
         unit: request.unit,

@@ -10,7 +10,7 @@ use cellgov_ps3_abi::lv1::spe::{game_os_spe_by_id, spe_irq_outlet_handler, SPE_I
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::construct::LogicalSpeState;
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -27,7 +27,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

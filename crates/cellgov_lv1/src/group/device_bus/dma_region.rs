@@ -80,22 +80,19 @@ const UNREAD_FIRMWARE: UnmodelledError = UnmodelledError::new(
 );
 
 /// The call for bus 2 or 3.
-const OTHER_BUS: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for bus 2 or 3, whose lv1 path is not read",
-);
+const OTHER_BUS: UnmodelledError = UnmodelledError::new("an allocate_device_dma_region")
+    .when("the bus is 2 or 3")
+    .needs("a read of its lv1 path");
 
 /// The call for a device of bus 1 other than devices 0, 1 and 2.
-const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for a device of bus 1 other than devices 0, 1 and 2, whose \
-     lv1 path is not read",
-);
+const OTHER_DEVICE: UnmodelledError = UnmodelledError::new("an allocate_device_dma_region")
+    .when("the device of bus 1 is not 0, 1 or 2")
+    .needs("a read of its lv1 path");
 
 /// A call for a device whose address allocator no lv1 read gives at the
 /// firmware.
-const NO_ALLOCATOR: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for a device whose lv1 address allocator is not read at the \
-     firmware",
-);
+const NO_ALLOCATOR: UnmodelledError = UnmodelledError::new("an allocate_device_dma_region")
+    .needs("a read of the device's address allocator in the lv1 of this firmware");
 
 /// lv1's own r3 with r4 to r10 cleared.
 pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {

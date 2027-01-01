@@ -31,10 +31,9 @@ fn an_owned_byte_stop_names_its_ea_its_real_address_and_the_owning_device() {
     );
     assert_eq!(
         stop_text(&KernelRunStop::DeviceOwned(access)),
-        "Fatal memory: Stopped: not modelled: the value of a byte that a device owns, at real \
-         address 0x80\n\
+        "Fatal memory: Stopped: not modelled: the value of a byte that a device owns\n\
          Debug memory: an access at EA 0x8000000000000080 by hardware thread 0 at pc \
-         0x800000000024f000\n\
+         0x800000000024f000, real address 0x80\n\
          Debug memory: the owner is bus 1 device 1, bus address 0x3010004 in region 0x3010000 \
          (slot 1)"
     );
@@ -51,11 +50,10 @@ fn an_owned_byte_stop_names_its_ea_its_real_address_and_the_owning_device() {
     };
     assert_eq!(
         stop_text(&KernelRunStop::Refused(refusal)),
-        "Fatal lv1: Stopped: not modelled: the value of a byte that a device owns, at real \
-         address 0x80\n\
-         Debug lv1: hypercall 95 from UnitId(1) at pc 0x0000000000000040: not modelled: a \
-         page table read at real 0x0000000000000080, a byte that the device of the register file \
-         at real 0x0000000000000100 owns (owners: 2)"
+        "Fatal lv1: Stopped: not modelled: the value of a byte that a device owns\n\
+         Debug lv1: hypercall 95 from UnitId(1) at pc 0x0000000000000040: a page table read at \
+         real 0x0000000000000080, a byte that the device of the register file at real \
+         0x0000000000000100 owns (owners: 2)"
     );
 }
 
@@ -64,9 +62,9 @@ fn an_owned_table_stop_with_no_pc_names_the_real_address_and_the_owning_device()
     let access = census_owned(DeviceOwnedCause::Table, None);
     assert_eq!(
         stop_text(&KernelRunStop::DeviceOwned(access)),
-        "Fatal memory: Stopped: not modelled: the value of a byte that a device owns, at real \
-         address 0x80\n\
-         Debug memory: a page table search by hardware thread 0\n\
+        "Fatal memory: Stopped: not modelled: the value of a byte that a device owns, when a \
+         page table search reads it\n\
+         Debug memory: a page table search by hardware thread 0, real address 0x80\n\
          Debug memory: the owner is bus 1 device 1, bus address 0x3010004 in region 0x3010000 \
          (slot 1)"
     );

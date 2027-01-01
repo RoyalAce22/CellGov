@@ -8,7 +8,7 @@ use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::PAUSE;
 
-use crate::answer::{HypercallRefusal, ThreadResume, UnmodelledError};
+use crate::answer::{unmodelled, HypercallRefusal, ThreadResume, UnmodelledError};
 use crate::external::wake_return;
 use crate::group::state::GroupStates;
 use crate::return_path::SavedMsrs;
@@ -87,7 +87,7 @@ pub(crate) fn wake_entry(
         let interrupt_left = a_wake_raises_an_interrupt(firmware, groups, storage, msrs)
             .map_err(|error| refusal(error.what))?;
         if !interrupt_left {
-            return Err(refusal(UNANSWERED_REQUEST));
+            return Err(refusal(unmodelled(UNANSWERED_REQUEST)));
         }
     }
     // lv1's timer sets the byte at +1830 as it ends the pause

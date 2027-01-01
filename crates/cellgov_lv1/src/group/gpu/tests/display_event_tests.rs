@@ -1,6 +1,6 @@
 use super::super::storage::tests::{own_word, Machine, FIRST_CONTEXT};
 use super::*;
-use crate::answer::HypercallDisposition;
+use crate::answer::{unmodelled, HypercallDisposition};
 use crate::group::interrupt::pause::PausedThread;
 use crate::{
     EventReceivePort, GpuEventSource, GpuFlips, IrqStateBitmapKey, IrqStateBitmapRegistration,
@@ -461,7 +461,9 @@ fn a_refused_event_changes_no_state_and_names_the_outlet() {
     let before = machine.hv.groups().clone();
     let refusal = HypercallRefusal::DisplayEvent {
         outlet: OUTLET,
-        what: "an event on a plug whose status and mask doublewords CellGov holds no storage for",
+        what: unmodelled(
+            "an event on a plug whose status and mask doublewords CellGov holds no storage for",
+        ),
     };
     assert_eq!(raise(&mut machine, 0), Err(refusal));
     assert_eq!(refusal.number(), None);
@@ -543,7 +545,10 @@ fn a_refused_event_keeps_the_state_and_the_first_refusal() {
     ];
     for (mut machine, outlet, what, kept) in rows {
         let before = machine.hv.groups().clone();
-        let refusal = HypercallRefusal::DisplayEvent { outlet, what };
+        let refusal = HypercallRefusal::DisplayEvent {
+            outlet,
+            what: unmodelled(what),
+        };
         assert_eq!(raise(&mut machine, 0), Err(refusal), "{what}");
         assert_eq!(machine.hv.groups(), &before, "{what}");
         assert_eq!(machine.hv.refusal(), kept.or(Some(refusal)), "{what}");

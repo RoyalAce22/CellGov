@@ -44,7 +44,7 @@ impl Lv2Host {
                 self.log_invariant_break(
                     "dispatch.spu_group_connect_event_system_module",
                     format_args!(
-                        "sys_spu_thread_group_connect_event: not modelled: the system-module \
+                        "sys_spu_thread_group_connect_event: CellGov refuses the system-module \
                          event type, which group {group_id:#x} asked for; returning CELL_EINVAL"
                     ),
                 );

@@ -7,6 +7,7 @@ use crate::group::network::interrupt_port::{connect_port, OUTLET, UNKNOWN_ID};
 use crate::group::network::NetworkState;
 use crate::group::spe::{LogicalSpe, LogicalSpeState};
 use crate::{answered_numbers, AddressSpace, AddressSpaceChange, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{
     CONNECT_INTERRUPT_EVENT_RECEIVE_PORT, CONSTRUCT_EVENT_RECEIVE_PORT, OPEN_DEVICE,
@@ -139,7 +140,7 @@ fn answered(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: CONNECT_INTERRUPT_EVENT_RECEIVE_PORT,
         unit: request.unit,

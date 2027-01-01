@@ -207,7 +207,7 @@ fn an_unknown_line_on_a_bound_outlet_is_a_refusal_that_names_the_interrupt() {
         event,
         Err(HypercallRefusal::DeviceInterrupt {
             interrupt: INTERRUPT,
-            what: UNKNOWN_LINE,
+            what: unmodelled(UNKNOWN_LINE),
         })
     );
 }
@@ -241,7 +241,9 @@ fn a_raise_that_the_model_does_not_cover_is_a_device_interrupt_refusal() {
         event,
         Err(HypercallRefusal::DeviceInterrupt {
             interrupt: INTERRUPT,
-            what: "an interprocessor interrupt to a thread whose unit gives no running registers",
+            what: unmodelled(
+                "an interprocessor interrupt to a thread whose unit gives no running registers"
+            ),
         })
     );
 }
@@ -259,8 +261,9 @@ fn a_refusal_of_the_event_is_a_device_interrupt_refusal_that_names_the_interrupt
         event,
         Err(HypercallRefusal::DeviceInterrupt {
             interrupt: INTERRUPT,
-            what:
+            what: unmodelled(
                 "an event on a plug whose status and mask doublewords CellGov holds no storage for",
+            ),
         })
     );
 }
@@ -289,7 +292,9 @@ fn a_signal_at_a_firmware_with_no_logical_ppe_id_is_a_refusal() {
         event,
         Err(HypercallRefusal::DeviceInterrupt {
             interrupt: INTERRUPT,
-            what: "an interprocessor interrupt at a firmware whose logical PPE id no table gives",
+            what: unmodelled(
+                "an interprocessor interrupt at a firmware whose logical PPE id no table gives"
+            ),
         })
     );
 }
@@ -356,7 +361,7 @@ fn a_status_write_that_a_device_register_file_cannot_settle_is_a_device_interrup
         event,
         Err(HypercallRefusal::DeviceInterrupt {
             interrupt: INTERRUPT,
-            what: "a memory write that a device register file cannot settle",
+            what: unmodelled("a memory write that a device register file cannot settle"),
         })
     );
 }

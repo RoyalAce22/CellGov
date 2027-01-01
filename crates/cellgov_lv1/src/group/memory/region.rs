@@ -33,7 +33,7 @@ use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey
 use super::allocator::{CounterDraw, HeldRegions};
 use super::storage::{self, ALLOCATED_STORAGE_BASE};
 use super::{REGION_COUNTER_SOURCE, REGION_SOURCE, REGION_STORAGE_SOURCE, STORAGE_END_SOURCE};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -220,7 +220,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: ALLOCATE_MEMORY,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

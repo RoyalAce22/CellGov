@@ -1,4 +1,5 @@
 use super::*;
+use crate::answer::unmodelled;
 use crate::group::storage::StorageChange;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, READ_WRAPPER_SC_4_93};
 use cellgov_ps3_abi::lv1::storage_registration::registration;
@@ -108,7 +109,7 @@ fn the_record_names_the_read_site_and_the_basis_of_the_answer_or_refusal() {
             number: r.number,
             unit: r.unit,
             pc: r.pc,
-            what: "a refused return",
+            what: unmodelled("a refused return"),
         });
         let returned = read_record(&r, Some("4.93"), &storage, &refused_return);
         let expected = if basis.answered() {

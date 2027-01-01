@@ -51,7 +51,7 @@ fn a_device_interrupt_refusal_is_kept_as_the_first_refusal_and_changes_no_state(
     );
     let refusal = HypercallRefusal::DeviceInterrupt {
         interrupt: INTERRUPT,
-        what: UNKNOWN_LINE,
+        what: unmodelled(UNKNOWN_LINE),
     };
     assert_eq!(refused, Err(refusal));
     assert_eq!(hv.refusal(), Some(refusal));
@@ -77,7 +77,7 @@ fn a_device_interrupt_refusal_does_not_replace_an_earlier_refusal() {
         refused,
         Err(HypercallRefusal::DeviceInterrupt {
             interrupt: INTERRUPT,
-            what: UNKNOWN_LINE,
+            what: unmodelled(UNKNOWN_LINE),
         })
     );
     assert_eq!(hv.refusal(), Some(earlier));

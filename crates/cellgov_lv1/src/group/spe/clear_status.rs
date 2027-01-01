@@ -29,7 +29,9 @@ use super::shadow::{
     NO_SHADOW_PAGE,
 };
 use super::{EnabledSpe, LogicalSpe, SpeChange, SpeInterruptClass, SpeState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
+use crate::answer::{
+    unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError,
+};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
@@ -58,7 +60,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

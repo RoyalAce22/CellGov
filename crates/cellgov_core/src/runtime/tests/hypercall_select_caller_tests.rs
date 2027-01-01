@@ -154,7 +154,10 @@ fn a_selection_from_a_unit_that_refuses_the_load_is_refused_and_selects_nothing(
             number: SELECT_VIRTUAL_ADDRESS_SPACE,
             unit: UnitId::new(0),
             pc: PC,
-            what: "a selection from a unit that holds no SDR1 or HID6 for the page table load",
+            what: cellgov_diag::Gap::not_modelled(
+                cellgov_diag::System::Lv1,
+                "a selection from a unit that holds no SDR1 or HID6 for the page table load",
+            ),
         })
     );
     assert_eq!(rt.hypervisor().address_spaces().selected(), None);

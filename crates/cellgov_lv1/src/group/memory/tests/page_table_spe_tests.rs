@@ -127,7 +127,9 @@ fn write(index: u64, d0: u64, d1: u64, storage: &GuestMemory) -> HypercallDispos
 
 fn refusal_what(d: &HypercallDisposition) -> Option<&'static str> {
     match d {
-        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => Some(what),
+        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => {
+            Some(what.thing)
+        }
         _ => None,
     }
 }

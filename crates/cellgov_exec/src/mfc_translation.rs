@@ -4,6 +4,7 @@
 //! page table belongs to the PPU model, which the runtime does not name, so
 //! the caller that builds the machine gives the runtime an [`MfcTranslator`].
 
+use cellgov_diag::{Gap, System};
 use cellgov_mem::{ByteRange, GuestMemory};
 use cellgov_ps3_abi::hw::ppu_supervisor::SLB_VALID;
 use cellgov_ps3_abi::hw::spu_slb::MFC_SLB_ENTRIES;
@@ -101,13 +102,30 @@ pub enum MfcTranslationError {
         ea: u64,
     },
     /// The model gives no answer for this reason.
-    #[error("not modelled: the MFC translation of 0x{ea:016x}: {what}")]
+    #[error("the MFC translation of 0x{ea:016x}: {what}")]
     Unmodelled {
         /// The effective address.
         ea: u64,
         /// The reason.
         what: &'static str,
     },
+}
+
+impl MfcTranslationError {
+    /// The part of the MFC that CellGov does not model.
+    pub const fn gap(&self) -> Gap {
+        const INTERRUPT: Gap =
+            Gap::not_modelled(System::Spu, "the class 1 interrupt of an MFC command");
+        match self {
+            Self::Segment { .. } => INTERRUPT.when("no SLB entry holds the segment"),
+            Self::NotFound { .. } => INTERRUPT.when("no page table entry holds the page"),
+            Self::Protection { .. } => INTERRUPT.when("the page does not permit the access"),
+            Self::Unmodelled { what, .. } => {
+                Gap::not_modelled(System::Spu, "the address translation of an MFC command")
+                    .when(what)
+            }
+        }
+    }
 }
 
 /// The search of the page table in `memory` for the page of an effective

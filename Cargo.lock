@@ -257,6 +257,7 @@ dependencies = [
 name = "cellgov_core"
 version = "0.0.0"
 dependencies = [
+ "cellgov_diag",
  "cellgov_dma",
  "cellgov_effects",
  "cellgov_event",
@@ -315,6 +316,7 @@ dependencies = [
 name = "cellgov_exec"
 version = "0.0.0"
 dependencies = [
+ "cellgov_diag",
  "cellgov_dma",
  "cellgov_effects",
  "cellgov_event",
@@ -423,6 +425,7 @@ dependencies = [
 name = "cellgov_lv1"
 version = "0.0.0"
 dependencies = [
+ "cellgov_diag",
  "cellgov_effects",
  "cellgov_event",
  "cellgov_mem",
@@ -522,6 +525,7 @@ version = "0.0.0"
 dependencies = [
  "cellgov_compare",
  "cellgov_core",
+ "cellgov_diag",
  "cellgov_effects",
  "cellgov_event",
  "cellgov_exec",
@@ -572,6 +576,7 @@ version = "0.0.0"
 dependencies = [
  "cellgov_compare",
  "cellgov_core",
+ "cellgov_diag",
  "cellgov_dma",
  "cellgov_effects",
  "cellgov_event",

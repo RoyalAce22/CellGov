@@ -81,9 +81,9 @@ two boots run at once, that is the one that started last.
 stopped. For the details behind a line, find the same time in `debug.log`. Two
 forms of message say what a boot lacked, and you can search for them:
 
-- `Not modelled:` names a part of the console that CellGov does not have yet;
-- `not provided:` names a file or an option that the run needs, such as
-  `not provided: an image of region 2 of storage device 4 (--dev-flash)`.
+- `not modelled:` names a part of the console that CellGov does not have yet;
+- `not provided:` names a file that the run needs, and the option that gives it,
+  such as `not provided: /dev_flash (needs: --dev-flash)`.
 
 Each message has the time since the start of the run and a level such as `INFO`
 or `FATAL`. The terminal shows neither. When the guest prints, `debug.log` gets a

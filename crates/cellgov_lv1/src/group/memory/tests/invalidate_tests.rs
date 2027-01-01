@@ -118,7 +118,9 @@ fn cleared(indices: &[u64]) -> HypercallDisposition {
 
 fn refusal_what(d: &HypercallDisposition) -> Option<&'static str> {
     match d {
-        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => Some(what),
+        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => {
+            Some(what.thing)
+        }
         _ => None,
     }
 }

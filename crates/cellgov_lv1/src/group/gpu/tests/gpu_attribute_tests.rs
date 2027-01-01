@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::group::gpu::device_map::tests as map;
 use cellgov_event::UnitId;
 
@@ -220,7 +220,7 @@ fn a_call_with_no_sourced_answer_is_refused_by_name() {
                 number: GPU_ATTRIBUTE,
                 unit: UnitId::new(1),
                 pc: KERNEL_SC,
-                what,
+                what: unmodelled(what),
             }),
             "{firmware:?} {operation:#x}"
         );
@@ -231,7 +231,7 @@ fn a_call_with_no_sourced_answer_is_refused_by_name() {
         let refused = matches!(
             answer,
             HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. })
-                if what == unread
+                if what.thing == unread
         );
         assert!(refused, "{firmware:?}, no open: {answer:?}");
     }

@@ -17,7 +17,9 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use super::construct::SHADOW_PAGE_SHIFT;
 use super::shadow::{physical_area, write_status};
 use super::{SpeChange, SpeState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
+use crate::answer::{
+    unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError,
+};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::bitmap::IrqStateBitmapState;
 use crate::group::interrupt::irq_plug::PlugState;
@@ -48,7 +50,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

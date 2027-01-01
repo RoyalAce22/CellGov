@@ -1,6 +1,7 @@
 //! A device line waits until no runnable clock is before the tick of the commit
 //! that raised it.
 
+use cellgov_diag::{Gap, System};
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
 use cellgov_lv1::ThreadInterrupt;
 use cellgov_mem::RegisterRule;
@@ -230,7 +231,7 @@ fn a_kept_line_goes_before_the_lines_of_a_commit_at_its_tick() {
             rt.hypervisor().refusal(),
             Some(HypercallRefusal::DeviceInterrupt {
                 interrupt: OTHER_INTERRUPT,
-                what: UNKNOWN_LINE,
+                what: Gap::not_modelled(System::Lv1, UNKNOWN_LINE),
             }),
             "{row}"
         );
@@ -251,7 +252,7 @@ fn add_line_that_a_store_loses(rt: &mut Runtime) {
 
 const LINE_REFUSED: HypercallRefusal = HypercallRefusal::DeviceInterrupt {
     interrupt: INTERRUPT,
-    what: UNKNOWN_LINE,
+    what: Gap::not_modelled(System::Lv1, UNKNOWN_LINE),
 };
 
 #[test]

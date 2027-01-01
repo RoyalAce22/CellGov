@@ -64,7 +64,7 @@ fn a_caller_that_refuses_the_load_gets_a_refusal_and_the_selection_stays_unset()
         number: SELECT_VIRTUAL_ADDRESS_SPACE,
         unit: UnitId::new(1),
         pc: 0x8000_0000_0005_dd10,
-        what: CALLER_REFUSAL,
+        what: unmodelled(CALLER_REFUSAL),
     };
     assert_eq!(d, HypercallDisposition::Refused(expected));
     assert_eq!(hv.refusal(), Some(expected));

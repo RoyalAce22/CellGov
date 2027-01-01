@@ -296,7 +296,7 @@ fn a_call_that_reads_a_word_of_a_driver_info_block_that_a_device_owns_is_refused
         else {
             panic!("not refused: {refused:?}");
         };
-        assert_eq!(what, reason, "{offset:#x}");
+        assert_eq!(what.thing, reason, "{offset:#x}");
     }
 }
 

@@ -232,7 +232,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
         number: END_OF_INTERRUPT_EXT,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

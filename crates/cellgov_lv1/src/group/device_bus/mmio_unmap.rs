@@ -43,16 +43,14 @@ const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("an unmap_device_mmio_region at a firmware whose lv1 handler is not read");
 
 /// The call for bus 2, 3 or 4.
-const OTHER_BUS: UnmodelledError = UnmodelledError::new(
-    "an unmap_device_mmio_region for bus 2, 3 or 4, whose path through lv1's unmap function is \
-     not read in full",
-);
+const OTHER_BUS: UnmodelledError = UnmodelledError::new("an unmap_device_mmio_region")
+    .when("the bus is 2, 3 or 4")
+    .needs("a full read of its path through lv1's unmap function");
 
 /// The call for a device of bus 1 above device 2.
-const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
-    "an unmap_device_mmio_region for a device of bus 1 other than devices 0, 1 and 2, whose lv1 \
-     lookup is not read",
-);
+const OTHER_DEVICE: UnmodelledError = UnmodelledError::new("an unmap_device_mmio_region")
+    .when("the device of bus 1 is not 0, 1 or 2")
+    .needs("a read of its lv1 lookup");
 
 /// The call for an open device whose region slots no source gives.
 const UNREAD_REGIONS: UnmodelledError = UnmodelledError::new(
@@ -60,16 +58,14 @@ const UNREAD_REGIONS: UnmodelledError = UnmodelledError::new(
 );
 
 /// The call at an address inside a mapping, past its first byte.
-const INSIDE_MAPPING: UnmodelledError = UnmodelledError::new(
-    "an unmap_device_mmio_region at an address inside an MMIO mapping other than its start, whose \
-     free in lv1's region set is not read",
-);
+const INSIDE_MAPPING: UnmodelledError = UnmodelledError::new("an unmap_device_mmio_region")
+    .when("the address is inside an MMIO mapping and is not its start")
+    .needs("a read of the free in lv1's region set");
 
 /// The call for a mapping whose region a page table entry maps.
-const MAPPED_PAGE: UnmodelledError = UnmodelledError::new(
-    "an unmap_device_mmio_region while a page table entry maps a page of the mapping's MMIO, \
-     whose release calls methods of the region's users that are not read",
-);
+const MAPPED_PAGE: UnmodelledError = UnmodelledError::new("an unmap_device_mmio_region")
+    .when("a page table entry maps a page of the mapping's MMIO")
+    .needs("a read of the methods of the region's users that the release calls");
 
 /// lv1's own r3 with r4 to r10 cleared.
 fn lv1_answer(r3: u64) -> HypercallDisposition {

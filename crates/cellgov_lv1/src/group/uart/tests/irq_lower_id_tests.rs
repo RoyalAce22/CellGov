@@ -49,7 +49,7 @@ fn refused(r: &HypercallRequest) -> HypercallDisposition {
         number: CONFIGURE_VIRTUAL_UART_IRQ,
         unit: r.unit,
         pc: r.pc,
-        what: LOWER_FREE,
+        what: unmodelled(LOWER_FREE),
     })
 }
 
@@ -116,7 +116,7 @@ fn refused_released(r: &HypercallRequest) -> HypercallDisposition {
         number: CONFIGURE_VIRTUAL_UART_IRQ,
         unit: r.unit,
         pc: r.pc,
-        what: RELEASED,
+        what: unmodelled(RELEASED),
     })
 }
 

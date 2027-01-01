@@ -50,15 +50,15 @@ const UNREAD_FIRMWARE: UnmodelledError = UnmodelledError::new(
 );
 
 /// The call for bus 2 or 3.
-const OTHER_BUS: UnmodelledError = UnmodelledError::new(
-    "a connect_interrupt_event_receive_port for bus 2 or 3, whose lv1 path is not read",
-);
+const OTHER_BUS: UnmodelledError = UnmodelledError::new("a connect_interrupt_event_receive_port")
+    .when("the bus is 2 or 3")
+    .needs("a read of its lv1 path");
 
 /// The call for a device of bus 1 other than the network device.
-const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
-    "a connect_interrupt_event_receive_port for a device of bus 1 other than the network device, \
-     whose lv1 path is not read",
-);
+const OTHER_DEVICE: UnmodelledError =
+    UnmodelledError::new("a connect_interrupt_event_receive_port")
+        .when("the device of bus 1 is not the network device")
+        .needs("a read of its lv1 path");
 
 /// The call for an irq outlet.
 pub(super) const OUTLET: UnmodelledError = UnmodelledError::new(

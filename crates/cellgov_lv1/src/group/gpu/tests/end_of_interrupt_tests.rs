@@ -110,7 +110,7 @@ fn an_end_of_interrupt_whose_gpu_node_the_model_cannot_run_is_a_refusal() {
         else {
             panic!("not refused: {refused:?}");
         };
-        assert_eq!(what, reason);
+        assert_eq!(what.thing, reason);
         assert_eq!(machine.hv.groups(), &before, "{reason}");
     }
 }

@@ -671,7 +671,7 @@ fn a_call_that_the_model_does_not_answer_is_refused_by_name() {
     assert_eq!(named, GPU_ATTRIBUTE_OTHER_OPERATIONS);
     for operation in GPU_ATTRIBUTE_OTHER_OPERATIONS {
         let missing = unmodelled(operation).expect("a refusal for each operation");
-        assert!(missing.what.contains(&format!(" {operation:#x},")));
+        assert!(missing.what.thing.contains(&format!(" {operation:#x},")));
         let inputs = [SECOND, u64::from(operation), 0, 0, 0, 0];
         refused(&state, inputs, Some("4.93"), missing.what);
     }

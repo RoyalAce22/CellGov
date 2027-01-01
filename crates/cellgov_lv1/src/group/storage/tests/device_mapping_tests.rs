@@ -4,6 +4,7 @@
 use cellgov_ps3_abi::lv1::call::{CLOSE_DEVICE, UNMAP_DEVICE_DMA_REGION};
 
 use super::*;
+use crate::answer::unmodelled;
 use crate::{allocated_storage, real_mode_size, ALLOCATED_STORAGE_BASE};
 
 const BUS_ADDRESS: u64 = 0xC000_0000;
@@ -177,7 +178,7 @@ fn an_unmap_that_takes_the_buffer_of_a_waiting_request_is_a_refusal() {
                 number: UNMAP_DEVICE_DMA_REGION,
                 unit: UnitId::new(1),
                 pc: KERNEL_READ_SC,
-                what: "an unmap_device_dma_region for the disk or the flash device that unmaps the buffer of a request that the disk has not completed",
+                what: unmodelled("an unmap_device_dma_region for the disk or the flash device that unmaps the buffer of a request that the disk has not completed"),
             };
             assert_eq!(answer, HypercallDisposition::Refused(refused), "row {row}");
             assert_eq!(left, mappings, "row {row}");
@@ -227,7 +228,7 @@ fn a_close_that_would_leave_the_requests_of_a_storage_device_is_a_refusal() {
             number: CLOSE_DEVICE,
             unit: UnitId::new(1),
             pc: KERNEL_READ_SC,
-            what: "a close of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or of devices 0 to 6 of bus 4, which lv1 finds through unmodelled state",
+            what: unmodelled("a close of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or of devices 0 to 6 of bus 4, which lv1 finds through unmodelled state"),
         };
         assert_eq!(
             answer,

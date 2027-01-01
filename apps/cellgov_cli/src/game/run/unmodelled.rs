@@ -2,6 +2,8 @@
 
 use cellgov_archive::parse;
 use cellgov_core::Runtime;
+use cellgov_diag::{Gap, System};
+use cellgov_log::gap_line;
 use cellgov_lv2_archive::{
     caller_rows, census_class_label, gate_rows, name_rows, takes_caller_evidence,
     unmodelled_syscalls, UnmodelledSyscall, CALLER, CAPABILITY_GATE, NAME,
@@ -86,7 +88,8 @@ fn summary_line(rows: &[ReportRow<'_>]) -> String {
             None => row.ordinal.to_string(),
         })
         .collect();
-    format!("lv2: Not modelled: system call {}", calls.join(", "))
+    const CALLS: Gap = Gap::not_modelled(System::Lv2, "these system calls");
+    format!("{}: {}", gap_line(&CALLS), calls.join(", "))
 }
 
 pub(super) fn print(rt: &Runtime) {

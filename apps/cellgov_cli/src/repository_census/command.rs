@@ -10,6 +10,7 @@ use cellgov_boot::kernel::{
     FlashVolumeError, KernelRun, KernelRunError, KernelRunStop, KernelServices,
     SegmentServiceUnavailable, SelfSegmentService,
 };
+use cellgov_diag::{Gap, System};
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
 use cellgov_lv1::{
@@ -86,14 +87,15 @@ enum RepositoryCensusError {
         refused: RefusedSegment,
     },
     #[error(
-        "the boot stopped after {steps} steps and {reads} repository reads at {what}, and this \
-         host has no service for program segments: {unavailable}"
+        "the boot stopped after {steps} steps and {reads} repository reads ({}), and this host \
+         has no service for program segments: {unavailable}",
+        cellgov_log::gap_text(.what)
     )]
     NoSegmentService {
         steps: usize,
         reads: usize,
-        /// What the hypervisor refused.
-        what: &'static str,
+        /// The gap of the refusal.
+        what: Gap,
         unavailable: SegmentServiceUnavailable,
     },
     #[error(
@@ -332,8 +334,9 @@ fn report(
         records.extend(boot.storage_requests.iter().map(storage_request_record));
     }
     if args.empty_dev_flash2 {
-        let thing = "the files of /dev_flash2 (the volume is empty)";
-        records.push(Record::not_modelled("storage", thing));
+        const FILES: Gap = Gap::not_modelled(System::Storage, "the files of /dev_flash2")
+            .needs("the list of the files that the shell expects there");
+        records.push(Record::gap(&FILES));
     }
     records.extend(stop_records(boot, args.max_steps));
     records.extend(thread_records(0, boot.thread0.as_ref()));
@@ -443,7 +446,7 @@ fn check_segments(
         ) => Err(RepositoryCensusError::NoSegmentService {
             steps,
             reads,
-            what,
+            what: *what,
             unavailable: unavailable.clone(),
         }),
         _ => Ok(()),

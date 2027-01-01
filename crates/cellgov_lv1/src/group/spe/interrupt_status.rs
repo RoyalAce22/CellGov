@@ -13,7 +13,9 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use super::segment_interrupt;
 use super::shadow::{physical_interrupt_status, read_register, status_copy};
 use super::{LogicalSpe, SpeState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
+use crate::answer::{
+    unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError,
+};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -32,7 +34,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

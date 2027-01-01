@@ -1,4 +1,5 @@
 use super::*;
+use crate::answer::unmodelled;
 use crate::group::interrupt::InterruptGroupState;
 use crate::group::memory::region::MemoryState;
 use crate::group::state::StateChange;
@@ -212,7 +213,7 @@ fn refused(what: &'static str) -> HypercallDisposition {
         number: WRITE_VIRTUAL_UART,
         unit: UnitId::new(1),
         pc: KERNEL_SC,
-        what,
+        what: unmodelled(what),
     })
 }
 

@@ -8,6 +8,7 @@
 //! Facts: `topic:lv1.storage.device_read`, `topic:lv1.storage.device_request`,
 //! `topic:lv1.storage.device_completion`.
 
+use cellgov_diag::Gap;
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -335,7 +336,7 @@ pub struct StorageCompletion {
 impl StorageRequest {
     /// The refusal of the completion of this request, which names the
     /// hypercall that made the request.
-    pub(crate) fn refusal(&self, what: &'static str) -> HypercallRefusal {
+    pub(crate) fn refusal(&self, what: Gap) -> HypercallRefusal {
         let command = |command| HypercallRefusal::StorageCommand {
             unit: self.caller,
             pc: self.pc,

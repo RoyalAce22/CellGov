@@ -118,7 +118,9 @@ fn a_port_call_whose_id_an_outlet_holds_is_refused() {
             number: CONSTRUCT_EVENT_RECEIVE_PORT,
             unit: r.unit,
             pc: r.pc,
-            what: "an event receive port call whose port id the hypervisor already holds",
+            what: unmodelled(
+                "an event receive port call whose port id the hypervisor already holds"
+            ),
         })
     );
 }

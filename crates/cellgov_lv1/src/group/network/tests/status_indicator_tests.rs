@@ -3,6 +3,7 @@ use crate::answer::HypercallRefusal;
 use crate::group::device_bus::DeviceBusChange;
 use crate::group::memory::region::MemoryRegion;
 use crate::{answered_numbers, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::network::{STATUS_INDICATOR_BUS_RANGE_R3, STATUS_INDICATOR_NO_DEVICE_R3};
 use cellgov_ps3_abi::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
@@ -89,7 +90,7 @@ fn answered(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: NET_SET_INTERRUPT_STATUS_INDICATOR,
         unit: request.unit,

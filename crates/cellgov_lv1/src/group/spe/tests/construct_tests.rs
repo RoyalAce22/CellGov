@@ -74,7 +74,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
         number: CONSTRUCT_LOGICAL_SPE,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

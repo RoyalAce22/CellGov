@@ -20,7 +20,7 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::enable::EnabledSpeState;
 use super::{SpeChange, LOGICAL_SPE_NOTIFIER_SOURCE};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::request::HypercallRequest;
@@ -114,7 +114,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

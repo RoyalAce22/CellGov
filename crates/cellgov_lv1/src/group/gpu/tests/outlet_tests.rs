@@ -76,7 +76,7 @@ fn an_io_irq_call_before_the_open_is_refused_and_the_calls_after_it_get_the_capt
         panic!("not refused: {refused:?}");
     };
     assert_eq!(
-        what,
+        what.thing,
         "an io irq outlet call while a lower object id is free, so lv1 would give it that id"
     );
 
@@ -129,7 +129,7 @@ fn an_open_with_an_outlet_at_or_above_a_released_id_is_refused() {
         panic!("not refused: {refused:?}");
     };
     assert_eq!(
-        what,
+        what.thing,
         "an irq outlet of the GPU at or above a released object id, which lv1 frees at an unknown time"
     );
     let gpu = machine.hv.groups().gpu();
@@ -163,7 +163,7 @@ fn a_context_s_outlet_takes_the_lowest_free_id_and_its_free_releases_it() {
         panic!("not refused: {refused:?}");
     };
     assert_eq!(
-        what,
+        what.thing,
         "an irq outlet of the GPU at or above a released object id, which lv1 frees at an unknown time"
     );
     let contexts = machine.hv.groups().gpu().contexts();
@@ -210,7 +210,7 @@ fn a_free_clears_the_plug_s_bit_of_a_connected_outlet_and_refuses_with_no_bitmap
         panic!("not refused: {refused:?}");
     };
     assert_eq!(
-        what,
+        what.thing,
         "an IRQ plug whose status doubleword CellGov holds no storage for"
     );
     assert!(machine.hv.groups().gpu().contexts().contains_key(&0));

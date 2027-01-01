@@ -268,7 +268,7 @@ fn take_refusal(run: &KernelRun) -> (u64, &'static str) {
     else {
         panic!("the run stopped at {:?} {:x?}", run.stop, run.thread0);
     };
-    (pc, what)
+    (pc, what.thing)
 }
 
 #[test]

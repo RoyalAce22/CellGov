@@ -126,11 +126,14 @@ fn a_failed_check_and_a_refusal_keep_the_port_unconnected() {
             (
                 HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
                     number: CONNECT_IRQ_PLUG_EXT,
-                    what: "an IRQ plug call whose port id names no object CellGov holds",
+                    what,
                     ..
                 }),
                 None,
-            ) => {}
+            ) => assert_eq!(
+                what,
+                unmodelled("an IRQ plug call whose port id names no object CellGov holds")
+            ),
             (disposition, _) => panic!("{args:?}: {disposition:?}"),
         }
         assert_eq!(

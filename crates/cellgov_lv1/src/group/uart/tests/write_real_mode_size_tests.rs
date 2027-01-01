@@ -86,7 +86,9 @@ fn a_real_mode_write_buffer_is_refused_when_no_source_gives_the_real_mode_size()
             number: WRITE_VIRTUAL_UART,
             unit: r.unit,
             pc: r.pc,
-            what: "a virtual UART write buffer at a firmware with an unknown real mode size",
+            what: unmodelled(
+                "a virtual UART write buffer at a firmware with an unknown real mode size"
+            ),
         })
     );
 }

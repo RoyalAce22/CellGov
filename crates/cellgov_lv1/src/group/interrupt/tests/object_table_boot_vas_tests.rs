@@ -5,7 +5,7 @@ use cellgov_time::GuestTicks;
 
 use super::support::{boot_objects_below, first_port_id, BootObjects};
 use super::*;
-use crate::answer::{HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallDisposition, HypercallRefusal};
 use crate::request::HypercallRequest;
 use crate::Hypervisor;
 
@@ -69,7 +69,7 @@ fn a_port_call_before_the_boot_address_space_is_refused_and_keeps_no_port() {
             number: CONSTRUCT_EVENT_RECEIVE_PORT,
             unit: r.unit,
             pc: r.pc,
-            what: "an event receive port call while a lower object id is free, so lv1 would give it that id",
+            what: unmodelled("an event receive port call while a lower object id is free, so lv1 would give it that id"),
         })
     );
     assert!(hv.event_receive_ports().ports().is_empty());

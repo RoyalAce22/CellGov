@@ -1,5 +1,6 @@
 use super::*;
 use crate::answer::HypercallRefusal;
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::device_bus::GAME_OS_MMIO_MAPPINGS;
 use cellgov_time::GuestTicks;
@@ -90,7 +91,7 @@ fn answered(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: MAP_DEVICE_MMIO_REGION,
         unit: request.unit,

@@ -48,10 +48,9 @@ const WRAPPED_RANGE: UnmodelledError = UnmodelledError::new(
 );
 
 /// The call that maps memory outside the regions of `allocate_memory`.
-const OTHER_MEMORY: UnmodelledError = UnmodelledError::new(
-    "a gpu_context_iomap of memory outside the regions of allocate_memory, whose lv1 address \
-     translation is not read",
-);
+const OTHER_MEMORY: UnmodelledError = UnmodelledError::new("a gpu_context_iomap")
+    .when("the memory is outside the regions of allocate_memory")
+    .needs("a read of its lv1 address translation");
 
 /// Why lv1 or the model writes no page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

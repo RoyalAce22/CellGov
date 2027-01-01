@@ -21,7 +21,9 @@ use cellgov_ps3_abi::lv1::call::{
 use cellgov_ps3_abi::lv1::console::console_gate_off;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use crate::answer::{ConsoleWrite, HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{
+    unmodelled, ConsoleWrite, HypercallAnswer, HypercallDisposition, HypercallRefusal,
+};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -187,7 +189,7 @@ fn gate_refusal(
             number: request.number,
             unit: request.unit,
             pc: request.pc,
-            what,
+            what: unmodelled(what),
         },
     ))
 }

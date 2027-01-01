@@ -12,7 +12,7 @@ use cellgov_ps3_abi::lv1::call::GET_RTC;
 use cellgov_ps3_abi::lv1::rtc::{clock_word, get_rtc_handler, lv1_milliseconds, GET_RTC_KEPT_MS};
 
 use super::{PartitionChange, CLOCK_READ_SOURCE};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -76,7 +76,7 @@ pub(crate) fn get_rtc(
             number: request.number,
             unit: request.unit,
             pc: request.pc,
-            what: "a get_rtc at a firmware whose lv1 handler is not read",
+            what: unmodelled("a get_rtc at a firmware whose lv1 handler is not read"),
         });
     }
     let kept = last.unwrap_or(ClockRead {

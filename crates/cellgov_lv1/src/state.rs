@@ -14,7 +14,7 @@ use cellgov_mem::{ByteRange, GuestMemory, Line};
 use cellgov_ps3_abi::lv1::call::READ_REPOSITORY_NODE;
 use cellgov_time::GuestTicks;
 
-use super::answer::{HypercallDisposition, HypercallRefusal, ThreadResume};
+use super::answer::{unmodelled, HypercallDisposition, HypercallRefusal, ThreadResume};
 use super::decrementer_wake::{wake_entry, DecrementerWake};
 use super::device_interrupt::{device_entry, DeviceInterrupt, DeviceInterruptAnswer};
 use super::device_line::DeviceLines;
@@ -63,7 +63,9 @@ fn settled(
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what: "a memory write or DMA window change that a device register file cannot settle",
+        what: unmodelled(
+            "a memory write or DMA window change that a device register file cannot settle",
+        ),
     })
 }
 
@@ -523,11 +525,12 @@ impl Hypervisor {
             running,
         };
         let outcome = step_entry(event, load, &input).map_err(|stop| {
+            let refusal = load.refusal(stop.error.what);
             if self.refusal.is_none() {
-                self.refusal = Some(stop.refusal);
+                self.refusal = Some(refusal);
                 self.refused_segments.extend(stop.refused);
             }
-            stop.refusal
+            refusal
         })?;
         for change in outcome.changes {
             self.note_opened_segment(&change);
@@ -782,7 +785,7 @@ impl Hypervisor {
         request: &crate::StorageRequest,
         missing: MissingSectors,
     ) -> HypercallRefusal {
-        let refusal = request.refusal(missing.what(request.kind));
+        let refusal = request.refusal(unmodelled(missing.what(request.kind)));
         if self.refusal.is_none() {
             self.refusal = Some(refusal);
             self.missing_sectors = Some(missing);

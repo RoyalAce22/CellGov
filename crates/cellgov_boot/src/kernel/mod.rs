@@ -24,6 +24,7 @@ mod progress;
 mod segment_service;
 mod spe_area;
 mod spe_translation;
+mod stop_gap;
 
 pub use acquire::{kernel_of_record, KernelUnavailable, LoadedKernel};
 pub use device_mmio::{

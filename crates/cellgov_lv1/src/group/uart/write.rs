@@ -41,7 +41,9 @@ use super::request::PendingRequest;
 use super::shadow::{self, StatusInput};
 use super::system_manager;
 use super::{UartChange, UartState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
+use crate::answer::{
+    unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError,
+};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::raise::RaiseState;
 use crate::group::interrupt::InterruptGroupState;
@@ -106,7 +108,7 @@ pub(super) fn refuse(request: &HypercallRequest, what: &'static str) -> Hypercal
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

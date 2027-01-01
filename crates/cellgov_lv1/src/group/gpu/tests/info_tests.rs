@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::group::gpu::device_map::tests as map;
 use crate::group::gpu::storage::tests::Machine;
 use cellgov_event::UnitId;
@@ -37,7 +37,7 @@ fn refusal(what: &'static str) -> HypercallDisposition {
         number: GPU_GET_INFO,
         unit: UnitId::new(1),
         pc: KERNEL_SC,
-        what,
+        what: unmodelled(what),
     })
 }
 

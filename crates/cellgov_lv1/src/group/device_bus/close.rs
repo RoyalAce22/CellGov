@@ -62,10 +62,9 @@ const STORAGE_BUS: UnmodelledError = UnmodelledError::new(
 
 /// The close of a device with an MMIO mapping whose region a page table
 /// entry maps.
-const MAPPED_PAGE: UnmodelledError = UnmodelledError::new(
-    "a close_device while a page table entry maps a page of the MMIO of a mapping of the device, \
-     whose release calls methods of the region's users that are not read",
-);
+const MAPPED_PAGE: UnmodelledError = UnmodelledError::new("a close_device")
+    .when("a page table entry maps a page of the MMIO of a mapping of the device")
+    .needs("a read of the methods of the region's users that the release calls");
 
 /// The close at a firmware whose handler no lv1 image read shows.
 const UNREAD_FIRMWARE: UnmodelledError =

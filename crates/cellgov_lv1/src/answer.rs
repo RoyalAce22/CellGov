@@ -1,6 +1,7 @@
 //! What a handler gives back: an answer the runtime applies, or a typed
 //! refusal that stops the run.
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, DmaWindowChange};
@@ -301,7 +302,7 @@ pub enum HypercallRefusal {
         /// The address of its `sc`.
         pc: u64,
         /// The inputs the model does not cover.
-        what: &'static str,
+        what: Gap,
     },
     /// A handler must read a byte that a device owns, so CellGov does not
     /// know the byte's value. The storage of the byte exists.
@@ -388,7 +389,7 @@ pub enum HypercallRefusal {
         /// The command id, the low word of the call's r4.
         command: u32,
         /// The case that the model does not cover.
-        what: &'static str,
+        what: Gap,
     },
     /// lv1 accepted a request to end the caller's partition.
     ///
@@ -411,7 +412,7 @@ pub enum HypercallRefusal {
         /// The address that the interrupt saved in SRR0.
         pc: u64,
         /// The case that the model does not cover.
-        what: &'static str,
+        what: Gap,
     },
     /// lv1's event for a device interrupt is a case that the model does
     /// not cover.
@@ -419,7 +420,7 @@ pub enum HypercallRefusal {
         /// The device interrupt id.
         interrupt: u64,
         /// The case that the model does not cover.
-        what: &'static str,
+        what: Gap,
     },
     /// lv1's event for a display head is a case that the model does not
     /// cover.
@@ -428,7 +429,7 @@ pub enum HypercallRefusal {
         /// before it signals an outlet.
         outlet: u64,
         /// The case that the model does not cover.
-        what: &'static str,
+        what: Gap,
     },
     /// lv1's answer to an interrupt of a physical SPU is a case that the
     /// model does not cover.
@@ -438,17 +439,16 @@ pub enum HypercallRefusal {
         /// The interrupt class.
         class: u64,
         /// The case that the model does not cover.
-        what: &'static str,
+        what: Gap,
     },
 }
 
 impl std::error::Error for HypercallRefusal {}
 
-/// Where the run stopped and the problem, as [`HypercallRefusal::place`] and
-/// [`HypercallRefusal::problem`] give them.
+/// Where the run stopped, and the values of the case: its ids and addresses.
 impl std::fmt::Display for HypercallRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}: {}", self.place(), self.problem())
+        write!(f, "{}: {}", self.place(), self.case())
     }
 }
 
@@ -500,24 +500,49 @@ impl HypercallRefusal {
         }
     }
 
-    /// Why the run stopped. A case that the model does not cover starts with
-    /// `not modelled:`.
-    pub fn problem(&self) -> String {
+    /// The part of lv1 that CellGov does not model, or `None` for a partition
+    /// shutdown, which the guest asks for.
+    pub fn gap(&self) -> Option<Gap> {
+        let lv1 = |thing| Gap::not_modelled(System::Lv1, thing);
+        Some(match self {
+            Self::Unmodelled { number, .. } => {
+                lv1(lv1_call::lookup(*number).map_or("a hypercall with no name", |row| row.name))
+            }
+            Self::ProblemState { .. } => lv1("a hypercall from problem state")
+                .needs("a capture of lv1's hypercall table at this firmware"),
+            Self::UnmodelledInput { what, .. }
+            | Self::MediatedExternal { what, .. }
+            | Self::DeviceInterrupt { what, .. }
+            | Self::DisplayEvent { what, .. }
+            | Self::SpuInterrupt { what, .. }
+            | Self::StorageCommand { what, .. } => *what,
+            Self::DeviceOwnedByte { .. } => lv1("the value of a byte that a device owns"),
+            Self::RepositoryNode { .. } => lv1("the values of a repository node"),
+            Self::RepositorySecondValueUnobserved { .. } => {
+                lv1("the second value of a repository node")
+            }
+            Self::SystemManagerRequest { .. } => lv1("the system manager's reply to a request"),
+            Self::DispatcherRequest { part, .. } => {
+                lv1("the dispatcher manager's reply to a request").needs(part)
+            }
+            Self::PartitionShutdown { .. } => return None,
+        })
+    }
+
+    /// The ids and the addresses of the case.
+    pub fn case(&self) -> String {
         let node = |key: &RepositoryKey| format!("repository node {key}");
         match self {
-            Self::Unmodelled { number, .. } => {
+            Self::Unmodelled { number, .. } | Self::ProblemState { number, .. } => {
                 let name = lv1_call::lookup(*number).map_or("", |row| row.name);
                 let space = if name.is_empty() { "" } else { " " };
-                format!("not modelled: hypercall {number}{space}{name}")
-            }
-            Self::ProblemState { number, .. } => {
-                format!("not modelled: hypercall {number} from problem state at this firmware")
+                format!("hypercall {number}{space}{name}")
             }
             Self::UnmodelledInput { what, .. }
             | Self::MediatedExternal { what, .. }
             | Self::DeviceInterrupt { what, .. }
             | Self::DisplayEvent { what, .. }
-            | Self::SpuInterrupt { what, .. } => format!("not modelled: {what}"),
+            | Self::SpuInterrupt { what, .. } => what.thing.to_owned(),
             Self::DeviceOwnedByte {
                 what,
                 addr,
@@ -525,17 +550,16 @@ impl HypercallRefusal {
                 owners,
                 ..
             } => format!(
-                "not modelled: {what} at real 0x{addr:016x}, a byte that the device of the register \
-                 file at real 0x{owner:016x} owns (owners: {owners})"
+                "{what} at real 0x{addr:016x}, a byte that the device of the register file at real \
+                 0x{owner:016x} owns (owners: {owners})"
             ),
-            Self::RepositoryNode { key, .. } => format!("not modelled: {}", node(key)),
+            Self::RepositoryNode { key, .. } => node(key),
             Self::RepositorySecondValueUnobserved { key, .. } => {
-                format!("not modelled: the second value of {}", node(key))
+                format!("the second value of {}", node(key))
             }
-            Self::SystemManagerRequest { service, .. } => format!(
-                "not modelled: the system manager's reply to a request of service id \
-                 0x{service:04x}"
-            ),
+            Self::SystemManagerRequest { service, .. } => {
+                format!("the system manager's reply to a request of service id 0x{service:04x}")
+            }
             Self::DispatcherRequest {
                 service,
                 request,
@@ -550,8 +574,8 @@ impl HypercallRefusal {
                     eeprom_offset: *eeprom_offset,
                 };
                 format!(
-                    "not modelled: the reply to {request} of service 0x{service:x} on the dispatcher \
-                     manager's port ({part})"
+                    "the reply to {request} of service 0x{service:x} on the dispatcher manager's \
+                     port ({part})"
                 )
             }
             Self::StorageCommand {
@@ -560,7 +584,8 @@ impl HypercallRefusal {
                 what,
                 ..
             } => format!(
-                "not modelled: {what}, with command 0x{command:x} to storage device 0x{device:x}"
+                "{}, with command 0x{command:x} to storage device 0x{device:x}",
+                what.thing
             ),
             Self::PartitionShutdown { command, .. } => {
                 format!("the partition ends, with command 0x{command:x}")
@@ -632,16 +657,37 @@ impl std::fmt::Display for RequestId {
 /// - for a display event, [`HypercallRefusal::DisplayEvent`];
 /// - for an interrupt of an SPU, [`HypercallRefusal::SpuInterrupt`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("not modelled: {what}")]
+#[error("{}", what.thing)]
 pub(crate) struct UnmodelledError {
     /// The case, as the refusal names it.
-    pub(crate) what: &'static str,
+    pub(crate) what: Gap,
+}
+
+/// The gap of the case `what` of lv1.
+pub(crate) const fn unmodelled(what: &'static str) -> Gap {
+    Gap::not_modelled(System::Lv1, what)
 }
 
 impl UnmodelledError {
     /// The error for the case `what`.
     pub(crate) const fn new(what: &'static str) -> Self {
-        Self { what }
+        Self {
+            what: unmodelled(what),
+        }
+    }
+
+    /// The error, limited to the case `when`.
+    pub(crate) const fn when(self, when: &'static str) -> Self {
+        Self {
+            what: self.what.when(when),
+        }
+    }
+
+    /// The error, which depends on `needs`.
+    pub(crate) const fn needs(self, needs: &'static str) -> Self {
+        Self {
+            what: self.what.needs(needs),
+        }
     }
 
     /// The refusal of `request` for this case.

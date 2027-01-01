@@ -2,7 +2,7 @@
 //! hypercalls share: a non-SPE id gets no entry, and the handler refuses
 //! an unheld id or an SPE of an unread type.
 
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::interrupt::InterruptChange;
 use crate::group::spe::{shadow_storage, LogicalSpe, SpeChange, SHADOW_STORAGE_BASE};
 use crate::request::HypercallRequest;
@@ -29,7 +29,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
         number: r.number,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

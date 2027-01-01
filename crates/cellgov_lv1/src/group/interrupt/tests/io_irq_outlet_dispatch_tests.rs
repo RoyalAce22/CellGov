@@ -76,7 +76,9 @@ fn a_second_call_for_the_bound_interrupt_id_is_a_refusal_that_the_hypervisor_kee
         number: CONSTRUCT_IO_IRQ_OUTLET,
         unit: r.unit,
         pc: r.pc,
-        what: "an io irq outlet call for an interrupt id that an outlet is already bound to",
+        what: unmodelled(
+            "an io irq outlet call for an interrupt id that an outlet is already bound to",
+        ),
     };
     assert_eq!(again, HypercallDisposition::Refused(refusal));
     assert_eq!(hv.refusal(), Some(refusal));

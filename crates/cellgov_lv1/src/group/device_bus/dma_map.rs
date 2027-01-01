@@ -84,8 +84,9 @@ const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a map_device_dma_region at a firmware whose lv1 handler is not read");
 
 /// The call for bus 2 or 3.
-const OTHER_BUS: UnmodelledError =
-    UnmodelledError::new("a map_device_dma_region for bus 2 or 3, whose lv1 path is not read");
+const OTHER_BUS: UnmodelledError = UnmodelledError::new("a map_device_dma_region")
+    .when("the bus is 2 or 3")
+    .needs("a read of its lv1 path");
 
 /// The call for a device of bus 1 other than devices 0, 1 and 2.
 const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(

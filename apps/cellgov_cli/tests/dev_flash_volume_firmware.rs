@@ -190,8 +190,7 @@ fn the_kernel_gets_its_flash_sectors_only_with_the_options() {
         assert!(result.status.success(), "{}", text(&result.stderr));
         text(&result.stdout) + &text(&result.stderr)
     };
-    let missing =
-        "storage: Stopped: not provided: an image of region 2 of storage device 4 (--dev-flash)";
+    let missing = "storage: Stopped: not provided: /dev_flash (needs: --dev-flash)";
     let without = census(false);
     assert!(without.contains(missing), "{without}");
     assert!(!without.contains(": image "), "{without}");
@@ -207,7 +206,8 @@ fn the_kernel_gets_its_flash_sectors_only_with_the_options() {
         .filter(|line| line.contains(": image "))
         .collect();
     assert_eq!(found, sources);
-    let declared = "storage: Not modelled: the files of /dev_flash2 (the volume is empty)";
+    let declared = "storage: Not modelled: the files of /dev_flash2 (needs: the list of the files \
+                    that the shell expects there)";
     assert!(with.lines().any(|line| line == declared), "{with}");
     assert!(!without.contains(declared), "{without}");
     assert!(with.contains(": Stopped: "), "{with}");

@@ -40,8 +40,8 @@ firmware  1.00
 
 | Text | Meaning |
 | --- | --- |
-| `Not modelled: X` | CellGov does not support X yet. |
-| `not provided: X` | The run needs a file or an option. |
+| `Not modelled: X, when Y (needs: Z)` | CellGov does not support X yet, in the case Y. Z must come first. |
+| `Not provided: X (needs: Z)` | The run lacks the file X. Z gives it. |
 | `<bytes 4: 0x7e800400>` | Guest memory: the byte count, then the bytes. |
 | `guest: 143 bytes at 628 of TTY.log` | The guest printed 143 bytes, at offset 628 of `TTY.log`. |
 | `run: ended, ...` | The last line. Without it, the run is still going, was killed or crashed, or the log could not be written. |

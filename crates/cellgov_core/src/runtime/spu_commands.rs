@@ -15,6 +15,7 @@
 //! the C bit for a put. CellGov chose to charge no guest time for that
 //! write, and no source gives it.
 
+use cellgov_diag::{Gap, System};
 use cellgov_dma::{range_fault, DmaDirection, DmaQueue, DmaRequest};
 use cellgov_event::UnitId;
 use cellgov_exec::{AreaMainStorage, AreaMfc, MfcAccess, MfcRefusal, RefusedMfcCommand};
@@ -66,6 +67,21 @@ pub enum SpuMfcStop {
         /// The write that left the bytes.
         origin: UnsourcedOrigin,
     },
+}
+
+impl SpuMfcStop {
+    /// The part of the MFC that CellGov does not model.
+    pub const fn gap(&self) -> Gap {
+        match self {
+            Self::Command { command, .. } => command.refusal.gap(),
+            Self::TakenBack => Gap::not_modelled(System::Spu, "a queued MFC command")
+                .when("lv1 takes the SPU back"),
+            Self::UnsourcedMainStorage { .. } => Gap::not_modelled(
+                System::Spu,
+                "the value of a byte that a queued command reads",
+            ),
+        }
+    }
 }
 
 impl SpuStorageView<'_> {

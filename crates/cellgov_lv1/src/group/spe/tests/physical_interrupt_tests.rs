@@ -2,7 +2,7 @@
 //! bit of the physical SPU.
 
 use super::*;
-use crate::answer::{HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallDisposition, HypercallRefusal};
 use crate::group::interrupt::bitmap::{
     IrqStateBitmapKey, IrqStateBitmapRegistration, StatusShadowWrite,
 };
@@ -132,7 +132,7 @@ pub(super) fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisp
         number: r.number,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

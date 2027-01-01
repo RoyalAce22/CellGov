@@ -3,7 +3,7 @@ use super::reply_tests::{
     KERNEL_READ_SC, KERNEL_SC, PORT,
 };
 use super::*;
-use crate::answer::HypercallAnswer;
+use crate::answer::{unmodelled, HypercallAnswer};
 use crate::Hypervisor;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -58,7 +58,7 @@ fn a_stored_bytes_reply_past_the_free_bytes_of_the_receive_buffer_is_a_refusal()
             number: WRITE_VIRTUAL_UART,
             unit: UnitId::new(1),
             pc: KERNEL_SC,
-            what: RECEIVE_BUFFER_REFUSAL,
+            what: unmodelled(RECEIVE_BUFFER_REFUSAL),
         })
     );
 }

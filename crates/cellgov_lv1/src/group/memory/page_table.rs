@@ -39,7 +39,9 @@ use super::mmio_page::{self, MmioPage};
 use super::region as memory;
 use super::region::MemoryState;
 use super::storage::{self, AllocatedPage};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, PageTableLoad};
+use crate::answer::{
+    unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal, PageTableLoad,
+};
 use crate::group::device_bus::DeviceBusState;
 use crate::group::gpu::region_page::{self as gpu_page, GpuRegionPage};
 use crate::group::gpu::GpuState;
@@ -158,7 +160,7 @@ pub(super) fn refuse(request: &HypercallRequest, what: &'static str) -> Hypercal
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

@@ -55,7 +55,7 @@ fn destruct_refused(r: &HypercallRequest, what: &'static str) -> HypercallDispos
         number: DESTRUCT_IO_IRQ_OUTLET,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 
@@ -294,7 +294,7 @@ fn a_construct_for_the_unbound_interrupt_id_is_refused_while_its_old_id_is_relea
             number: CONSTRUCT_IO_IRQ_OUTLET,
             unit: r.unit,
             pc: r.pc,
-            what: "an io irq outlet call at or above a released object id, which lv1 frees at an unknown time",
+            what: unmodelled("an io irq outlet call at or above a released object id, which lv1 frees at an unknown time"),
         })
     );
 }
@@ -444,7 +444,7 @@ fn a_connected_outlet_whose_plug_status_doubleword_has_no_storage_is_refused() {
             number: DESTRUCT_IO_IRQ_OUTLET,
             unit: r.unit,
             pc: r.pc,
-            what: "an IRQ plug whose status doubleword CellGov holds no storage for",
+            what: unmodelled("an IRQ plug whose status doubleword CellGov holds no storage for"),
         })
     );
 }

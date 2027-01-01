@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::group::device_bus::DeviceBusChange;
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
@@ -72,8 +72,9 @@ fn a_real_mode_indicator_is_refused_when_no_source_gives_the_real_mode_size() {
             number: NET_SET_INTERRUPT_STATUS_INDICATOR,
             unit: r.unit,
             pc: r.pc,
-            what:
+            what: unmodelled(
                 "a net_set_interrupt_status_indicator at a firmware with an unknown real mode size",
+            ),
         })
     );
 }

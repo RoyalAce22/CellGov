@@ -85,9 +85,9 @@ pub(super) const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
 ///
 /// The core calls slot 34 of the storage bus object's table
 /// [OFW-4.93 lv1 a:0x251D10-0x251D2C]. No read covers that method.
-const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
-    "a storage_send_device_command to the notification device, whose method is not read",
-);
+const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new("a storage_send_device_command")
+    .when("the device is the notification device")
+    .needs("a read of the device's method");
 
 /// The call for an open device whose commands CellGov does not model.
 const DEVICE_METHOD: UnmodelledError = UnmodelledError::new(

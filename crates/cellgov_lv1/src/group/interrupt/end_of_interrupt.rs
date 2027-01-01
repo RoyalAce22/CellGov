@@ -31,7 +31,9 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::bitmap::IrqStateBitmapKey;
 use super::{raise, InterruptChange, InterruptGroupState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{
+    unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError,
+};
 use crate::device_line::{DeviceLines, GPU_AUDIO_INTERRUPT};
 use crate::group::gpu::display_event::{outlets_with_a_cause, signal};
 use crate::group::gpu::{audio_outlet, GpuState};
@@ -88,7 +90,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 
@@ -171,7 +173,7 @@ pub(crate) fn end_of_interrupt(
     }
     let raised = match node_list_raises(state, firmware, id) {
         Ok(raised) => raised,
-        Err(what) => return refuse(request, what),
+        Err(error) => return error.refusal(request),
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(InterruptChange::EventCleared(id));
@@ -208,7 +210,7 @@ pub(crate) fn end_of_interrupt(
 ///
 /// # Errors
 ///
-/// Returns the refusal text in these cases:
+/// Returns the case of the refusal:
 /// - CellGov does not model the node;
 /// - [`io_irq_node_raise`] cannot resolve the device line;
 /// - [`type_0_spe_node_raise`] cannot read the status register;
@@ -219,7 +221,7 @@ fn node_list_raises(
     state: &EndState<'_>,
     firmware: &str,
     id: u64,
-) -> Result<Vec<u64>, &'static str> {
+) -> Result<Vec<u64>, UnmodelledError> {
     if state.interrupt.ports().port(id).is_some() {
         return Ok(Vec::new());
     }
@@ -234,25 +236,27 @@ fn node_list_raises(
     let mut contexts = state.gpu.context_outlets().values();
     if contexts.any(|&outlet| outlet == id) {
         let masks = state.interrupt.bitmaps().mask_history();
-        return outlets_with_a_cause(state.gpu, state.storage, masks).map_err(|error| error.what);
+        return outlets_with_a_cause(state.gpu, state.storage, masks);
     }
     let open = state.gpu.open_outlets();
     if audio_outlet(state.gpu) == Some(id) {
         return io_irq_node_raise(state, GPU_AUDIO_INTERRUPT).map(again);
     }
     if open.is_some_and(|outlets| outlets.contains(&id)) {
-        return Err(
+        return Err(UnmodelledError::new(
             "an end of interrupt on an irq outlet of the GPU open, whose node sets a bit of \
              unknown effect in GPU register 0x88008",
-        );
+        ));
     }
     if let Some(raises) = type_1_spe_node_raise(state.spe, firmware, id) {
         return Ok(again(raises));
     }
     if let Some(raises) = type_0_spe_node_raise(state.spe, firmware, state.storage, id) {
-        return raises.map(again);
+        return raises.map(again).map_err(UnmodelledError::new);
     }
-    Err("an end of interrupt on an irq outlet of a logical SPE, whose node list lv1 runs")
+    Err(UnmodelledError::new(
+        "an end of interrupt on an irq outlet of a logical SPE, whose node list lv1 runs",
+    ))
 }
 
 /// Checks whether the request line for `interrupt` gives its outlet another event.
@@ -262,19 +266,19 @@ fn node_list_raises(
 ///
 /// # Errors
 ///
-/// Returns the refusal text if the route is absent or the line is unknown.
+/// Returns the case of the refusal if the route is absent or the line is unknown.
 ///
 /// Facts: `topic:lv1.interrupt.a_device_interrupt_s_node`.
-fn io_irq_node_raise(state: &EndState<'_>, interrupt: u64) -> Result<bool, &'static str> {
+fn io_irq_node_raise(state: &EndState<'_>, interrupt: u64) -> Result<bool, UnmodelledError> {
     match state.lines.line_of(interrupt, state.storage) {
         Some(Line::High) => Ok(true),
         Some(Line::Low) => Ok(false),
-        Some(Line::Unknown) => {
-            Err("an end of interrupt on an irq outlet whose device's request line is unknown")
-        }
-        None => {
-            Err("an end of interrupt on an irq outlet whose device line the run does not route")
-        }
+        Some(Line::Unknown) => Err(UnmodelledError::new(
+            "an end of interrupt on an irq outlet whose device's request line is unknown",
+        )),
+        None => Err(UnmodelledError::new(
+            "an end of interrupt on an irq outlet whose device line the run does not route",
+        )),
     }
 }
 

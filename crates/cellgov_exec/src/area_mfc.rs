@@ -1,6 +1,7 @@
 //! What an SPU behind the area of a physical SPU asks the runtime when it
 //! issues its own MFC command, and why CellGov does not run a command.
 
+use cellgov_diag::{Gap, System};
 use cellgov_dma::{DmaRequest, MfcCommandError};
 use cellgov_mem::ByteRange;
 use cellgov_sync::RESERVATION_LINE_BYTES;
@@ -83,8 +84,28 @@ pub enum MfcRefusal {
     #[error("it reads the local store at 0x{0:05x}, which nothing wrote")]
     UnwrittenLocalStore(u32),
     /// CellGov does not run the command for this reason.
-    #[error("not modelled: this command, because {0}")]
+    #[error("{0}")]
     Unmodelled(&'static str),
+}
+
+impl MfcRefusal {
+    /// The part of the MFC that CellGov does not model.
+    pub const fn gap(&self) -> Gap {
+        match self {
+            Self::Invalid(_) => Gap::not_modelled(
+                System::Spu,
+                "the class 0 interrupt of a refused MFC command",
+            ),
+            Self::Translation(error) => error.gap(),
+            Self::UnwrittenLocalStore(_) => Gap::not_modelled(
+                System::Spu,
+                "the value of a local store byte that nothing wrote",
+            ),
+            Self::Unmodelled(reason) => {
+                Gap::not_modelled(System::Spu, "an MFC command").when(reason)
+            }
+        }
+    }
 }
 
 /// The word that `MFC_DAR` holds after a transfer of `len` bytes at the

@@ -2,6 +2,7 @@
 //! request, through the partition's own calls.
 
 use super::*;
+use crate::answer::unmodelled;
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
 use crate::group::interrupt::event_port::EventReceivePort;
 use crate::group::interrupt::InterruptChange;
@@ -102,7 +103,7 @@ fn a_clear_keeps_the_bits_that_it_does_not_name_and_needs_a_read_mailbox() {
                 number: CLEAR_SPE_INTERRUPT_STATUS,
                 unit: UnitId::new(1),
                 pc: 0x8000_0000_0004_EED8,
-                what: "an SPE interrupt status clear of the mailbox bit before the partition reads the mailbox word, which sets the bit again",
+                what: unmodelled("an SPE interrupt status clear of the mailbox bit before the partition reads the mailbox word, which sets the bit again"),
             }),
             "bits {bits:#x}"
         );
@@ -126,7 +127,9 @@ fn an_interrupt_status_call_of_another_class_is_refused_while_the_request_runs()
                     number,
                     unit: UnitId::new(1),
                     pc: 0x8000_0000_0004_EED8,
-                    what: "an interrupt status call of class 0 or 1 on an SPE that runs a request",
+                    what: unmodelled(
+                        "an interrupt status call of class 0 or 1 on an SPE that runs a request"
+                    ),
                 }),
                 "hypercall {number}, class {class}"
             );

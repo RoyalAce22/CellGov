@@ -28,7 +28,7 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use super::bitmap::{IrqStateBitmapKey, IrqStateBitmapState};
 use super::raise::unmasked;
 use super::{InterruptChange, PAUSED_THREAD_SOURCE};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::interprocessor::{clears_decrementer, RunningThread};
 use crate::request::HypercallRequest;
@@ -142,7 +142,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

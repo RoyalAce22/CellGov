@@ -4,6 +4,7 @@ use crate::group::device_bus::{DeviceBusChange, OpenDevice};
 use crate::group::network::indicator::NETWORK_DEVICE;
 use crate::identity::SYNTHETIC_CONSOLE_IDENTITY;
 use crate::{answered_numbers, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::OPEN_DEVICE;
 use cellgov_ps3_abi::lv1::network::{
@@ -66,7 +67,7 @@ fn mac_answer(mac: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(0, [mac, 0, 0, 0, 0, 0, 0]))
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: NET_CONTROL,
         unit: request.unit,

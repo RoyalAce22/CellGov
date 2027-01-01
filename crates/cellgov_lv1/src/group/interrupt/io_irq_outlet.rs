@@ -32,7 +32,7 @@ use super::irq_plug::PlugState;
 use super::object_table::{CapturedIdRefusal, ObjectTable};
 use super::raise;
 use super::{InterruptChange, IO_IRQ_BINDING_SOURCE};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -197,7 +197,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

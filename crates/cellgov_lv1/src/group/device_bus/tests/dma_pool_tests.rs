@@ -253,7 +253,7 @@ fn outcome(disposition: &HypercallDisposition) -> Outcome {
             Outcome::Status(answer.r3)
         }
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => {
-            Outcome::Refused(UnmodelledError::new(what))
+            Outcome::Refused(UnmodelledError { what: *what })
         }
         HypercallDisposition::Refused(refusal) => panic!("{refusal:?}"),
     }

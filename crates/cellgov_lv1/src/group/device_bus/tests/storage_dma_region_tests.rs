@@ -1,6 +1,7 @@
 use super::super::{dma_pool, DeviceBusChange, DmaRegion, StorageDeviceOpen};
 use super::*;
 use crate::answer::{HypercallAnswer, HypercallRefusal};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::ALLOCATE_DEVICE_DMA_REGION;
 use cellgov_time::GuestTicks;
@@ -99,7 +100,7 @@ fn allocated(region: DmaRegion) -> HypercallDisposition {
     HypercallDisposition::Answered(expected)
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: ALLOCATE_DEVICE_DMA_REGION,
         unit: request.unit,

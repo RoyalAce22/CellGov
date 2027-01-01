@@ -4,6 +4,7 @@ use crate::group::device_bus::{DeviceBusChange, OpenDevice};
 use crate::group::interrupt::event_port::EventReceivePort;
 use crate::group::spe::LogicalSpe;
 use crate::{answered_numbers, AddressSpace, AddressSpaceChange, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CONSTRUCT_EVENT_RECEIVE_PORT, OPEN_DEVICE};
 use cellgov_time::GuestTicks;
@@ -130,7 +131,7 @@ fn answered(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: CONNECT_INTERRUPT_EVENT_RECEIVE_PORT,
         unit: request.unit,

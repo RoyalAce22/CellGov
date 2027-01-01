@@ -41,10 +41,9 @@ const FULL_MAPPING_TABLE: UnmodelledError = UnmodelledError::new(
 ///
 /// lv1 finds the region in the list of the controller, which the two
 /// devices share. No read follows the call past that lookup.
-const OTHER_DISK_DEVICE: UnmodelledError = UnmodelledError::new(
-    "a map_device_dma_region for storage device 3 or 4 in a region that the partition allocated \
-     for the other of the two devices, whose lv1 path is not read",
-);
+const OTHER_DISK_DEVICE: UnmodelledError = UnmodelledError::new("a map_device_dma_region")
+    .when("a call for storage device 3 names a region allocated for device 4, or the reverse")
+    .needs("a read of its lv1 path");
 
 /// Answers the call for device r4 of bus 4, after the checks of the bus
 /// id and of the flags.

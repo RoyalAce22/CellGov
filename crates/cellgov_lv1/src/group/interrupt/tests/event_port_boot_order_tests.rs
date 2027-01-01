@@ -78,7 +78,7 @@ fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDispositi
         number: CONSTRUCT_EVENT_RECEIVE_PORT,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

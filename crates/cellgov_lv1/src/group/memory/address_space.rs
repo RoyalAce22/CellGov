@@ -20,7 +20,7 @@ use cellgov_mem::GuestMemory;
 use super::{
     page_table, ADDRESS_SPACE_SOURCE, PAGE_TABLE_STORAGE_SOURCE, SELECTED_ADDRESS_SPACE_SOURCE,
 };
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::object_table::{CapturedIdRefusal, HeldIdLayout, ObjectTable};
 use crate::request::{CallerTranslation, HypercallRequest};
@@ -247,7 +247,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

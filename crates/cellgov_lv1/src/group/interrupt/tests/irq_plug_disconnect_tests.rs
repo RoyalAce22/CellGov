@@ -279,7 +279,7 @@ fn a_plug_whose_status_doubleword_has_no_storage_is_refused_and_changes_nothing(
             number: DISCONNECT_IRQ_PLUG_EXT,
             unit: r.unit,
             pc: r.pc,
-            what: "an IRQ plug whose status doubleword CellGov holds no storage for",
+            what: unmodelled("an IRQ plug whose status doubleword CellGov holds no storage for"),
         })
     );
 }
@@ -296,7 +296,7 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
                 number: DISCONNECT_IRQ_PLUG_EXT,
                 unit: r.unit,
                 pc: r.pc,
-                what: "an IRQ plug call at a firmware whose lv1 handler is not read",
+                what: unmodelled("an IRQ plug call at a firmware whose lv1 handler is not read"),
             }),
             "{firmware:?}"
         );

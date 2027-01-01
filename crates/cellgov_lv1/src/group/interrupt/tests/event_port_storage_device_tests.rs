@@ -182,7 +182,9 @@ fn a_call_at_the_storage_sc_after_the_six_storage_ports_is_refused_and_keeps_the
             number: CONSTRUCT_EVENT_RECEIVE_PORT,
             unit: r.unit,
             pc: r.pc,
-            what: "an event receive port call whose port id the hypervisor already holds",
+            what: unmodelled(
+                "an event receive port call whose port id the hypervisor already holds"
+            ),
         })
     );
     assert_eq!(hv.event_receive_ports(), &held);

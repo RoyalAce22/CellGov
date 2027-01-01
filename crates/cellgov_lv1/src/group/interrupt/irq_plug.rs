@@ -28,7 +28,7 @@ use super::event_port::{EventReceivePort, EventReceivePortState};
 use super::pause::PausedThreadState;
 use super::raise::{self, RaiseState};
 use super::InterruptChange;
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::{HandlerInput, Hypercall};
 use crate::group::memory::address_space::AddressSpaceState;
 use crate::group::spe::LogicalSpeState;
@@ -62,7 +62,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

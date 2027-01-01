@@ -3,6 +3,7 @@ use crate::answer::HypercallRefusal;
 use crate::group::device_bus::{DeviceBusChange, OpenDevice};
 use crate::group::network::indicator::NETWORK_DEVICE;
 use crate::{answered_numbers, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::OPEN_DEVICE;
 use cellgov_ps3_abi::lv1::network::{
@@ -60,7 +61,7 @@ fn mask_set(mask: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: NET_SET_INTERRUPT_MASK,
         unit: request.unit,

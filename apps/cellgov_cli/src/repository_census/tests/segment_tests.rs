@@ -25,7 +25,7 @@ fn boot(
             number,
             unit: cellgov_event::UnitId::new(0),
             pc: 0x100,
-            what: "a case",
+            what: Gap::not_modelled(System::Lv1, "a case"),
         }),
         missing_sectors: None,
         sector_identities: Vec::new(),
@@ -80,8 +80,8 @@ fn a_boot_whose_reads_depend_on_the_hosts_keys_or_memory_gives_no_rows() {
             "a request, no service",
             boot(99, None, vec![]),
             Some(format!(
-                "the boot stopped after 10 steps and 0 repository reads at a case, and this host \
-                 has no service for program segments: {UNAVAILABLE}"
+                "the boot stopped after 10 steps and 0 repository reads (not modelled: a case), \
+                 and this host has no service for program segments: {UNAVAILABLE}"
             )),
         ),
         ("a request, a service", boot(99, served, vec![]), None),

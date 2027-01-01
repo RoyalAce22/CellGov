@@ -17,7 +17,7 @@ fn the_peer_of_a_service_port_holds_0_bytes_unless_the_partition_sent_a_part_of_
         number: GET_VIRTUAL_UART_PARAM,
         unit: UnitId::new(1),
         pc: KERNEL_SEND_SC,
-        what: PART_REFUSAL,
+        what: unmodelled(PART_REFUSAL),
     };
     for port in [AV_PORT, SYSTEM_MANAGER_PORT, DISPATCHER_PORT] {
         let cases = [

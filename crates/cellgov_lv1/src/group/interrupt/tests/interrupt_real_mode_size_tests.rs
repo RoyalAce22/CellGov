@@ -51,7 +51,9 @@ fn a_handler_row_firmware_with_no_real_mode_size_source_is_refused() {
             number: CONFIGURE_IRQ_STATE_BITMAP,
             unit: r.unit,
             pc: r.pc,
-            what: "an interrupt state bitmap at a firmware with an unknown real mode size",
+            what: unmodelled(
+                "an interrupt state bitmap at a firmware with an unknown real mode size"
+            ),
         })
     );
 }

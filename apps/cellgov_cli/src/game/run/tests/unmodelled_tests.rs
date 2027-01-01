@@ -49,6 +49,6 @@ fn the_report_carries_every_site_of_a_caller_and_the_warning_only_the_calls() {
     };
     assert_eq!(
         summary_line(&[row, named]),
-        "lv2: Not modelled: system call 9, 12 sys_a"
+        "lv2: Not modelled: these system calls: 9, 12 sys_a"
     );
 }

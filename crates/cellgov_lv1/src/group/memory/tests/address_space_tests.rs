@@ -99,7 +99,7 @@ fn refused_for(disposition: &HypercallDisposition, expected: &str) -> bool {
     matches!(
         disposition,
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. })
-            if *what == expected
+            if what.thing == expected
     )
 }
 
@@ -257,10 +257,8 @@ fn selecting_vas_id_zero_refuses_as_the_partition_default_address_space() {
     assert!(
         matches!(
             d,
-            HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-                what: "a selection of the partition's default address space",
-                ..
-            })
+            HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. })
+                if what.thing == "a selection of the partition's default address space"
         ),
         "{d:?}"
     );

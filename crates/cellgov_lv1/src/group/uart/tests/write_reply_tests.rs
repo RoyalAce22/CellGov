@@ -202,7 +202,7 @@ fn refused(what: &'static str) -> HypercallDisposition {
         number: WRITE_VIRTUAL_UART,
         unit: UnitId::new(1),
         pc: KERNEL_SC,
-        what,
+        what: unmodelled(what),
     })
 }
 

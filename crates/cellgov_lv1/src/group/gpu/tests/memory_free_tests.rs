@@ -2,7 +2,7 @@ use super::super::{
     GpuContext, GpuMemoryAllocation, GpuMemoryShare, GpuOpen, GpuRegions, GpuTile, GpuZcull,
 };
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{GPU_MEMORY_ALLOCATE, GPU_OPEN};
@@ -224,7 +224,7 @@ fn an_unread_firmware_is_refused_by_name() {
                 number: GPU_MEMORY_FREE,
                 unit: UnitId::new(1),
                 pc: KERNEL_SC,
-                what: "a gpu_memory_free at a firmware whose lv1 handler is not read",
+                what: unmodelled("a gpu_memory_free at a firmware whose lv1 handler is not read"),
             }),
             "{firmware:?}"
         );

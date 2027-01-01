@@ -50,10 +50,10 @@ fn an_unsourced_byte_stop_names_its_addresses_and_the_call_that_left_it() {
         assert_eq!(
             stop_text(&stop),
             format!(
-                "Fatal memory: Stopped: not modelled: the value of the byte at real address \
-                 0x1234620\n\
-                 Debug memory: hardware thread 1{at}, EA 0x80000000e0007620: hypercall 67 left a \
-                 copy of MFC_DAR"
+                "Fatal memory: Stopped: not modelled: the value of a byte that a hypercall left \
+                 in memory\n\
+                 Debug memory: hardware thread 1{at}, real address 0x1234620, EA \
+                 0x80000000e0007620: hypercall 67 left a copy of MFC_DAR"
             )
         );
     }
@@ -87,6 +87,36 @@ fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
             format!("Fatal boot: Stopped: a fault of unit 5{at}, which is no hardware thread\nDebug boot: {fault:?}")
         );
     }
+
+    // A fault at a gap has the gap as its reason.
+    let gap = FaultKind::Guest(cellgov_ppu::FAULT_UNMODELLED_STORAGE);
+    let at_gap = KernelRunStop::Fault {
+        thread: 1,
+        fault: gap,
+        pc: Some(0x110),
+    };
+    assert_eq!(
+        stop_text(&at_gap),
+        format!(
+            "Fatal memory: Stopped: not modelled: the storage at a real address\n\
+             Debug memory: a fault of hardware thread 1 at pc 0x0000000000000110\n\
+             Debug memory: {gap:?}"
+        )
+    );
+}
+
+#[test]
+fn a_partition_shutdown_is_a_planned_stop_with_no_gap() {
+    let stop = KernelRunStop::Refused(HypercallRefusal::PartitionShutdown {
+        unit: cellgov_event::UnitId::new(1),
+        pc: 0x40,
+        command: 0x100,
+    });
+    assert_eq!(
+        stop_text(&stop),
+        "Info lv1: Stopped: the partition ends, with command 0x100\n\
+         Debug lv1: hypercall 44 from UnitId(1) at pc 0x0000000000000040"
+    );
 }
 
 #[test]
@@ -98,7 +128,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
             number: 245,
             unit: cellgov_event::UnitId::new(1),
             pc: 0x8000_0000_000a_acc4,
-            what: "the completion of a storage_read",
+            what: Gap::not_modelled(System::Lv1, "the completion of a storage_read"),
         }),
         missing_sectors: Some(MissingSectors::NoSource { device, region }),
         sector_identities: Vec::new(),
@@ -114,30 +144,18 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         hypercall_sites: Default::default(),
         progress: Default::default(),
     };
-    let place = "\nDebug storage: hypercall 245 from UnitId(1) at pc 0x80000000000aacc4";
+    let place = "hypercall 245 from UnitId(1) at pc 0x80000000000aacc4";
     // The regions of the volumes that the options of the command give.
     let rows = [
-        (
-            (3, 1),
-            "not provided: an image of region 1 of storage device 3 (--dev-hdd0)",
-        ),
-        (
-            (3, 2),
-            "not provided: an image of region 2 of storage device 3 (--dev-hdd0)",
-        ),
-        ((3, 9), "not modelled: region 9 of storage device 3"),
-        (
-            (4, 2),
-            "not provided: an image of region 2 of storage device 4 (--dev-flash)",
-        ),
+        ((3, 1), "not provided: /dev_hdd0 (needs: --dev-hdd0)"),
+        ((3, 2), "not provided: /dev_hdd1 (needs: --dev-hdd0)"),
+        ((3, 9), "not modelled: a storage region"),
+        ((4, 2), "not provided: /dev_flash (needs: --dev-flash)"),
         (
             (4, 3),
-            "not provided: an image of region 3 of storage device 4 (--empty-dev-flash2)",
+            "not provided: /dev_flash2 (needs: --empty-dev-flash2)",
         ),
-        (
-            (4, 4),
-            "not provided: an image of region 4 of storage device 4 (--dev-flash3)",
-        ),
+        ((4, 4), "not provided: /dev_flash3 (needs: --dev-flash3)"),
     ];
     for ((device, region), text) in rows {
         let boot = KernelRun {
@@ -146,7 +164,11 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         };
         assert_eq!(
             shown(&stop_records(&boot, 10)),
-            format!("Fatal storage: Stopped: {text}{place}")
+            format!(
+                "Fatal storage: Stopped: {text}\n\
+                 Debug storage: {place}\n\
+                 Debug storage: the image of region {region} of storage device {device}"
+            )
         );
     }
     assert_eq!(census_rows("00", 10, &boot).expect("a census end"), vec![]);
@@ -166,7 +188,8 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         format!(
             "Fatal ppu: Stopped: a fault of hardware thread 1 at pc 0x0000000000000110\n\
              Debug ppu: {fault:?}\n\
-             Warn storage: not provided: an image of region 2 of storage device 4 (--dev-flash)"
+             Warn storage: Not provided: /dev_flash (needs: --dev-flash)\n\
+             Debug storage: the image of region 2 of storage device 4"
         )
     );
 
@@ -215,6 +238,13 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
                  gave no bytes: region 2 of storage device 4: {text}"
             )
         );
+        assert_eq!(
+            shown(&stop_records(&failed, 100)),
+            format!(
+                "Fatal storage: Stopped: region 2 of storage device 4: {text}\n\
+                 Debug storage: {place}"
+            )
+        );
     }
 
     // A read with no flag bit 2 has no bytes to give, and the census ends there.
@@ -223,6 +253,9 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         ..boot.clone()
     };
     assert_eq!(census_rows("00", 10, &clear).expect("a census end"), vec![]);
+    let text = shown(&stop_records(&clear, 10));
+    let line = "Fatal storage: Stopped: not modelled: a storage transfer, when flag bit 2 is clear";
+    assert_eq!(text.lines().next(), Some(line));
 
     let unnamed = KernelRun {
         missing_sectors: None,
@@ -230,8 +263,9 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
     };
     assert_eq!(
         shown(&stop_records(&unnamed, 10)),
-        "Fatal lv1: Stopped: not modelled: the completion of a storage_read\n\
-         Debug lv1: hypercall 245 from UnitId(1) at pc 0x80000000000aacc4"
+        format!(
+            "Fatal lv1: Stopped: not modelled: the completion of a storage_read\nDebug lv1: {place}"
+        )
     );
 }
 

@@ -118,7 +118,9 @@ fn write_in(memory: &MemoryState, d0: u64, d1: u64, storage: &GuestMemory) -> Hy
 
 fn refusal_what(d: &HypercallDisposition) -> Option<&'static str> {
     match d {
-        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => Some(what),
+        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => {
+            Some(what.thing)
+        }
         _ => None,
     }
 }

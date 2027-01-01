@@ -54,9 +54,9 @@ const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
 /// lv1 changes the entry, then writes the device's region table with
 /// the write of `storage_create_region` [OFW-4.93 lv1 a:0x25B490-0x25B4C0]
 /// [OFW-4.93 lv1 a:0x25B500-0x25B514]. No read covers that write.
-const TABLE_WRITE: UnmodelledError = UnmodelledError::new(
-    "a storage_set_region_acl that passes each check, whose region table write is not read",
-);
+const TABLE_WRITE: UnmodelledError = UnmodelledError::new("a storage_set_region_acl")
+    .when("the call passes each check")
+    .needs("a read of its region table write");
 
 /// Hypercall 252: the access entry for the `ss.laid` value r5 with the
 /// rights r6 on the region r4 of the storage device r3.

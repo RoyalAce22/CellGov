@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallAnswer;
+use crate::answer::{unmodelled, HypercallAnswer};
 use crate::group::interrupt::InterruptGroupState;
 use crate::group::memory::region::MemoryState;
 use crate::group::uart::write::write as write_virtual_uart;
@@ -119,7 +119,7 @@ fn refused(what: &'static str) -> HypercallDisposition {
         number: WRITE_VIRTUAL_UART,
         unit: UnitId::new(1),
         pc: KERNEL_SC,
-        what,
+        what: unmodelled(what),
     })
 }
 
@@ -153,7 +153,7 @@ fn the_refusal_text_and_number_name_hypercall_163_and_the_service_id() {
     assert_eq!(refusal.number(), Some(163));
     assert_eq!(
         refusal.to_string(),
-        "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: not modelled: the system \
+        "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: the system \
          manager's reply to a request of service id 0x0009"
     );
 }

@@ -132,7 +132,7 @@ fn a_type_0_call_after_the_six_is_refused_for_a_held_spe_id() {
             number: CONSTRUCT_LOGICAL_SPE,
             unit: r.unit,
             pc: r.pc,
-            what: "a logical SPE construct whose spe id the hypervisor already holds",
+            what: unmodelled("a logical SPE construct whose spe id the hypervisor already holds"),
         })
     );
 }
@@ -178,7 +178,9 @@ fn a_type_0_call_before_the_io_irq_outlets_is_refused_for_a_free_lower_id() {
             number: CONSTRUCT_LOGICAL_SPE,
             unit: r.unit,
             pc: r.pc,
-            what: "a logical SPE construct while a lower object id is free, so lv1 would give it that id",
+            what: unmodelled(
+                "a logical SPE construct while a lower object id is free, so lv1 would give it that id"
+            ),
         })
     );
 }

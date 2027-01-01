@@ -3,6 +3,8 @@
 //! The high half names the class: one prefix per PPE interrupt, and one
 //! per CellGov stop. The low half holds the class's detail.
 
+use cellgov_diag::{Gap, System};
+use cellgov_effects::FaultKind;
 use strum::VariantArray;
 
 use crate::instruction::PpuInstructionKind;
@@ -70,6 +72,34 @@ pub const FAULT_UNSOURCED_STORAGE: u32 = FAULT_UNMODELLED | 5;
 
 /// The class half of a fault code.
 const CLASS_MASK: u32 = 0xFFFF_0000;
+
+/// The part of the PPU that CellGov does not model, or `None` for a code of
+/// another cause.
+///
+/// The code of [`crate::exec::PpuFault::Unmodelled`] does not hold the name of
+/// the state.
+pub fn fault_gap(fault: FaultKind) -> Option<Gap> {
+    let FaultKind::Guest(code) = fault else {
+        return None;
+    };
+    const OWNED: Gap = Gap::not_modelled(System::Memory, "the value of a byte that a device owns");
+    Some(match code {
+        FAULT_UNMODELLED => Gap::not_modelled(System::Ppu, "a PPU state"),
+        FAULT_UNMODELLED_STORAGE => {
+            Gap::not_modelled(System::Memory, "the storage at a real address")
+        }
+        FAULT_DEVICE_OWNED_STORAGE => OWNED,
+        FAULT_DEVICE_OWNED_TABLE => OWNED.when("a page table search reads it"),
+        FAULT_REFUSED_REGISTER => {
+            Gap::not_modelled(System::Mmio, "this form of access to a device register")
+        }
+        FAULT_UNSOURCED_STORAGE => Gap::not_modelled(
+            System::Memory,
+            "the value of a byte that a hypercall left in memory",
+        ),
+        code => Gap::not_modelled(System::Ppu, unimplemented_kind(code)?.into()),
+    })
+}
 
 /// The class a PPU fault code names: a PPE interrupt, with the program
 /// interrupt split by its reason, or a CellGov stop.

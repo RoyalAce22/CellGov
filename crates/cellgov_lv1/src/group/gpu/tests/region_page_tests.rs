@@ -174,7 +174,7 @@ fn refused(machine: &mut Machine, page: u64) -> &'static str {
     else {
         panic!("not refused: {answer:?}");
     };
-    what
+    what.thing
 }
 
 #[test]

@@ -2,6 +2,7 @@ use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::device_bus::{StorageBusOpen, StorageDeviceOpen, StorageDevicePort};
 use crate::{answered_numbers, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{
     CONNECT_INTERRUPT_EVENT_RECEIVE_PORT, CONSTRUCT_EVENT_RECEIVE_PORT, OPEN_DEVICE,
@@ -102,7 +103,7 @@ fn disconnected_by(change: impl Into<StateChange>) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: DISCONNECT_INTERRUPT_EVENT_RECEIVE_PORT,
         unit: request.unit,

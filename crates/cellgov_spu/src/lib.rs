@@ -38,7 +38,7 @@ pub mod stop;
 pub mod timing;
 mod unit;
 
-pub use fault_codes::describe_guest_fault;
+pub use fault_codes::{describe_guest_fault, fault_gap};
 pub use unit::{step, SpuExecutionUnit, SpuSnapshot};
 
 #[cfg(test)]

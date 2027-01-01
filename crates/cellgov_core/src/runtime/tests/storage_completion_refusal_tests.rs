@@ -22,7 +22,10 @@ fn a_refused_event_leaves_the_sectors_in_memory_and_the_request_waiting() {
         number: STORAGE_READ,
         unit: CALLER,
         pc: READ_SC,
-        what: "an event on a plug of a thread that registered no interrupt state bitmap",
+        what: cellgov_diag::Gap::not_modelled(
+            cellgov_diag::System::Lv1,
+            "an event on a plug of a thread that registered no interrupt state bitmap",
+        ),
     };
     assert_eq!(rt.hypervisor().refusal(), Some(refusal));
     assert_eq!(rt.landed_refusal(), Some(StepError::HypercallRefused));

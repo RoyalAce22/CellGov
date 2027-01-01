@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::device_bus::{OPEN_DEVICE_BUS_RANGE_R3, OPEN_DEVICE_NO_BUS_R3};
@@ -50,7 +50,7 @@ fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDispositi
         number: OPEN_DEVICE,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

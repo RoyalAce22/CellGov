@@ -70,7 +70,8 @@ fn a_refused_gpu_command_ends_the_step_loop_as_a_fault_that_names_it() {
     };
     let ended = step_loop(&mut rt, &mut ctx).expect("the loop runs");
     let command = rt.refused_gpu_command().expect("a refused command");
-    let report = format!("GPU_COMMAND_REFUSED after 1 steps: {command}");
+    let gap = cellgov_log::gap_text(&command.stop.gap());
+    let report = format!("GPU_COMMAND_REFUSED after 1 steps: {gap}\n  {command}");
     assert_eq!(ended, (report, BootOutcome::Fault));
 }
 

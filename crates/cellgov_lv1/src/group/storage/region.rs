@@ -53,9 +53,9 @@ const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
 /// lv1 writes the device's region table through slot 41 of the device's
 /// virtual table [OFW-4.93 lv1 a:0x25AE34-0x25AE9C]. No read covers
 /// those write methods.
-const TABLE_WRITE: UnmodelledError = UnmodelledError::new(
-    "a storage_create_region that passes each check, whose region table write is not read",
-);
+const TABLE_WRITE: UnmodelledError = UnmodelledError::new("a storage_create_region")
+    .when("the call passes each check")
+    .needs("a read of its region table write");
 
 /// Hypercall 250: a new region of r5 sectors at the sector r4 of the
 /// storage device r3.

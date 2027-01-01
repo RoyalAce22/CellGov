@@ -2,6 +2,7 @@
 
 use crate::exec::SpuFault;
 use crate::state;
+use cellgov_diag::{Gap, System};
 use cellgov_effects::FaultKind;
 use cellgov_exec::ChannelPort;
 
@@ -148,6 +149,37 @@ pub(crate) fn guest_fault_for(fault: SpuFault) -> FaultKind {
             UNSOURCED_CHANNEL_DATA | u32::from(channel),
         ),
     }
+}
+
+/// The part of the SPU that CellGov does not model, or `None` for a fault of
+/// another cause.
+///
+/// The code of a refused MFC command does not hold the reason.
+pub fn fault_gap(fault: FaultKind) -> Option<Gap> {
+    let FaultKind::Guest(code) = fault else {
+        return None;
+    };
+    let spu = |thing| Gap::not_modelled(System::Spu, thing);
+    Some(match code & !FAULT_DETAIL_MASK {
+        FAULT_UNSUPPORTED_CHANNEL => spu("an SPU channel"),
+        FAULT_UNSUPPORTED_MFC_CMD | FAULT_REFUSED_MFC_CMD => spu("an MFC command"),
+        FAULT_UNIMPLEMENTED_INSN => spu("an SPU instruction"),
+        FAULT_UNSUPPORTED_CHANNEL_COUNT => spu("the count of an SPU channel"),
+        FAULT_CHANNEL_STALL => spu("the stall of an SPU channel").when("no event can end it"),
+        FAULT_RESERVED_TAG_UPDATE => {
+            spu("a tag-status update request").when("its value is reserved")
+        }
+        FAULT_UNDEFINED_CONVERSION_SCALE => spu("an SPU conversion").when("its scale is undefined"),
+        FAULT_DEVICE_OWNED_LINE => {
+            spu("the value of a byte that a device owns").when("an atomic command reads it")
+        }
+        FAULT_UNWRITTEN_LOCAL_STORE => spu("the value of a local store byte that nothing wrote"),
+        FAULT_DECREMENTER_HALTED => {
+            spu("a write to SPU_WrDec").when("MFC_CNTL halts the decrementer")
+        }
+        FAULT_UNSOURCED_CHANNEL => spu("the word of an SPU channel"),
+        _ => return None,
+    })
 }
 
 /// A reader's name for an SPU guest fault code, or `None` for a code

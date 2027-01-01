@@ -60,7 +60,8 @@ pub(super) const COMMAND_BUFFER: UnmodelledError = UnmodelledError::new(
 ///
 /// Facts: `topic:lv1.storage.packet_command`, `topic:lv1.storage.command_dispatcher`.
 pub(super) const OTHER_COMMAND: UnmodelledError =
-    UnmodelledError::new("a storage_send_device_command of a command id whose case is not read");
+    UnmodelledError::new("a storage_send_device_command")
+        .needs("a read of the case of its command id");
 
 /// The controller query whose data buffer is short.
 ///

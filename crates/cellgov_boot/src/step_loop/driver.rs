@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use cellgov_compare::BootOutcome;
 use cellgov_core::{Runtime, RuntimeStep, StepError};
-use cellgov_diag::{event, Place};
+use cellgov_diag::{event, Gap, Place};
 use cellgov_event::UnitId;
 
 use crate::diag::{
@@ -98,7 +98,10 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<(String, BootOut
             Err(StepError::HypercallRefused) => {
                 let diag = rt.hypervisor().refusal().map_or_else(
                     || format!("HYPERCALL_REFUSED after {} steps", ctx.steps),
-                    |refusal| format!("HYPERCALL_REFUSED after {} steps: {refusal}", ctx.steps),
+                    |refusal| {
+                        let stop = format!("HYPERCALL_REFUSED after {} steps", ctx.steps);
+                        refused_text(&stop, refusal.gap().as_ref(), &refusal)
+                    },
                 );
                 Some(fault_exit(ctx, diag, BootOutcome::Fault))
             }
@@ -112,14 +115,20 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<(String, BootOut
             Err(StepError::SpuMfcRefused) => {
                 let diag = rt.refused_spu_mfc().map_or_else(
                     || format!("SPU_MFC_REFUSED after {} steps", ctx.steps),
-                    |stop| format!("SPU_MFC_REFUSED after {} steps: {stop}", ctx.steps),
+                    |refused| {
+                        let stop = format!("SPU_MFC_REFUSED after {} steps", ctx.steps);
+                        refused_text(&stop, Some(&refused.stop.gap()), &refused)
+                    },
                 );
                 Some(fault_exit(ctx, diag, BootOutcome::Fault))
             }
             Err(StepError::GpuCommandRefused) => {
                 let diag = rt.refused_gpu_command().map_or_else(
                     || format!("GPU_COMMAND_REFUSED after {} steps", ctx.steps),
-                    |stop| format!("GPU_COMMAND_REFUSED after {} steps: {stop}", ctx.steps),
+                    |refused| {
+                        let stop = format!("GPU_COMMAND_REFUSED after {} steps", ctx.steps);
+                        refused_text(&stop, Some(&refused.stop.gap()), &refused)
+                    },
                 );
                 Some(fault_exit(ctx, diag, BootOutcome::Fault))
             }
@@ -134,6 +143,15 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<(String, BootOut
         if let Some(exit) = exit {
             return Ok(exit);
         }
+    }
+}
+
+/// The report of a refused step: `stop` with the gap, then a line for the
+/// values of the case.
+fn refused_text(stop: &str, gap: Option<&Gap>, case: &dyn std::fmt::Display) -> String {
+    match gap {
+        Some(gap) => format!("{stop}: {}\n  {case}", cellgov_log::gap_text(gap)),
+        None => format!("{stop}: {case}"),
     }
 }
 

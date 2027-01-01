@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::{answered_numbers, EventReceivePort, Hypervisor, InterruptChange};
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
@@ -57,7 +57,7 @@ fn refused(what: &'static str) -> HypercallDisposition {
         number: GPU_OPEN,
         unit: UnitId::new(1),
         pc: KERNEL_SC,
-        what,
+        what: unmodelled(what),
     })
 }
 

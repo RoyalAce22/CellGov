@@ -464,7 +464,7 @@ fn a_mode_2_flip_after_a_blank_with_no_display_event_is_refused_by_name() {
         let answer = answer(&state, GPU_CONTEXT_ATTRIBUTE, tick, &flip);
         let refused = match answer {
             HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => {
-                Some(what)
+                Some(what.thing)
             }
             HypercallDisposition::Answered(_) => None,
             other => panic!("{name}: {other:?}"),

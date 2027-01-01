@@ -1,3 +1,4 @@
+use crate::answer::unmodelled;
 use crate::return_path::{ExternalRaise, SavedMsrs};
 use crate::{
     HypercallAnswer, HypercallDisposition, HypercallRefusal, HypercallRequest, Hypervisor,
@@ -117,7 +118,7 @@ fn refusal(pc: u64, what: &'static str) -> HypercallRefusal {
     HypercallRefusal::MediatedExternal {
         unit: UNIT,
         pc,
-        what,
+        what: unmodelled(what),
     }
 }
 

@@ -250,8 +250,10 @@ fn an_update_for_a_paused_thread_whose_mask_cellgov_cannot_read_is_a_refusal() {
             number: DID_UPDATE_INTERRUPT_MASK,
             unit: r.unit,
             pc: r.pc,
-            what: "a raised status shadow bit of a thread whose mask doublewords CellGov holds \
+            what: unmodelled(
+                "a raised status shadow bit of a thread whose mask doublewords CellGov holds \
                    no storage for",
+            ),
         })
     );
     assert_eq!(hv.groups(), &before);

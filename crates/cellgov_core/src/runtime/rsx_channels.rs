@@ -65,6 +65,7 @@
 
 use std::collections::BTreeMap;
 
+use cellgov_diag::{Gap, System};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_lv1::{
@@ -194,6 +195,25 @@ pub enum GpuCommandStop {
         /// The number of bytes.
         length: u64,
     },
+}
+
+impl GpuCommandStop {
+    /// The part of the GPU that CellGov does not model.
+    pub const fn gap(&self) -> Gap {
+        const FIFO: Gap = Gap::not_modelled(System::Gpu, "the FIFO of a GPU context");
+        match self {
+            Self::Method { refusal, .. } => refusal.gap(),
+            Self::Read { .. } => FIFO.when("it gets no word at its offset"),
+            Self::Header(_) => FIFO.when("a word is no command"),
+            Self::NestedCall => FIFO.when("a CALL is inside a subroutine"),
+            Self::ReturnOutside => FIFO.when("a RETURN is outside a subroutine"),
+            Self::Unaligned(_) => FIFO.when("PUT or GET is not a multiple of 4"),
+            Self::NoEnd => FIFO.when("its commands have no end"),
+            Self::WordStore { .. } => {
+                FIFO.when("a store is not of the whole PUT, or comes before the set-up")
+            }
+        }
+    }
 }
 
 fn method_stop(queued: GpuQueuedMethod, refusal: GpuMethodRefusal) -> GpuCommandStop {

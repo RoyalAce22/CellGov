@@ -2,7 +2,7 @@ use super::super::context;
 use super::super::iomap::iomap;
 use super::super::{GpuContext, GpuCursor, GpuOpen, GpuRegions, GpuTile};
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::group::device_bus::{IoPage, IoPageTableEntry};
 use crate::group::memory::region::MemoryState;
 use crate::Hypervisor;
@@ -273,7 +273,7 @@ fn an_unread_firmware_is_refused_by_name() {
                 number: GPU_CONTEXT_FREE,
                 unit: UnitId::new(1),
                 pc: KERNEL_SC,
-                what: "a gpu_context_free at a firmware whose lv1 handler is not read",
+                what: unmodelled("a gpu_context_free at a firmware whose lv1 handler is not read"),
             }),
             "{firmware:?}"
         );

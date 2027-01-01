@@ -72,7 +72,7 @@ fn refused(r: &HypercallRequest) -> HypercallDisposition {
         number: READ_VIRTUAL_UART,
         unit: r.unit,
         pc: r.pc,
-        what: REFUSED_WHAT,
+        what: unmodelled(REFUSED_WHAT),
     })
 }
 

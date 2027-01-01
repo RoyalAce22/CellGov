@@ -56,9 +56,9 @@ const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
 /// lv1 unlinks the region, then writes the device's region table with
 /// the write of `storage_create_region` [OFW-4.93 lv1 a:0x25CBA0-0x25CBB4].
 /// No read covers that write.
-const TABLE_WRITE: UnmodelledError = UnmodelledError::new(
-    "a storage_delete_region that passes each check, whose region table write is not read",
-);
+const TABLE_WRITE: UnmodelledError = UnmodelledError::new("a storage_delete_region")
+    .when("the call passes each check")
+    .needs("a read of its region table write");
 
 /// Hypercall 251: the deletion of the region r4 of the storage device
 /// r3.

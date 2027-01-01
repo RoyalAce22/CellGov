@@ -54,7 +54,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
         number: DID_UPDATE_INTERRUPT_MASK,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

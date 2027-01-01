@@ -1,6 +1,6 @@
 use super::super::GpuContext;
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
@@ -48,7 +48,7 @@ fn refusal(what: &'static str) -> HypercallDisposition {
         number: GPU_CONTEXT_INTR,
         unit: UnitId::new(1),
         pc: KERNEL_SC,
-        what,
+        what: unmodelled(what),
     })
 }
 

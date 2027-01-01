@@ -1,6 +1,7 @@
 use super::*;
 use crate::answer::HypercallRefusal;
 use crate::{answered_numbers, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::device_bus::{
     IO_SEGMENT_NO_SPACE_R3, IO_SEGMENT_PAGE_SHIFT_R3, IO_SEGMENT_SIZE_R3,
@@ -64,7 +65,7 @@ fn given(segment: IoSegment) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: ALLOCATE_IO_SEGMENT,
         unit: request.unit,

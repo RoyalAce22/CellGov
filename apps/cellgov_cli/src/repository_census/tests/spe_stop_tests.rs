@@ -59,10 +59,7 @@ fn an_spe_area_stop_names_the_part_the_spu_and_each_address() {
             SpeAreaCause::Refused(SpuAreaRefusal::RunRequest(2)),
             "offset 0x401c of the problem state area",
             " at pc 0x8000000000043d2c",
-            Some(
-                "not modelled: a store of 0x2 to SPU_RunCntl, which asks the SPU to change its \
-                 isolated state",
-            ),
+            Some("a store of 0x2 to SPU_RunCntl, which asks the SPU to change its isolated state"),
         ),
         (
             0x5_FFFC,
@@ -93,14 +90,18 @@ fn an_spe_area_stop_names_the_part_the_spu_and_each_address() {
         // A refused access has no EA.
         let ea = (cause == UNMODELLED).then_some(0x8000_0000_E030_0000 + offset);
         let named = ea.map_or(String::new(), |ea| format!(", EA 0x{ea:016x}"));
-        let problem = match why {
-            Some(why) => format!("{why}, at {part}"),
-            None => format!("not modelled: {part}"),
+        let (gap, case) = match why {
+            Some(why) => (
+                "a change of the isolated state of an SPU",
+                format!("{why}, at {part}"),
+            ),
+            None => ("a byte of an SPU's area", part.to_string()),
         };
         assert_eq!(
             text(cause, offset, pc, ea),
             format!(
-                "Fatal spu: Stopped: {problem} of physical SPU 3\n\
+                "Fatal spu: Stopped: not modelled: {gap}\n\
+                 Debug spu: {case} of physical SPU 3\n\
                  Debug spu: hardware thread 1{at}, real address 0x{:x}{named}",
                 0x200_0008_0000 + offset,
             ),

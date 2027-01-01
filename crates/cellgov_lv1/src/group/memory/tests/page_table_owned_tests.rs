@@ -276,7 +276,7 @@ mod two_owners {
         assert_eq!(
             refusal.to_string(),
             format!(
-                "hypercall 95 from UnitId(1) at pc 0x800000000005d2a0: not modelled: a page \
+                "hypercall 95 from UnitId(1) at pc 0x800000000005d2a0: a page \
                  table read at real 0x{addr:016x}, a byte that the device of the register file at \
                  real 0x{FILE:016x} owns (owners: 2)"
             )

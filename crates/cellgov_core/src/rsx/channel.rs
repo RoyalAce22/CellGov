@@ -17,6 +17,7 @@
 
 use std::collections::VecDeque;
 
+use cellgov_diag::{Gap, System};
 use cellgov_lv1::GpuSoftwareMethodError;
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::hw::rsx::{
@@ -145,10 +146,10 @@ pub enum GpuMethodRefusal {
     NoObject,
     /// The class of the object gives the method no effect that CellGov
     /// models.
-    #[error("not modelled: the method of {}{}", class_name(*.0), touches(*.1))]
+    #[error("the method of {}{}", class_name(*.0), touches(*.1))]
     Unmodelled(GpuObjectClass, Option<&'static str>),
     /// A method below 0x100 that CellGov does not model.
-    #[error("not modelled: the channel method")]
+    #[error("the channel method")]
     UnmodelledChannelMethod,
     /// The method cannot use the semaphore object, for one of these reasons:
     /// - no method selected an object;
@@ -166,6 +167,25 @@ pub enum GpuMethodRefusal {
     /// model.
     #[error(transparent)]
     Lv1(#[from] GpuSoftwareMethodError),
+}
+
+impl GpuMethodRefusal {
+    /// The part of the GPU that CellGov does not model.
+    pub const fn gap(&self) -> Gap {
+        const METHOD: Gap = Gap::not_modelled(System::Gpu, "a GPU method");
+        match self {
+            Self::UnknownObject(_) => METHOD.when("its handle names no object that it takes"),
+            Self::NoObject => METHOD.when("its subchannel has no object"),
+            Self::Unmodelled(..) => METHOD,
+            Self::UnmodelledChannelMethod => Gap::not_modelled(System::Gpu, "a channel method"),
+            Self::SemaphoreObject(_) => METHOD.when("the semaphore object does not take it"),
+            Self::NoSemaphoreOffset => METHOD.when("no method set the semaphore offset"),
+            Self::SemaphoreOffset(_) => {
+                METHOD.when("the semaphore offset is not aligned or lies outside the object")
+            }
+            Self::Lv1(error) => error.what,
+        }
+    }
 }
 
 fn class_name(class: GpuObjectClass) -> String {

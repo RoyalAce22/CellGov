@@ -78,7 +78,7 @@ fn decrementer_wakes_go_on_up_to_the_run_time_limit_of_the_spe_that_waits() {
                     panic!("limit {limit}: {refusal:?}");
                 };
                 assert_eq!(
-                    (number, what, wakes),
+                    (number, what.thing, wakes),
                     (expected, reason, expected_wakes),
                     "limit {limit}"
                 );

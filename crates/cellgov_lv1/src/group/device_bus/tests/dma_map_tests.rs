@@ -2,6 +2,7 @@ use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::memory::region::MemoryRegion;
 use crate::{answered_numbers, DmaRegion, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{ALLOCATE_DEVICE_DMA_REGION, OPEN_DEVICE};
 use cellgov_ps3_abi::lv1::device_bus::{
@@ -129,7 +130,7 @@ fn mapped_answer(mapping: DmaMapping) -> HypercallDisposition {
     mapped_at(mapping, test_real(mapping.lpar_address, 0))
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: MAP_DEVICE_DMA_REGION,
         unit: request.unit,

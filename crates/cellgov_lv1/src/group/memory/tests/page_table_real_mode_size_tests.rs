@@ -107,7 +107,7 @@ fn a_valid_real_mode_entry_is_refused_when_no_source_gives_the_real_mode_size() 
             number: WRITE_HTAB_ENTRY,
             unit: r.unit,
             pc: r.pc,
-            what: "a valid entry at a firmware with an unknown real mode size",
+            what: unmodelled("a valid entry at a firmware with an unknown real mode size"),
         })
     );
 }

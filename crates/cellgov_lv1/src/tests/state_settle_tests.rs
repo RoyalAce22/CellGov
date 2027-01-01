@@ -82,8 +82,9 @@ fn refused(disposition: &HypercallDisposition) -> bool {
             number: 7,
             unit,
             pc: 0x8000_0000_0000_1234,
-            what: "a memory write or DMA window change that a device register file cannot settle",
+            what,
         }) if *unit == UnitId::new(3)
+            && what.thing == "a memory write or DMA window change that a device register file cannot settle"
     )
 }
 

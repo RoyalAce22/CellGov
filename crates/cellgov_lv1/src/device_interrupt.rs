@@ -24,7 +24,7 @@ use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_time::GuestTicks;
 
-use crate::answer::{HypercallAnswer, HypercallRefusal, ThreadInterrupt, ThreadResume};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallRefusal, ThreadInterrupt, ThreadResume};
 use crate::device_line::GPU_AUDIO_INTERRUPT;
 use crate::external::wake_returns;
 use crate::group::gpu::audio_outlet;
@@ -87,7 +87,7 @@ pub(crate) fn device_entry(
     msrs: &SavedMsrs,
     running: &RunningThreads,
 ) -> Result<Option<(DeviceInterruptAnswer, Vec<StateChange>)>, HypercallRefusal> {
-    let refusal = |what: &'static str| HypercallRefusal::DeviceInterrupt {
+    let refusal = |what| HypercallRefusal::DeviceInterrupt {
         interrupt: device.interrupt,
         what,
     };
@@ -105,9 +105,9 @@ pub(crate) fn device_entry(
     match device.line {
         Line::Low => return Ok(None),
         Line::Unknown => {
-            return Err(refusal(
+            return Err(refusal(unmodelled(
                 "an unknown request line of a device interrupt whose irq outlet is bound",
-            ))
+            )))
         }
         Line::High => {}
     }
@@ -139,9 +139,9 @@ pub(crate) fn device_entry(
         })
         .collect();
     if storage.unsettled_by(&writes, &[]).is_some() {
-        return Err(refusal(
+        return Err(refusal(unmodelled(
             "a memory write that a device register file cannot settle",
-        ));
+        )));
     }
     let answer = DeviceInterruptAnswer {
         effects: event.effects,

@@ -6,6 +6,7 @@ use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::device_bus::{DeviceBusChange, DmaMapping, OpenDevice};
 use crate::{answered_numbers, Hypervisor};
+use cellgov_diag::Gap;
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, DmaWindow, DmaWindowChange, GuestAddr, PageSize, Region};
 use cellgov_ps3_abi::lv1::call::{
@@ -228,7 +229,7 @@ fn changed(change: NetworkChange) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+fn refused(request: &HypercallRequest, what: Gap) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: request.number,
         unit: request.unit,

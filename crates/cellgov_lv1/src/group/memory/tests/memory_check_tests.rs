@@ -10,6 +10,7 @@ use cellgov_ps3_abi::lv1::memory::{
 };
 use cellgov_time::GuestTicks;
 
+use crate::answer::unmodelled;
 use crate::{
     HypercallAnswer, HypercallDisposition, HypercallRefusal, HypercallRequest, Hypervisor,
 };
@@ -107,7 +108,7 @@ fn the_largest_size_passes_the_size_check_and_flag_bit_3_passes_the_flags_check(
             number: ALLOCATE_MEMORY,
             unit: flagged.unit,
             pc: flagged.pc,
-            what: "an allocation with flags in the low 4 bits of r6",
+            what: unmodelled("an allocation with flags in the low 4 bits of r6"),
         })
     );
 }
@@ -132,7 +133,7 @@ fn a_failed_check_is_refused_where_no_lv1_image_shows_the_checks() {
             number: ALLOCATE_MEMORY,
             unit: failing.unit,
             pc: failing.pc,
-            what,
+            what: unmodelled(what),
         })
     };
     let mut at_1_50 = Hypervisor::new();

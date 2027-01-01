@@ -107,7 +107,7 @@ fn a_construct_past_the_shadow_page_storage_is_refused() {
             number: CONSTRUCT_LOGICAL_SPE,
             unit: r.unit,
             pc: r.pc,
-            what: "a logical SPE construct past CellGov's shadow page storage",
+            what: unmodelled("a logical SPE construct past CellGov's shadow page storage"),
         })
     );
 }

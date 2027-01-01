@@ -184,7 +184,9 @@ fn a_decrementer_wake_whose_return_has_no_saved_msr_refuses_the_pause() {
             number: PAUSE,
             unit: UNIT,
             pc: IDLE_SC,
-            what: "an external interrupt on the return to a thread whose unit gives no saved MSR",
+            what: unmodelled(
+                "an external interrupt on the return to a thread whose unit gives no saved MSR"
+            ),
         })
     );
 }
@@ -265,7 +267,9 @@ fn a_refused_decrementer_wake_keeps_the_refusal_and_the_pause() {
         number: PAUSE,
         unit: UNIT,
         pc: IDLE_SC,
-        what: "an external interrupt on the return to a thread whose unit gives no saved MSR",
+        what: unmodelled(
+            "an external interrupt on the return to a thread whose unit gives no saved MSR",
+        ),
     };
     let resume = hv.wake_on_decrementer(&wake(1), &storage(PLUG_BIT), &SavedMsrs::default());
     assert_eq!(resume, Err(refusal));

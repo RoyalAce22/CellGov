@@ -28,7 +28,7 @@ use cellgov_ps3_abi::lv1::uart::{
 use super::buffer::{self, BufferCheck, BufferRegion};
 use super::shadow::UART_SHADOW_DOUBLEWORDS;
 use super::{UartChange, UartState};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{unmodelled, HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::event_port::EventReceivePort;
 use crate::group::interrupt::object_table::{CapturedIdRefusal, ObjectTable};
@@ -102,7 +102,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
         number: request.number,
         unit: request.unit,
         pc: request.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 

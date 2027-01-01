@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+cellgov_diag = { path = "../cellgov_diag" }
 cellgov_dma = { path = "../cellgov_dma" }
 cellgov_effects = { path = "../cellgov_effects" }
 cellgov_event = { path = "../cellgov_event" }

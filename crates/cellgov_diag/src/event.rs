@@ -2,7 +2,9 @@
 
 use std::borrow::Cow;
 
-/// What occurred. [`event!`](crate::event) builds one.
+use crate::Gap;
+
+/// What occurred. [`event!`](crate::event!) builds one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Event {
     /// The kind of the event, which stays the same when its words change.
@@ -55,6 +57,8 @@ pub enum Value {
     Flag(bool),
     /// A name, a path or the text of an error.
     Text(Cow<'static, str>),
+    /// A missing part. [`Gap::event`] builds the event.
+    Gap(Gap),
 }
 
 macro_rules! value_from {

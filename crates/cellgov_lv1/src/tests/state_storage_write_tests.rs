@@ -66,7 +66,9 @@ fn a_write_whose_event_is_a_refusal_changes_no_sector_and_waits() {
         number: STORAGE_WRITE,
         unit: UnitId::new(1),
         pc: 0x100,
-        what: "an event on a plug of a thread that registered no interrupt state bitmap",
+        what: unmodelled(
+            "an event on a plug of a thread that registered no interrupt state bitmap",
+        ),
     };
     assert_eq!(answer, Err(refusal));
     assert_eq!(hv.refusal(), Some(refusal));

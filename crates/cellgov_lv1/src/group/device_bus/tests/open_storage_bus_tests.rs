@@ -1,5 +1,5 @@
 use super::*;
-use crate::answer::HypercallRefusal;
+use crate::answer::{unmodelled, HypercallRefusal};
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::device_bus::{STORAGE_BUS, STORAGE_BUS_DEVICE};
@@ -95,7 +95,7 @@ fn device_minus_1_of_another_bus_and_bus_4_devices_off_the_table_stay_refusals()
             number: OPEN_DEVICE,
             unit: call.unit,
             pc: call.pc,
-            what,
+            what: unmodelled(what),
         });
         assert_eq!(
             open_device(&call, Some("4.93"), &held(0)),

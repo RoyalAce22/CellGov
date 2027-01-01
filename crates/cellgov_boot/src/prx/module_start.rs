@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use cellgov_core::{AddressSpaceId, Runtime, RuntimeStep, StepError};
-use cellgov_diag::{event, Event, Level, Place};
+use cellgov_diag::{event, Event, Gap, Level, Place, System};
 use cellgov_event::UnitId;
 use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -289,13 +289,18 @@ pub fn run_module_start(
                 ),
             );
         } else {
-            let stubbed = event!(
-                "module_start_stubbed",
-                "module_start: Not modelled: the producer that {module} waits for (its \
-                 module_start returns CELL_OK and does not run)",
-                module = prx_info.name.clone(),
-            );
+            const PRODUCER: Gap =
+                Gap::not_modelled(System::ModuleStart, "the producer that a module waits for");
+            let stubbed = PRODUCER.event("module_start_stubbed");
             sink.report(Stream::Notes, Level::Warn, now(rt), stubbed);
+            sink.debug(
+                now(rt),
+                event!(
+                    "module_start_not_run",
+                    "module_start: {module} returns CELL_OK and does not run",
+                    module = prx_info.name.clone(),
+                ),
+            );
             return Ok(ModuleStartOutcome::HleStubbed);
         }
     }

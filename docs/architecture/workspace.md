@@ -47,8 +47,10 @@ graph BT
   mem --> sync
   dma --> effects
   sync --> effects
+  diag --> exec
   effects --> exec
   event --> trace
+  diag --> lv1
   effects --> lv1
   effects --> lv2
   exec --> ppu
@@ -252,9 +254,10 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_micro_suite`   | thiserror                                                                  |
 | `cellgov_testkit`       | tempfile, thiserror                                                        |
 | `cellgov_core`          | strum, thiserror                                                           |
-| `cellgov_dma`           | thiserror                                                                  |
+| `cellgov_diag`          | none                                                                       |
 | `cellgov_event`         | strum                                                                      |
 | `cellgov_time`          | derive_more, serde                                                         |
+| `cellgov_dma`           | thiserror                                                                  |
 | `cellgov_mem`           | derive_more, serde, thiserror                                              |
 | `cellgov_effects`       | none                                                                       |
 | `cellgov_sync`          | derive_more                                                                |
@@ -272,7 +275,6 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_archive`       | thiserror                                                                  |
 | `cellgov_lv1_archive`   | thiserror                                                                  |
 | `cellgov_lv2_archive`   | strum, thiserror                                                           |
-| `cellgov_diag`          | none                                                                       |
 | `cellgov_boot`          | serde, serde_json, strum, thiserror, toml                                  |
 | `cellgov_install`       | aes, cbc, ctr, flate2, hmac, serde, sha1, sha2, thiserror, toml            |
 | `cellgov_terminal`      | ctrlc, terminal_size                                                       |

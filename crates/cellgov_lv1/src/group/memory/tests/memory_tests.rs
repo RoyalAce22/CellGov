@@ -61,7 +61,7 @@ fn refused(what: &'static str) -> HypercallDisposition {
         number: ALLOCATE_MEMORY,
         unit: UnitId::new(1),
         pc: PC,
-        what,
+        what: unmodelled(what),
     })
 }
 

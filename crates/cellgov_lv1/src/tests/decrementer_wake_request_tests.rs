@@ -23,7 +23,7 @@ fn a_wait_for_a_request_is_refused_only_when_no_paused_thread_takes_an_interrupt
         number: PAUSE,
         unit: UNIT,
         pc: IDLE_SC,
-        what: UNANSWERED_REQUEST,
+        what: unmodelled(UNANSWERED_REQUEST),
     });
     let mut groups = raised_while_paused();
     groups.apply(

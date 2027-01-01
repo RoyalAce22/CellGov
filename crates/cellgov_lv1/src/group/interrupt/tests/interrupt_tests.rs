@@ -67,7 +67,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
         number: CONFIGURE_IRQ_STATE_BITMAP,
         unit: r.unit,
         pc: r.pc,
-        what,
+        what: unmodelled(what),
     })
 }
 
@@ -353,7 +353,7 @@ fn a_release_after_the_hypervisor_registers_a_bitmap_is_refused() {
         number: CONFIGURE_IRQ_STATE_BITMAP,
         unit: release.unit,
         pc: release.pc,
-        what: "the release of a registered interrupt state bitmap",
+        what: unmodelled("the release of a registered interrupt state bitmap"),
     };
     assert_eq!(
         hv.dispatch_with(&release, &storage()),

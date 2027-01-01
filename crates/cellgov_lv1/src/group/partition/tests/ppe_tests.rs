@@ -105,7 +105,9 @@ fn a_call_at_a_firmware_whose_lv1_handler_is_not_read_is_refused() {
                 number: GET_LOGICAL_PPE_ID,
                 unit: r.unit,
                 pc: r.pc,
-                what: "a logical PPE id call at a firmware whose lv1 handler is not read",
+                what: unmodelled(
+                    "a logical PPE id call at a firmware whose lv1 handler is not read"
+                ),
             }),
             "{firmware:?}"
         );

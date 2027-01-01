@@ -197,7 +197,7 @@ fn an_unknown_line_on_a_bound_outlet_stops_the_run_with_the_device_refusal() {
         rt.hypervisor().refusal(),
         Some(HypercallRefusal::DeviceInterrupt {
             interrupt: INTERRUPT,
-            what: UNKNOWN_LINE,
+            what: cellgov_diag::Gap::not_modelled(cellgov_diag::System::Lv1, UNKNOWN_LINE),
         })
     );
     assert!(!pending(&rt, OUTLET));
