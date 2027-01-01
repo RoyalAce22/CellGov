@@ -11,14 +11,12 @@ use cellgov_diag::{Gap, System};
 use cellgov_install::manifest::Sha256;
 use cellgov_log::{gap_line, stop_line, StopReason};
 use cellgov_lv1::{HypercallRefusal, MissingSectors};
-use cellgov_ps3_abi::lv1::call as lv1_call;
 use cellgov_ps3_abi::lv1::disk_region::{DEV_HDD0_REGION, DEV_HDD1_REGION};
 use cellgov_ps3_abi::lv1::flash_region::{DEV_FLASH2_REGION, DEV_FLASH3_REGION};
 use cellgov_ps3_abi::lv1::spe::{LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET};
 use cellgov_ps3_abi::lv1::storage_device_read::{
     DEV_FLASH_REGION, DISK_DEVICE_ID, FLASH_DEVICE_ID,
 };
-use cellgov_ps3_abi::lv2::syscall as lv2_syscall;
 
 use crate::boot_log::Level;
 
@@ -294,17 +292,10 @@ pub(super) fn thread_records(thread: u8, kernel: Option<&KernelPosition>) -> Vec
         Some(status) => format!("{status:?}"),
         None => "none".to_string(),
     };
-    let named = |number: u64, name: Option<&str>| match name {
-        Some(name) => format!("{number} {name}"),
-        None => number.to_string(),
-    };
     let hypercall = match &kernel.last_hypercall {
         Some(call) => format!(
             "last hypercall {}, pc 0x{:016x}, step {}, r3 to r10 {}",
-            named(
-                call.number,
-                lv1_call::lookup(call.number).map(|row| row.name)
-            ),
+            cellgov_log::Hypercall(call.number),
             call.pc,
             call.step,
             call.args.map(|arg| format!("0x{arg:x}")).join(" ")
@@ -314,10 +305,7 @@ pub(super) fn thread_records(thread: u8, kernel: Option<&KernelPosition>) -> Vec
     let system_call = match &kernel.last_system_call {
         Some(call) => format!(
             "last system call {}, pc 0x{:016x}, step {}",
-            named(
-                call.number,
-                lv2_syscall::lookup(call.number).and_then(|row| row.name)
-            ),
+            cellgov_log::SystemCall(call.number),
             call.pc,
             call.step
         ),

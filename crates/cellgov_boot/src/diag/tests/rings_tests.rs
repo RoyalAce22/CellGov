@@ -21,6 +21,6 @@ fn append_orphan_exit_info_appends_code_and_pc_when_some() {
     );
     assert_eq!(
         s,
-        "FAULT at step 100\n  earlier exit: code=66 PC=0x10abcdef"
+        "FAULT at step 100\n  earlier exit: code=0x42 PC=0x10abcdef"
     );
 }

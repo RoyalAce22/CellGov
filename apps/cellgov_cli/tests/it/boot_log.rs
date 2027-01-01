@@ -464,7 +464,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             &[
                 ("TRACE", "       -> LV2 tty_write (4 bytes)"),
                 ("TRACE", "       -> LV2 tty_write (oob, 0/8 readable)"),
-                ("TRACE", "       -> LV2 syscall 22"),
+                ("TRACE", "       -> LV2 sys_process_exit (22)"),
                 ("ERROR", "lv2 host invariant break at "),
             ],
         ),

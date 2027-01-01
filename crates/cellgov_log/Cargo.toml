@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 cellgov_diag = { path = "../cellgov_diag" }
+cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
 # Gzip for the logs of old boots. `cellgov_install` links the same crate for
 # its `decrypt` feature.
 flate2 = "1"
@@ -21,3 +22,5 @@ thiserror = "2"
 [dev-dependencies]
 cellgov_terminal = { path = "../cellgov_terminal" }
 cellgov_testkit = { path = "../cellgov_testkit", features = ["scratch"] }
+# The test of the names reads the source of `cellgov_ps3_abi`.
+proc-macro2 = "1"

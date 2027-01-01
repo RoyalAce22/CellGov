@@ -247,7 +247,7 @@ fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() 
 
     let report = &files[DEBUG_FILE];
     let cut = "WARN  boot log: cut: debug.log, limit 1500 bytes\n";
-    assert!(report.starts_with("CellGov log, format 3\n"), "{report}");
+    assert!(report.starts_with("CellGov log, format 4\n"), "{report}");
     assert!(report.ends_with(cut), "{report}");
     let [(oldest, first), (newest, last)] = ends("debug")[..] else {
         panic!("two end files: {:?}", files.keys());

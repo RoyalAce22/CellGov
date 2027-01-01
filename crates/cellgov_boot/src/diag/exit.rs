@@ -2,13 +2,13 @@
 //! max-steps report with every unit's state.
 
 use cellgov_core::Runtime;
-use cellgov_lv2::PpuThreadState;
+use cellgov_lv2::{PendingResponse, PpuThreadState};
 
 use crate::step_loop::{block_reason_label, PcRing, SyscallRing};
 
 use super::rings::{append_pc_ring_terse, append_syscall_ring};
 use super::{ascii_safe_preview, hex_row};
-use cellgov_log::guest_bytes;
+use cellgov_log::{guest_bytes, CellError};
 
 /// The last guest TTY write a run captured.
 #[derive(Debug, Clone)]
@@ -41,7 +41,9 @@ pub fn format_process_exit(
 ) -> String {
     let mut out = format!(
         "PROCESS_EXIT(code={}) at step {} (PC=0x{:08x})",
-        exit.code, steps, exit.call_pc
+        CellError(exit.code),
+        steps,
+        exit.call_pc
     );
 
     if let Some(tty) = last_tty {
@@ -116,7 +118,7 @@ pub(crate) fn append_unit_state_summary(out: &mut String, rt: &Runtime) {
             None => "no PPU thread".to_string(),
         };
         let pending = match rt.syscall_responses().peek(unit_id) {
-            Some(p) => format!(" pending={p:?}"),
+            Some(p) => format!(" pending={}", pending_text(p)),
             None => String::new(),
         };
         out.push_str(&format!(
@@ -128,3 +130,18 @@ pub(crate) fn append_unit_state_summary(out: &mut String, rt: &Runtime) {
         ));
     }
 }
+
+fn pending_text(response: &PendingResponse) -> String {
+    let error = match response {
+        PendingResponse::ReturnCode { code } => CellError::of_r3(*code),
+        _ => None,
+    };
+    match error {
+        Some(error) => format!("ReturnCode {{ code: {error} }}"),
+        None => format!("{response:?}"),
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/exit_tests.rs"]
+mod tests;

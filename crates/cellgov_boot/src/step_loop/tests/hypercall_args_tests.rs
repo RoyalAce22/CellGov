@@ -232,6 +232,8 @@ fn the_trace_names_a_hypercall_by_its_number_and_echoes_no_guest_text() {
     assert!(refused(TTY_WRITE, &records));
     assert_eq!(records.call_lines, ["       -> hypercall 403"]);
     assert_eq!(records.guest_text, []);
+    let named = run(255, 1, true);
+    assert_eq!(named.call_lines, ["       -> hypercall panic (255)"]);
 }
 
 #[test]
@@ -244,7 +246,7 @@ fn an_lv2_sys_process_exit_records_the_exit_and_the_syscall() {
         Some((0, SC_PC))
     );
     assert_eq!(records.syscalls, [(PROCESS_EXIT, SC_PC)]);
-    assert_eq!(records.call_lines, ["       -> LV2 syscall 22"]);
+    assert_eq!(records.call_lines, ["       -> LV2 sys_process_exit (22)"]);
 }
 
 #[test]

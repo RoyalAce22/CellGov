@@ -32,9 +32,9 @@ fn each_part_of_a_threads_state_is_a_record_of_its_own() {
     assert_eq!(
         shown(&thread_records(0, Some(&spinning_kernel()))),
         "Debug thread 0: pc 0x80000000002654e8, MSR 0x8000000000008032, status Runnable\n\
-         Debug thread 0: last hypercall 31 did_update_interrupt_mask, pc 0x800000000000807c, step \
+         Debug thread 0: last hypercall did_update_interrupt_mask (31), pc 0x800000000000807c, step \
          64420, r3 to r10 0xb 0x4000 0x0 0x0 0x0 0x0 0x0 0xffffffffffffffff\n\
-         Debug thread 0: last system call 141 sys_timer_usleep, pc 0x0000000000010230, step 64400\n\
+         Debug thread 0: last system call sys_timer_usleep (141), pc 0x0000000000010230, step 64400\n\
          Debug thread 0: last in problem state at pc 0x0000000000010234\n\
          Debug thread 0: the pc after each of its last steps\n  \
          0x80000000002654e0\n  0x80000000002654e8"
@@ -76,11 +76,11 @@ fn a_call_that_no_table_names_has_only_its_number() {
         "thread 0: last hypercall 65567, pc 0x800000000000807c, step 7, r3 to r10 0x0 0x0 0x0 0x0 \
          0x0 0x0 0x0 0x0"
     );
-    // The table has a row for 462, and the row has no name. A second table
-    // names 480, which CellGov's dispatcher routes by its number.
+    // The table has a row for 462, and the row has only a constant. A second
+    // table names 480, which CellGov's dispatcher routes by its number.
     for (number, name) in [
-        (462, "462"),
-        (480, "480 _sys_prx_load_module"),
+        (462, "UNS_FUNC_462 (462)"),
+        (480, "_sys_prx_load_module (480)"),
         (0x1_008d, "65677"),
     ] {
         let system_call = KernelPosition {

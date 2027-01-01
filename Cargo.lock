@@ -415,9 +415,11 @@ name = "cellgov_log"
 version = "0.0.0"
 dependencies = [
  "cellgov_diag",
+ "cellgov_ps3_abi",
  "cellgov_terminal",
  "cellgov_testkit",
  "flate2",
+ "proc-macro2",
  "thiserror",
 ]
 

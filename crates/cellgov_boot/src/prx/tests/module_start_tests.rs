@@ -1,7 +1,7 @@
 use super::*;
 
-const WAIT_SITE: &str =
-    "\n  last 2 syscalls:\n    LV2 #102 at 0x01968a50\n    LV2 #107 at 0x01968a90";
+const WAIT_SITE: &str = "\n  last 2 syscalls:\n    LV2 sys_mutex_lock (102) at 0x01968a50\n    \
+                         LV2 sys_cond_wait (107) at 0x01968a90";
 
 #[test]
 fn a_stalled_module_start_renders_its_rings_after_the_reason() {
@@ -32,7 +32,7 @@ fn an_incomplete_module_start_renders_its_rings_after_the_last_pc() {
         .find("last pc=0x0000000001968a90")
         .expect("last pc present");
     let site = text
-        .find("LV2 #107 at 0x01968a90")
+        .find("LV2 sys_cond_wait (107) at 0x01968a90")
         .expect("wait site present");
     assert!(head < site, "rings must follow the last pc: {text}");
 }

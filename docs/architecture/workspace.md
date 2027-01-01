@@ -142,7 +142,8 @@ Ten structural rules:
   returns an `Event`, which has no level; the host crate gives it one.
   *Why:* the host decides what a message means and where it goes.
 - `cellgov_log` holds the form and the words of a log, and the log files of
-  a run. It depends on `cellgov_diag` alone and makes the text of a record.
+  a run. It depends on `cellgov_diag` and `cellgov_ps3_abi` alone. It makes
+  the text of a record and shows the names of its numbers.
   It writes files, so it is above the host line. No runtime crate depends
   on it, directly or through another crate, and `host_line_guard` checks
   that. The command gives it the console identities, the names of the

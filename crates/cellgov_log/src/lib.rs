@@ -10,6 +10,8 @@
 //! The copy of a message starts with its time and its [`Level`]. It hides the
 //! directories of the host, the name of the user and the identity of a console.
 //!
+//! [`CellError`], [`SystemCall`] and [`Hypercall`] show a number with its name.
+//!
 //! The crate writes files, so it is above the host line and no runtime crate
 //! depends on it. It opens no terminal: the caller of [`hold`] gives the
 //! function that shows a warning about the log.
@@ -29,6 +31,7 @@ mod head;
 mod lines;
 mod mask;
 mod message;
+mod names;
 mod record;
 pub mod redact;
 mod share;
@@ -42,5 +45,6 @@ pub use head::{Build, Subject};
 pub use lines::{copy, copy_block, hold, open, stopped, Program, TtyLog};
 pub use mask::{CommandLine, Mask};
 pub use message::message;
+pub use names::{CellError, Hypercall, SystemCall};
 pub use share::{share, ShareError, SharedCopy};
 pub use shown_bytes::{guest_bytes, message_parts, without_marks, MessagePart};

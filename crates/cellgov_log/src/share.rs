@@ -54,8 +54,7 @@ pub enum ShareError {
     /// The log of the run has another format.
     #[error(
         "the {DEBUG_FILE} of the run {run} has {}, and this CellGov copies only format {FORMAT}. \
-         A log of an older format does not mark the bytes of guest memory. Boot again, and copy \
-         the new run",
+         Boot again, and copy the new run",
         found.map_or_else(|| "no format number".to_string(), |found| format!("format {found}"))
     )]
     Format {

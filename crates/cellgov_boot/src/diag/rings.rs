@@ -1,6 +1,7 @@
 //! Renders the stepper's PC and syscall rings into a report.
 
 use cellgov_core::Runtime;
+use cellgov_log::{CellError, SystemCall};
 
 use crate::step_loop::{PcRing, SyscallRing};
 
@@ -53,7 +54,7 @@ pub(crate) fn append_syscall_ring(out: &mut String, syscall_ring: &SyscallRing) 
             let name = format_hle_idx(idx);
             out.push_str(&format!("\n    HLE {name} at 0x{pc:08x}"));
         } else {
-            out.push_str(&format!("\n    LV2 #{nr} at 0x{pc:08x}"));
+            out.push_str(&format!("\n    LV2 {} at 0x{pc:08x}", SystemCall(nr)));
         }
     }
 }
@@ -67,10 +68,15 @@ pub(crate) fn append_orphan_exit_info(
     };
     diagnostic.push_str(&format!(
         "\n  earlier exit: code={} PC=0x{:08x}",
-        exit.code, exit.call_pc,
+        CellError(exit.code),
+        exit.call_pc,
     ));
 }
 
 #[cfg(test)]
 #[path = "tests/rings_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/rings_names_tests.rs"]
+mod names_tests;

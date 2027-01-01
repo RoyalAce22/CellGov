@@ -28,6 +28,7 @@ struct Gate<'a> {
     state: &'a str,
     reads: Option<&'a str>,
     fail_errno: Option<u32>,
+    fail_errno_name: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -65,6 +66,9 @@ impl<'a> From<UnmodelledSyscall<'a>> for ReportRow<'a> {
                 state: gate.state.label(),
                 reads: gate.reads.as_deref(),
                 fail_errno: gate.fail_errno,
+                fail_errno_name: gate
+                    .fail_errno
+                    .and_then(|code| cellgov_log::CellError(code).name()),
             }),
             caller_evidence: row
                 .callers

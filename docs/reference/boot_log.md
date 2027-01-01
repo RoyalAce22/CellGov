@@ -9,7 +9,7 @@ Each boot writes three files. [Where they are](../guides/running.md#the-log-of-e
 | `TTY.log` | The guest's output, byte for byte. |
 
 ```text
-CellGov log, format 3
+CellGov log, format 4
 version   0.0.0, commit 3f2a91c7e, changed files, release, decrypt
 started   2026-12-25T20:37:18.454Z
 host      windows x86_64, 16 threads
@@ -43,6 +43,7 @@ firmware  1.00
 | `Not modelled: X, when Y (needs: Z)` | CellGov does not support X yet, in the case Y. Z must come first. |
 | `Not provided: X (needs: Z)` | The run lacks the file X. Z gives it. |
 | `<bytes 4: 0x7e800400>` | Guest memory: the byte count, then the bytes. |
+| `CELL_ESRCH (0x80010005)`, `sys_process_exit (22)` | A name and its number. A number with no known name is alone. |
 | `guest: 143 bytes at 628 of TTY.log` | The guest printed 143 bytes, at offset 628 of `TTY.log`. |
 | `step cap: 99840 (asked: 100000)` | The cap is a multiple of the budget. |
 | `provisional_reads: 3` | Reads of RSX or SPU memory that got zeros. |

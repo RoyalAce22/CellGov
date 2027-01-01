@@ -71,7 +71,7 @@ fn a_head_has_each_field_in_its_order_and_says_unknown_for_a_missing_value() {
         assert_eq!(
             lines(&mask, date, &program, &subject),
             [
-                "CellGov log, format 3",
+                "CellGov log, format 4",
                 "version   1.2.3, commit 3f2a91c7e, release",
                 "started   2026-12-25T12:06:26.007Z",
                 &host,

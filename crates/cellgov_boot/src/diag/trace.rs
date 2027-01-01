@@ -9,7 +9,7 @@ use super::{
 use crate::sink::now_in;
 use crate::BootSink;
 use cellgov_diag::{event, Place};
-use cellgov_log::guest_bytes;
+use cellgov_log::{guest_bytes, Hypercall, SystemCall};
 
 /// Report the step `unit` just retired: its PC, the raw word there, and
 /// the syscall or hypercall it dispatched.
@@ -45,7 +45,8 @@ pub(crate) fn report_trace_line(
     };
     let number = args[0];
     let call = if is_hypercall(result) {
-        event!("hypercall", "       -> hypercall {number}", number)
+        let call = Hypercall(number);
+        event!("hypercall", "       -> hypercall {call}", call)
     } else if number >= 0x10000 {
         let idx = (number - 0x10000) as u32;
         event!(
@@ -57,7 +58,8 @@ pub(crate) fn report_trace_line(
     } else if number == cellgov_ps3_abi::lv2::syscall::TTY_WRITE {
         return report_trace_tty(at, mem, args, sink);
     } else {
-        event!("syscall", "       -> LV2 syscall {number}", number)
+        let call = SystemCall(number);
+        event!("syscall", "       -> LV2 {call}", call)
     };
     sink.trace(at, call);
 }

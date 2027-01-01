@@ -397,9 +397,9 @@ pub fn run_module_start(
         let rows = top10(&stats.lv2_calls).map(|(number, count)| {
             event!(
                 "module_start_syscall",
-                "  {count:>8}x  syscall {number}",
+                "  {count:>8}x  {call}",
                 count,
-                number,
+                call = cellgov_log::SystemCall(number),
             )
         });
         sink.debug(now(rt), calls.with_rows(rows));
@@ -546,6 +546,10 @@ impl ModuleStartStats {
         let Some(args) = &result.syscall_args else {
             return;
         };
+        // [PPC-Book3 p:12 s:2.3.1] LEV = 1 invokes the hypervisor, so r11 holds no LV2 number.
+        if is_hypercall(result) {
+            return;
+        }
         if args[0] >= 0x10000 {
             let idx = (args[0] - 0x10000) as u32;
             *self.hle_calls.entry(idx).or_insert(0) += 1;
@@ -968,6 +972,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/module_start_tty_tests.rs"]
 mod tty_tests;
+
+#[cfg(test)]
+#[path = "tests/module_start_calls_tests.rs"]
+mod calls_tests;
 
 #[cfg(test)]
 #[path = "tests/module_start_witness_tests.rs"]
