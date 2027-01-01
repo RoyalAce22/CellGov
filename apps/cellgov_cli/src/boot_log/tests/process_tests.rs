@@ -3,11 +3,9 @@ use std::path::PathBuf;
 use cellgov_log::{KERNEL_FILE, LATEST_FILE, LOG_FILE, TIMELINE_FILE};
 use cellgov_testkit::scratch::scratch_labeled;
 
-use super::super::{
-    close, err_block, err_line, out_block, show_block, show_line, warn_line, Level,
-};
+use super::super::{close, err_block, err_line, out_block, show_block, show_line, warn_line};
 use super::*;
-use crate::cli::parse::{try_parse, BootCommand, Command, DevCommand};
+use crate::cli::parse::{try_parse, BootCommand, BootLogArgs, Command, DevCommand};
 use crate::guest_output::GuestOutput;
 
 /// A receiver that warns about each text that it gets.
@@ -32,7 +30,7 @@ fn each_way_to_print_a_message_copies_it_to_the_log_beside_the_guests_text() {
     let dir = scratch.join("log");
     hold();
     warn_line("log test: held");
-    let log = open(&dir, &Subject::default()).expect("open the log");
+    let log = open(&dir, &Subject::default(), Level::Info).expect("open the log");
     let guest = GuestOutput::to(vec![Box::new(Refuses)]).with_log(Some(log));
     println!("log test: outcome {}", dir.display());
     eprintln!("log test: more");
@@ -121,19 +119,18 @@ fn each_stream_of_the_guest_has_the_source_that_wrote_it() {
     }
 }
 
-/// Whether `argv` turns the log off, and its log folder for `vfs_root`.
-fn parsed(argv: &[&str], vfs_root: &Path) -> Result<(bool, PathBuf), clap::error::ErrorKind> {
+/// The log options of the boot `argv`.
+fn log_args(argv: &[&str]) -> Result<BootLogArgs, clap::Error> {
     let argv: Vec<String> = argv.iter().map(|arg| arg.to_string()).collect();
-    let log = match try_parse(&argv).map_err(|e| e.kind())?.command {
+    Ok(match try_parse(&argv)?.command {
         Command::Boot(BootCommand::Run(args)) => args.log,
         Command::Dev(DevCommand::RepositoryCensus(args)) => args.log,
         _ => panic!("{argv:?} parsed as another command"),
-    };
-    Ok((log.no_log, log.directory(vfs_root)))
+    })
 }
 
 #[test]
-fn both_boots_log_beside_the_vfs_root_unless_a_flag_moves_the_log_or_turns_it_off() {
+fn both_boots_log_at_info_beside_the_vfs_root_unless_a_flag_changes_it() {
     let boots: [&[&str]; 2] = [
         &["cellgov", "boot", "run", "--title", "t"],
         &[
@@ -149,7 +146,11 @@ fn both_boots_log_beside_the_vfs_root_unless_a_flag_moves_the_log_or_turns_it_of
     ];
     let root = Path::new("store").join("dev_hdd0");
     for boot in boots {
-        let with = |extra: &[&str]| parsed(&[boot, extra].concat(), &root);
+        // Whether the log is off, and its folder.
+        let with = |extra: &[&str]| -> Result<(bool, PathBuf), clap::error::ErrorKind> {
+            let log = log_args(&[boot, extra].concat()).map_err(|error| error.kind())?;
+            Ok((log.no_log, log.directory(&root)))
+        };
         let beside = Path::new("store").join("log");
         assert_eq!(with(&["--quiet"]), Ok((false, beside.clone())));
         let moved = with(&["--log-dir", "elsewhere"]);
@@ -159,5 +160,25 @@ fn both_boots_log_beside_the_vfs_root_unless_a_flag_moves_the_log_or_turns_it_of
             with(&["--no-log", "--log-dir", "elsewhere"]).unwrap_err(),
             clap::error::ErrorKind::ArgumentConflict
         );
+
+        let level = |extra: &[&str]| -> Result<Level, clap::Error> {
+            Ok(log_args(&[boot, extra].concat())?.log_level.into())
+        };
+        assert_eq!(level(&[]).expect("a boot"), Level::Info);
+        for (name, expected) in [
+            ("fatal", Level::Fatal),
+            ("error", Level::Error),
+            ("warn", Level::Warn),
+            ("info", Level::Info),
+            ("debug", Level::Debug),
+            ("trace", Level::Trace),
+        ] {
+            assert_eq!(level(&["--log-level", name]).expect(name), expected);
+        }
+        let refused = level(&["--log-level", "loud"]).expect_err("no such level");
+        assert_eq!(refused.exit_code(), crate::cli::exit_codes::USAGE);
+        let text = refused.to_string();
+        let levels = "[possible values: fatal, error, warn, info, debug, trace]";
+        assert!(text.contains(levels), "{text}");
     }
 }

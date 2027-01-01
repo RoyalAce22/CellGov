@@ -141,8 +141,8 @@ fn a_file_that_refuses_bytes_gives_the_error_one_time() {
 
     // The host refuses the record that says where the file is cut.
     let mut file = refused_log(&scratch);
-    assert!(file.write_whole(0, "a text past the cap\n").is_err());
-    assert!(file.write_whole(0, "a text past the cap\n").is_ok());
+    assert!(file.write_whole(0, "a text past the cap\n", true).is_err());
+    assert!(file.write_whole(0, "a text past the cap\n", true).is_ok());
     assert!(file.overwrite(0, b"1").is_ok());
 
     // The host takes a write in parts, and an interrupted write goes on.
@@ -207,7 +207,8 @@ fn a_cut_log_has_each_record_whole_and_says_what_is_missing() {
     let mut log = LogFile::create(&scratch, TIMELINE_FILE, limits).expect("create it");
     let mut add = |step: u64, text: &str| {
         let text = record(Some(step), Level::Info, &format!("a: {text}"));
-        log.write_whole(step, &text).expect("write the record");
+        log.write_whole(step, &text, true)
+            .expect("write the record");
     };
     add(1, "one");
     add(2, "two");

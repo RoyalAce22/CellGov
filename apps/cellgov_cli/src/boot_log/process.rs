@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use cellgov_boot::{GuestProcess, GuestStream};
-use cellgov_log::{Build, GuestLog, Mask, Program, Subject, TextSource, DEFAULT_LEVEL};
+use cellgov_log::{Build, GuestLog, Level, Mask, Program, Subject, TextSource};
 use cellgov_terminal::ending::{record_ends, EndRecorder};
 
 use super::terminal::show_warning;
@@ -37,14 +37,14 @@ pub(crate) fn hold() {
 }
 
 /// Starts the log of a boot of `subject` in `log_dir`, if [`hold`] ran; see
-/// [`cellgov_log::open`]. The log then gets each panic of the process, and its end by
-/// Ctrl-C.
-pub(crate) fn open(log_dir: &Path, subject: &Subject) -> Option<GuestLog> {
+/// [`cellgov_log::open`] and its `lowest`. The log then gets each panic of the
+/// process, and its end by Ctrl-C.
+pub(crate) fn open(log_dir: &Path, subject: &Subject, lowest: Level) -> Option<GuestLog> {
     let program = Program {
         build: BUILD,
         args: args(),
     };
-    cellgov_log::open(log_dir, subject, &program, DEFAULT_LEVEL, || {
+    cellgov_log::open(log_dir, subject, &program, lowest, || {
         record_ends(EndRecorder {
             panicked: cellgov_log::panicked,
             interrupted: cellgov_log::interrupted,

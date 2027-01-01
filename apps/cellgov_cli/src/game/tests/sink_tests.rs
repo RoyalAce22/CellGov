@@ -23,7 +23,7 @@ const STEP: u64 = 7;
 
 /// Prints a record of each level on each stream with `sink`.
 fn print_with(name: &'static str, sink: &dyn BootSink) {
-    for level in [Level::Warn, Level::Info] {
+    for level in [Level::Warn, Level::Info, Level::Debug] {
         for stream in [
             Stream::LogOnly,
             Stream::Notes,
@@ -57,7 +57,7 @@ fn printed(stream: &[u8]) -> Vec<String> {
 fn a_sink_prints_a_record_on_its_stream_at_any_level() {
     if let Some(log) = std::env::var_os(PRINTS).map(std::path::PathBuf::from) {
         hold();
-        let _guest = open(&log, &Subject::default()).expect("open the log");
+        let _guest = open(&log, &Subject::default(), Level::Info).expect("open the log");
         recent_calls().at_step(STEP);
         print_with("console", &*console_sink(Rc::new(GuestOutput::muted())));
         let guest = GuestOutput::muted();
@@ -76,7 +76,11 @@ fn a_sink_prints_a_record_on_its_stream_at_any_level() {
     assert!(copy.status.success(), "{copy:?}");
     assert_eq!(
         printed(&copy.stdout),
-        ["console Notes Warn", "console Notes Info"]
+        [
+            "console Notes Warn",
+            "console Notes Info",
+            "console Notes Debug"
+        ]
     );
     assert_eq!(
         printed(&copy.stderr),
@@ -85,21 +89,27 @@ fn a_sink_prints_a_record_on_its_stream_at_any_level() {
             "console TerminalOnly Warn",
             "console Warnings Info",
             "console TerminalOnly Info",
+            "console Warnings Debug",
+            "console TerminalOnly Debug",
             "stderr Notes Warn",
             "stderr Warnings Warn",
             "stderr TerminalOnly Warn",
             "stderr Notes Info",
             "stderr Warnings Info",
             "stderr TerminalOnly Info",
+            "stderr Notes Debug",
+            "stderr Warnings Debug",
+            "stderr TerminalOnly Debug",
         ]
     );
     let run = std::fs::read_to_string(log.join(LATEST_FILE)).expect("read the pointer");
     let run = log.join(run.trim_end());
-    // The log has each other stream, with the dump in its own file.
-    let streams = |text: fn(&str) -> String| -> Vec<String> {
+    // The log has each other stream down to its level, and the dump file has
+    // the dumps of each level.
+    let streams = |levels: &'static [&'static str], text: fn(&str) -> String| -> Vec<String> {
         let sinks = ["console", "stderr"].into_iter();
-        let lines = sinks.flat_map(|sink| {
-            let levels = ["Warn", "Info"].into_iter();
+        let lines = sinks.flat_map(move |sink| {
+            let levels = levels.iter();
             levels.flat_map(move |level| {
                 let streams = ["LogOnly", "Notes", "Warnings"].into_iter();
                 streams.map(move |stream| format!("{sink} {}", text(&format!("{stream} {level}"))))
@@ -109,14 +119,15 @@ fn a_sink_prints_a_record_on_its_stream_at_any_level() {
     };
     let own = std::fs::read(run.join(LOG_FILE)).expect("read the log");
     let in_file = |what: &str| format!("<{} bytes in memory.log>", what.len());
-    assert_eq!(printed(&own), streams(in_file));
+    assert_eq!(printed(&own), streams(&["Warn", "Info"], in_file));
     let own = String::from_utf8_lossy(&own);
     let step = format!("{STEP:>12} ");
     for line in own.lines().filter(|line| line.contains(START)) {
         assert!(line.starts_with(&step), "{line}");
     }
     let memory = std::fs::read(run.join("memory.log")).expect("read the dumps");
-    assert_eq!(printed(&memory), streams(str::to_owned));
+    let every = &["Warn", "Info", "Debug"];
+    assert_eq!(printed(&memory), streams(every, str::to_owned));
 }
 
 #[test]

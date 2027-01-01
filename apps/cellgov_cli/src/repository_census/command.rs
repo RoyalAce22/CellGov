@@ -22,7 +22,7 @@ use cellgov_ps3_abi::format::dev_flash::DEV_FLASH3_MOUNT;
 use cellgov_ps3_abi::lv1::call as lv1_call;
 
 use crate::boot_log::Level;
-use crate::cli::exit::CommandError;
+use crate::cli::exit::{CommandError, Diagnostic};
 use crate::cli::keys::ProcessKeyVault;
 use crate::cli::parse::RepositoryCensusArgs;
 use crate::cli::self_load::{decrypt_ppu_self, load_file};
@@ -130,6 +130,16 @@ enum RepositoryCensusError {
     GuestOutput(#[from] GuestOutputError),
 }
 
+impl From<RepositoryCensusError> for CommandError {
+    fn from(error: RepositoryCensusError) -> Self {
+        let diagnostic = Diagnostic::new(format!("repository-census: {error}"));
+        match error {
+            RepositoryCensusError::StepCap { .. } => Self::StepCap(diagnostic),
+            _ => Self::Failed(diagnostic),
+        }
+    }
+}
+
 /// Runs `cellgov dev repository-census`. `quiet` is the global `--quiet`,
 /// which mutes the guest's text.
 pub(crate) fn run(
@@ -141,10 +151,8 @@ pub(crate) fn run(
     let vfs_root = crate::cli::title::resolve_ps3_vfs_root(vfs_flag)?;
     let raw = load_file(&args.path.to_string_lossy())?;
     let elf = decrypt_ppu_self(&raw, &args.path.to_string_lossy(), &vfs_root)?;
-    let failed =
-        |error: RepositoryCensusError| CommandError::failed(format!("repository-census: {error}"));
     let mut out = std::io::stdout().lock();
-    let guest = open_guest_output(args, quiet).map_err(|e| failed(e.into()))?;
+    let guest = open_guest_output(args, quiet).map_err(RepositoryCensusError::from)?;
     let subject = crate::boot_log::Subject {
         id: Some("lv2-kernel".to_string()),
         title: Some(format!("none, the LV2 kernel {}", args.path.display())),
@@ -152,7 +160,7 @@ pub(crate) fn run(
     };
     let log = args.log.clone();
     let guest = guest.with_later_log(move || log.open(&vfs_root, &subject));
-    let boot = emit(&StderrSink { guest }, args, &elf, &mut out).map_err(failed)?;
+    let boot = emit(&StderrSink { guest }, args, &elf, &mut out)?;
     crate::boot_log::stopped(crate::boot_log::Stop {
         outcome: "boot stopped",
         steps: boot.steps,
@@ -165,7 +173,8 @@ pub(crate) fn run(
         args.output_dir.display(),
         REPOSITORY_READ.file()
     );
-    write_record(out, &Record::new(Level::Info, "repository-census", end)).map_err(failed)
+    write_record(out, &Record::new(Level::Info, "repository-census", end))?;
+    Ok(())
 }
 
 /// Opens the guest output of `args`. An emptied table would lose the rows of

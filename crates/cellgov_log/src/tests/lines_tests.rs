@@ -42,14 +42,14 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     };
     let program = Program::default();
     let no_start = || panic!("no log is open");
-    assert!(open(&dir, &subject, &program, DEFAULT_LEVEL, no_start).is_none());
+    assert!(open(&dir, &subject, &program, Level::Info, no_start).is_none());
     assert!(!dir.exists());
 
     // A folder that the host refuses: the boot goes on without a log.
     let file = scratch.join("file");
     std::fs::write(&file, "").expect("write a file");
     hold(show);
-    assert!(open(&file, &subject, &program, DEFAULT_LEVEL, no_start).is_none());
+    assert!(open(&file, &subject, &program, Level::Info, no_start).is_none());
     copy(Level::Info, "test: no log takes this");
     close(0, false);
 
@@ -65,7 +65,7 @@ fn a_log_holds_the_guests_bytes_and_each_line_from_the_hold_to_the_close() {
     copy(Level::Warn, &format!("test: held {}", dir.display()));
     copy(Level::Debug, "test: a detail");
     let mut started = false;
-    let log = open(&dir, &subject, &program, DEFAULT_LEVEL, || started = true);
+    let log = open(&dir, &subject, &program, Level::Info, || started = true);
     let mut log = log.expect("open the log");
     assert!(started);
     // A message of another thread has no step.
@@ -196,7 +196,7 @@ fn a_boot_whose_log_file_the_host_refuses_leaves_no_folder() {
         &Program::default(),
         &Subject::default(),
     );
-    let refused = create_files(folder, &head).expect_err("the file is there");
+    let refused = create_files(folder, &head, Level::Info).expect_err("the file is there");
     assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
     assert!(entries(&scratch).is_empty());
 }

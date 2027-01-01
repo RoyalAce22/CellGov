@@ -10,7 +10,7 @@ use crate::dump::{without_dumps, without_marks};
 use crate::folder::{GAME_FILE, KERNEL_FILE, LOG_FILE, MEMORY_FILE, TIMELINE_FILE};
 use crate::guest_text::{OpenLines, TextSource};
 use crate::head::{duration_text, Head};
-use crate::record::{further_lines, guest_line, record};
+use crate::record::{further_lines, guest_line, passes, record};
 use crate::Level;
 
 /// The warning about `error`, a refusal of the host for the log `name`.
@@ -22,10 +22,12 @@ fn refusal(name: &str, error: &io::Error) -> String {
 #[derive(Debug)]
 struct Notice {
     text: String,
-    /// Whether [`TIMELINE_FILE`] gets it too. [`LOG_FILE`] gets each one.
+    /// Whether [`TIMELINE_FILE`] gets it too, if [`LOG_FILE`] gets it.
     in_timeline: bool,
     /// Whether the terminal shows it.
     is_shown: bool,
+    /// Whether it is the marker of dropped bytes. No filter drops such a notice.
+    is_marker: bool,
 }
 
 /// The log files of a run. A record is never in two files of one log.
@@ -43,6 +45,8 @@ pub(crate) struct RunFiles {
     memory: Option<Result<LogFile, ()>>,
     /// Where the duration of the run is in both heads.
     duration_at: u64,
+    /// Whether the logs have the messages at [`Level::Warn`].
+    warns: bool,
     open: OpenLines,
     notices: VecDeque<Notice>,
     /// The warnings that the terminal did not show yet.
@@ -59,12 +63,13 @@ enum TextLog {
 
 impl RunFiles {
     /// Creates the first file of each log in the folder `run`, and writes `head`
-    /// to [`LOG_FILE`] and [`TIMELINE_FILE`].
+    /// to [`LOG_FILE`] and [`TIMELINE_FILE`]. The logs have the warnings about
+    /// themselves only if `lowest` lets them pass.
     ///
     /// # Errors
     ///
     /// Returns the host's error if it refuses a file or a line.
-    pub(crate) fn create(run: &Path, head: &Head) -> io::Result<Self> {
+    pub(crate) fn create(run: &Path, head: &Head, lowest: Level) -> io::Result<Self> {
         let create = |name| LogFile::create(run, name, LIMITS);
         let mut files = Self {
             run: run.to_path_buf(),
@@ -75,12 +80,13 @@ impl RunFiles {
             timeline: create(TIMELINE_FILE)?,
             memory: None,
             duration_at: head.duration_at,
+            warns: passes(Level::Warn, lowest),
             open: OpenLines::default(),
             notices: VecDeque::new(),
             unshown: Vec::new(),
         };
-        files.own.write_whole(0, &head.text)?;
-        files.timeline.write_whole(0, &head.text)?;
+        files.own.write_whole(0, &head.text, files.warns)?;
+        files.timeline.write_whole(0, &head.text, files.warns)?;
         Ok(files)
     }
 
@@ -145,18 +151,19 @@ impl RunFiles {
         let name = log.name;
         let cut = (log.is_cut() && !was_cut).then(|| cut_text(name, log.limits.start));
         let gap = log.gap().filter(|gap| Some(*gap) != old_gap);
-        let notice = |text, is_shown| Notice {
+        // The terminal shows only the first cut.
+        let notice = |text, is_marker: bool| Notice {
             text,
             in_timeline: true,
-            is_shown,
+            is_shown: !is_marker,
+            is_marker,
         };
-        self.notices.extend(cut.map(|text| notice(text, true)));
-        // The terminal shows only the first cut.
+        self.notices.extend(cut.map(|text| notice(text, false)));
         self.notices
-            .extend(gap.map(|gap| notice(gap.text(name), false)));
+            .extend(gap.map(|gap| notice(gap.text(name), true)));
         let refused = written.err();
         self.notices
-            .extend(refused.map(|error| notice(refusal(name, &error), true)));
+            .extend(refused.map(|error| notice(refusal(name, &error), false)));
         let lines = self.open.add(source, bytes);
         self.guest_lines(step, &lines);
         self.write_notices(step);
@@ -204,6 +211,7 @@ impl RunFiles {
                             text: refusal(MEMORY_FILE, &error),
                             in_timeline: true,
                             is_shown: true,
+                            is_marker: false,
                         });
                     })
                 });
@@ -212,23 +220,27 @@ impl RunFiles {
             }
         };
         let (was_cut, old_gap) = (log.is_cut(), log.gap());
-        let written = log.write_whole(step, text);
+        let written = log.write_whole(step, text, self.warns);
         let name = log.name;
         if to != TextLog::Own {
             let cut = (log.is_cut() && !was_cut).then(|| cut_text(name, log.limits.start));
             let gap = log.gap().filter(|gap| Some(*gap) != old_gap);
-            let texts = cut.into_iter().chain(gap.map(|gap| gap.text(name)));
-            self.notices.extend(texts.map(|text| Notice {
+            let notice = |text, is_marker| Notice {
                 text,
                 in_timeline: false,
                 is_shown: false,
-            }));
+                is_marker,
+            };
+            self.notices.extend(cut.map(|text| notice(text, false)));
+            self.notices
+                .extend(gap.map(|gap| notice(gap.text(name), true)));
         }
         if let Err(error) = written {
             self.notices.push_back(Notice {
                 text: refusal(name, &error),
                 in_timeline: true,
                 is_shown: true,
+                is_marker: false,
             });
         }
     }
@@ -238,10 +250,12 @@ impl RunFiles {
     /// log one time.
     fn write_notices(&mut self, step: u64) {
         while let Some(notice) = self.notices.pop_front() {
-            let line = record(Some(step), Level::Warn, &notice.text);
-            self.add(TextLog::Own, step, &line);
-            if notice.in_timeline {
-                self.add(TextLog::Timeline, step, &line);
+            if self.warns || notice.is_marker {
+                let line = record(Some(step), Level::Warn, &notice.text);
+                self.add(TextLog::Own, step, &line);
+                if notice.in_timeline {
+                    self.add(TextLog::Timeline, step, &line);
+                }
             }
             if notice.is_shown {
                 self.unshown.push(notice.text);

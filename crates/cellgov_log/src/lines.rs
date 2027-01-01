@@ -17,9 +17,6 @@ use crate::recent;
 use crate::record::passes;
 use crate::Level;
 
-/// The lowest level of the messages in a log, if the user gives none.
-pub const DEFAULT_LEVEL: Level = Level::Info;
-
 /// Copies `lines` as one message, without the empty lines that set the block
 /// apart on a terminal.
 pub fn copy_block(level: Level, lines: &[String]) {
@@ -410,7 +407,7 @@ fn start_run(
     let folder = RunFolder::create(log_dir, start.date, &subject.label(), std::process::id())?;
     let folders = Folders::of_run(&folder.path);
     let head = Head::new(&folders, start.date, program, subject);
-    let (folder, files) = create_files(folder, &head)?;
+    let (folder, files) = create_files(folder, &head, lowest)?;
     Ok(OpenLog {
         start: start.clock,
         show,
@@ -424,8 +421,12 @@ fn start_run(
 }
 
 /// Starts each file in `folder`, or removes the folder if the host refuses one.
-fn create_files(folder: RunFolder, head: &Head) -> std::io::Result<(RunFolder, RunFiles)> {
-    match RunFiles::create(&folder.path, head) {
+fn create_files(
+    folder: RunFolder,
+    head: &Head,
+    lowest: Level,
+) -> std::io::Result<(RunFolder, RunFiles)> {
+    match RunFiles::create(&folder.path, head, lowest) {
         Ok(files) => Ok((folder, files)),
         Err(error) => {
             folder.discard();

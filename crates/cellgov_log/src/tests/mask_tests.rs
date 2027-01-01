@@ -383,6 +383,9 @@ fn a_host_path_never_stays_absolute() {
     for (path, masked) in rows {
         assert_eq!(mask.host_path(path), masked, "{path}");
     }
+    // A relative argument that goes up and stays inside is no host path.
+    let kept = "store/My Games/../../a b";
+    assert_eq!(windows().host_path(kept), kept);
     let windows_rows = [
         ("//dev_nas/my discs", "<path>/my discs"),
         ("C:", "<path>/"),
@@ -402,7 +405,12 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
     let cwd = std::env::current_dir().expect("a directory");
     let store = cwd.join("a store");
     let climbing = cwd.join("other").join("..").join("my store");
-    let args = ["", "/no/games a=b/x/a.iso", "/dev_hdd0/my a=b/x.iso"];
+    let args = [
+        "",
+        "/no/games a=b/x/a.iso",
+        "/dev_hdd0/my a=b/x.iso",
+        "/no/z: b/x/a.iso",
+    ];
     let mask = Mask::of_process(&store, &args.map(str::to_string));
     let below = |path: &Path| path.join("a").display().to_string();
     let of_store = |store: &Path| Mask::of_process(store, &[]);
@@ -428,6 +436,8 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
             PROGRAM,
         ),
         ("in /no/games a=b/x/b.iso".to_string(), "in <path>/b.iso"),
+        // Only the argument says that this path goes on past the colon.
+        ("in /no/z: b/x/b.iso".to_string(), "in <path>/b.iso"),
         // A guest path stays as it is, also when an argument has it.
         (
             "in /dev_hdd0/my a=b/x.iso".to_string(),

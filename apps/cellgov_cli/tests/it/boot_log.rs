@@ -594,6 +594,20 @@ fn a_log_has_the_messages_from_info_up_and_the_end_and_the_streams_stay_the_same
         let end = { messages.iter() }.find(|(_, text)| text.starts_with("outcome: "));
         let whole = end.is_some_and(|(_, text)| whole_history(text));
         assert_eq!(whole, ran, "{row}: {end:?}");
+
+        // From `TRACE` up, the log has each message that has no host time.
+        boot(&[flags, &["--log-level", "trace"]].concat());
+        let run = run_folders(&store.root.join("log")).pop().expect("a run");
+        let report = std::fs::read_to_string(run.join("cellgov.log")).expect("read a log");
+        let all = boot_log_messages::messages(&report);
+        let host_time = ["startup timing:", "profile:", "rungame_profile"];
+        for (level, start) in expected.iter().filter(|(level, _)| *level != NOWHERE) {
+            let found = all
+                .iter()
+                .any(|(l, text)| l == level && text.starts_with(start));
+            let is_timed = host_time.iter().any(|timed| start.starts_with(timed));
+            assert_eq!(found, !is_timed, "{row}: {start:?}:\n{report}");
+        }
     }
 }
 

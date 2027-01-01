@@ -13,9 +13,7 @@ use crate::capped::Limits;
 use crate::folder::{GAME_FILE, KERNEL_FILE, LATEST_FILE, LOG_FILE, TIMELINE_FILE};
 use crate::guest_text::TextSource;
 use crate::head::Subject;
-use crate::lines::{
-    copy, hold, inside_a_write, limit, open, show, GuestLog, Program, DEFAULT_LEVEL,
-};
+use crate::lines::{copy, hold, inside_a_write, limit, open, show, GuestLog, Program};
 use crate::recent::{recent_calls, CallEnd, RecentCall};
 
 #[test]
@@ -67,7 +65,7 @@ fn open_in(dir: &Path) -> GuestLog {
             interrupted,
         });
     };
-    open(dir, &subject, &program, DEFAULT_LEVEL, watch).expect("open the log")
+    open(dir, &subject, &program, Level::Info, watch).expect("open the log")
 }
 
 /// The lines of the history of [`note_calls`].
@@ -440,5 +438,15 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
         let timeline = expected.iter().copied();
         let timeline: Vec<&str> = timeline.take_while(|l| !l.starts_with('-')).collect();
         assert_eq!(records(&files[TIMELINE_FILE]), timeline, "{way}");
+        // A run with an end record also has its duration in the head.
+        let ended = expected.iter().any(|line| line.contains("run: ended"));
+        for name in [LOG_FILE, TIMELINE_FILE] {
+            let duration = files[name].lines().nth(3).expect("the duration");
+            assert_eq!(
+                duration.trim_end().ends_with(" s"),
+                ended,
+                "{way}: {duration}"
+            );
+        }
     }
 }

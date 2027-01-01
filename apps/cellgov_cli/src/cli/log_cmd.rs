@@ -20,8 +20,8 @@ use crate::cli::parse::{BootLogArgs, LogShareArgs};
 pub(crate) fn share(args: &LogShareArgs, vfs_root: &Path) -> Result<CommandExitCode, CommandError> {
     let failed = |error: String| CommandError::failed(format!("log share: {error}"));
     let log = BootLogArgs {
-        no_log: false,
         log_dir: args.log_dir.clone(),
+        ..BootLogArgs::default()
     };
     let bundle = boot_log::share(&log.directory(vfs_root), args.run.as_deref())
         .map_err(|error| failed(error.to_string()))?;

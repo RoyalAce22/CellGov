@@ -287,6 +287,11 @@ fn the_boot_run_bar_never_changes_what_stdout_says() {
         let mut messages = messages(&report);
         take_guest_lines(&mut messages);
         take_end(&mut messages);
+        // A log with no message would pass the comparison below.
+        let has_outcome = messages
+            .iter()
+            .any(|(_, text)| text.lines().any(|line| line.starts_with("outcome: ")));
+        assert!(has_outcome, "{name}: {report}");
         // Only the log has the stages.
         messages.retain(|(_, text)| !text.starts_with("stage: "));
         let logged = messages.iter().flat_map(|(_, text)| text.lines());

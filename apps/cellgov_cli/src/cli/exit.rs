@@ -1,5 +1,7 @@
 //! Command diagnostics and process-status handling.
 
+use crate::boot_log::Level;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct CommandExitCode(u8);
 
@@ -50,6 +52,10 @@ pub(crate) enum CommandError {
     #[error("{0}")]
     Failed(#[source] Diagnostic),
 
+    /// The run reached its `--max-steps`, so the command has no result.
+    #[error("{0}")]
+    StepCap(#[source] Diagnostic),
+
     #[error(transparent)]
     Fuzz(#[from] super::fuzz::FuzzCliError),
 
@@ -80,13 +86,27 @@ impl CommandError {
     /// Returns no status for Ctrl-C.
     pub(crate) fn code(&self) -> Option<CommandExitCode> {
         match self {
-            Self::Failed(_) | Self::Reference(_) | Self::ReferenceStdout(_) => {
+            Self::Failed(_) | Self::StepCap(_) | Self::Reference(_) | Self::ReferenceStdout(_) => {
                 Some(CommandExitCode::new(super::exit_codes::FAILED))
             }
             Self::FactTables(error) => Some(CommandExitCode::new(error.exit_code())),
             Self::Fuzz(error) => Some(CommandExitCode::new(error.exit_code())),
             Self::Status { code, .. } => Some(*code),
             Self::Interrupted => None,
+        }
+    }
+
+    /// The level of the error in the boot log.
+    pub(crate) fn level(&self) -> Level {
+        match self {
+            Self::StepCap(_) => Level::Info,
+            Self::Failed(_)
+            | Self::Reference(_)
+            | Self::ReferenceStdout(_)
+            | Self::FactTables(_)
+            | Self::Fuzz(_)
+            | Self::Status { .. }
+            | Self::Interrupted => Level::Fatal,
         }
     }
 }
@@ -99,7 +119,7 @@ pub(crate) fn report(error: CommandError) -> Option<CommandExitCode> {
         return None;
     }
     cellgov_terminal::progress::release_terminal();
-    crate::boot_log::err_line(crate::boot_log::Level::Fatal, &error.to_string());
+    crate::boot_log::err_line(error.level(), &error.to_string());
     error.code()
 }
 

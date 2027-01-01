@@ -1,5 +1,6 @@
 use super::tests::{boot_stopped_by, shown, stop_text};
 use super::*;
+use crate::cli::exit::CommandExitCode;
 use cellgov_boot::kernel::KernelPosition;
 use cellgov_effects::FaultKind;
 use cellgov_lv1::{PausedThread, SectorSourceError};
@@ -299,15 +300,23 @@ fn a_refused_commit_is_fatal_and_a_step_cap_is_not_and_its_error_names_the_optio
          regions\n\
          Debug boot: unit 5 at pc 0x0000000000000040"
     );
-    let error = RepositoryCensusError::StepCap {
+    let error = CommandError::from(RepositoryCensusError::StepCap {
         max_steps: 10,
         steps: 9,
         reads: 1,
-    };
+    });
     assert_eq!(
         error.to_string(),
-        "no rows, 9 steps, 1 reads: --max-steps 10 reached"
+        "repository-census: no rows, 9 steps, 1 reads: --max-steps 10 reached"
     );
+    assert_eq!(error.level(), Level::Info);
+    let failed = CommandExitCode::new(crate::cli::exit_codes::FAILED);
+    assert_eq!(error.code(), Some(failed));
+    let refused = CommandError::from(RepositoryCensusError::Stdout {
+        source: std::io::ErrorKind::BrokenPipe.into(),
+    });
+    assert_eq!(refused.level(), Level::Fatal);
+    assert_eq!(refused.code(), Some(failed));
 }
 
 #[test]

@@ -179,17 +179,17 @@ impl LogFile {
     /// Writes the lines `text` to the first file or to an end file that has room
     /// for all of them. A text longer than an end file makes its file longer.
     ///
-    /// The first file ends with a record of the cut, and each end file after
-    /// dropped bytes starts with the marker of the gap. `step` is the step of
-    /// these records.
+    /// If the log `warns`, the first file ends with a record of the cut. Each end
+    /// file after dropped bytes starts with the marker of the gap. `step` is the
+    /// step of these records.
     ///
     /// # Errors
     ///
     /// Returns the host's error one time, if it refuses a byte or a file.
-    pub(crate) fn write_whole(&mut self, step: u64, text: &str) -> io::Result<()> {
+    pub(crate) fn write_whole(&mut self, step: u64, text: &str, warns: bool) -> io::Result<()> {
         let warning = |text: &str| record(Some(step), Level::Warn, text);
         if text.len() as u64 > self.left() {
-            if !self.is_cut() {
+            if warns && !self.is_cut() {
                 let notice = warning(&cut_text(self.name, self.limits.start));
                 self.write_here(notice.as_bytes())?;
             }

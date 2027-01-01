@@ -185,8 +185,8 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         );
         assert_eq!(logged_fw, *fw);
         // The scratch folder has the folder of the logs.
-        let up = Path::new("..").join("..");
-        let printed = stdout.replace(&output.display().to_string(), &up.display().to_string());
+        let up = Path::new("..").join("..").display().to_string();
+        let printed = stdout.replace(&output.display().to_string(), &up);
         let mut logged = boot_log_messages::messages(&report);
         let mut timeline = boot_log_messages::messages(&read(&run.join("timeline.log")));
         let kernel_lines = text.trim_end_matches('\n').split('\n');
@@ -238,6 +238,46 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             assert!(printed.any(|p| *p == line), "{line}: {stdout}");
         }
 
+        // No record of a run that ends at its step cap is a failure.
+        let capped = Command::new(env!("CARGO_BIN_EXE_cellgov"))
+            .args(["dev", "repository-census", "--log-dir"])
+            .arg(&log)
+            .arg(kernel)
+            .args(["--fw", fw, "--pup-sha256", pup_sha256])
+            .arg("--output-dir")
+            .arg(output.as_ref())
+            .args(["--max-steps", "1000", "--log-level", "debug"])
+            .env_remove("CELLGOV_PS3_VFS_ROOT")
+            .current_dir(root)
+            .output()
+            .expect("run repository-census");
+        let stderr = String::from_utf8_lossy(&capped.stderr);
+        assert_eq!(capped.status.code(), Some(1), "{stderr}");
+        let run = { boot_log_messages::run_folders(&log).pop() }.expect("the capped run");
+        let report = read(&run.join("cellgov.log"));
+        let mut records = boot_log_messages::messages(&report);
+        assert_eq!(boot_log_messages::take_end(&mut records), "exit 1, error");
+        let (level, error) = records.pop().expect("the error");
+        assert_eq!(level, "INFO", "{report}");
+        assert!(
+            error.starts_with("repository-census: no rows, 1000 steps, ")
+                && error.ends_with(" reads: --max-steps 1000 reached"),
+            "{error}"
+        );
+        let has = |wanted: &str| records.iter().any(|(level, _)| level == wanted);
+        assert!(!has("FATAL") && has("DEBUG"), "{report}");
+        // At this level the log has each line of the report.
+        let bare = |line: &str| line.strip_prefix("boot: ").unwrap_or(line).to_string();
+        let all: Vec<String> = records
+            .iter()
+            .flat_map(|(_, text)| text.lines().map(bare))
+            .collect();
+        let scratch = output.display().to_string();
+        let stdout = String::from_utf8_lossy(&capped.stdout).replace(&scratch, &up);
+        for line in stdout.lines() {
+            assert!(all.contains(&bare(line)), "{line}:\n{report}");
+        }
+
         // The volume refuses a name that starts with a full stop. The refusal
         // comes after the check of the kernel, and it adds no log.
         let tree = output.join(format!("dev_flash-{fw}"));
@@ -259,6 +299,7 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             .arg(output.as_ref())
             .arg("--dev-flash")
             .arg(&tree)
+            .env_remove("CELLGOV_PS3_VFS_ROOT")
             .current_dir(root)
             .output()
             .expect("run repository-census");
@@ -479,6 +520,7 @@ fn each_return_and_each_text_goes_to_the_thread_and_the_process_that_the_kernel_
     }
     // The stop of the run gives one record for each call that is still open.
     let left: Vec<u64> = records.0.take().iter().map(|r| number(r, "step")).collect();
+    assert!(!open.is_empty(), "no call is open at the stop");
     assert_eq!(left, open.into_keys().collect::<Vec<_>>());
 }
 

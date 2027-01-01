@@ -15,11 +15,16 @@ const GAME: TextSource = TextSource::Game {
 const HEAD: &str = "duration  not ended       \n";
 
 fn create(run: &Path) -> RunFiles {
+    create_down_to(run, Level::Info)
+}
+
+/// The files of a log that has the messages down to `lowest`.
+fn create_down_to(run: &Path, lowest: Level) -> RunFiles {
     let head = Head {
         text: HEAD.to_owned(),
         duration_at: 10,
     };
-    RunFiles::create(run, &head).expect("create the files")
+    RunFiles::create(run, &head, lowest).expect("create the files")
 }
 
 /// The text of each file in `run`, by its name.
@@ -120,13 +125,14 @@ fn a_dump_of_memory_goes_to_a_file_of_its_own_whatever_the_level() {
 const SMALL: Limits = Limits { start: 10, end: 4 };
 
 #[test]
-fn a_cut_of_the_guests_bytes_has_its_marker_in_both_logs_with_lines() {
-    for (source, name, shown) in [
-        (KERNEL, KERNEL_FILE, "kernel"),
-        (GAME, GAME_FILE, "game, process 0x1000300"),
+fn a_cut_of_the_guests_bytes_has_its_marker_in_both_logs_with_lines_at_each_level() {
+    for (source, name, shown, lowest) in [
+        (KERNEL, KERNEL_FILE, "kernel", Level::Warn),
+        (GAME, GAME_FILE, "game, process 0x1000300", Level::Info),
+        (GAME, GAME_FILE, "game, process 0x1000300", Level::Error),
     ] {
         let scratch = scratch_labeled("log_files_cut_bytes");
-        let mut files = create(&scratch);
+        let mut files = create_down_to(&scratch, lowest);
         files.limit(SMALL);
         (files.own.limits, files.timeline.limits) = (LIMITS, LIMITS);
         files.guest_text(1, source, b"0123456789");
@@ -134,7 +140,11 @@ fn a_cut_of_the_guests_bytes_has_its_marker_in_both_logs_with_lines() {
         files.guest_text(3, source, b"hijklmnop\n");
         let cut = format!("boot log: cut: {name}, limit 10 bytes");
         assert_eq!(files.take_unshown(), [cut.as_str()]);
-        let first = format!("           2 WARN  {cut}\n");
+        // The terminal has the warning whatever the level.
+        let first = match lowest {
+            Level::Error => String::new(),
+            _ => format!("           2 WARN  {cut}\n"),
+        };
         let gap = format!("           3 WARN  boot log: cut: 12 bytes dropped at 10 of {name}\n");
         let own = format!("{HEAD}{first}{gap}");
         // The line of the guest is whole in the timeline.
@@ -152,10 +162,17 @@ fn a_cut_of_the_guests_bytes_has_its_marker_in_both_logs_with_lines() {
 }
 
 #[test]
-fn a_cut_of_a_log_with_lines_has_its_marker_there_and_in_the_log_of_cellgov() {
-    for name in [LOG_FILE, TIMELINE_FILE, MEMORY_FILE] {
+fn a_cut_of_a_log_with_lines_has_its_marker_there_and_in_the_log_of_cellgov_at_each_level() {
+    for (name, lowest) in [
+        (LOG_FILE, Level::Info),
+        (LOG_FILE, Level::Error),
+        (TIMELINE_FILE, Level::Info),
+        (TIMELINE_FILE, Level::Fatal),
+        (MEMORY_FILE, Level::Info),
+        (MEMORY_FILE, Level::Fatal),
+    ] {
         let scratch = scratch_labeled("log_files_cut_lines");
-        let mut files = create(&scratch);
+        let mut files = create_down_to(&scratch, lowest);
         let limits = Limits {
             start: 200,
             end: 200,
@@ -186,10 +203,11 @@ fn a_cut_of_a_log_with_lines_has_its_marker_there_and_in_the_log_of_cellgov() {
         let first = texts[newest].lines().next().expect("a marker");
         assert!(first.ends_with(&marker), "{first}");
         let limit = format!("WARN  boot log: cut: {name}, limit 200 bytes\n");
-        assert!(texts[name].ends_with(&limit), "{}", texts[name]);
+        let warns = lowest == Level::Info;
+        assert_eq!(texts[name].ends_with(&limit), warns, "{}", texts[name]);
         if name != LOG_FILE {
             let own = &texts[LOG_FILE];
-            assert_eq!(own.matches(&limit).count(), 1, "{own}");
+            assert_eq!(own.matches(&limit).count(), usize::from(warns), "{own}");
             assert_eq!(own.matches(&marker).count(), 1, "{own}");
         }
     }
@@ -199,16 +217,28 @@ fn a_cut_of_a_log_with_lines_has_its_marker_there_and_in_the_log_of_cellgov() {
 fn a_file_that_the_host_refuses_gives_one_warning_and_the_other_ones_go_on() {
     let own_cut = record(Some(1), Level::Warn, &cut_text(LOG_FILE, 10)).len();
     let ends = [
-        (KERNEL_FILE, end_file(KERNEL_FILE, 10)),
-        (GAME_FILE, end_file(GAME_FILE, 10)),
-        (LOG_FILE, end_file(LOG_FILE, (HEAD.len() + own_cut) as u64)),
-        (MEMORY_FILE, MEMORY_FILE.to_owned()),
+        (KERNEL_FILE, end_file(KERNEL_FILE, 10), Level::Info),
+        (KERNEL_FILE, end_file(KERNEL_FILE, 10), Level::Error),
+        (GAME_FILE, end_file(GAME_FILE, 10), Level::Info),
+        (
+            LOG_FILE,
+            end_file(LOG_FILE, (HEAD.len() + own_cut) as u64),
+            Level::Info,
+        ),
+        // The first file has no record of its cut.
+        (
+            LOG_FILE,
+            end_file(LOG_FILE, HEAD.len() as u64),
+            Level::Error,
+        ),
+        (MEMORY_FILE, MEMORY_FILE.to_owned(), Level::Info),
+        (MEMORY_FILE, MEMORY_FILE.to_owned(), Level::Error),
     ];
-    for (name, refused) in ends {
+    for (name, refused, lowest) in ends {
         let scratch = scratch_labeled("log_files_refused");
         // The host creates no file in the place of a folder.
         std::fs::create_dir(scratch.join(refused)).expect("create a folder");
-        let mut files = create(&scratch);
+        let mut files = create_down_to(&scratch, lowest);
         files.limit(SMALL);
         files.timeline.limits = LIMITS;
         if name != LOG_FILE {
@@ -222,12 +252,14 @@ fn a_file_that_the_host_refuses_gives_one_warning_and_the_other_ones_go_on() {
         }
         let warning = format!("boot log: {name}: ");
         let count = |lines: &str| lines.matches(&warning).count();
+        // The terminal has the warning whatever the level.
         assert_eq!(count(&files.take_unshown().join("\n")), 1, "{name}");
+        let in_logs = usize::from(lowest == Level::Info);
         let read = |name| std::fs::read_to_string(scratch.join(name)).expect("read a file");
         let timeline = read(TIMELINE_FILE);
-        assert_eq!(count(&timeline), 1, "{timeline}");
+        assert_eq!(count(&timeline), in_logs, "{timeline}");
         if name != LOG_FILE {
-            assert_eq!(count(&read(LOG_FILE)), 1, "{name}");
+            assert_eq!(count(&read(LOG_FILE)), in_logs, "{name}");
         }
         assert_eq!(timeline.matches("0123456789a\n").count(), 4, "{timeline}");
     }

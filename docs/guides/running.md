@@ -52,109 +52,39 @@ The text can name the console that the guest runs on. Do not commit it.
 
 ## The log of each boot
 
-`boot run` and `dev repository-census` keep a log of each boot, also with
-`--quiet`. The logs are in the folder `log/` of the directory that encloses
-the PS3 VFS root, which is `vfs/log/` by default. Each boot gets a folder
-with a name like `20261225T120626.345Z-TEST00000-fw4.93-p4242`:
-
-- the start time in UTC, to the millisecond, so the names sort by it;
-- the title ID, or `lv2-kernel` for a census. A title built beside its manifest
-  has its short name here;
-- `fw` and the firmware version. It is `fwnone` for a boot without firmware and
-  `fwunknown` for a boot with `--firmware-dir`;
-- the process ID.
-
-The title and the firmware have at most 40 characters together. They keep ASCII
-letters, digits, `.`, `_` and `-`, and one `_` stands in place of other
-characters, so `My Game: II` is `My_Game_II`.
-
-The file `latest.txt` in the log folder has the folder name of the newest run. If
-two boots run at once, that is the one that started last.
+`boot run` and `dev repository-census` write a log of each boot to a folder of
+its own in `vfs/log/`. The folder has a name like
+`20261225T120626.345Z-TEST00000-fw4.93-p4242`: the start time in UTC, the title,
+the firmware and the process ID. `latest.txt` has the name of the newest one.
 
 | File | Contents |
 | --- | --- |
-| `kernel.tty` | The bytes that LV2 prints, unchanged. |
-| `game.tty` | The bytes that the guest's processes print, unchanged. |
-| `cellgov.log` | A head with the CellGov build, the start time, the duration, the kind of host, the command line, the title and the firmware. Then the messages of CellGov at `INFO`, `WARN`, `ERROR` and `FATAL`. |
-| `timeline.log` | The log to open first. The same head and messages, and each line of the guest's text in its place among them. |
+| `timeline.log` | All of the below in one order. If a boot fails, open this first. |
+| `cellgov.log` | What CellGov did. |
+| `kernel.tty` | What LV2 printed, byte for byte. |
+| `game.tty` | What the guest's processes printed, byte for byte. |
 
-Two forms of message say what a boot lacked, and you can search for them:
+[Boot logs](../reference/boot_log.md) says how to read them.
 
-- `not modelled:` names a part of the console that CellGov does not have yet;
-- `not provided:` names a file that the run needs, and the option that gives it,
-  such as `not provided: /dev_flash (needs: --dev-flash)`.
+| Flag | Effect |
+| --- | --- |
+| `--log-level LEVEL` | Sets the lowest level of CellGov's messages in the log: `fatal`, `error`, `warn`, `info`, `debug` or `trace`. The default is `info`. |
+| `--log-dir DIR` | Keeps the logs in `DIR`. |
+| `--no-log` | Writes no log. |
 
-Each message has the number of steps before it and a level such as `INFO` or
-`FATAL`. The terminal shows neither, and it also shows the details that the log
-leaves out. A dump of guest memory goes to one more file, `memory.log`.
-[Boot logs](../reference/boot_log.md) explains the lines.
+`boot run` runs a game on CellGov's own LV2, and `dev repository-census` runs the
+real kernel with no game of your choice. A timeline with both is not possible
+yet: the real kernel must first be able to start a chosen title.
 
-The head says `changed files` if the program was built from source that differed
-from its commit. A debug build names no commit.
-
-A log has a path of your computer relative to the folder of the run, or from
-your home folder as `~`. A path below neither one stays whole.
-
-To send a log to another person, put its files into one:
+To send a log to another person, put its files into one. This takes the newest
+run:
 
 ```console
 $ cellgov log share --output boot.tar.gz
 ```
 
-This takes the newest run. To take another one, give its folder name before
-`--output`. With `--log-dir`, the command looks for runs in that directory.
-`memory.log` stays out, and a run of an older CellGov is refused.
-
 A log can contain guest text, and a real MAC address if one was passed with
 `--console-identity`. Do not commit a log.
 
-CellGov writes the files while the boot runs, so a killed boot leaves its
-text so far. The line that says how the run ended, such as
-`run: ended, exit 10, guest fault, 6 steps`, is there after a normal
-end, an error, a panic and Ctrl-C. A log without it belongs to a killed run, or
-to one that still goes on.
-
-A command that finds no title, firmware or executable to boot leaves no log.
-Neither does a census that refuses its kernel, PUP, firmware or `--dev-flash`
-tree.
-
-A new boot keeps the last 10 runs, itself included, and removes the older
-ones that ended. Runs of an older CellGov count too, whose folders have names
-like `20261225-120626-345-p4242`. An older folder with no log goes only a day
-after its start, because its boot may still be starting. A new boot removes
-only files that a boot wrote. A file of your own in a run folder stays, and so
-does that folder.
-
-Each file holds the first 64 MiB of its text. The text then goes on in end files
-of 8 MiB, with names like `game.end-000067108864.tty` and
-`timeline.end-000067108957.log`. The boot keeps the two newest end files of each
-log and removes the older ones, so you find 8 to 16 MiB of the last text of a
-long boot. This also holds for a killed boot. Each of the logs takes about 80 MiB
-at most, or more if one message is longer than 8 MiB.
-
-To find what came before a failure, open the end file with the highest number.
-The number is the offset of the file's first byte in the whole text. The newest
-messages say how many bytes are missing between the first file and the end files.
-
-While a boot runs, it compresses the logs of the older runs, so a file such as
-`game.tty` becomes `game.tty.gz`. These files stay plain:
-
-- the files of a run that still goes on;
-- the files of the newest run that ended;
-- a file of at most 64 KiB.
-
-To read a `.gz` file, open it with a program such as 7-Zip, or run
-`gzip -d game.tty.gz`, which puts the plain file in its place. Compression goes on
-beside the boot and stops when the boot ends. The next boot then goes on with it.
-A boot that ends during the work can leave a file that ends in `.gz.part`. The
-log beside it is whole, and a later boot removes the part.
-
-A folder that cannot be written gives a warning, and the boot goes on.
-
-| Flag | Effect |
-| --- | --- |
-| `--no-log` | Writes no log. |
-| `--log-dir DIR` | Keeps the logs in `DIR`. |
-
-`boot bench` and the other commands write no log.
-
+CellGov keeps the last 10 runs, and it compresses the large files of older ones.
+Open a `.gz` file with a program such as 7-Zip, or run `gzip -d game.tty.gz`.

@@ -54,9 +54,7 @@ pub use guest_call::{
 };
 pub use guest_text::{push_rendered, TextSource};
 pub use head::{Build, Subject};
-pub use lines::{
-    copy, copy_block, copy_end, hold, open, stopped, GuestLog, Program, DEFAULT_LEVEL,
-};
+pub use lines::{copy, copy_block, copy_end, hold, open, stopped, GuestLog, Program};
 pub use mask::Mask;
 pub use message::message;
 pub use names::{CellError, Hypercall, SystemCall};

@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::value;
-use crate::boot_log::{GuestLog, Subject};
+use crate::boot_log::{GuestLog, Level, Subject};
 use crate::cli::args::CliArgError;
 use crate::env_vars;
 use cellgov_boot::manifest::CheckpointTrigger;
@@ -140,7 +140,7 @@ pub(crate) struct GuestOutputArgs {
     pub guest_output: Option<PathBuf>,
 }
 
-/// Where a boot keeps its log.
+/// Where a boot keeps its log, and what the log has.
 #[derive(Debug, Clone, Default, clap::Args)]
 pub(crate) struct BootLogArgs {
     /// Write no log of this boot.
@@ -150,6 +150,42 @@ pub(crate) struct BootLogArgs {
     /// `log/` in the directory that encloses the PS3 VFS root.
     #[arg(long, value_name = "DIR")]
     pub log_dir: Option<PathBuf>,
+    /// Write CellGov's messages down to this level to the log. The option never
+    /// filters `kernel.tty`, `game.tty` or the guest's lines in `timeline.log`.
+    /// The recent calls are written at every level.
+    #[arg(long, value_enum, value_name = "LEVEL", default_value_t)]
+    pub log_level: LogLevelArg,
+}
+
+/// The lowest level that `--log-level` selects.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum LogLevelArg {
+    /// What ended the run.
+    Fatal,
+    /// Also what failed while the run went on.
+    Error,
+    /// Also each stubbed or assumed result.
+    Warn,
+    /// Also the boot stages and the summaries.
+    #[default]
+    Info,
+    /// Also each call of the guest, and other details.
+    Debug,
+    /// Also each step, if the boot has `--trace`.
+    Trace,
+}
+
+impl From<LogLevelArg> for Level {
+    fn from(arg: LogLevelArg) -> Self {
+        match arg {
+            LogLevelArg::Fatal => Self::Fatal,
+            LogLevelArg::Error => Self::Error,
+            LogLevelArg::Warn => Self::Warn,
+            LogLevelArg::Info => Self::Info,
+            LogLevelArg::Debug => Self::Debug,
+            LogLevelArg::Trace => Self::Trace,
+        }
+    }
 }
 
 impl BootLogArgs {
@@ -165,7 +201,7 @@ impl BootLogArgs {
         if self.no_log {
             return None;
         }
-        crate::boot_log::open(&self.directory(vfs_root), subject)
+        crate::boot_log::open(&self.directory(vfs_root), subject, self.log_level.into())
     }
 
     pub(crate) fn directory(&self, vfs_root: &Path) -> PathBuf {
