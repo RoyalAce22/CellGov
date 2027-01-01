@@ -122,6 +122,7 @@ fn a_run_stops_at_an_owned_stop_whose_byte_no_device_owns_as_a_fault() {
         KernelRunStop::Fault {
             thread: 1,
             fault: kind,
+            unmodelled_state: None,
             pc: Some(PC),
         }
     );

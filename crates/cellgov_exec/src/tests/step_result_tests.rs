@@ -157,6 +157,7 @@ fn clone_preserves_heavy_fields() {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            unmodelled_state: None,
             problem_state_entry: None,
         },
         fault: None,

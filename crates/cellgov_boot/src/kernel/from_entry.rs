@@ -116,6 +116,8 @@ pub enum KernelRunStop {
         thread: u8,
         /// The fault.
         fault: FaultKind,
+        /// The PPU state that CellGov does not model, when it is the cause.
+        unmodelled_state: Option<&'static str>,
         /// The address of the faulting instruction, when the unit named it.
         pc: Option<u64>,
     },
@@ -1129,7 +1131,12 @@ pub(super) fn fault_stop(
             origin,
         };
     }
-    KernelRunStop::Fault { thread, fault, pc }
+    KernelRunStop::Fault {
+        thread,
+        fault,
+        unmodelled_state: result.local_diagnostics.unmodelled_state,
+        pc,
+    }
 }
 
 /// The effective and the real address of the unsourced byte that the fault

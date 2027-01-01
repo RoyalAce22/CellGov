@@ -99,7 +99,7 @@ fn case(class: PpuFaultClass) -> (PpuFault, &'static str) {
         C::Checkstop => (PpuFault::Checkstop, "CHECKSTOP at PC=0x00000010"),
         C::Unmodelled => (
             PpuFault::Unmodelled("32-bit mode in supervisor state"),
-            "UNMODELLED_STATE at PC=0x00000010 (raw=0x7e800400)",
+            "UNMODELLED_STATE 32-bit mode in supervisor state at PC=0x00000010 (raw=0x7e800400)",
         ),
     }
 }

@@ -518,8 +518,13 @@ impl PpuFault {
     /// - an access to an unsourced byte.
     ///
     /// A table search's read of a byte that a device owns fills only the
-    /// real address. Every other CellGov stop fills none.
+    /// real address. A state that CellGov does not model fills only its
+    /// name. Every other CellGov stop fills none.
     pub fn annotate(&self, pc: u64, diag: &mut LocalDiagnostics) {
+        if let Self::Unmodelled(state) = *self {
+            diag.unmodelled_state = Some(state);
+            return;
+        }
         if let Self::UnmodelledStorage { ea, ra }
         | Self::DeviceOwnedStorage { ea, ra }
         | Self::RefusedRegister { ea, ra }

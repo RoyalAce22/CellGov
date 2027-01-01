@@ -14,6 +14,10 @@ impl KernelRunStop {
             Self::Refused(refusal) => refusal.gap(),
             Self::SpuMfc(refused) => Some(refused.stop.gap()),
             Self::GpuCommand(refused) => Some(refused.stop.gap()),
+            Self::Fault {
+                unmodelled_state: Some(state),
+                ..
+            } => Some(Gap::not_modelled(System::Ppu, state)),
             Self::Fault { fault, .. } => cellgov_ppu::fault_gap(*fault),
             Self::UnitFault { fault, .. } => cellgov_spu::fault_gap(*fault),
             Self::DeviceMmio(access) => Some(Gap::not_modelled(

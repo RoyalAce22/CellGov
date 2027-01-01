@@ -58,6 +58,9 @@ pub struct LocalDiagnostics {
     /// The MFC command that stopped an SPU behind the area of a physical
     /// SPU. The runtime then drops the step and refuses every later one.
     pub mfc_refusal: Option<crate::RefusedMfcCommand>,
+    /// The name of the PPU state that stopped a PPU unit because CellGov
+    /// does not model it. The fault code does not hold the name.
+    pub unmodelled_state: Option<&'static str>,
     /// The change of a PPU thread from supervisor state to problem state
     /// in the step, or `None` when the step has no such change.
     ///
@@ -152,6 +155,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            unmodelled_state: None,
             problem_state_entry: None,
         }
     }
@@ -169,6 +173,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            unmodelled_state: None,
             problem_state_entry: None,
         }
     }
@@ -186,6 +191,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            unmodelled_state: None,
             problem_state_entry: None,
         }
     }
@@ -203,6 +209,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            unmodelled_state: None,
             problem_state_entry: None,
         }
     }
@@ -220,6 +227,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            unmodelled_state: None,
             problem_state_entry: None,
         }
     }
@@ -237,6 +245,7 @@ impl LocalDiagnostics {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            unmodelled_state: None,
             problem_state_entry: None,
         }
     }

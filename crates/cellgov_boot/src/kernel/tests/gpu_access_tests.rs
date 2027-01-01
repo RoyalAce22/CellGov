@@ -104,6 +104,7 @@ fn an_address_outside_the_gpu_another_fault_or_another_firmware_is_no_gpu_stop()
         let expected = KernelRunStop::Fault {
             thread: 1,
             fault: FaultKind::Guest(fault.guest_code()),
+            unmodelled_state: None,
             pc: Some(PC),
         };
         assert_eq!(stop_at(firmware, &fault), expected, "{firmware} {fault:?}");

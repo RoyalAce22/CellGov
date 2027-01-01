@@ -38,11 +38,14 @@ fn a_translated_load_before_any_address_space_is_selected_stops_the_run_unmodell
     let code = program();
     let load = ENTRY + 4 * (code.len() as u64 - 2);
     let run = run_kernel_from_entry(&kernel_elf(&code), "4.93", 10_000).unwrap();
+    let state =
+        "a page table search while the partition holds no page table that the hypervisor loaded";
     assert_eq!(
         run.stop,
         KernelRunStop::Fault {
             thread: 0,
-            fault: FaultKind::Guest(PpuFault::Unmodelled("any state").guest_code()),
+            fault: FaultKind::Guest(PpuFault::Unmodelled(state).guest_code()),
+            unmodelled_state: Some(state),
             pc: Some(load),
         }
     );

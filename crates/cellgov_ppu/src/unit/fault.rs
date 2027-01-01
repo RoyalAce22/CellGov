@@ -34,6 +34,7 @@ impl PpuExecutionUnit {
             data_access: None,
             interrupt: None,
             mfc_refusal: None,
+            unmodelled_state: None,
             problem_state_entry: None,
         };
         fault.annotate(pc, &mut diag);

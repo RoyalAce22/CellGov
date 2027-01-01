@@ -478,6 +478,7 @@ impl PpuExecutionUnit {
                 data_access: None,
                 interrupt: Some(record),
                 mfc_refusal: None,
+                unmodelled_state: None,
                 problem_state_entry: None,
             },
             fault: None,

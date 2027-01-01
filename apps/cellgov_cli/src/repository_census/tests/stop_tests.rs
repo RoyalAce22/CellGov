@@ -4,6 +4,7 @@ use crate::cli::exit::CommandExitCode;
 use cellgov_boot::kernel::KernelPosition;
 use cellgov_effects::FaultKind;
 use cellgov_lv1::{PausedThread, SectorSourceError};
+use cellgov_ppu::exec::PpuFault;
 
 #[path = "command_stop_tests.rs"]
 mod command;
@@ -66,6 +67,7 @@ fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     let at = KernelRunStop::Fault {
         thread: 1,
         fault,
+        unmodelled_state: None,
         pc: Some(0x110),
     };
     assert_eq!(
@@ -75,6 +77,7 @@ fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     let nowhere = KernelRunStop::Fault {
         thread: 0,
         fault,
+        unmodelled_state: None,
         pc: None,
     };
     assert_eq!(
@@ -90,20 +93,37 @@ fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     }
 
     // A fault at a gap has the gap as its reason.
-    let gap = FaultKind::Guest(cellgov_ppu::FAULT_UNMODELLED_STORAGE);
-    let at_gap = KernelRunStop::Fault {
-        thread: 1,
-        fault: gap,
-        pc: Some(0x110),
-    };
-    assert_eq!(
-        stop_text(&at_gap),
-        format!(
-            "Fatal memory: Stopped: not modelled: the storage at a real address\n\
-             Debug memory: a fault of hardware thread 1 at pc 0x0000000000000110\n\
-             Debug memory: {gap:?}"
-        )
-    );
+    let storage = FaultKind::Guest(cellgov_ppu::FAULT_UNMODELLED_STORAGE);
+    let name = "an mtmsr that changes MSR[SE]";
+    let state = FaultKind::Guest(PpuFault::Unmodelled(name).guest_code());
+    let rows = [
+        (
+            (storage, None),
+            ("memory", "the storage at a real address"),
+            format!("{storage:?}"),
+        ),
+        (
+            (state, Some(name)),
+            ("ppu", name),
+            format!("{state:?}: {name}"),
+        ),
+    ];
+    for ((fault, unmodelled_state), (source, thing), code) in rows {
+        let at_gap = KernelRunStop::Fault {
+            thread: 1,
+            fault,
+            unmodelled_state,
+            pc: Some(0x110),
+        };
+        assert_eq!(
+            stop_text(&at_gap),
+            format!(
+                "Fatal {source}: Stopped: not modelled: {thing}\n\
+                 Debug {source}: a fault of hardware thread 1 at pc 0x0000000000000110\n\
+                 Debug {source}: {code}"
+            )
+        );
+    }
 }
 
 #[test]
@@ -184,6 +204,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         stop: KernelRunStop::Fault {
             thread: 1,
             fault,
+            unmodelled_state: None,
             pc: Some(0x110),
         },
         ..boot.clone()

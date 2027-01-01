@@ -88,7 +88,12 @@ fn ppu_fault_line(
         C::DebugBreak => format!("DEBUG_BREAK at PC={pc}"),
         C::Internal => format!("INTERNAL_STOP at PC={pc} (raw={raw})"),
         C::Checkstop => format!("CHECKSTOP at PC={pc}"),
-        C::Unmodelled => format!("UNMODELLED_STATE at PC={pc} (raw={raw})"),
+        C::Unmodelled => {
+            let state = diag
+                .unmodelled_state
+                .map_or_else(String::new, |state| format!(" {state}"));
+            format!("UNMODELLED_STATE{state} at PC={pc} (raw={raw})")
+        }
     }
 }
 

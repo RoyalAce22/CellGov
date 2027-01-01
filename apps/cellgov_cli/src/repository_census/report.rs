@@ -177,7 +177,14 @@ fn places_of(stop: &KernelRunStop) -> Vec<String> {
         KernelRunStop::GpuCommand(refused) => vec![refused.to_string()],
         KernelRunStop::Fault { fault, .. } | KernelRunStop::UnitFault { fault, .. } => {
             let what = stop.gap().and_then(|_| fault_text(stop));
-            what.into_iter().chain([format!("{fault:?}")]).collect()
+            let code = match stop {
+                KernelRunStop::Fault {
+                    unmodelled_state: Some(state),
+                    ..
+                } => format!("{fault:?}: {state}"),
+                _ => format!("{fault:?}"),
+            };
+            what.into_iter().chain([code]).collect()
         }
         KernelRunStop::DeviceMmio(access) => {
             let region = &access.region;

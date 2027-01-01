@@ -141,6 +141,7 @@ fn an_address_in_no_area_or_another_fault_is_no_spe_area_stop() {
         let expected = KernelRunStop::Fault {
             thread: 1,
             fault: FaultKind::Guest(fault.guest_code()),
+            unmodelled_state: None,
             pc: Some(PC),
         };
         assert_eq!(stop_at(&fault), expected, "{fault:?}");

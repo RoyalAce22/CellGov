@@ -77,7 +77,7 @@ const CLASS_MASK: u32 = 0xFFFF_0000;
 /// another cause.
 ///
 /// The code of [`crate::exec::PpuFault::Unmodelled`] does not hold the name of
-/// the state.
+/// the state. The step's diagnostics hold it.
 pub fn fault_gap(fault: FaultKind) -> Option<Gap> {
     let FaultKind::Guest(code) = fault else {
         return None;
