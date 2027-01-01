@@ -78,6 +78,55 @@ fn stored_kernels(root: &Path) -> BTreeMap<String, (String, PathBuf)> {
     kernels
 }
 
+/// The number of bytes of each write to the console of the kernel, from the
+/// records of the calls in `messages`. A write of no bytes is left out.
+fn console_writes(messages: &[(String, String)]) -> Vec<usize> {
+    let calls = messages.iter().filter_map(|(_, text)| {
+        let (_, args) = text.split_once("undocumented_function_107 (107) returned 0x0: args ")?;
+        args.split(' ').nth(1)
+    });
+    let size = |arg: &str| {
+        let digits = arg.strip_prefix("0x").expect("a hexadecimal number");
+        usize::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{arg}: {e}"))
+    };
+    calls.map(size).filter(|bytes| *bytes > 0).collect()
+}
+
+/// Takes each message that is not at `DEBUG` out of `messages`: the warnings
+/// about calls with a gap, and then the summary of them.
+///
+/// # Panics
+///
+/// Panics if a message is of another kind. Panics if the summary does not name
+/// the call of each warning one time, and no other call.
+fn take_gaps(messages: &mut Vec<(String, String)>) -> Vec<(String, String)> {
+    let taken: Vec<_> = messages.extract_if(.., |(l, _)| l != "DEBUG").collect();
+    let [warnings @ .., (level, summary)] = &taken[..] else {
+        panic!("no summary of the gaps");
+    };
+    let rows = summary.strip_prefix("gaps:\n").expect("a summary");
+    assert_eq!(level, "INFO");
+    let mut rows: Vec<String> = rows
+        .lines()
+        .map(|row| row.split_once("x  ").expect("a count").1.to_string())
+        .collect();
+    let mut calls: Vec<String> = warnings
+        .iter()
+        .map(|(level, text)| {
+            assert_eq!(level, "WARN", "{text}");
+            assert!(text.starts_with("lv1: Not modelled: "), "{text}");
+            let (call, rest) = text.split_once(" returned ").expect("a result");
+            let (_, place) = rest.split_once(", pc ").expect("an address");
+            let (pc, _) = place.split_once(", thread ").expect("a thread");
+            format!("{call}, pc {pc}")
+        })
+        .collect();
+    rows.sort();
+    calls.sort();
+    assert_eq!(rows, calls);
+    taken
+}
+
 #[test]
 fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels_text() {
     let root = installed_firmware::workspace_root();
@@ -114,7 +163,9 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         let text = read(&guest);
         assert!(text.contains("lv2(2): "), "{text}");
         let shown: Vec<_> = text.lines().map(|line| format!("guest: {line}")).collect();
-        assert_eq!(stderr.lines().collect::<Vec<_>>(), shown);
+        let (guest_lines, boot_lines): (Vec<_>, Vec<_>) =
+            stderr.lines().partition(|line| line.starts_with("guest: "));
+        assert_eq!(guest_lines, shown);
         let stdout = String::from_utf8_lossy(&result.stdout);
         assert!(!stdout.contains("guest: "), "{stdout}");
         let mut runs = boot_log_messages::run_folders(&log);
@@ -152,10 +203,25 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         );
         let mut logged = boot_log_messages::messages(&report);
         let parts = boot_log_messages::take_guest_prints(&mut logged, text.as_bytes());
-        // No message comes while the kernel runs, so one record has all its text.
-        assert_eq!(parts, [text.as_bytes()]);
+        // The record of a call comes before its text, so each write to the
+        // console has a record of its own.
+        let sizes: Vec<_> = parts.iter().map(|part| part.len()).collect();
+        assert_eq!(sizes, console_writes(&logged));
         let end = boot_log_messages::take_end(&mut logged);
         assert!(end.starts_with("exit 0, boot stopped, "), "{end}");
+
+        // The report on stdout comes after the messages of the boot.
+        let report_at = logged
+            .iter()
+            .position(|(_, text)| text.starts_with("firmware: "));
+        let mut boot = logged;
+        let logged = boot.split_off(report_at.expect("the start of the report"));
+        let gaps = take_gaps(&mut boot);
+        let lines: Vec<_> = gaps.iter().flat_map(|(_, text)| text.lines()).collect();
+        assert_eq!(boot_lines, lines);
+        for (level, call) in &boot {
+            assert!(level == "DEBUG" && call.starts_with("lv1: "), "{call}");
+        }
         // `messages` leaves out a `boot:` that the log can have added.
         let bare = |line: &str| line.strip_prefix("boot: ").unwrap_or(line).to_string();
         let printed: Vec<String> = printed.lines().map(bare).collect();
@@ -164,7 +230,10 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         let brief = boot_log_messages::messages(&read(&run.join("CellGov.log")));
         let stops = brief.iter().filter(|(level, _)| level == "FATAL");
         assert_eq!(stops.count(), 1, "{brief:?}");
-        assert!(brief.len() <= 10, "{brief:?}");
+        let (warnings, others): (Vec<_>, Vec<_>) =
+            brief.iter().partition(|(level, _)| level == "WARN");
+        assert_eq!(warnings, gaps[..gaps.len() - 1].iter().collect::<Vec<_>>());
+        assert!(others.len() <= 10, "{others:?}");
 
         // The volume refuses a name that starts with a full stop. The refusal
         // comes after the check of the kernel, and it adds no log.
@@ -302,14 +371,19 @@ fn kernels_process(memory: &GuestMemory, sup: &SupervisorState) -> u64 {
     kernel_doubleword(memory, sup, kernels_thread(memory, sup) + 128)
 }
 
-/// The records of a boot that the test did not read yet, and the process of
-/// each text of a program.
+/// The names of the records about hypercalls and about what CellGov lacks.
+const HYPERCALL_RECORDS: [&str; 3] = ["call", "call_with_gap", "gaps"];
+
+/// The records of a boot that the test did not read yet, without
+/// [`HYPERCALL_RECORDS`], and the process of each text of a program.
 #[derive(Default)]
 struct Records(RefCell<Vec<Record>>, RefCell<Vec<GuestProcess>>);
 
 impl BootSink for Records {
     fn record(&self, _: Stream, record: &Record) {
-        self.0.borrow_mut().push(record.clone());
+        if !HYPERCALL_RECORDS.contains(&record.event.name) {
+            self.0.borrow_mut().push(record.clone());
+        }
     }
     fn guest_text(&self, stream: GuestStream, _: &[u8]) {
         if let GuestStream::Tty { process, .. } = stream {

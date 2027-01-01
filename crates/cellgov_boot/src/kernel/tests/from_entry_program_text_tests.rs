@@ -206,7 +206,8 @@ fn elf() -> Vec<u8> {
     kernel_elf(&code)
 }
 
-/// The text of a run and its warnings, in order.
+/// The text of a run, and its warnings without those about a hypercall, in
+/// order.
 #[derive(Default)]
 struct Heard {
     text: RefCell<Vec<(GuestStream, Vec<u8>)>>,
@@ -217,7 +218,9 @@ impl BootSink for Heard {
     fn record(&self, stream: Stream, record: &Record) {
         if stream == Stream::Warnings {
             assert_eq!(record.level, Level::Warn);
-            self.warnings.borrow_mut().push(record.clone());
+            if record.event.name != "call_with_gap" {
+                self.warnings.borrow_mut().push(record.clone());
+            }
         }
     }
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
