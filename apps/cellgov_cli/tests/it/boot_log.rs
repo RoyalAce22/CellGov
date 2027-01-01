@@ -390,7 +390,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("DEBUG", "BENCH_BOOT_INPUTS_RESOLVED: "),
                 ("WARN", "warning: base declares system version "),
                 ("DEBUG", "boot run: title = "),
-                ("ERROR", "boot run: failed to parse ELF"),
+                ("FATAL", "boot run: failed to parse ELF"),
             ],
         ),
         (
@@ -427,7 +427,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             &["--budget", "1"],
             10,
             "guest fault, 1 steps",
-            &[("INFO", "steps: 1"), ("ERROR", "outcome: ")],
+            &[("INFO", "steps: 1"), ("FATAL", "outcome: ")],
         ),
         (
             "a guest that ends its process",
@@ -439,6 +439,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("INFO", "steps: 5"),
                 ("INFO", "outcome: "),
                 ("WARN", "tty_oob_captures_dropped: 1 "),
+                ("ERROR", "lv2 host invariant break at "),
             ],
         ),
         (
@@ -451,7 +452,8 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("TRACE", "       -> tty (partial 4/8): "),
                 ("TRACE", "       -> HLE #0: "),
                 ("TRACE", "       -> hypercall 65536"),
-                ("ERROR", "outcome: "),
+                ("FATAL", "outcome: "),
+                ("ERROR", "lv2 host invariant break at "),
             ],
         ),
         (
@@ -464,6 +466,7 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("TRACE", "       -> LV2 tty_write (4 bytes)"),
                 ("TRACE", "       -> LV2 tty_write (oob, 0/8 readable)"),
                 ("TRACE", "       -> LV2 syscall 22"),
+                ("ERROR", "lv2 host invariant break at "),
             ],
         ),
     ];
@@ -522,9 +525,11 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 .collect();
             assert_eq!(found, [*level], "{row}: {start:?}:\n{report}");
         }
-        let errors = messages.iter().filter(|(level, _)| level == "ERROR");
-        let expected = expected.iter().filter(|(level, _)| *level == "ERROR");
-        assert_eq!(errors.count(), expected.count(), "{row}:\n{report}");
+        for failure in ["FATAL", "ERROR"] {
+            let found = messages.iter().filter(|(level, _)| level == failure);
+            let expected = expected.iter().filter(|(level, _)| *level == failure);
+            assert_eq!(found.count(), expected.count(), "{row}:\n{report}");
+        }
         let brief = std::fs::read_to_string(run.join("CellGov.log")).expect("read the brief log");
         let brief = boot_log_messages::messages(&brief);
         assert!(brief.len() <= MOST_RECORDS, "{row}:\n{brief:?}");
@@ -563,7 +568,7 @@ fn a_panic_of_the_command_is_in_the_log_before_the_last_record() {
     let (first, place) = text.split_once("\n  at ").expect("a place");
     let message = first.strip_prefix("panic: thread 'main': ");
     let message = message.unwrap_or_else(|| panic!("{report}"));
-    assert_eq!(level, "ERROR", "{report}");
+    assert_eq!(level, "FATAL", "{report}");
     assert!(stderr.contains(message), "{message:?}: {stderr}");
     assert!(place.contains(".rs:"), "{report}");
 }
@@ -882,7 +887,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
                 logged_banner,
                 "eboot=<home>/EBOOT.BIN ",
                 "from EBOOT directories (<home>/.)",
-                "ERROR outcome: ",
+                "FATAL outcome: ",
             ],
         },
         PrivateRow {
@@ -897,7 +902,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
                 logged_banner,
                 "eboot=<home>/EBOOT.BIN ",
                 "from EBOOT directories (<home>/.)",
-                "ERROR outcome: ",
+                "FATAL outcome: ",
             ],
         },
         PrivateRow {
@@ -921,7 +926,7 @@ fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both
                 logged_banner,
                 "eboot=<path>/EBOOT.BIN ",
                 "from EBOOT directories (<path>/.)",
-                "ERROR outcome: ",
+                "FATAL outcome: ",
             ],
         },
     ];

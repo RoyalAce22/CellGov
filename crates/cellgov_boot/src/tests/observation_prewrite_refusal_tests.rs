@@ -44,7 +44,6 @@ fn an_inconsistent_boot_summary_is_refused_before_any_file_is_created() {
         step_budget: cellgov_time::Budget::new(1),
         host_invariant_breaks: 0,
         identity: cellgov_compare::RunIdentity::default(),
-        sink: &crate::NullSink,
     })
     .expect_err("an RSX-write outcome under a process-exit checkpoint is inconsistent");
     assert!(
@@ -82,7 +81,6 @@ fn an_image_with_no_pt_load_table_is_refused_before_any_file_is_created() {
         manifest_regions: None,
         tty_log: &[],
         identity: &cellgov_compare::RunIdentity::default(),
-        sink: &crate::NullSink,
     })
     .expect_err("an empty image enumerates no PT_LOAD table");
     assert!(

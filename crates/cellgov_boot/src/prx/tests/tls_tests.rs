@@ -40,7 +40,7 @@ fn area_past_memory() -> TlsArea {
 fn tls_refusal(vaddr: u64, filesz: u64, memsz: u64) -> Result<(), TlsError> {
     let elf = elf_with_pt_tls(vaddr, filesz, memsz);
     let mut mem = GuestMemory::new(0x1000);
-    pre_init_tls(&elf, &mut mem, area_past_memory(), &NullSink).map(|_| ())
+    pre_init_tls(&elf, &mut mem, area_past_memory(), Place::START, &NullSink)
 }
 
 fn place(mem: &mut GuestMemory, addr: u64, bytes: &[u8]) {
@@ -157,7 +157,7 @@ fn pre_init_tls_names_each_malformed_or_unplaceable_pt_tls() {
 fn a_zero_memsz_pt_tls_initializes_nothing() {
     let elf = elf_with_pt_tls(0, 0, 0);
     let mut mem = GuestMemory::new(0x1000);
-    assert!(pre_init_tls(&elf, &mut mem, area_past_memory(), &NullSink).is_ok());
+    assert!(pre_init_tls(&elf, &mut mem, area_past_memory(), Place::START, &NullSink).is_ok());
 }
 
 #[test]
@@ -169,7 +169,8 @@ fn pre_init_zeroes_the_header_gap_and_the_bss_tail_with_the_template() {
     place(&mut mem, VADDR, &[0x11u8; 8]);
     place(&mut mem, area.base(), &[0xAAu8; 0x30]);
 
-    pre_init_tls(&elf, &mut mem, area, &NullSink).expect("a well-formed PT_TLS initializes");
+    pre_init_tls(&elf, &mut mem, area, Place::START, &NullSink)
+        .expect("a well-formed PT_TLS initializes");
 
     let base = area.base() as usize;
     let bytes = mem.as_bytes();

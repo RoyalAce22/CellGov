@@ -9,10 +9,16 @@ fn a_record_has_a_time_a_level_and_a_source_and_marks_its_further_lines() {
         // Each level, and the source of a message that names none.
         (
             micros(12_004_410),
-            Level::Error,
+            Level::Fatal,
             "outcome: FAULT at step 6\n  registers:\n\n    r0 =0x1",
-            "   12.004410 ERROR outcome: FAULT at step 6\n             |   registers:\n\
+            "   12.004410 FATAL outcome: FAULT at step 6\n             |   registers:\n\
              \x20            |\n             |     r0 =0x1\n",
+        ),
+        (
+            micros(1),
+            Level::Fatal,
+            "no such title",
+            "    0.000001 FATAL boot: no such title\n",
         ),
         (
             micros(0),

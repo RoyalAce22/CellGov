@@ -18,7 +18,7 @@ title     TEST00000 01.02, Example Title
 firmware  1.00
 ---
     0.000312 INFO  elf: <vfs>/dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN
-   12.004410 ERROR outcome: FAULT at step 6: DATA_STORAGE store
+   12.004410 FATAL outcome: FAULT at step 6: DATA_STORAGE store
              |   registers:
              |     r0 =0x0000000000010234  r1 =0x000000003fffef80
    12.004512 INFO  run: ended, exit 10, guest fault, 6 steps, 12.0 s
@@ -31,9 +31,10 @@ firmware  1.00
 
 | Level | Meaning |
 | --- | --- |
-| `ERROR` | The boot or the command failed. |
-| `WARN` | Something is wrong, and the boot goes on. |
-| `INFO` | Normal progress. |
+| `FATAL` | This ended the run. |
+| `ERROR` | Something failed, and the run goes on. |
+| `WARN` | The run goes on with a stubbed or assumed result. |
+| `INFO` | A stage of the boot, or a summary. |
 | `DEBUG` | Details. |
 | `TRACE` | Each guest step, with `--trace`. |
 

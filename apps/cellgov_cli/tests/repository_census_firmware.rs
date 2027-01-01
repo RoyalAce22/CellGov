@@ -149,8 +149,8 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         let logged = logged.iter().flat_map(|(_, text)| text.lines());
         assert_eq!(logged.map(bare).collect::<Vec<_>>(), printed);
         let brief = boot_log_messages::messages(&read(&run.join("CellGov.log")));
-        let problems = brief.iter().filter(|(level, _)| level == "ERROR");
-        assert_eq!(problems.count(), 1, "{brief:?}");
+        let stops = brief.iter().filter(|(level, _)| level == "FATAL");
+        assert_eq!(stops.count(), 1, "{brief:?}");
         assert!(brief.len() <= 10, "{brief:?}");
 
         // The volume refuses a name that starts with a full stop. The refusal

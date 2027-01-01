@@ -100,7 +100,6 @@ fn a_region_naming_a_space_the_run_never_created_is_refused_not_zero_filled() {
         manifest_regions: Some(&child_result_region()),
         tty_log: &[],
         identity: &cellgov_compare::RunIdentity::default(),
-        sink: &crate::NullSink,
     })
     .expect_err("space 1 was never created");
     match err {
@@ -141,7 +140,6 @@ fn a_region_in_a_created_child_space_captures_that_space() {
         manifest_regions: Some(&child_result_region()),
         tty_log: &[],
         identity: &cellgov_compare::RunIdentity::default(),
-        sink: &crate::NullSink,
     })
     .expect("space 1 exists");
     let text = std::fs::read_to_string(&out).expect("read observation");

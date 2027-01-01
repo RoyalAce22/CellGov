@@ -15,7 +15,7 @@ fn a_gpu_stop_names_the_window_the_offset_each_address_and_the_cause() {
             0x280_8000_0000,
             PC,
             DeviceMmioCause::Unmodelled,
-            "Error gpu: Stopped: not modelled: offset 0x1234 of the GPU's local memory\n\
+            "Fatal gpu: Stopped: not modelled: offset 0x1234 of the GPU's local memory\n\
              Debug gpu: hardware thread 1 at pc 0x8000000000037e64, real address 0x28080001234, EA \
              0x80000000e0304234",
         ),
@@ -24,7 +24,7 @@ fn a_gpu_stop_names_the_window_the_offset_each_address_and_the_cause() {
             0x280_0000_0000,
             None,
             DeviceMmioCause::Unmodelled,
-            "Error gpu: Stopped: not modelled: offset 0x1234 of the GPU's registers\n\
+            "Fatal gpu: Stopped: not modelled: offset 0x1234 of the GPU's registers\n\
              Debug gpu: hardware thread 1, real address 0x28000001234, EA 0x80000000e0304234",
         ),
         (
@@ -32,7 +32,7 @@ fn a_gpu_stop_names_the_window_the_offset_each_address_and_the_cause() {
             0x280_0000_0000,
             None,
             DeviceMmioCause::Refused,
-            "Error gpu: Stopped: not modelled: this form of access to offset 0x1234 of the GPU's \
+            "Fatal gpu: Stopped: not modelled: this form of access to offset 0x1234 of the GPU's \
              registers\n\
              Debug gpu: hardware thread 1, real address 0x28000001234, EA 0x80000000e0304234",
         ),

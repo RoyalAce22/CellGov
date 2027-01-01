@@ -11,8 +11,7 @@ use super::*;
 struct GuestText(RefCell<Vec<(GuestStream, Vec<u8>)>>);
 
 impl BootSink for GuestText {
-    fn note(&self, _line: &str) {}
-    fn warn(&self, _line: &str) {}
+    fn record(&self, _stream: Stream, _record: &cellgov_diag::Record) {}
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
         self.0.borrow_mut().push((stream, bytes.to_vec()));
     }
@@ -27,7 +26,7 @@ fn a_module_start_write_gives_the_sink_every_byte_with_its_unit_and_channel() {
     let sink = GuestText::default();
     let args = [TTY_WRITE, 3, 0x100, 600, 0, 0, 0, 0, 0];
     let unit = UnitId::new(7);
-    handle_module_start_tty(&args, unit, &mem, Vec::new(), &sink);
+    handle_module_start_tty(&args, unit, Place::START, &mem, Vec::new(), &sink);
     let stream = GuestStream::Tty { unit, channel: 3 };
     assert_eq!(sink.0.into_inner(), [(stream, bytes)]);
 }

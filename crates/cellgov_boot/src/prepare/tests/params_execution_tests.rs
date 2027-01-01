@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 
 use cellgov_core::{default_budget_for_mode, RuntimeMode};
+use cellgov_diag::{Event, Level, Place, Record, Value};
 use cellgov_time::Budget;
 
 use super::{resolve_boot_params, BootParams, ParamsError};
@@ -11,12 +12,13 @@ use crate::prepare::ExecutionOptions;
 use crate::{BootError, BootSink};
 
 #[derive(Default)]
-struct WarnLog(RefCell<Vec<String>>);
+struct WarnLog(RefCell<Vec<Event>>);
 
 impl BootSink for WarnLog {
-    fn note(&self, _line: &str) {}
-    fn warn(&self, line: &str) {
-        self.0.borrow_mut().push(line.to_string());
+    fn record(&self, stream: crate::Stream, record: &Record) {
+        assert_eq!(stream, crate::Stream::Warnings);
+        assert_eq!((record.level, record.at), (Level::Warn, Place::START));
+        self.0.borrow_mut().push(record.event.clone());
     }
     fn guest_text(&self, _stream: crate::GuestStream, _bytes: &[u8]) {}
 }
@@ -35,11 +37,14 @@ fn execution(max_steps: usize, budget: Option<u64>) -> ExecutionOptions<'static>
 
 /// An empty image carries no `sys_proc_param` and no TLS segment, so
 /// everything the result holds comes from the execution group.
-fn resolve(opts: ExecutionOptions<'_>) -> (Result<BootParams, BootError>, Vec<String>) {
+fn resolve(opts: ExecutionOptions<'_>) -> (Result<BootParams, BootError>, Vec<Event>) {
     let log = WarnLog::default();
     let result = resolve_boot_params(&opts, &log, &[]);
-    let warnings = log.0.borrow().clone();
-    (result, warnings)
+    (result, log.0.into_inner())
+}
+
+fn names(events: &[Event]) -> Vec<&str> {
+    events.iter().map(|event| event.name).collect()
 }
 
 #[test]
@@ -68,12 +73,7 @@ fn a_zero_budget_is_raised_to_one_and_witnessed() {
     let params = result.expect("a raised budget of 1 divides every cap");
     assert_eq!(params.step_budget, Budget::new(1));
     assert_eq!(params.adjusted_max_steps, 8);
-    assert!(
-        warnings
-            .iter()
-            .any(|w| w.contains("budget 0 retires no work")),
-        "{warnings:?}"
-    );
+    assert_eq!(names(&warnings), ["budget_raised"]);
 }
 
 fn refusal(result: Result<BootParams, BootError>) -> ParamsError {
@@ -115,13 +115,11 @@ fn a_cap_that_is_not_a_multiple_of_the_budget_reports_the_reachable_one() {
     let (result, warnings) = resolve(execution(100, Some(16)));
     let params = result.expect("100 instructions covers six whole budgets");
     assert_eq!(params.adjusted_max_steps, 6);
-    let warning = warnings
-        .iter()
-        .find(|w| w.contains("is not a multiple of budget"))
-        .unwrap_or_else(|| panic!("no round-down warning in {warnings:?}"));
-    assert!(warning.contains("max_steps=100"), "{warning}");
-    assert!(warning.contains("budget=16"), "{warning}");
-    assert!(warning.contains("96 retired instructions"), "{warning}");
+    assert_eq!(names(&warnings), ["step_cap_rounded"]);
+    for (field, value) in [("asked", 100), ("budget", 16), ("cap", 96)] {
+        let given = warnings[0].field(field);
+        assert_eq!(given, Some(&Value::Unsigned(value)), "{field}");
+    }
 }
 
 #[test]
@@ -145,12 +143,8 @@ fn a_stack_size_the_kernel_does_not_adopt_is_witnessed() {
         cellgov_ps3_abi::hw::address_space::PS3_PRIMARY_STACK_SIZE_DEFAULT
     );
     let warnings = log.0.borrow();
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(
-        warnings[0].contains("primary_stacksize=0x800"),
-        "{}",
-        warnings[0]
-    );
+    assert_eq!(names(&warnings), ["primary_stack_not_adopted"]);
+    assert_eq!(warnings[0].field("declared"), Some(&Value::Unsigned(0x800)));
 }
 
 #[test]

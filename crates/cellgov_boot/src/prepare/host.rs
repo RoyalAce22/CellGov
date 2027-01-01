@@ -2,6 +2,7 @@
 //! `module_start` and the title itself run against.
 
 use cellgov_core::Runtime;
+use cellgov_diag::{event, Place};
 
 use super::image::LoadedImage;
 use super::params::BootParams;
@@ -79,38 +80,71 @@ pub(super) fn report_boot_banner(
     params: &BootParams,
     prx_modules: &[PrxLoadInfo],
 ) {
-    sink.debug(&format!("title: {}", title.manifest.display_name()));
-    sink.note(&format!("elf: {}", title.elf_path));
-    sink.debug(&format!("memory: {} MB", image.mem_size / (1024 * 1024)));
-    sink.debug(&format!(
-        "entry: 0x{:x} (OPD) -> pc=0x{:x} toc=0x{:x}",
-        image.entry, image.state.pc, image.state.gpr[2]
-    ));
-    if let Some(p) = params.proc_param {
-        sink.debug(&format!(
-            "sys_proc_param: sdk=0x{:x} prio={} stack=0x{:x} malloc_pagesize=0x{:x}",
-            p.sdk_version, p.primary_prio, p.primary_stacksize, p.malloc_pagesize,
-        ));
-    } else {
-        sink.debug(&format!(
-            "sys_proc_param: not found, using malloc_pagesize=0x{:x}",
-            params.malloc_pagesize
-        ));
-    }
-    for info in prx_modules {
-        sink.debug(&format!(
-            "prx: {} at 0x{:x} (toc=0x{:x}, {} relocs)",
-            info.name, info.base, info.toc, info.relocs_applied,
-        ));
-    }
-    sink.note(&format!("max_steps: {}", execution.runtime_max_steps));
-    let budget_source = if execution.budget_override.is_some() {
-        "override"
-    } else {
-        "mode-default"
+    let at = Place::START;
+    let name = title.manifest.display_name().to_string();
+    sink.debug(at, event!("title", "title: {name}", name));
+    let path = title.elf_path.to_string();
+    sink.note(at, event!("elf", "elf: {path}", path));
+    let megabytes = image.mem_size / (1024 * 1024);
+    sink.debug(
+        at,
+        event!("memory_size", "memory: {megabytes} MB", megabytes),
+    );
+    sink.debug(
+        at,
+        event!(
+            "entry",
+            "entry: 0x{entry:x} (OPD) -> pc=0x{pc:x} toc=0x{toc:x}",
+            entry = image.entry,
+            pc = image.state.pc,
+            toc = image.state.gpr[2],
+        ),
+    );
+    let proc_param = match params.proc_param {
+        Some(p) => event!(
+            "sys_proc_param",
+            "sys_proc_param: sdk=0x{sdk:x} prio={prio} stack=0x{stack:x} \
+             malloc_pagesize=0x{malloc_pagesize:x}",
+            sdk = p.sdk_version,
+            prio = p.primary_prio,
+            stack = p.primary_stacksize,
+            malloc_pagesize = p.malloc_pagesize,
+        ),
+        None => event!(
+            "sys_proc_param_absent",
+            "sys_proc_param: not found, using malloc_pagesize=0x{malloc_pagesize:x}",
+            malloc_pagesize = params.malloc_pagesize,
+        ),
     };
-    sink.debug(&format!("budget: {} ({budget_source})", params.step_budget));
-    sink.note("");
+    sink.debug(at, proc_param);
+    for info in prx_modules {
+        sink.debug(
+            at,
+            event!(
+                "prx",
+                "prx: {name} at 0x{base:x} (toc=0x{toc:x}, {relocs} relocs)",
+                name = info.name.clone(),
+                base = info.base,
+                toc = info.toc,
+                relocs = info.relocs_applied,
+            ),
+        );
+    }
+    let steps = execution.runtime_max_steps;
+    sink.note(at, event!("max_steps", "max_steps: {steps}", steps));
+    let budget = event!(
+        "budget",
+        "budget: {budget} ({source})",
+        budget = params.step_budget.raw(),
+        source = if execution.budget_override.is_some() {
+            "override"
+        } else {
+            "mode-default"
+        },
+    );
+    sink.debug(at, budget);
+    // An empty line ends the banner on a terminal.
+    sink.note(at, event!("banner_end", ""));
 }
 
 /// The writer a run's trace starts in: the identity header, then the
@@ -177,16 +211,27 @@ fn bind_title_id(rt: &mut Runtime, title: &TitleOptions<'_>, sink: &dyn crate::B
     let elf = std::path::Path::new(title.elf_path);
     let Some(path) = super::title_sfo::title_param_sfo_path(source, elf) else {
         if super::title_sfo::boots_with_param_sfo(source) {
-            sink.warn(&format!(
-                "param_sfo: no PARAM.SFO found for {}; the title id stays zero",
-                title.elf_path
-            ));
+            sink.warn(
+                Place::START,
+                event!(
+                    "param_sfo_absent",
+                    "param_sfo: no PARAM.SFO found for {elf}; the title id stays zero",
+                    elf = title.elf_path.to_string(),
+                ),
+            );
         }
         return;
     };
     match super::title_sfo::read_title_id(&path) {
         Ok(title_id) => rt.lv2_host_mut().set_title_id(&title_id),
-        Err(e) => sink.warn(&format!("param_sfo: no title id ({e})")),
+        Err(e) => sink.warn(
+            Place::START,
+            event!(
+                "param_sfo_no_title_id",
+                "param_sfo: no title id ({error})",
+                error = e.to_string(),
+            ),
+        ),
     }
 }
 
@@ -247,11 +292,15 @@ pub(super) fn build_runtime(
             AuthorityIdSource::Fallback,
         )
     };
-    sink.debug(&format!(
-        "program_authority_id: 0x{:016x} ({})",
-        rt.lv2_host().program_authority_id(),
-        authid_label,
-    ));
+    sink.debug(
+        Place::START,
+        event!(
+            "program_authority_id",
+            "program_authority_id: 0x{id:016x} ({source})",
+            id = rt.lv2_host().program_authority_id(),
+            source = authid_label,
+        ),
+    );
     // Process privilege, from the SELF's plaintext capability header.
     if let Some(flags) = title.control_flags1 {
         rt.lv2_host_mut().set_control_flags1(flags);
@@ -263,27 +312,36 @@ pub(super) fn build_runtime(
         .set_unresolved_import_requesters(host_link.unresolved_requesters);
     {
         let h = rt.lv2_host();
-        sink.debug(&format!(
-            "ctrl_flags1: 0x{:08x} (root={} debug_or_root={} debug={} coreos={})",
-            h.control_flags1(),
-            h.boot_privilege().root(),
-            h.boot_privilege().debug_or_root(),
-            h.boot_privilege().debug(),
-            h.is_coreos(),
-        ));
+        sink.debug(
+            Place::START,
+            event!(
+                "control_flags1",
+                "ctrl_flags1: 0x{flags:08x} (root={root} debug_or_root={debug_or_root} \
+                 debug={debug} coreos={coreos})",
+                flags = h.control_flags1(),
+                root = h.boot_privilege().root(),
+                debug_or_root = h.boot_privilege().debug_or_root(),
+                debug = h.boot_privilege().debug(),
+                coreos = h.is_coreos(),
+            ),
+        );
     }
-    sink.debug(&format!(
-        "process_param: sdk_version=0x{:08x} ({})",
-        params
-            .proc_param
-            .map(|p| p.sdk_version)
-            .unwrap_or(cellgov_ps3_abi::format::elf::SYS_PROCESS_PARAM_SDK_VERSION_UNKNOWN),
-        if params.proc_param.is_some() {
-            "from sys_proc_param segment"
-        } else {
-            "absent -- PSL1GHT homebrew sentinel"
-        },
-    ));
+    sink.debug(
+        Place::START,
+        event!(
+            "sdk_version",
+            "process_param: sdk_version=0x{version:08x} ({source})",
+            version = params
+                .proc_param
+                .map(|p| p.sdk_version)
+                .unwrap_or(cellgov_ps3_abi::format::elf::SYS_PROCESS_PARAM_SDK_VERSION_UNKNOWN),
+            source = if params.proc_param.is_some() {
+                "from sys_proc_param segment"
+            } else {
+                "absent -- PSL1GHT homebrew sentinel"
+            },
+        ),
+    );
     (rt, authid_source)
 }
 

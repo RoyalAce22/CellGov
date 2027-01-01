@@ -1,0 +1,15 @@
+[package]
+name = "cellgov_diag"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cellgov_event = { path = "../cellgov_event" }

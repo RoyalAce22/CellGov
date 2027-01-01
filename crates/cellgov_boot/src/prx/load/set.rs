@@ -2,12 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use cellgov_diag::{event, Level, Place};
 use cellgov_mem::GuestMemory;
 use cellgov_ppu::prx_loader::{ClosureSelection, FirmwareExportTable, FirmwareImage, PrxModuleId};
 
 use crate::prx::got::{patch_got_atomic, GotPatchStats};
 use crate::prx::types::{HostLinkMaps, PrxLoadInfo, UnresolvedRequesters, VerifiedFirmware};
-use crate::{BootSink, KeyVaultSource, LineLevel};
+use crate::{BootSink, KeyVaultSource, Stream};
 
 use super::base::{page_align_up_u64, resolve_prx_base};
 use super::discover::{verify_against_manifest, FirmwareCandidates};
@@ -33,25 +34,26 @@ pub fn install_unresolved_trampolines_only(
     modules: &[cellgov_ppu::prx::ImportedModule],
     mem: &mut GuestMemory,
     tramp_base: u64,
+    at: Place,
     sink: &dyn BootSink,
 ) -> Result<(Option<PrxLoadInfo>, UnresolvedRequesters), FirmwareLoadError> {
     let stats = patch_got_atomic(modules, mem, tramp_base, |_, _| None)
         .map_err(|source| FirmwareLoadError::TrampolineGotPatch { source })?;
-    if stats.variables_unbound > 0 {
-        sink.warn(&format!(
-            "prx: {} variable import(s) left unbound (no variable-import binder; \
-             each vref slot keeps its pre-load bytes)",
-            stats.variables_unbound,
-        ));
-    }
+    report_unbound_variables(sink, at, &stats);
     if stats.trampolined == 0 {
         return Ok((None, std::collections::BTreeMap::new()));
     }
-    sink.note(&format!(
-        "prx: no firmware loaded -- {} game imports routed to unresolved-import trampoline \
-         (region 0x{tramp_base:08x}..0x{:08x})",
-        stats.trampolined, stats.tramp_region_end,
-    ));
+    sink.note(
+        at,
+        event!(
+            "prx_no_firmware",
+            "prx: no firmware loaded -- {imports} game imports routed to unresolved-import \
+             trampoline (region 0x{start:08x}..0x{end:08x})",
+            imports = stats.trampolined,
+            start = tramp_base,
+            end = stats.tramp_region_end,
+        ),
+    );
     let info = PrxLoadInfo {
         name: "<unresolved-import-trampolines>".to_string(),
         stem: String::new(),
@@ -101,20 +103,38 @@ pub fn load_firmware_set_bound(
     keys: &dyn KeyVaultSource,
 ) -> Result<(Vec<PrxLoadInfo>, Option<VerifiedFirmware>, HostLinkMaps), FirmwareLoadError> {
     let Some(dir) = firmware_dir else {
-        sink.note("prx: firmware-set mode requires --firmware-dir");
+        sink.note(
+            Place::START,
+            event!(
+                "prx_no_firmware_dir",
+                "prx: firmware-set mode requires --firmware-dir",
+            ),
+        );
         // The trampolines-only fallback places from the code floor, so
         // the run identity names an override this boot never applied.
         if let Some(base) = prx_base {
-            sink.warn(&format!(
-                "prx: boot override prx_base=0x{base:x} set, but no firmware set is loaded -- \
-                 it has no effect"
-            ));
+            sink.warn(
+                Place::START,
+                event!(
+                    "prx_base_unused",
+                    "prx: boot override prx_base=0x{base:x} set, but no firmware set is loaded \
+                     -- it has no effect",
+                    base,
+                ),
+            );
         }
         return Ok((Vec::new(), None, HostLinkMaps::default()));
     };
     let candidates = FirmwareCandidates::scan(dir, include_internal, keys)?;
-    let (loaded, identity, host_link) =
-        load_firmware_set_from(&candidates, modules, mem, code_floor, prx_base, sink)?;
+    let (loaded, identity, host_link) = load_firmware_set_from(
+        &candidates,
+        modules,
+        mem,
+        code_floor,
+        prx_base,
+        Place::START,
+        sink,
+    )?;
     Ok((loaded, Some(identity), host_link))
 }
 
@@ -133,9 +153,10 @@ pub fn load_firmware_set_from(
     mem: &mut GuestMemory,
     code_floor: u32,
     prx_base: Option<u64>,
+    at: Place,
     sink: &dyn BootSink,
 ) -> Result<(Vec<PrxLoadInfo>, VerifiedFirmware, HostLinkMaps), FirmwareLoadError> {
-    let selection = select_and_report(candidates, modules, sink)?;
+    let selection = select_and_report(candidates, modules, at, sink)?;
     let (bytes_by_path, id_to_stem) = read_selected(candidates, &selection)?;
     let prx_base = resolve_prx_base(prx_base, code_floor)?;
     let image = cellgov_ppu::prx_loader::load_firmware_set(bytes_by_path, mem, prx_base).map_err(
@@ -159,7 +180,7 @@ pub fn load_firmware_set_from(
         image.export_table.get(ns, nid)
     })
     .map_err(|source| FirmwareLoadError::GotPatch { source })?;
-    report_load(sink, &image, &stats, tramp_base);
+    report_load(sink, at, &image, &stats, tramp_base);
 
     let tramp_region = (stats.trampolined > 0).then_some((tramp_base, stats.tramp_region_end));
     let host_link = HostLinkMaps {
@@ -186,6 +207,7 @@ pub fn load_firmware_set_from(
 fn select_and_report(
     candidates: &FirmwareCandidates,
     modules: &[cellgov_ppu::prx::ImportedModule],
+    at: Place,
     sink: &dyn BootSink,
 ) -> Result<ClosureSelection, FirmwareLoadError> {
     let root_namespaces: Option<BTreeSet<String>> = if candidates.include_internal {
@@ -198,19 +220,35 @@ fn select_and_report(
         root_namespaces.as_ref(),
     )
     .map_err(|source| FirmwareLoadError::Selection { source })?;
-    sink.note(&format!(
-        "prx: import-closure selection: {} of {} candidate module(s) selected",
-        selection.selected.len(),
-        candidates.modules.len(),
-    ));
+    sink.note(
+        at,
+        event!(
+            "prx_selection",
+            "prx: import-closure selection: {selected} of {candidates} candidate module(s) \
+             selected",
+            selected = selection.selected.len(),
+            candidates = candidates.modules.len(),
+        ),
+    );
     for (path, reason) in &selection.pruned {
-        sink.debug(&format!("prx: pruned {path}: {reason}"));
+        sink.debug(
+            at,
+            event!(
+                "prx_pruned",
+                "prx: pruned {path}: {reason}",
+                path = path.clone(),
+                reason = reason.to_string(),
+            ),
+        );
     }
-    for ns in &selection.unprovided_roots {
+    for namespace in &selection.unprovided_roots {
         // A call to one of these imports reaches no function.
-        let unprovided =
-            format!("prx: title imports namespace {ns:?}: no firmware module provides it");
-        sink.note_at(LineLevel::Warn, &unprovided);
+        let unprovided = event!(
+            "prx_namespace_unprovided",
+            "prx: title imports namespace {namespace:?}: no firmware module provides it",
+            namespace = namespace.clone(),
+        );
+        sink.report(Stream::Notes, Level::Warn, at, unprovided);
     }
     for (stem, path) in &candidates.internal_paths {
         if selection.selected.contains(path) {
@@ -267,41 +305,74 @@ fn read_selected(
     Ok((bytes_by_path, id_to_stem))
 }
 
+/// Report the variable imports that a GOT patch left unbound, if any.
+fn report_unbound_variables(sink: &dyn BootSink, at: Place, stats: &GotPatchStats) {
+    if stats.variables_unbound > 0 {
+        sink.warn(
+            at,
+            event!(
+                "prx_variables_unbound",
+                "prx: {variables} variable import(s) left unbound (no variable-import binder; \
+                 each vref slot keeps its pre-load bytes)",
+                variables = stats.variables_unbound,
+            ),
+        );
+    }
+}
+
 /// Report the loaded set, the variable imports left unbound, and each
 /// export namespace two libraries published.
-fn report_load(sink: &dyn BootSink, image: &FirmwareImage, stats: &GotPatchStats, tramp_base: u64) {
-    sink.note(&format!(
-        "prx: {} firmware modules loaded, {} of {} function imports bound, {} reach no function",
-        image.loaded.len(),
-        stats.resolved,
-        stats.total,
-        stats.trampolined,
-    ));
-    sink.debug(&format!(
-        "prx: firmware-set loaded {} module(s), {} (namespace, NID) pairs in export table, \
-         {}/{} game imports resolved to firmware OPDs, \
-         {} routed to unresolved-import trampoline (region 0x{tramp_base:08x}..0x{:08x})",
-        image.loaded.len(),
-        image.export_table.len(),
-        stats.resolved,
-        stats.total,
-        stats.trampolined,
-        stats.tramp_region_end,
-    ));
-    if stats.variables_unbound > 0 {
-        sink.warn(&format!(
-            "prx: {} variable import(s) left unbound (no variable-import binder; \
-             each vref slot keeps its pre-load bytes)",
-            stats.variables_unbound,
-        ));
-    }
+fn report_load(
+    sink: &dyn BootSink,
+    at: Place,
+    image: &FirmwareImage,
+    stats: &GotPatchStats,
+    tramp_base: u64,
+) {
+    sink.note(
+        at,
+        event!(
+            "prx_loaded",
+            "prx: {modules} firmware modules loaded, {bound} of {imports} function imports \
+             bound, {unbound} reach no function",
+            modules = image.loaded.len(),
+            bound = stats.resolved,
+            imports = stats.total,
+            unbound = stats.trampolined,
+        ),
+    );
+    sink.debug(
+        at,
+        event!(
+            "prx_bound",
+            "prx: firmware-set loaded {modules} module(s), {exports} (namespace, NID) pairs in \
+             export table, {bound}/{imports} game imports resolved to firmware OPDs, \
+             {unbound} routed to unresolved-import trampoline \
+             (region 0x{start:08x}..0x{end:08x})",
+            modules = image.loaded.len(),
+            exports = image.export_table.len(),
+            bound = stats.resolved,
+            imports = stats.total,
+            unbound = stats.trampolined,
+            start = tramp_base,
+            end = stats.tramp_region_end,
+        ),
+    );
+    report_unbound_variables(sink, at, stats);
     // The losing module's callers resolve to the winner's
     // implementation.
     for (namespace, first, second) in &image.shadowed_export_libraries {
-        sink.debug(&format!(
-            "prx: export namespace {namespace:?} published by {first:?} and {second:?}; \
-             kept {first:?}, dropped the later library"
-        ));
+        sink.debug(
+            at,
+            event!(
+                "prx_namespace_shadowed",
+                "prx: export namespace {namespace:?} published by PrxModuleId({first}) and \
+                 PrxModuleId({second}); kept PrxModuleId({first}), dropped the later library",
+                namespace = namespace.to_string(),
+                first = first.0,
+                second = second.0,
+            ),
+        );
     }
 }
 

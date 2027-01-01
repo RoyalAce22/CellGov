@@ -1,6 +1,7 @@
 //! TLS pre-init from the ELF's PT_TLS segment and the synthetic
 //! kernel-context OPD that liblv2's entry expects in r11 / r12.
 
+use cellgov_diag::{event, Place};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 
 use crate::BootSink;
@@ -173,7 +174,7 @@ pub enum TlsError {
 ///
 /// The caller must place the image's PT_LOAD segments first. `elf_data`
 /// only locates the PT_TLS header; this function reads the template
-/// bytes from `mem` at `p_vaddr`.
+/// bytes from `mem` at `p_vaddr`. The report has the place `at`.
 ///
 /// # Errors
 ///
@@ -184,6 +185,7 @@ pub fn pre_init_tls(
     elf_data: &[u8],
     mem: &mut GuestMemory,
     area: TlsArea,
+    at: Place,
     sink: &dyn BootSink,
 ) -> Result<(), TlsError> {
     let tls_base = area.base();
@@ -272,11 +274,19 @@ pub fn pre_init_tls(
             source,
         })?;
 
-    sink.debug(&format!(
-        "tls: pre-initialized from PT_TLS at 0x{:x} (filesz=0x{:x}, memsz=0x{:x}) -> 0x{:x}, \
-         header 0x{:x}..0x{:x} zeroed",
-        p_vaddr, p_filesz, p_memsz, tls_data_start, tls_base, tls_data_start
-    ));
+    sink.debug(
+        at,
+        event!(
+            "tls",
+            "tls: pre-initialized from PT_TLS at 0x{vaddr:x} (filesz=0x{filesz:x}, \
+             memsz=0x{memsz:x}) -> 0x{data:x}, header 0x{header:x}..0x{data:x} zeroed",
+            vaddr = p_vaddr,
+            filesz = p_filesz,
+            memsz = p_memsz,
+            data = tls_data_start,
+            header = tls_base,
+        ),
+    );
     Ok(())
 }
 

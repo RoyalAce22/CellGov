@@ -3,6 +3,7 @@
 //! declared code.
 
 use super::{finish_child_space, write_exit_stub, ChildResident};
+use cellgov_diag::Place;
 use cellgov_mem::{ByteRange, FetchRefusal, GuestAddr, GuestMemory, PageSize};
 
 /// The child region the tests use; the loader's is 1 GiB.
@@ -39,6 +40,7 @@ fn fenced_child() -> (GuestMemory, u64, crate::prx::TlsArea) {
         &mut mem,
         &[],
         resident,
+        Place::START,
         &crate::NullSink,
     )
     .expect("a TLS area fits the region");

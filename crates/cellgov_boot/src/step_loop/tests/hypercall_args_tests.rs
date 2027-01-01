@@ -46,10 +46,12 @@ struct Narration {
 }
 
 impl BootSink for Narration {
-    fn note(&self, line: &str) {
-        self.notes.borrow_mut().push(line.to_string());
+    fn record(&self, stream: crate::Stream, record: &cellgov_diag::Record) {
+        if stream == crate::Stream::Notes {
+            let line = cellgov_log::message(&record.event);
+            self.notes.borrow_mut().push(line);
+        }
     }
-    fn warn(&self, _line: &str) {}
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
         self.guest_text.borrow_mut().push((stream, bytes.to_vec()));
     }

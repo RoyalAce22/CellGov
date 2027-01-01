@@ -6,12 +6,13 @@ use std::time::Instant;
 use cellgov_compare::bench::{format_bench_result, BenchBootResult};
 
 use super::options::BenchOptions;
-use crate::game::sink::warn_first_invariant_break;
+use crate::game::sink::report_first_invariant_break;
 use crate::guest_output::GuestOutput;
 use cellgov_boot::prepare::{
     prepare, BootServices, DiagnosticOptions, ExecutionOptions, PrepareOptions, TitleOptions,
 };
 use cellgov_boot::step_loop::{bench_step_loop, BenchWitnesses};
+use cellgov_diag::{event, Place};
 
 /// Carries a measured boot refusal to the command boundary.
 #[derive(Debug, thiserror::Error)]
@@ -67,10 +68,14 @@ fn bench_boot(
     let sink = crate::game::console_sink(Rc::new(GuestOutput::muted()));
     let ignored = crate::game::set_watch_vars();
     if !ignored.is_empty() {
-        sink.warn(&format!(
-            "boot bench installs no debug watch; ignoring {}",
-            ignored.join(", ")
-        ));
+        sink.warn(
+            Place::START,
+            event!(
+                "watch_ignored",
+                "boot bench installs no debug watch; ignoring {names}",
+                names = ignored.join(", "),
+            ),
+        );
     }
     let prepared = prepare(PrepareOptions {
         title: TitleOptions {
@@ -132,7 +137,7 @@ fn bench_boot(
     ) {
         Ok(outcome) => outcome,
         Err(error) => {
-            warn_first_invariant_break(&rt, sink.as_ref());
+            report_first_invariant_break(&rt, sink.as_ref());
             return Err(error.into());
         }
     };
@@ -141,7 +146,7 @@ fn bench_boot(
     // `ProgressSink::finished`.
     progress.finished();
 
-    warn_first_invariant_break(&rt, sink.as_ref());
+    report_first_invariant_break(&rt, sink.as_ref());
     for line in BenchWitnesses::read(&rt, authid_source).lines() {
         eprintln!("{line}");
     }

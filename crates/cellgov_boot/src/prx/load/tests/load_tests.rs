@@ -150,9 +150,11 @@ fn a_prx_base_refusal_names_the_flag_that_set_it() {
 struct WarnLog(std::cell::RefCell<Vec<String>>);
 
 impl crate::BootSink for WarnLog {
-    fn note(&self, _line: &str) {}
-    fn warn(&self, line: &str) {
-        self.0.borrow_mut().push(line.to_string());
+    fn record(&self, stream: crate::Stream, record: &cellgov_diag::Record) {
+        if stream == crate::Stream::Warnings {
+            let line = cellgov_log::message(&record.event);
+            self.0.borrow_mut().push(line);
+        }
     }
     fn guest_text(&self, _stream: crate::GuestStream, _bytes: &[u8]) {}
 }

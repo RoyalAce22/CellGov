@@ -156,7 +156,9 @@ const LAYERS: &[(&str, &[&str])] = &[
     ("ABI", &["ps3_abi"]),
     (
         "Primitives",
-        &["time", "float", "event", "mem", "dma", "sync", "effects"],
+        &[
+            "time", "float", "event", "diag", "mem", "dma", "sync", "effects",
+        ],
     ),
     ("Execution boundary", &["exec", "trace"]),
     ("Models and interpreters", &["lv1", "lv2", "ppu", "spu"]),

@@ -166,7 +166,7 @@ pub(super) fn save_artifacts(
             .address_spaces()
             .map(|(id, mem)| (id, mem.clone()))
             .collect();
-        save_boot_observation(observation::ObservationInputs {
+        let saved = save_boot_observation(observation::ObservationInputs {
             path,
             elf_data: facts.elf_data,
             final_spaces: &final_spaces,
@@ -175,13 +175,13 @@ pub(super) fn save_artifacts(
             manifest_regions: artifacts.observation_regions,
             tty_log: &rt.lv2_host().observability().tty_log,
             identity: facts.identity,
-            sink,
         })
         .map_err(RunError::SaveObservation)?;
+        sink.note(cellgov_boot::now(rt), saved);
     }
     if let Some(path) = artifacts.boot_summary {
         let host_invariant_breaks = rt.lv2_host().observability().invariant_break_count as u64;
-        observation::save_boot_summary_json(observation::BootSummaryInputs {
+        let saved = observation::save_boot_summary_json(observation::BootSummaryInputs {
             path,
             title: facts.title,
             outcome: facts.outcome,
@@ -189,9 +189,9 @@ pub(super) fn save_artifacts(
             step_budget: facts.step_budget,
             host_invariant_breaks,
             identity: facts.identity.clone(),
-            sink,
         })
         .map_err(RunError::SaveBootSummary)?;
+        sink.note(cellgov_boot::now(rt), saved);
     }
     if let Some(path) = artifacts.state_trace {
         let bytes = rt.trace().bytes();

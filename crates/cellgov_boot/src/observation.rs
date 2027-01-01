@@ -4,6 +4,8 @@
 //! schema the RPCS3 bridge reads too, and the caller parses it before
 //! the boot starts.
 
+use cellgov_diag::{event, Event, Place};
+
 /// Highest end address of any PT_LOAD segment whose vaddr falls in
 /// `[0x00010000, 0x10000000)`. Segments above that range share no
 /// address space with `sys_memory_allocate` and do not advance the
@@ -20,7 +22,14 @@ pub(crate) fn elf_user_region_end(data: &[u8], sink: &dyn crate::BootSink) -> us
     let segments = match cellgov_ppu::loader::read_pt_loads(data) {
         Ok(segments) => segments,
         Err(error) => {
-            sink.warn(&format!("elf_user_region_end: {error}; returning 0"));
+            sink.warn(
+                Place::START,
+                event!(
+                    "user_region_unreadable",
+                    "elf_user_region_end: {error}; returning 0",
+                    error = error.to_string(),
+                ),
+            );
             return 0;
         }
     };
@@ -40,11 +49,17 @@ pub(crate) fn elf_user_region_end(data: &[u8], sink: &dyn crate::BootSink) -> us
             .checked_add(seg.memsz)
             .filter(|&e| e <= u64::from(u32::MAX) + 1)
         else {
-            sink.warn(&format!(
-                "elf_user_region_end: PT_LOAD[{}] at 0x{:016x} size 0x{:x} \
-                 leaves the 32-bit effective-address space; returning 0",
-                seg.index, seg.vaddr, seg.memsz
-            ));
+            sink.warn(
+                Place::START,
+                event!(
+                    "user_segment_too_high",
+                    "elf_user_region_end: PT_LOAD[{index}] at 0x{vaddr:016x} size 0x{size:x} \
+                     leaves the 32-bit effective-address space; returning 0",
+                    index = seg.index,
+                    vaddr = seg.vaddr,
+                    size = seg.memsz,
+                ),
+            );
             return 0;
         };
         let end = end as usize;
@@ -134,11 +149,10 @@ pub struct ObservationInputs<'a> {
     pub tty_log: &'a [u8],
     /// The identity triple the observation embeds.
     pub identity: &'a cellgov_compare::RunIdentity,
-    /// Where the save reports what it wrote.
-    pub sink: &'a dyn crate::BootSink,
 }
 
-/// Build a boot-checkpoint observation and write it as JSON.
+/// Build a boot-checkpoint observation, write it as JSON and return the event
+/// that says what it wrote.
 ///
 /// Regions default to one per PT_LOAD segment, named
 /// `seg{index}_{ro|rw}`. With `manifest_regions`, the caller's parsed
@@ -155,7 +169,7 @@ pub struct ObservationInputs<'a> {
 ///   no file in that case.
 /// - Another [`ObservationSaveError`] variant on an I/O or
 ///   serialization failure.
-pub fn save_boot_observation(inputs: ObservationInputs<'_>) -> Result<(), ObservationSaveError> {
+pub fn save_boot_observation(inputs: ObservationInputs<'_>) -> Result<Event, ObservationSaveError> {
     let ObservationInputs {
         path,
         elf_data,
@@ -165,7 +179,6 @@ pub fn save_boot_observation(inputs: ObservationInputs<'_>) -> Result<(), Observ
         manifest_regions,
         tty_log,
         identity,
-        sink,
     } = inputs;
     let regions: Vec<cellgov_compare::RegionDescriptor> = match manifest_regions {
         Some(named) => named.to_vec(),
@@ -198,16 +211,14 @@ pub fn save_boot_observation(inputs: ObservationInputs<'_>) -> Result<(), Observ
     // observation files diff cleanly under line-diff tools; that shape
     // has no trailing newline.
     write_pretty_json(path, &observation, false)?;
-    sink.note(&format!(
-        "observation: wrote {} regions covering {} bytes to {path}",
-        observation.memory_regions.len(),
-        observation
-            .memory_regions
-            .iter()
-            .map(|r| r.data.len())
-            .sum::<usize>(),
-    ));
-    Ok(())
+    let regions = &observation.memory_regions;
+    Ok(event!(
+        "observation_saved",
+        "observation: wrote {regions} regions covering {bytes} bytes to {path}",
+        regions = regions.len(),
+        bytes = regions.iter().map(|r| r.data.len()).sum::<usize>(),
+        path = path.to_string(),
+    ))
 }
 
 /// What one boot summary is built from.
@@ -227,12 +238,10 @@ pub struct BootSummaryInputs<'a> {
     pub host_invariant_breaks: u64,
     /// The identity triple the summary embeds.
     pub identity: cellgov_compare::RunIdentity,
-    /// Where the save reports what it wrote.
-    pub sink: &'a dyn crate::BootSink,
 }
 
 /// Serialize a [`cellgov_compare::BootSummary`] to `path` as
-/// pretty JSON.
+/// pretty JSON, and return the event that says so.
 ///
 /// # Errors
 ///
@@ -241,7 +250,9 @@ pub struct BootSummaryInputs<'a> {
 ///   overflows `u64`. The function creates no file in that case.
 /// - Another [`ObservationSaveError`] variant on an I/O or
 ///   serialization failure.
-pub fn save_boot_summary_json(inputs: BootSummaryInputs<'_>) -> Result<(), ObservationSaveError> {
+pub fn save_boot_summary_json(
+    inputs: BootSummaryInputs<'_>,
+) -> Result<Event, ObservationSaveError> {
     let BootSummaryInputs {
         path,
         title,
@@ -250,7 +261,6 @@ pub fn save_boot_summary_json(inputs: BootSummaryInputs<'_>) -> Result<(), Obser
         step_budget,
         host_invariant_breaks,
         identity,
-        sink,
     } = inputs;
     let mut summary = cellgov_compare::BootSummary::new_with_breaks(
         title.checkpoint_trigger().kind(),
@@ -262,8 +272,11 @@ pub fn save_boot_summary_json(inputs: BootSummaryInputs<'_>) -> Result<(), Obser
     .map_err(ObservationSaveError::InvalidBootSummary)?;
     summary.identity = identity;
     write_pretty_json(path, &summary, true)?;
-    sink.note(&format!("boot-summary: wrote {path}"));
-    Ok(())
+    Ok(event!(
+        "boot_summary_saved",
+        "boot-summary: wrote {path}",
+        path = path.to_string(),
+    ))
 }
 
 /// Write `value` to `path` as pretty JSON, with one trailing newline

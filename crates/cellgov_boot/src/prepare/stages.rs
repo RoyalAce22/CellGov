@@ -2,6 +2,8 @@
 
 use std::time::Instant;
 
+use cellgov_diag::Place;
+
 use super::types::{BootDebugOptions, PrepareOptions, PreparedBoot, StartupTimings};
 use super::{entry, finish, firmware, host, image, loaders, module_start, params, providers};
 use crate::prx::{install_kernel_context_opd, pre_init_tls};
@@ -55,7 +57,7 @@ pub fn prepare(opts: PrepareOptions<'_>) -> Result<PreparedBoot, BootError> {
     // 3. The TLS area and the guest heap floor, above everything now
     // resident.
     let placement = firmware::place_guest_heap(&elf_data, &prx_modules, image.code_floor, sink)?;
-    pre_init_tls(&elf_data, &mut image.mem, placement.tls, sink)?;
+    pre_init_tls(&elf_data, &mut image.mem, placement.tls, Place::START, sink)?;
     // The kernel-context OPD lives in the TLS area. Every PRX's
     // module_start entry reads it through r11/r12, so it goes in once
     // before the module_start loop.

@@ -446,7 +446,7 @@ fn a_refused_repository_read_names_its_key_as_text() {
     });
     assert_eq!(
         stop_text(&stop),
-        "Error lv1: Stopped: not modelled: repository node lpar 2 bi.rgntotal\n\
+        "Fatal lv1: Stopped: not modelled: repository node lpar 2 bi.rgntotal\n\
          Debug lv1: repository read from UnitId(1) at pc 0x800000000000ce3c"
     );
 }

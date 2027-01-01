@@ -74,7 +74,7 @@ two boots run at once, that is the one that started last.
 | File | Contents |
 | --- | --- |
 | `TTY.log` | The bytes that the guest prints, unchanged. |
-| `CellGov.log` | The log to open first. A head with the CellGov build, the start time, the kind of host, the command line, the title and the firmware. Then one line for each message at `INFO`, `WARN` and `ERROR`, up to the stop. The last line says how the run ended. |
+| `CellGov.log` | The log to open first. A head with the CellGov build, the start time, the kind of host, the command line, the title and the firmware. Then one line for each message at `INFO`, `WARN`, `ERROR` and `FATAL`, up to the stop. The last line says how the run ended. |
 | `debug.log` | The same head, and then each message that the command prints with all of its lines, the details at `DEBUG` too. The moving progress bar of a terminal is not in it, and neither is the guest's text, except for the last text of a guest that ended its process and what `--trace` quotes. |
 
 `CellGov.log` says in a few lines what the boot did, what it lacked and where it
@@ -86,7 +86,7 @@ forms of message say what a boot lacked, and you can search for them:
   `not provided: an image of region 2 of storage device 4 (--dev-flash)`.
 
 Each message has the time since the start of the run and a level such as `INFO`
-or `ERROR`. The terminal shows neither. When the guest prints, `debug.log` gets a
+or `FATAL`. The terminal shows neither. When the guest prints, `debug.log` gets a
 record such as
 `guest: 143 bytes at 628 of TTY.log`, so you can see which messages came before
 the text and which came after it.

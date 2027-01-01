@@ -1,6 +1,7 @@
 use super::*;
 
 use cellgov_core::Runtime;
+use cellgov_diag::{Level, Place};
 use cellgov_log::MessagePart::{GuestBytes, Text};
 use cellgov_mem::GuestMemory;
 use cellgov_time::Budget;
@@ -12,22 +13,23 @@ const PRINTS: &str = "CELLGOV_SINK_TEST_PRINTS";
 /// test before the first one, on the same line.
 const START: &str = "sink test: ";
 
-const LEVELS: [LineLevel; 3] = [LineLevel::Warn, LineLevel::Info, LineLevel::Debug];
-
-/// Prints with each method of `sink` that takes a line.
-fn print_with(name: &str, sink: &dyn BootSink) {
-    // The mark of guest memory is for the log, so a stream shows only its text.
-    let line = |method: &str| {
-        let marked = cellgov_log::guest_bytes(method.len() as u64, method);
-        format!("{START}{name} {marked}")
-    };
-    sink.note(&line("note"));
-    sink.warn(&line("warn"));
-    sink.debug(&line("debug"));
-    sink.trace(&line("trace"));
-    for level in LEVELS {
-        sink.note_at(level, &line(&format!("note_at {level:?}")));
-        sink.warn_at(level, &line(&format!("warn_at {level:?}")));
+/// Prints a record of each level on each stream with `sink`.
+fn print_with(name: &'static str, sink: &dyn BootSink) {
+    for level in [Level::Warn, Level::Info] {
+        for stream in [Stream::Notes, Stream::Warnings] {
+            let what = format!("{stream:?} {level:?}");
+            // The mark of guest memory is for the log, so a stream shows only
+            // its text.
+            let event = event!(
+                "test",
+                "{start}{name} {what}",
+                start = START,
+                name,
+                what = cellgov_log::guest_bytes(what.len() as u64, &what),
+            );
+            let at = Place::START;
+            sink.record(stream, &Record { level, at, event });
+        }
     }
 }
 
@@ -39,7 +41,7 @@ fn printed(stream: &[u8]) -> Vec<String> {
 }
 
 #[test]
-fn each_method_of_a_sink_prints_on_its_stream() {
+fn a_sink_prints_a_record_on_its_stream_at_any_level() {
     if std::env::var_os(PRINTS).is_some() {
         print_with("console", &*console_sink(Rc::new(GuestOutput::muted())));
         let guest = GuestOutput::muted();
@@ -48,66 +50,37 @@ fn each_method_of_a_sink_prints_on_its_stream() {
     }
     let copy = std::process::Command::new(std::env::current_exe().expect("this binary"))
         .args(["--exact", "--nocapture", "--test-threads=1"])
-        .arg("game::sink::tests::each_method_of_a_sink_prints_on_its_stream")
+        .arg("game::sink::tests::a_sink_prints_a_record_on_its_stream_at_any_level")
         .env(PRINTS, "1")
         .output()
         .expect("run the copy");
     assert!(copy.status.success(), "{copy:?}");
-    let notes = [
-        "note",
-        "debug",
-        "trace",
-        "note_at Warn",
-        "note_at Info",
-        "note_at Debug",
-    ];
-    let warnings = ["warn", "warn_at Warn", "warn_at Info", "warn_at Debug"];
-    let all = [
-        "note",
-        "warn",
-        "debug",
-        "trace",
-        "note_at Warn",
-        "warn_at Warn",
-        "note_at Info",
-        "warn_at Info",
-        "note_at Debug",
-        "warn_at Debug",
-    ];
-    let console = |methods: &[&str]| -> Vec<String> {
-        let lines = methods.iter().map(|method| format!("console {method}"));
-        lines.collect()
-    };
-    let mut on_stderr = console(&warnings);
-    on_stderr.extend(all.iter().map(|method| format!("stderr {method}")));
-    assert_eq!(printed(&copy.stdout), console(&notes));
-    assert_eq!(printed(&copy.stderr), on_stderr);
+    assert_eq!(
+        printed(&copy.stdout),
+        ["console Notes Warn", "console Notes Info"]
+    );
+    assert_eq!(
+        printed(&copy.stderr),
+        [
+            "console Warnings Warn",
+            "console Warnings Info",
+            "stderr Notes Warn",
+            "stderr Warnings Warn",
+            "stderr Notes Info",
+            "stderr Warnings Info",
+        ]
+    );
 }
 
 #[test]
 fn an_invariant_break_keeps_its_site_and_marks_its_detail() {
     let bytes = |count, shown| GuestBytes { count, shown };
-    let rows = [
-        (
-            "a site and its detail",
-            "lv2 host invariant break at a.site: path /a: b (the first of 1)",
-            vec![
-                Text("lv2 host invariant break at a.site: "),
-                bytes(27, "path /a: b (the first of 1)"),
-            ],
-        ),
-        ("no site", "no site", vec![bytes(7, "no site")]),
-    ];
-    for (row, line, parts) in rows {
-        let marked = with_detail_marked(line);
-        assert_eq!(cellgov_log::message_parts(&marked), parts, "{row}");
-    }
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 1);
     rt.lv2_host_mut()
         .log_invariant_break("a.site", format_args!("path /a: b"));
-    let warnings = Warnings::default();
-    warn_first_invariant_break(&rt, &warnings);
-    let said = warnings.0.into_inner();
+    let errors = Errors::default();
+    report_first_invariant_break(&rt, &errors);
+    let said = errors.0.into_inner();
     let parts: Vec<_> = said
         .iter()
         .map(|line| cellgov_log::message_parts(line))
@@ -121,15 +94,14 @@ fn an_invariant_break_keeps_its_site_and_marks_its_detail() {
     );
 }
 
-/// Keeps each warning of a boot.
+/// Keeps the text of each error of a boot.
 #[derive(Default)]
-struct Warnings(std::cell::RefCell<Vec<String>>);
+struct Errors(std::cell::RefCell<Vec<String>>);
 
-impl BootSink for Warnings {
-    fn note(&self, _: &str) {}
-
-    fn warn(&self, line: &str) {
-        self.0.borrow_mut().push(line.to_string());
+impl BootSink for Errors {
+    fn record(&self, stream: Stream, record: &Record) {
+        assert_eq!((stream, record.level), (Stream::Warnings, Level::Error));
+        self.0.borrow_mut().push(message(&record.event));
     }
 
     fn guest_text(&self, _: GuestStream, _: &[u8]) {}

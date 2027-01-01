@@ -7,6 +7,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use cellgov_core::{AddressSpaceId, Runtime, RuntimeStep, StepError};
+use cellgov_diag::{event, Event, Level, Place};
 use cellgov_event::UnitId;
 use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -17,10 +18,10 @@ use crate::diag::{
     append_pc_ring_with_decode, append_syscall_ring, fetch_raw_at, format_fault, is_hypercall,
     ranked, raw_and_mnemonic, raw_word_text,
 };
-use crate::sink::{tty_taken_since, tty_text};
+use crate::sink::{now_in, tty_taken_since, tty_text};
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
 use crate::step_loop::{system_ipc_fields, system_ipc_keys, PcRing, SyscallRing};
-use crate::{BootSink, GuestStream, LineLevel};
+use crate::{now, BootSink, GuestStream, Stream};
 
 use super::tls::TlsArea;
 use super::types::PrxLoadInfo;
@@ -264,38 +265,51 @@ pub fn run_module_start(
     let ms = match prx_info.module_start {
         Some(opd) => opd,
         None => {
-            sink.debug(&format!(
-                "module_start: {} has no module_start, skipping",
-                prx_info.name
-            ));
+            sink.debug(
+                now(rt),
+                event!(
+                    "module_start_absent",
+                    "module_start: {module} has no module_start, skipping",
+                    module = prx_info.name.clone(),
+                ),
+            );
             return Ok(ModuleStartOutcome::Skipped);
         }
     };
 
     if HLE_STUBBED_MODULE_STARTS.contains(&prx_info.name.as_str()) {
         if env.run_hle_stubbed {
-            sink.debug(&format!(
-                "module_start: {} HLE-stub DISABLED by boot override; running the honest \
-                 LLE path (expected to stall at the producer-fed wait)",
-                prx_info.name,
-            ));
-        } else {
-            sink.note_at(
-                LineLevel::Warn,
-                &format!(
-                    "module_start: Not modelled: the producer that {} waits for (its module_start \
-                     returns CELL_OK and does not run)",
-                    prx_info.name,
+            sink.debug(
+                now(rt),
+                event!(
+                    "module_start_stub_off",
+                    "module_start: {module} HLE-stub DISABLED by boot override; running the \
+                     honest LLE path (expected to stall at the producer-fed wait)",
+                    module = prx_info.name.clone(),
                 ),
             );
+        } else {
+            let stubbed = event!(
+                "module_start_stubbed",
+                "module_start: Not modelled: the producer that {module} waits for (its \
+                 module_start returns CELL_OK and does not run)",
+                module = prx_info.name.clone(),
+            );
+            sink.report(Stream::Notes, Level::Warn, now(rt), stubbed);
             return Ok(ModuleStartOutcome::HleStubbed);
         }
     }
 
-    sink.debug(&format!(
-        "module_start: {} at pc=0x{:x} toc=0x{:x}",
-        prx_info.name, ms.code, ms.toc,
-    ));
+    sink.debug(
+        now(rt),
+        event!(
+            "module_start",
+            "module_start: {module} at pc=0x{pc:x} toc=0x{toc:x}",
+            module = prx_info.name.clone(),
+            pc = ms.code,
+            toc = ms.toc,
+        ),
+    );
     let ms_unit_id = spawn_module_start_unit(rt, prx_info, env, ms)?;
 
     // Wall-clock display only: never feeds `sync_state_hash` or a
@@ -317,14 +331,18 @@ pub fn run_module_start(
         };
         stats.record_step(env.space, &step.result);
         if stats.steps.is_multiple_of(10_000) {
-            sink.debug(&stats.progress_line());
+            sink.debug(now(rt), stats.progress());
         }
         let logged = rt.lv2_host().observability().tty_log.len();
         if let Err(e) = rt.commit_step(&mut step) {
-            sink.warn(&format!(
-                "module_start: commit_step FAILED at step {}: {e:?}",
-                stats.steps
-            ));
+            let refused = event!(
+                "module_start_commit_refused",
+                "module_start: commit_step FAILED at step {step}: {error}",
+                step = stats.steps,
+                error = format!("{e:?}"),
+            );
+            let at = now_in(rt, step.unit, step.result.local_diagnostics.pc);
+            sink.report(Stream::Warnings, Level::Fatal, at, refused);
             break Err(ModuleStartError::Commit {
                 module: prx_info.name.clone(),
                 steps: stats.steps,
@@ -351,26 +369,44 @@ pub fn run_module_start(
     };
 
     let elapsed = t_start.elapsed();
-    let outcome_label = match &result {
-        Ok(n) => format!("RETURNED after {n} steps"),
-        Err(e) => format!("FAILED: {e}"),
-    };
-    sink.debug(&format!(
-        "module_start: {} -- {} steps, {} distinct PCs, {:.1?}",
-        outcome_label,
-        stats.steps,
-        stats.distinct_pcs.len(),
-        elapsed,
-    ));
-    report_top10(sink, "module_start: HLE calls:", &stats.hle_calls, |idx| {
-        format!("hle_{idx}")
-    });
-    report_top10(
-        sink,
-        "module_start: LV2 syscalls:",
-        &stats.lv2_calls,
-        |num| format!("syscall {num}"),
+    sink.debug(
+        now(rt),
+        event!(
+            "module_start_ended",
+            "module_start: {outcome} -- {steps} steps, {pcs} distinct PCs, {time}",
+            outcome = match &result {
+                Ok(n) => format!("RETURNED after {n} steps"),
+                Err(e) => format!("FAILED: {e}"),
+            },
+            steps = stats.steps,
+            pcs = stats.distinct_pcs.len(),
+            time = format!("{elapsed:.1?}"),
+        ),
     );
+    if !stats.hle_calls.is_empty() {
+        let calls = event!("module_start_hle_calls", "module_start: HLE calls:");
+        let rows = top10(&stats.hle_calls).map(|(idx, count)| {
+            event!(
+                "module_start_hle_call",
+                "  {count:>8}x  hle_{idx}",
+                count,
+                idx
+            )
+        });
+        sink.debug(now(rt), calls.with_rows(rows));
+    }
+    if !stats.lv2_calls.is_empty() {
+        let calls = event!("module_start_syscalls", "module_start: LV2 syscalls:");
+        let rows = top10(&stats.lv2_calls).map(|(number, count)| {
+            event!(
+                "module_start_syscall",
+                "  {count:>8}x  syscall {number}",
+                count,
+                number,
+            )
+        });
+        sink.debug(now(rt), calls.with_rows(rows));
+    }
     report_ipc_witness(rt, sink, &prx_info.name);
     report_sysutil_seed_witness(rt, sink, &prx_info.name, result.is_err(), stats.steps);
     report_top_pcs(rt, env, &prx_info.name, &stats.pc_hits);
@@ -523,16 +559,15 @@ impl ModuleStartStats {
         self.sc_ring.push((args[0], sc_pc));
     }
 
-    /// Return the periodic progress line.
-    fn progress_line(&self) -> String {
-        let hle_total: usize = self.hle_calls.values().sum();
-        let lv2_total: usize = self.lv2_calls.values().sum();
-        format!(
-            "  module_start [{:>6}] {} distinct PCs, {} HLE / {} LV2 calls",
-            self.steps,
-            self.distinct_pcs.len(),
-            hle_total,
-            lv2_total,
+    /// Return the periodic progress event.
+    fn progress(&self) -> Event {
+        event!(
+            "module_start_progress",
+            "  module_start [{steps:>6}] {pcs} distinct PCs, {hle} HLE / {lv2} LV2 calls",
+            steps = self.steps,
+            pcs = self.distinct_pcs.len(),
+            hle = self.hle_calls.values().sum::<usize>(),
+            lv2 = self.lv2_calls.values().sum::<usize>(),
         )
     }
 }
@@ -562,7 +597,8 @@ fn echo_module_start_tty(
         return Ok(());
     }
     let mem = space_memory(rt, rt.unit_space(unit))?;
-    handle_module_start_tty(args, unit, mem, taken, sink);
+    let at = now_in(rt, unit, result.local_diagnostics.pc);
+    handle_module_start_tty(args, unit, at, mem, taken, sink);
     Ok(())
 }
 
@@ -612,6 +648,7 @@ fn classify_ms_fault(
 ) -> FaultDisposition {
     let sink = env.sink.as_ref();
     let fault_pc = step.result.local_diagnostics.pc.unwrap_or(0);
+    let at = now_in(rt, step.unit, step.result.local_diagnostics.pc);
     let guest_code = match fault {
         cellgov_effects::FaultKind::Guest(c) => Some(*c),
         _ => None,
@@ -621,13 +658,19 @@ fn classify_ms_fault(
     // module_start spawned can fault while the transient unit waits.
     // Only the transient unit's own fault decides the module_start.
     if step.unit != ms_unit_id {
-        let fault_text = fault_report(rt, env, step.unit, &step.result, fault, stats);
-        sink.warn(&format!(
-            "module_start: {}: unit {:?} (not the module_start unit \
-             {ms_unit_id:?}) faulted while the module_start was in \
-             flight; the pass continues\n{fault_text}",
-            module, step.unit,
-        ));
+        sink.error(
+            at,
+            event!(
+                "module_start_other_unit_fault",
+                "module_start: {module}: unit UnitId({unit}) (not the module_start unit \
+                 UnitId({module_start_unit})) faulted while the module_start was in \
+                 flight; the pass continues\n{report}",
+                module = module.to_string(),
+                unit = step.unit.raw(),
+                module_start_unit = ms_unit_id.raw(),
+                report = fault_report(rt, env, step.unit, &step.result, fault, stats),
+            ),
+        );
         return FaultDisposition::Foreign;
     }
 
@@ -646,7 +689,14 @@ fn classify_ms_fault(
         return FaultDisposition::Returned;
     }
     let fault_text = fault_report(rt, env, ms_unit_id, &step.result, fault, stats);
-    sink.warn(&format!("module_start {fault_text}"));
+    sink.error(
+        at,
+        event!(
+            "module_start_fault",
+            "module_start {report}",
+            report = fault_text.clone(),
+        ),
+    );
     let code_str = guest_code
         .map(|c| format!("0x{c:08x}"))
         .unwrap_or_else(|| format!("{fault:?}"));
@@ -695,22 +745,11 @@ fn fault_word_text(rt: &Runtime, space: AddressSpaceId, fault_pc: u64) -> String
     }
 }
 
-/// Note the ten most-hit entries of `counts` under `header`, highest
-/// count first and lowest key on a tie.
-fn report_top10<K: Ord>(
-    sink: &dyn BootSink,
-    header: &str,
-    counts: &BTreeMap<K, usize>,
-    label: impl Fn(&K) -> String,
-) {
-    if counts.is_empty() {
-        return;
-    }
-    let rows = ranked(counts).into_iter().take(10);
-    sink.debug_block(
-        header,
-        rows.map(|(key, count)| format!("  {count:>8}x  {}", label(key))),
-    );
+/// The ten most-hit entries of `counts`, highest count first and lowest
+/// key on a tie.
+fn top10<K: Ord + Copy>(counts: &BTreeMap<K, usize>) -> impl Iterator<Item = (K, usize)> + '_ {
+    let ranked = ranked(counts).into_iter().take(10);
+    ranked.map(|(key, count)| (*key, *count))
 }
 
 /// Report the system IPC namespace witness, as well as at bench close
@@ -722,16 +761,19 @@ fn report_ipc_witness(rt: &Runtime, sink: &dyn BootSink, module: &str) {
     if ipc.is_silent() {
         return;
     }
-    let counters = format!(
-        "BENCH_SYSTEM_IPC_WITNESS_AT_MODULE_START: module={module} {}",
-        system_ipc_fields(ipc)
+    let counters = event!(
+        "system_ipc",
+        "BENCH_SYSTEM_IPC_WITNESS_AT_MODULE_START: module={module} {counters}",
+        module = module.to_string(),
+        counters = system_ipc_fields(ipc),
     );
-    sink.warn_at(LineLevel::Debug, &counters);
-    let keys = format!(
-        "BENCH_SYSTEM_IPC_KEYS_AT_MODULE_START: {}",
-        system_ipc_keys(ipc).join(" ")
+    sink.report(Stream::Warnings, Level::Debug, now(rt), counters);
+    let keys = event!(
+        "system_ipc_keys",
+        "BENCH_SYSTEM_IPC_KEYS_AT_MODULE_START: {keys}",
+        keys = system_ipc_keys(ipc).join(" "),
     );
-    sink.warn_at(LineLevel::Debug, &keys);
+    sink.report(Stream::Warnings, Level::Debug, now(rt), keys);
 }
 
 /// Report the seeded-ring stall witnesses once the cellSysutil ring is
@@ -748,12 +790,17 @@ fn report_sysutil_seed_witness(
     if !host.system_seed_applied(cellgov_ps3_abi::lv2::ipc::CELLSYSUTIL_SHM_IPC_KEY) {
         return;
     }
-    sink.debug(&format!(
-        "module_start: seed witnesses: ring_wakes={} cond0_producer_waits={} cond_signals={}",
-        host.observability().cond_ring_wakes,
-        host.observability().cond0_producer_waits(),
-        host.observability().cond_signal_dispatches,
-    ));
+    sink.debug(
+        now(rt),
+        event!(
+            "sysutil_seed",
+            "module_start: seed witnesses: ring_wakes={ring_wakes} \
+             cond0_producer_waits={producer_waits} cond_signals={signals}",
+            ring_wakes = host.observability().cond_ring_wakes,
+            producer_waits = host.observability().cond0_producer_waits(),
+            signals = host.observability().cond_signal_dispatches,
+        ),
+    );
     let by_slot: Vec<String> = host
         .observability()
         .cond0_producer_waits_by_slot
@@ -761,10 +808,14 @@ fn report_sysutil_seed_witness(
         .map(|(slot, n)| format!("slot{slot}={n}"))
         .collect();
     if !by_slot.is_empty() {
-        sink.debug(&format!(
-            "module_start: cond0 producer waits by slot: {}",
-            by_slot.join(" "),
-        ));
+        sink.debug(
+            now(rt),
+            event!(
+                "sysutil_producer_waits",
+                "module_start: cond0 producer waits by slot: {slots}",
+                slots = by_slot.join(" "),
+            ),
+        );
     }
     let keyed: Vec<String> = host
         .observability()
@@ -773,10 +824,14 @@ fn report_sysutil_seed_witness(
         .map(|(key, n)| format!("{key:#018x}={n}"))
         .collect();
     if !keyed.is_empty() {
-        sink.debug(&format!(
-            "module_start: keyed cond signals: {}",
-            keyed.join(" ")
-        ));
+        sink.debug(
+            now(rt),
+            event!(
+                "sysutil_keyed_signals",
+                "module_start: keyed cond signals: {keys}",
+                keys = keyed.join(" "),
+            ),
+        );
     }
     let cond0_slot0_key = cellgov_ps3_abi::lv2::ipc::CELLSYSUTIL_COND0_IPC_KEY_BASE;
     let cond0_slot0_signals = host
@@ -791,26 +846,28 @@ fn report_sysutil_seed_witness(
         .get(&0)
         .copied()
         .unwrap_or(0);
-    let counters = format!(
-        "BENCH_CELLSYSUTIL_SEED_WITNESS: module={} stalled={} steps={} ring_wakes={} \
-         cond0_producer_waits={} slot0_producer_waits={} cond_signals={} \
-         cond0_slot0_signals={}",
-        module,
-        u8::from(stalled),
+    let counters = event!(
+        "sysutil_seed_counters",
+        "BENCH_CELLSYSUTIL_SEED_WITNESS: module={module} stalled={stalled} steps={steps} \
+         ring_wakes={ring_wakes} cond0_producer_waits={producer_waits} \
+         slot0_producer_waits={slot0_producer_waits} cond_signals={signals} \
+         cond0_slot0_signals={slot0_signals}",
+        module = module.to_string(),
+        stalled = u8::from(stalled),
         steps,
-        host.observability().cond_ring_wakes,
-        host.observability().cond0_producer_waits(),
+        ring_wakes = host.observability().cond_ring_wakes,
+        producer_waits = host.observability().cond0_producer_waits(),
         slot0_producer_waits,
-        host.observability().cond_signal_dispatches,
-        cond0_slot0_signals,
+        signals = host.observability().cond_signal_dispatches,
+        slot0_signals = cond0_slot0_signals,
     );
-    sink.warn_at(LineLevel::Debug, &counters);
+    sink.report(Stream::Warnings, Level::Debug, now(rt), counters);
 }
 
 /// Note the twenty most-hit PCs with their instruction words.
 ///
-/// A space miss here warns and skips the disassembly. It does not change
-/// the module's result.
+/// The function reports a space miss as an error and skips the disassembly.
+/// The miss does not change the module's result.
 fn report_top_pcs(rt: &Runtime, env: &ModuleStartEnv, module: &str, pc_hits: &BTreeMap<u64, u64>) {
     if pc_hits.is_empty() {
         return;
@@ -819,19 +876,31 @@ fn report_top_pcs(rt: &Runtime, env: &ModuleStartEnv, module: &str, pc_hits: &BT
     let mem = match space_memory(rt, env.space) {
         Ok(mem) => mem,
         Err(e) => {
-            return sink.warn(&format!(
-                "module_start: top-PC disassembly unavailable for {module}: {e}",
-            ));
+            let refused = event!(
+                "module_start_no_top_pcs",
+                "module_start: top-PC disassembly unavailable for {module}: {error}",
+                module = module.to_string(),
+                error = e.to_string(),
+            );
+            return sink.error(now(rt), refused);
         }
     };
-    let rows = ranked(pc_hits).into_iter().take(20);
-    sink.debug_block(
-        "module_start: top PCs by hit count:",
-        rows.map(|(pc, count)| {
-            let (raw, disasm) = raw_and_mnemonic(mem, *pc);
-            format!("  {count:>10}x  PC=0x{:08x}  raw={raw}  {disasm}", *pc)
-        }),
+    let rows = ranked(pc_hits).into_iter().take(20).map(|(pc, count)| {
+        let (raw, disasm) = raw_and_mnemonic(mem, *pc);
+        event!(
+            "module_start_top_pc",
+            "  {count:>10}x  PC=0x{pc:08x}  raw={raw}  {disasm}",
+            count = *count,
+            pc = *pc,
+            raw,
+            disasm,
+        )
+    });
+    let hottest = event!(
+        "module_start_top_pcs",
+        "module_start: top PCs by hit count:"
     );
+    sink.debug(now(rt), hottest.with_rows(rows));
 }
 
 /// Drop the transient unit's thread alias, and check in debug builds
@@ -846,10 +915,16 @@ fn retire_module_start_unit(
     // After the drop, a syscall against this retired UnitId gets ESRCH.
     // The transient unit stays in the registry as Faulted.
     if !rt.lv2_host_mut().drop_ppu_thread_alias(ms_unit_id) {
-        sink.warn(&format!(
-            "module_start: INVARIANT: no alias to drop for {module} (UnitId {ms_unit_id:?}); \
-             post-boot strict-ESRCH behavior for this unit is unverified",
-        ));
+        sink.error(
+            now(rt),
+            event!(
+                "module_start_alias_missing",
+                "module_start: INVARIANT: no alias to drop for {module} (UnitId UnitId({unit})); \
+                 post-boot strict-ESRCH behavior for this unit is unverified",
+                module = module.to_string(),
+                unit = ms_unit_id.raw(),
+            ),
+        );
     }
 
     // A runnable transient unit would resume module_start code under a
@@ -868,6 +943,7 @@ fn retire_module_start_unit(
 fn handle_module_start_tty(
     args: &[u64; 9],
     unit: UnitId,
+    at: Place,
     mem: &cellgov_mem::GuestMemory,
     taken: Vec<u8>,
     sink: &dyn BootSink,
@@ -878,9 +954,16 @@ fn handle_module_start_tty(
             sink.guest_text(GuestStream::Tty { unit, channel: fd }, &bytes);
         }
         TtyCaptureDecision::Oob { buf, len, reason } => {
-            sink.warn(&format!(
-                "module_start: TTY dropped: buf=0x{buf:x}+0x{len:x}: {reason}"
-            ));
+            sink.warn(
+                at,
+                event!(
+                    "module_start_tty_dropped",
+                    "module_start: TTY dropped: buf=0x{buf:x}+0x{len:x}: {reason}",
+                    buf,
+                    len,
+                    reason = reason.to_string(),
+                ),
+            );
         }
     }
 }

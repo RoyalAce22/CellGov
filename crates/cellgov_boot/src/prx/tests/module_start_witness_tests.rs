@@ -4,23 +4,22 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use cellgov_diag::{Level, Record};
 use cellgov_lv2::SystemStateSeed;
 use cellgov_ps3_abi::lv2::ipc::CELLSYSUTIL_SHM_IPC_KEY;
 
 use super::tty_tests::run_code;
-use crate::{BootSink, GuestStream, LineLevel};
+use crate::{BootSink, GuestStream, Stream};
 
-/// The lines for the stream of the warnings. A warning has the level `Warn`.
+/// The records for the stream of the warnings.
 #[derive(Default)]
-struct WarningStream(RefCell<Vec<(LineLevel, String)>>);
+struct WarningStream(RefCell<Vec<Record>>);
 
 impl BootSink for WarningStream {
-    fn note(&self, _line: &str) {}
-    fn warn(&self, line: &str) {
-        self.warn_at(LineLevel::Warn, line);
-    }
-    fn warn_at(&self, level: LineLevel, line: &str) {
-        self.0.borrow_mut().push((level, line.to_string()));
+    fn record(&self, stream: Stream, record: &Record) {
+        if stream == Stream::Warnings {
+            self.0.borrow_mut().push(record.clone());
+        }
     }
     fn guest_text(&self, _stream: GuestStream, _bytes: &[u8]) {}
 }
@@ -68,18 +67,21 @@ fn the_ipc_counters_of_a_module_start_are_reports_on_the_stream_of_the_warnings(
         |rt| rt.lv2_host_mut().register_system_seed(seed),
         sink.clone(),
     );
-    let lines = sink.0.borrow();
-    let names: Vec<(LineLevel, &str)> = lines
+    let records = sink.0.borrow();
+    let names: Vec<(Level, &str)> = records
         .iter()
-        .map(|(level, line)| (*level, line.split(':').next().unwrap_or(line)))
+        .map(|record| (record.level, record.event.words))
+        .map(|(level, words)| (level, words.split(':').next().unwrap_or(words)))
         .collect();
     assert_eq!(
         names,
         [
-            (LineLevel::Debug, "BENCH_SYSTEM_IPC_WITNESS_AT_MODULE_START"),
-            (LineLevel::Debug, "BENCH_SYSTEM_IPC_KEYS_AT_MODULE_START"),
-            (LineLevel::Debug, "BENCH_CELLSYSUTIL_SEED_WITNESS"),
+            (Level::Debug, "BENCH_SYSTEM_IPC_WITNESS_AT_MODULE_START"),
+            (Level::Debug, "BENCH_SYSTEM_IPC_KEYS_AT_MODULE_START"),
+            (Level::Debug, "BENCH_CELLSYSUTIL_SEED_WITNESS"),
         ],
-        "{lines:?}"
+        "{records:?}"
     );
+    // The module_start has four system calls and a return.
+    assert!(records.iter().all(|record| record.at.step == 5));
 }

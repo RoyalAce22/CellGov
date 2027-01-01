@@ -2,9 +2,10 @@
 
 use super::types::{BootServices, DiagnosticOptions};
 use crate::prx::{run_module_start_batch, ModuleStartEnv, PrxLoadInfo, TlsArea};
-use crate::BootError;
+use crate::{now, BootError};
 use cellgov_compare::BootOverrides;
 use cellgov_core::Runtime;
+use cellgov_diag::event;
 
 /// The primary thread a `module_start` runs in: a `module_start` runs
 /// in the primary thread, on its stack, before the title's entry does.
@@ -96,30 +97,43 @@ fn start_boot_modules(
 ) -> Result<(usize, usize), BootError> {
     let sink = env.sink.as_ref();
     if skipped {
-        if prx_modules.is_empty() {
-            sink.warn(
+        let skip = if prx_modules.is_empty() {
+            event!(
+                "module_starts_none_to_skip",
                 "module_start: boot override skip_module_start set, but no PRX was loaded -- \
                  it has no effect",
-            );
+            )
         } else {
-            sink.warn("module_start: skipped (boot override skip_module_start)");
-        }
+            event!(
+                "module_starts_skipped",
+                "module_start: skipped (boot override skip_module_start)",
+            )
+        };
+        sink.warn(now(rt), skip);
         return Ok((0, 0));
     }
     let (completed, faulted) = run_module_start_batch(rt, prx_modules, env)?;
     // `completed` counts a stubbed module_start too, so the line does not say
     // that each one ran.
-    sink.note(&format!(
-        "module_start: {} modules have a module_start, {} faulted",
-        completed + faulted.len(),
-        faulted.len()
-    ));
+    sink.note(
+        now(rt),
+        event!(
+            "module_starts",
+            "module_start: {modules} modules have a module_start, {faulted} faulted",
+            modules = completed + faulted.len(),
+            faulted = faulted.len(),
+        ),
+    );
     if !faulted.is_empty() {
-        sink.warn(&format!(
-            "BENCH_MODULE_START_FAULTS: count={} modules={}",
-            faulted.len(),
-            faulted.join(",")
-        ));
+        sink.error(
+            now(rt),
+            event!(
+                "module_start_faults",
+                "BENCH_MODULE_START_FAULTS: count={count} modules={modules}",
+                count = faulted.len(),
+                modules = faulted.join(","),
+            ),
+        );
     }
     Ok((completed, faulted.len()))
 }

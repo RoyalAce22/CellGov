@@ -3,6 +3,12 @@
 use super::*;
 use cellgov_ppu::instruction::Locator;
 
+/// The text of each event of the report of `r`.
+fn format_prescan_report(r: &PrescanReport, c: &ElfTextCoverage, elf_path: &str) -> Vec<String> {
+    let events = prescan_events(r, c, elf_path);
+    events.iter().map(cellgov_log::message).collect()
+}
+
 /// A synthetic mix of reserved and recognized primaries plus an unimplemented SPR.
 /// The report formatter accepts an unrecognized encoding for primary 14 even though the decoder does not emit one.
 fn mixed_report() -> PrescanReport {
@@ -131,7 +137,7 @@ fn conservation_identity_holds_in_every_mode() {
     ] {
         let r = mixed_report();
         let c = coverage_with_mode(mode);
-        // The debug_assert inside format_prescan_report is the
+        // The debug_assert inside prescan_events is the
         // primary guard; the test verifies it doesn't fire on
         // any mode. (Distinct-row maths is harder to assert
         // mode-blind, so we just confirm the function runs

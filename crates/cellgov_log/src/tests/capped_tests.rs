@@ -246,17 +246,20 @@ fn the_debug_log_has_one_record_for_the_guests_writes_between_two_messages_and_t
         .message(at(5004), Level::Error, "a: f\n\n  g")
         .unwrap();
     report.message(at(5005), Level::Trace, "a: h").unwrap();
+    report.message(at(5006), Level::Fatal, "a: i").unwrap();
     let whole = "    0.000001 DEBUG guest: 5000 bytes at 0 of TTY.log\n    \
                  0.005001 INFO  a: b\n    \
                  0.005002 INFO  a: c\n    \
                  0.005002 DEBUG guest: 7 bytes at 5000 of TTY.log\n    \
                  0.005003 WARN  a: d\n             |   e\n    \
                  0.005004 ERROR a: f\n             |\n             |   g\n    \
-                 0.005005 TRACE a: h\n";
+                 0.005005 TRACE a: h\n    \
+                 0.005006 FATAL a: i\n";
     let brief = "    0.005001 INFO  a: b\n    \
                  0.005002 INFO  a: c\n    \
                  0.005003 WARN  a: d (1 more line in debug.log)\n    \
-                 0.005004 ERROR a: f (2 more lines in debug.log)\n";
+                 0.005004 ERROR a: f (2 more lines in debug.log)\n    \
+                 0.005006 FATAL a: i\n";
     assert_eq!(
         files(&scratch),
         owned(&[(REPORT_FILE, brief), (DEBUG_FILE, whole)])

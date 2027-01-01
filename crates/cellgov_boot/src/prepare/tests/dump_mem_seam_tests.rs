@@ -16,10 +16,11 @@ const EDGE: u64 = SIZE as u64;
 struct Notes(RefCell<Vec<String>>);
 
 impl BootSink for Notes {
-    fn note(&self, line: &str) {
-        self.0.borrow_mut().push(line.to_string());
+    fn record(&self, stream: crate::Stream, record: &cellgov_diag::Record) {
+        assert_eq!(stream, crate::Stream::Notes);
+        let line = cellgov_log::message(&record.event);
+        self.0.borrow_mut().push(line);
     }
-    fn warn(&self, _line: &str) {}
     fn guest_text(&self, _stream: crate::GuestStream, _bytes: &[u8]) {}
 }
 

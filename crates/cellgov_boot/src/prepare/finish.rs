@@ -3,8 +3,10 @@
 //! step loop, and the title's RSX settings.
 
 use cellgov_core::{AddressSpaceId, Runtime};
+use cellgov_diag::event;
 
 use crate::manifest::TitleManifest;
+use crate::now;
 
 use super::module_start::ModuleStartCounts;
 use super::types::{DiagnosticOptions, ExecutionOptions};
@@ -60,7 +62,15 @@ pub(super) fn apply_patch_bytes(
                 detail: format!("{e:?}"),
             })?;
         if diagnostics.print_banner {
-            sink.note(&format!("patch: byte 0x{addr:x} = 0x{val:02x}"));
+            sink.note(
+                now(rt),
+                event!(
+                    "patch_byte",
+                    "patch: byte 0x{addr:x} = 0x{value:02x}",
+                    addr,
+                    value = val,
+                ),
+            );
         }
     }
     Ok(())
@@ -70,17 +80,24 @@ pub(super) fn apply_patch_bytes(
 /// `module_start` so the dump observes the memory the title sees.
 pub(super) fn dump_boot_memory(rt: &Runtime, addrs: &[u64], sink: &dyn crate::BootSink) {
     for &addr in addrs {
-        match cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(addr), 32) {
-            None => sink.debug(&format!("mem[0x{addr:x}]: invalid address range")),
+        let dump = match cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(addr), 32) {
+            None => event!(
+                "memory_invalid",
+                "mem[0x{addr:x}]: invalid address range",
+                addr
+            ),
             Some(r) => match rt.memory().read(r) {
-                Some(slice) => {
-                    let label = crate::diag::region_label_at(rt.memory(), addr, 32);
-                    let shown = cellgov_log::guest_bytes(32, &crate::diag::hex_row(&slice));
-                    sink.debug(&format!("mem[0x{addr:x}] ({label}): {shown}"));
-                }
-                None => sink.debug(&format!("mem[0x{addr:x}]: unmapped")),
+                Some(slice) => event!(
+                    "memory",
+                    "mem[0x{addr:x}] ({region}): {bytes}",
+                    addr,
+                    region = crate::diag::region_label_at(rt.memory(), addr, 32),
+                    bytes = cellgov_log::guest_bytes(32, &crate::diag::hex_row(&slice)),
+                ),
+                None => event!("memory_unmapped", "mem[0x{addr:x}]: unmapped", addr),
             },
-        }
+        };
+        sink.debug(now(rt), dump);
     }
 }
 

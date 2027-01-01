@@ -249,6 +249,7 @@ impl Runtime {
                 &[u8],
                 &mut cellgov_mem::GuestMemory,
                 super::spaces::AddressSpaceId,
+                usize,
             )
                 -> Result<super::types::SpawnedProcessImage, super::types::ProcessSpawnLoadError>
             + 'static,

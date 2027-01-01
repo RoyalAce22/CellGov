@@ -27,7 +27,7 @@ fn a_pause_of_every_thread_names_each_thread_and_its_decrementer_wake() {
     };
     assert_eq!(
         stop_text(&stop),
-        "Error boot: Stopped: each hardware thread is paused, and CellGov delivers no wake\n\
+        "Fatal boot: Stopped: each hardware thread is paused, and CellGov delivers no wake\n\
          Debug boot: hardware thread 0: no decrementer wake\n\
          Debug boot: hardware thread 1: its decrementer wakes it"
     );
@@ -50,7 +50,7 @@ fn an_unsourced_byte_stop_names_its_addresses_and_the_call_that_left_it() {
         assert_eq!(
             stop_text(&stop),
             format!(
-                "Error memory: Stopped: not modelled: the value of the byte at real address \
+                "Fatal memory: Stopped: not modelled: the value of the byte at real address \
                  0x1234620\n\
                  Debug memory: hardware thread 1{at}, EA 0x80000000e0007620: hypercall 67 left a \
                  copy of MFC_DAR"
@@ -69,7 +69,7 @@ fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     };
     assert_eq!(
         stop_text(&at),
-        format!("Error ppu: Stopped: a fault of hardware thread 1 at pc 0x0000000000000110\nDebug ppu: {fault:?}")
+        format!("Fatal ppu: Stopped: a fault of hardware thread 1 at pc 0x0000000000000110\nDebug ppu: {fault:?}")
     );
     let nowhere = KernelRunStop::Fault {
         thread: 0,
@@ -78,13 +78,13 @@ fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     };
     assert_eq!(
         stop_text(&nowhere),
-        format!("Error ppu: Stopped: a fault of hardware thread 0\nDebug ppu: {fault:?}")
+        format!("Fatal ppu: Stopped: a fault of hardware thread 0\nDebug ppu: {fault:?}")
     );
     let unit = cellgov_event::UnitId::new(5);
     for (pc, at) in [(Some(0x40), " at pc 0x0000000000000040"), (None, "")] {
         assert_eq!(
             stop_text(&KernelRunStop::UnitFault { unit, fault, pc }),
-            format!("Error boot: Stopped: a fault of unit 5{at}, which is no hardware thread\nDebug boot: {fault:?}")
+            format!("Fatal boot: Stopped: a fault of unit 5{at}, which is no hardware thread\nDebug boot: {fault:?}")
         );
     }
 }
@@ -146,7 +146,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         };
         assert_eq!(
             shown(&stop_records(&boot, 10)),
-            format!("Error storage: Stopped: {text}{place}")
+            format!("Fatal storage: Stopped: {text}{place}")
         );
     }
     assert_eq!(census_rows("00", 10, &boot).expect("a census end"), vec![]);
@@ -164,7 +164,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
     assert_eq!(
         shown(&stop_records(&faulted, 10)),
         format!(
-            "Error ppu: Stopped: a fault of hardware thread 1 at pc 0x0000000000000110\n\
+            "Fatal ppu: Stopped: a fault of hardware thread 1 at pc 0x0000000000000110\n\
              Debug ppu: {fault:?}\n\
              Warn storage: not provided: an image of region 2 of storage device 4 (--dev-flash)"
         )
@@ -230,7 +230,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
     };
     assert_eq!(
         shown(&stop_records(&unnamed, 10)),
-        "Error lv1: Stopped: not modelled: the completion of a storage_read\n\
+        "Fatal lv1: Stopped: not modelled: the completion of a storage_read\n\
          Debug lv1: hypercall 245 from UnitId(1) at pc 0x80000000000aacc4"
     );
 }

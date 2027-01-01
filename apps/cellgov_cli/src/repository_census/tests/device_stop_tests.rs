@@ -23,7 +23,7 @@ fn a_device_mmio_stop_names_the_device_its_region_and_each_address_of_the_access
     let stop = KernelRunStop::DeviceMmio(census_access(Some(0x8000_0000_0024_590C)));
     assert_eq!(
         stop_text(&stop),
-        "Error mmio: Stopped: not modelled: bus address 0x3810000 of bus 1 device 1\n\
+        "Fatal mmio: Stopped: not modelled: bus address 0x3810000 of bus 1 device 1\n\
          Debug mmio: hardware thread 1 at pc 0x800000000024590c, region 0x3810000 (slot 2), real \
          address 0x24003810000, EA 0x8000000100011000"
     );
@@ -34,7 +34,7 @@ fn a_device_mmio_stop_with_no_pc_leaves_the_pc_out() {
     let stop = KernelRunStop::DeviceMmio(census_access(None));
     assert_eq!(
         stop_text(&stop),
-        "Error mmio: Stopped: not modelled: bus address 0x3810000 of bus 1 device 1\n\
+        "Fatal mmio: Stopped: not modelled: bus address 0x3810000 of bus 1 device 1\n\
          Debug mmio: hardware thread 1, region 0x3810000 (slot 2), real address 0x24003810000, EA \
          0x8000000100011000"
     );

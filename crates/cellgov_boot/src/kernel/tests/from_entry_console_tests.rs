@@ -10,8 +10,7 @@ use crate::{BootSink, GuestStream};
 struct Pieces(RefCell<Vec<(GuestStream, Vec<u8>)>>);
 
 impl BootSink for Pieces {
-    fn note(&self, _line: &str) {}
-    fn warn(&self, _line: &str) {}
+    fn record(&self, _stream: crate::Stream, _record: &cellgov_diag::Record) {}
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
         self.0.borrow_mut().push((stream, bytes.to_vec()));
     }

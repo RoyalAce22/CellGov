@@ -1,9 +1,11 @@
 //! The last record of a log, which says how the run ended.
 
+use std::cell::Cell;
 use std::panic::PanicHookInfo;
 use std::time::Duration;
 
 use crate::lines::{copy_or_leave, finish};
+use crate::Level;
 
 /// The exit code of a process whose main thread panics.
 const PANIC_EXIT: u8 = 101;
@@ -52,7 +54,12 @@ impl End {
 /// Copies a panic of the process to the log. It never waits for a lock, which
 /// the panicking thread can hold.
 pub fn panicked(info: &PanicHookInfo<'_>) {
-    copy_or_leave(panic_text(info));
+    let level = if ENDS_THE_RUN.get() {
+        Level::Fatal
+    } else {
+        Level::Error
+    };
+    copy_or_leave(level, panic_text(info));
 }
 
 /// Ends the log when Ctrl-C ends the process, if there is a log.
@@ -84,12 +91,26 @@ pub fn close(code: u8, failed: bool) {
     finish(End::Exit { code, failed });
 }
 
+thread_local! {
+    /// Whether a panic of this thread ends the run.
+    static ENDS_THE_RUN: Cell<bool> = const { Cell::new(false) };
+}
+
 /// Ends the log when a panic unwinds the main thread past this value.
 ///
 /// The panicking thread holds no lock of the log by then, also after a panic
 /// inside a write to the log.
 #[derive(Debug)]
-pub struct CloseOnPanic;
+pub struct CloseOnPanic(());
+
+impl CloseOnPanic {
+    /// Marks this thread as the one whose panic ends the run.
+    #[expect(clippy::new_without_default, reason = "the call marks the thread")]
+    pub fn new() -> Self {
+        ENDS_THE_RUN.set(true);
+        Self(())
+    }
+}
 
 impl Drop for CloseOnPanic {
     fn drop(&mut self) {

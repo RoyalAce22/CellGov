@@ -21,6 +21,7 @@ path = "src/main.rs"
 cellgov_boot = { path = "../../crates/cellgov_boot" }
 cellgov_compare = { path = "../../crates/cellgov_compare" }
 cellgov_core = { path = "../../crates/cellgov_core" }
+cellgov_diag = { path = "../../crates/cellgov_diag" }
 cellgov_effects = { path = "../../crates/cellgov_effects" }
 cellgov_event = { path = "../../crates/cellgov_event" }
 cellgov_exec = { path = "../../crates/cellgov_exec" }

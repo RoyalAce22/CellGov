@@ -12,11 +12,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use cellgov_core::{PendingChildInit, Runtime};
+use cellgov_diag::event;
 use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;
 
 use crate::prx::{run_module_start_batch, ModuleStartEnv, ModuleStartError, PrxLoadInfo, TlsArea};
-use crate::BootSink;
+use crate::{now, BootSink};
 
 /// Why a spawned child's init pass did not finish.
 #[derive(Debug, thiserror::Error)]
@@ -123,13 +124,18 @@ fn run_child_init(
         .iter()
         .filter(|p| p.module_start.is_some())
         .count();
-    sink.note(&format!(
-        "child module_start: pid=0x{:08x} space={} modules={} ({} with module_start)",
-        pending.pid,
-        pending.space.raw(),
-        plan.prx_modules.len(),
-        modules_total,
-    ));
+    sink.note(
+        now(rt),
+        event!(
+            "child_module_start",
+            "child module_start: pid=0x{pid:08x} space={space} modules={modules} \
+             ({with_start} with module_start)",
+            pid = pending.pid,
+            space = pending.space.raw(),
+            modules = plan.prx_modules.len(),
+            with_start = modules_total,
+        ),
+    );
 
     let held = hold_other_units(rt, pending.primary_unit);
     let env = ModuleStartEnv {
@@ -154,18 +160,28 @@ fn run_child_init(
     rt.release_child_init(pending.primary_unit);
 
     if !faulted.is_empty() {
-        sink.warn(&format!(
-            "BENCH_CHILD_MODULE_START_FAULTS: pid=0x{:08x} count={} modules={}",
-            pending.pid,
-            faulted.len(),
-            faulted.join(","),
-        ));
+        sink.error(
+            now(rt),
+            event!(
+                "child_module_start_faults",
+                "BENCH_CHILD_MODULE_START_FAULTS: pid=0x{pid:08x} count={count} modules={modules}",
+                pid = pending.pid,
+                count = faulted.len(),
+                modules = faulted.join(","),
+            ),
+        );
     }
-    sink.note(&format!(
-        "child module_start: pid=0x{:08x} completed={completed} faulted={} of {modules_total}",
-        pending.pid,
-        faulted.len(),
-    ));
+    sink.note(
+        now(rt),
+        event!(
+            "child_module_start_done",
+            "child module_start: pid=0x{pid:08x} completed={completed} faulted={faulted} of {total}",
+            pid = pending.pid,
+            completed,
+            faulted = faulted.len(),
+            total = modules_total,
+        ),
+    );
     debug_assert_eq!(
         completed + faulted.len(),
         modules_total,

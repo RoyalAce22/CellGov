@@ -12,7 +12,7 @@ use crate::folder::{
 };
 use crate::head::{self, Build, Subject};
 use crate::mask::{CommandLine, Mask};
-use crate::record::Level;
+use crate::Level;
 
 /// Copies `lines` as one message, without the empty lines that set the block
 /// apart on a terminal.
@@ -119,8 +119,8 @@ impl OpenReport {
         // forever.
         let texts = std::mem::take(&mut *left());
         let mut first = Ok(());
-        for text in texts {
-            first = both(first, self.message(Level::Error, &text));
+        for (level, text) in texts {
+            first = both(first, self.message(level, &text));
         }
         first
     }
@@ -183,18 +183,18 @@ pub fn copy(level: Level, text: &str) {
 /// Copies the panic `text` as [`copy`] does, but never waits for the lock of
 /// the log. The panicking thread itself can hold it. The next message or the
 /// end of the log then takes the text first.
-pub(crate) fn copy_or_leave(text: String) {
+pub(crate) fn copy_or_leave(level: Level, text: String) {
     match LINES.try_lock() {
-        Ok(state) => copy_to(state, Level::Error, &text),
-        Err(TryLockError::Poisoned(state)) => copy_to(state.into_inner(), Level::Error, &text),
-        Err(TryLockError::WouldBlock) => left().push(text),
+        Ok(state) => copy_to(state, level, &text),
+        Err(TryLockError::Poisoned(state)) => copy_to(state.into_inner(), level, &text),
+        Err(TryLockError::WouldBlock) => left().push((level, text)),
     }
 }
 
-/// The panic texts that [`copy_or_leave`] left.
-static LEFT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// The panic texts that [`copy_or_leave`] left, with their levels.
+static LEFT: Mutex<Vec<(Level, String)>> = Mutex::new(Vec::new());
 
-fn left() -> MutexGuard<'static, Vec<String>> {
+fn left() -> MutexGuard<'static, Vec<(Level, String)>> {
     LEFT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

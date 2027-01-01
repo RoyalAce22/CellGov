@@ -11,7 +11,6 @@ use crate::capped::Limits;
 use crate::folder::{DEBUG_FILE, LATEST_FILE, TTY_FILE};
 use crate::head::Subject;
 use crate::lines::{copy, hold, inside_a_write, limit, open, show, Program, TtyLog};
-use crate::Level;
 
 #[test]
 fn the_last_record_says_the_exit_the_outcome_the_steps_and_the_time() {
@@ -75,16 +74,21 @@ fn end_by(way: &str, dir: &Path) {
     };
     match way {
         "a panic" => drop(boot(|| {
-            let _log = CloseOnPanic;
+            let _log = CloseOnPanic::new();
             let dir = std::env::var_os(DIR).expect("a log folder");
             panic!("no file {}", Path::new(&dir).join("x").display());
         })),
         "a panic inside a write to the log" => drop(boot(|| {
-            let _log = CloseOnPanic;
+            let _log = CloseOnPanic::new();
             inside_a_write(|| panic!("inside"));
         })),
         "a panic of a thread that the command goes on without" => {
             drop(boot(|| panic!("beside")));
+            copy(Level::Info, "test: after");
+            close(0, false);
+        }
+        "a panic inside a write to the log that the command goes on without" => {
+            drop(boot(|| inside_a_write(|| panic!("beside"))));
             copy(Level::Info, "test: after");
             close(0, false);
         }
@@ -269,7 +273,7 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
     let before = "INFO  test: before";
     let panicked = "INFO  run: ended, exit 101, panic";
     let interrupted = "INFO  run: ended, Ctrl-C";
-    let rows: [(&str, bool, &[&str]); 7] = [
+    let rows: [(&str, bool, &[&str]); 8] = [
         ("Ctrl-C", true, &[before, interrupted]),
         (
             "Ctrl-C while a write to stderr hangs",
@@ -287,7 +291,7 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
             false,
             &[
                 before,
-                "ERROR panic: thread 'boot': no file <vfs>/x",
+                "FATAL panic: thread 'boot': no file <vfs>/x",
                 "|   at ",
                 panicked,
             ],
@@ -297,13 +301,24 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
             false,
             &[
                 before,
-                "ERROR panic: thread 'boot': inside",
+                "FATAL panic: thread 'boot': inside",
                 "|   at ",
                 panicked,
             ],
         ),
         (
             "a panic of a thread that the command goes on without",
+            false,
+            &[
+                before,
+                "ERROR panic: thread 'boot': beside",
+                "|   at ",
+                "INFO  test: after",
+                "INFO  run: ended, exit 0",
+            ],
+        ),
+        (
+            "a panic inside a write to the log that the command goes on without",
             false,
             &[
                 before,

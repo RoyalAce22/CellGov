@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use cellgov_core::Runtime;
+use cellgov_diag::{event, Place};
 use cellgov_lv2::FsError;
 
 use super::types::{DiagnosticOptions, TitleOptions};
@@ -210,11 +211,15 @@ pub(super) fn register_content(
         rt.lv2_host_mut(),
     )?;
     if diagnostics.print_banner {
-        let label = content_source_label(&source, override_base.as_deref());
-        sink.debug(&format!(
-            "content: registered {} blob(s) from {label}",
-            content.files.len(),
-        ));
+        sink.debug(
+            Place::START,
+            event!(
+                "content",
+                "content: registered {blobs} blob(s) from {source}",
+                blobs = content.files.len(),
+                source = content_source_label(&source, override_base.as_deref()),
+            ),
+        );
     }
     Ok(())
 }
@@ -259,7 +264,10 @@ pub(super) fn register_mounts(
         rt.lv2_host_mut(),
     )?;
     if diagnostics.print_banner {
-        sink.debug(&format!("mounts: registered {n} mount(s)"));
+        sink.debug(
+            Place::START,
+            event!("mounts", "mounts: registered {count} mount(s)", count = n),
+        );
     }
     Ok(())
 }
@@ -315,10 +323,14 @@ fn register_composed_mounts(
         registered?;
     }
     if diagnostics.print_banner && !title.composed_mounts.is_empty() {
-        sink.debug(&format!(
-            "mounts: composed {} store mount(s)",
-            title.composed_mounts.len()
-        ));
+        sink.debug(
+            Place::START,
+            event!(
+                "store_mounts",
+                "mounts: composed {count} store mount(s)",
+                count = title.composed_mounts.len(),
+            ),
+        );
     }
     Ok(())
 }

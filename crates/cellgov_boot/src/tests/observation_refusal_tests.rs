@@ -28,7 +28,6 @@ fn a_region_past_the_end_of_its_space_is_refused_and_nothing_is_written() {
         manifest_regions: Some(&regions),
         tty_log: &[],
         identity: &cellgov_compare::RunIdentity::default(),
-        sink: &crate::NullSink,
     })
     .expect_err("0x1000 is the first byte past the 0x1000-byte space");
     assert!(

@@ -58,6 +58,8 @@ const CHILD_PATH: &[u8] = b"/test/child.self";
 const PID_OUT: u64 = 0x20;
 const BLOCK: u64 = 0x40;
 const PATH_STR: u64 = 0x80;
+/// The steps that the runtime took before the spawn.
+const STEPS: usize = 7;
 const EXPECTED_PID: u32 = cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID + 0x100;
 
 /// Write the decoded marshal layout: `{u64 table_off=16, u64 0,
@@ -83,7 +85,9 @@ pub(super) fn build_spawn_ready() -> Runtime {
         .content_store_mut()
         .register(CHILD_PATH, vec![0xEE; 16]);
     rt.set_ppu_factory(|id, _init| Box::new(Idle::new(id)));
-    rt.set_process_spawn_loader(|elf_bytes, mem, _space| {
+    rt.steps_taken = STEPS;
+    rt.set_process_spawn_loader(|elf_bytes, mem, _space, step| {
+        assert_eq!(step, STEPS, "loader must get the step of the spawn");
         assert_eq!(
             elf_bytes,
             vec![0xEE; 16],
@@ -209,7 +213,7 @@ fn spawn_unknown_path_returns_enoent() {
 #[test]
 fn spawn_loader_failure_rolls_back_space_and_pid() {
     let mut rt = build_spawn_ready();
-    rt.set_process_spawn_loader(|_bytes, _mem, _space| {
+    rt.set_process_spawn_loader(|_bytes, _mem, _space, _step| {
         Err(crate::runtime::types::ProcessSpawnLoadError::ImageParse {
             detail: "refused".into(),
         })

@@ -100,7 +100,7 @@ fn an_spe_area_stop_names_the_part_the_spu_and_each_address() {
         assert_eq!(
             text(cause, offset, pc, ea),
             format!(
-                "Error spu: Stopped: {problem} of physical SPU 3\n\
+                "Fatal spu: Stopped: {problem} of physical SPU 3\n\
                  Debug spu: hardware thread 1{at}, real address 0x{:x}{named}",
                 0x200_0008_0000 + offset,
             ),

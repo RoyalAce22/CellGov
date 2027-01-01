@@ -13,9 +13,11 @@ use crate::BootSink;
 struct RecordingSink(RefCell<Vec<String>>);
 
 impl BootSink for RecordingSink {
-    fn note(&self, _line: &str) {}
-    fn warn(&self, line: &str) {
-        self.0.borrow_mut().push(line.to_string());
+    fn record(&self, stream: crate::Stream, record: &cellgov_diag::Record) {
+        if stream == crate::Stream::Warnings {
+            let line = cellgov_log::message(&record.event);
+            self.0.borrow_mut().push(line);
+        }
     }
     fn guest_text(&self, _stream: crate::GuestStream, _bytes: &[u8]) {}
 }

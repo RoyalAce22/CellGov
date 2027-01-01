@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use cellgov_core::{AddressSpaceId, ProcessSpawnLoadError};
+use cellgov_diag::Place;
 use cellgov_install::keys::{KeyVault, KeyVaultError};
 use cellgov_mem::GuestMemory;
 use cellgov_ppu::shadow::PredecodedShadow;
@@ -50,7 +51,8 @@ fn a_refused_spawn_leaves_a_later_thread_without_the_shadow() {
     let loader = spawn_loader(thread_shadow.clone());
     let mut child_mem = GuestMemory::from_regions(Vec::new()).expect("no regions to overlap");
 
-    let refused = loader.load(b"not an ELF image", &mut child_mem, AddressSpaceId::new(1));
+    let space = AddressSpaceId::new(1);
+    let refused = loader.load(b"not an ELF image", &mut child_mem, space, Place::START);
 
     assert!(
         matches!(refused, Err(ProcessSpawnLoadError::ImageParse { .. })),

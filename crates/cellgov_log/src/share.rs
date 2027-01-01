@@ -11,7 +11,8 @@ use crate::folder::{files_of_log, newest_run, run_with_name, DEBUG_FILE, TTY_FIL
 use crate::head::{format_of, FORMAT};
 use crate::lines::is_tty_refusal;
 use crate::mask::{CommandLine, Mask};
-use crate::record::{message_of, Level};
+use crate::record::message_of;
+use crate::Level;
 
 /// The copy of one run.
 #[derive(Debug)]

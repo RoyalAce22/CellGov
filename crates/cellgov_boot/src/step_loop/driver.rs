@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use cellgov_compare::BootOutcome;
 use cellgov_core::{Runtime, RuntimeStep, StepError};
+use cellgov_diag::{event, Place};
 use cellgov_event::UnitId;
 
 use crate::diag::{
@@ -13,7 +14,7 @@ use crate::diag::{
     format_max_steps, format_process_exit, is_hypercall, report_trace_line, unit_memory,
     ProcessExitInfo, TtyCapture,
 };
-use crate::sink::{tty_taken_since, tty_text};
+use crate::sink::{now_in, tty_taken_since, tty_text};
 use crate::step_loop::ctx::StepLoopCtx;
 use crate::step_loop::timing::compute_untracked;
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
@@ -232,7 +233,8 @@ fn on_step(
         let mem = rt
             .space_memory(rt.unit_space(step.unit))
             .expect("a unit that just stepped executes in a live space");
-        handle_syscall_args(args, ctx, step.unit, pc, mem, taken);
+        let at = now_in(rt, step.unit, step.result.local_diagnostics.pc);
+        handle_syscall_args(args, ctx, step.unit, pc, at, mem, taken);
     }
 
     if let Some(failure) = rt.take_spu_thread_failure() {
@@ -336,6 +338,7 @@ fn handle_syscall_args(
     ctx: &mut StepLoopCtx<'_>,
     unit: UnitId,
     pc: u64,
+    at: Place,
     mem: &cellgov_mem::GuestMemory,
     taken: Vec<u8>,
 ) {
@@ -343,7 +346,7 @@ fn handle_syscall_args(
         let idx = (args[0] - 0x10000) as u32;
         *ctx.hle_calls.entry(idx).or_insert(0) += 1;
     } else if args[0] == cellgov_ps3_abi::lv2::syscall::TTY_WRITE {
-        handle_tty_capture(args, ctx, unit, pc, mem, taken);
+        handle_tty_capture(args, ctx, unit, pc, at, mem, taken);
     } else if args[0] == cellgov_ps3_abi::lv2::syscall::PROCESS_EXIT
         || args[0] == cellgov_ps3_abi::lv2::syscall::PPU_THREAD_EXIT
     {
@@ -360,6 +363,7 @@ fn handle_tty_capture(
     ctx: &mut StepLoopCtx<'_>,
     unit: UnitId,
     pc: u64,
+    at: Place,
     mem: &cellgov_mem::GuestMemory,
     taken: Vec<u8>,
 ) {
@@ -383,10 +387,18 @@ fn handle_tty_capture(
         }
         TtyCaptureDecision::Oob { buf, len, reason } => {
             ctx.tty_oob_count += 1;
-            ctx.sink.warn(&format!(
-                "  tty_oob: sys_tty_write buf=0x{buf:x}+0x{len:x}: {reason}; capture dropped at step {}",
-                *ctx.steps
-            ));
+            ctx.sink.warn(
+                at,
+                event!(
+                    "tty_dropped",
+                    "  tty_oob: sys_tty_write buf=0x{buf:x}+0x{len:x}: {reason}; \
+                     capture dropped at step {step}",
+                    buf,
+                    len,
+                    reason = reason.to_string(),
+                    step = *ctx.steps,
+                ),
+            );
         }
     }
 }

@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+cellgov_diag = { path = "../cellgov_diag" }
 # Gzip for the logs of old boots. `cellgov_install` links the same crate for
 # its `decrypt` feature.
 flate2 = "1"

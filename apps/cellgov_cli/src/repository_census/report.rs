@@ -56,14 +56,14 @@ struct Stop {
 impl Stop {
     fn bare(source: &'static str, problem: String) -> Self {
         Self {
-            level: Level::Error,
+            level: Level::Fatal,
             source,
             problem,
             places: Vec::new(),
         }
     }
 
-    fn error(source: &'static str, problem: String, place: String) -> Self {
+    fn at(source: &'static str, problem: String, place: String) -> Self {
         Self {
             places: vec![place],
             ..Self::bare(source, problem)
@@ -140,16 +140,16 @@ fn owned_byte_problem(real: u64) -> String {
 fn stop_of(stop: &KernelRunStop, max_steps: usize) -> Stop {
     match stop {
         KernelRunStop::Refused(refusal @ HypercallRefusal::DeviceOwnedByte { addr, .. }) => {
-            Stop::error("lv1", owned_byte_problem(*addr), refusal.to_string())
+            Stop::at("lv1", owned_byte_problem(*addr), refusal.to_string())
         }
         KernelRunStop::Refused(refusal) => {
             let level = match refusal {
                 HypercallRefusal::PartitionShutdown { .. } => Level::Info,
-                _ => Level::Error,
+                _ => Level::Fatal,
             };
             Stop {
                 level,
-                ..Stop::error("lv1", refusal.problem(), refusal.place())
+                ..Stop::at("lv1", refusal.problem(), refusal.place())
             }
         }
         KernelRunStop::HostWriteUnsettled(stop) => {
@@ -157,12 +157,12 @@ fn stop_of(stop: &KernelRunStop, max_steps: usize) -> Stop {
         }
         KernelRunStop::SpuMfc(stop) => Stop::bare("spu", format!("a refused MFC command: {stop}")),
         KernelRunStop::GpuCommand(stop) => Stop::bare("gpu", format!("a refused GPU FIFO: {stop}")),
-        KernelRunStop::Fault { thread, fault, pc } => Stop::error(
+        KernelRunStop::Fault { thread, fault, pc } => Stop::at(
             "ppu",
             format!("a fault of hardware thread {thread}{}", at_pc(*pc)),
             format!("{fault:?}"),
         ),
-        KernelRunStop::UnitFault { unit, fault, pc } => Stop::error(
+        KernelRunStop::UnitFault { unit, fault, pc } => Stop::at(
             "boot",
             format!(
                 "a fault of unit {}{}, which is no hardware thread",
@@ -173,7 +173,7 @@ fn stop_of(stop: &KernelRunStop, max_steps: usize) -> Stop {
         ),
         KernelRunStop::DeviceMmio(access) => {
             let region = &access.region;
-            Stop::error(
+            Stop::at(
                 "mmio",
                 access_problem(
                     access.cause,
@@ -199,7 +199,7 @@ fn stop_of(stop: &KernelRunStop, max_steps: usize) -> Stop {
                 DeviceOwnedCause::Storage { ea } => format!("an access at EA 0x{ea:016x}"),
                 DeviceOwnedCause::Table => "a page table search".to_string(),
             };
-            let mut stop = Stop::error(
+            let mut stop = Stop::at(
                 "memory",
                 owned_byte_problem(access.real),
                 format!(
@@ -222,7 +222,7 @@ fn stop_of(stop: &KernelRunStop, max_steps: usize) -> Stop {
                 GpuWindow::Registers => "registers",
                 GpuWindow::LocalMemory => "local memory",
             };
-            Stop::error(
+            Stop::at(
                 "gpu",
                 access_problem(
                     access.cause,
@@ -244,7 +244,7 @@ fn stop_of(stop: &KernelRunStop, max_steps: usize) -> Stop {
             ea,
             real,
             origin,
-        } => Stop::error(
+        } => Stop::at(
             "memory",
             format!("not modelled: the value of the byte at real address 0x{real:x}"),
             format!(
@@ -253,7 +253,7 @@ fn stop_of(stop: &KernelRunStop, max_steps: usize) -> Stop {
             ),
         ),
         KernelRunStop::NoWake { paused } => Stop {
-            level: Level::Error,
+            level: Level::Fatal,
             source: "boot",
             problem: "each hardware thread is paused, and CellGov delivers no wake".to_string(),
             places: paused
@@ -299,7 +299,7 @@ fn spe_area_stop(access: &SpeAreaAccess) -> Stop {
     let ea = access
         .ea
         .map_or(String::new(), |ea| format!(", EA 0x{ea:016x}"));
-    Stop::error(
+    Stop::at(
         "spu",
         problem,
         format!(

@@ -4,42 +4,27 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
+use cellgov_diag::Level;
+
 use crate::shown_bytes::{message_parts, MessagePart};
 
-/// How serious a message is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Level {
-    /// The boot or the command failed.
-    Error,
-    /// The boot goes on past something that is not right.
-    Warn,
-    /// What a boot reports each time.
-    Info,
-    /// What the user asked for with a debug flag, and where the guest's text
-    /// is.
-    Debug,
-    /// One line for each step of the guest.
-    Trace,
+fn name_of(level: Level) -> &'static str {
+    match level {
+        Level::Fatal => "FATAL",
+        Level::Error => "ERROR",
+        Level::Warn => "WARN",
+        Level::Info => "INFO",
+        Level::Debug => "DEBUG",
+        Level::Trace => "TRACE",
+    }
 }
 
-impl Level {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Error => "ERROR",
-            Self::Warn => "WARN",
-            Self::Info => "INFO",
-            Self::Debug => "DEBUG",
-            Self::Trace => "TRACE",
-        }
-    }
-
-    /// The source of a message that names none.
-    fn source(self) -> &'static str {
-        match self {
-            Self::Error | Self::Warn | Self::Info => "boot",
-            Self::Debug => "debug",
-            Self::Trace => "trace",
-        }
+/// The source of a message of `level` that names none.
+fn source_of(level: Level) -> &'static str {
+    match level {
+        Level::Fatal | Level::Error | Level::Warn | Level::Info => "boot",
+        Level::Debug => "debug",
+        Level::Trace => "trace",
     }
 }
 
@@ -50,13 +35,13 @@ pub fn record(at: Duration, level: Level, text: &str) -> String {
         "{:>5}.{:06} {:<5}",
         at.as_secs(),
         at.subsec_micros(),
-        level.name()
+        name_of(level)
     );
     let text = in_log(text);
     let mut lines = text.split('\n');
     let first = lines.next().unwrap_or_default();
     if !text.is_empty() && !names_source(first) {
-        let _ = write!(out, " {}:", level.source());
+        let _ = write!(out, " {}:", source_of(level));
     }
     push_text(&mut out, first);
     for line in lines {
@@ -76,7 +61,7 @@ pub fn message_of(line: &str, level: Level) -> Option<&str> {
     if time == "|" {
         return None;
     }
-    rest.strip_prefix(&format!("{:<5} ", level.name()))
+    rest.strip_prefix(&format!("{:<5} ", name_of(level)))
 }
 
 /// `text` with `<bytes 4: 0x60000000>` for a part that [`guest_bytes`] marks.

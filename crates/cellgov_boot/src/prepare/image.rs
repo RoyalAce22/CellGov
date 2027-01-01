@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use cellgov_diag::{event, Level, Place};
 use cellgov_ps3_abi::hw::address_space::{
     PS3_CHILD_STACKS_BASE, PS3_CHILD_STACKS_SIZE, PS3_IMAGE_PAGE_SIZE, PS3_PRIMARY_STACK_BASE,
     PS3_PRIMARY_STACK_SIZE, PS3_RSX_BASE, PS3_RSX_IOMAP_BASE, PS3_RSX_IOMAP_SIZE, PS3_RSX_SIZE,
@@ -13,7 +14,7 @@ use super::types::{
 };
 use crate::env::EnvBoolError;
 use crate::error::narrow_u32;
-use crate::BootError;
+use crate::{BootError, Stream};
 
 /// Why the guest address space or the title image in it could not be
 /// built.
@@ -114,12 +115,17 @@ pub(super) fn load_image(
         .ok_or(ImageError::SizeOverflow { required_size })?;
     let mem_size = game_size.max(min_for_kernel);
     if crate::env::parse_bool("CELLGOV_BOOT_TRACE_MEM").map_err(ImageError::from)? {
-        let sizes = format!(
+        let sizes = event!(
+            "memory_sizes",
             "boot: required_size=0x{required_size:x} game_size=0x{game_size:x} \
-             floor=0x{min_for_kernel:x} mem_size=0x{mem_size:x} ({:.2} GiB)",
-            mem_size as f64 / (1024.0 * 1024.0 * 1024.0),
+             floor=0x{floor:x} mem_size=0x{mem_size:x} ({gib:.2} GiB)",
+            required_size,
+            game_size,
+            floor = min_for_kernel,
+            mem_size,
+            gib = mem_size as f64 / (1024.0 * 1024.0 * 1024.0),
         );
-        sink.warn_at(crate::LineLevel::Debug, &sizes);
+        sink.report(Stream::Warnings, Level::Debug, Place::START, sizes);
     }
     let mut state = cellgov_ppu::state::PpuState::new();
     check_strict_reserved_vs_rsx_mirror(execution.strict_reserved, title.manifest.rsx_mirror())?;
@@ -250,12 +256,20 @@ fn emit_prescan_report(elf_data: &[u8], elf_path: &str, sink: &dyn crate::BootSi
     let (report, coverage) = match cellgov_ppu::prescan::scan_elf_text(elf_data) {
         Ok(pair) => pair,
         Err(e) => {
-            sink.warn(&format!("prescan: skipped, {e} in {elf_path}"));
+            sink.error(
+                Place::START,
+                event!(
+                    "prescan_skipped",
+                    "prescan: skipped, {error} in {elf}",
+                    error = e.to_string(),
+                    elf = elf_path.to_string(),
+                ),
+            );
             return;
         }
     };
-    for line in crate::prescan_format::format_prescan_report(&report, &coverage, elf_path) {
-        sink.warn_at(crate::LineLevel::Debug, &line);
+    for event in crate::prescan_format::prescan_events(&report, &coverage, elf_path) {
+        sink.report(Stream::Warnings, Level::Debug, Place::START, event);
     }
 }
 

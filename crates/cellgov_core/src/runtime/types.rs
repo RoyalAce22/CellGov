@@ -252,12 +252,14 @@ pub enum ProcessSpawnLoadError {
 /// Installs a spawned SELF's image into a fresh child-space memory
 /// when `Lv2Dispatch::ProcessSpawn` fires: region installs, segment
 /// loads, and stack placement all belong to the loader. On `Err` the
-/// runtime rolls the spawn back and fails the syscall.
+/// runtime rolls the spawn back and fails the syscall. The last argument
+/// is the runtime's step count, for what the loader reports.
 pub type ProcessSpawnLoader = Box<
     dyn Fn(
         &[u8],
         &mut cellgov_mem::GuestMemory,
         super::spaces::AddressSpaceId,
+        usize,
     ) -> Result<SpawnedProcessImage, ProcessSpawnLoadError>,
 >;
 

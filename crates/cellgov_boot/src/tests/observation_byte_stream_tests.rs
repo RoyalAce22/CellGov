@@ -45,7 +45,6 @@ fn the_observation_ends_at_its_closing_brace() {
         manifest_regions: Some(&[]),
         tty_log: &[],
         identity: &cellgov_compare::RunIdentity::default(),
-        sink: &crate::NullSink,
     })
     .expect("an empty region list saves");
     let bytes = std::fs::read(&out).expect("read observation");
@@ -69,7 +68,6 @@ fn the_boot_summary_ends_with_one_newline_after_its_closing_brace() {
         step_budget: cellgov_time::Budget::new(1),
         host_invariant_breaks: 0,
         identity: cellgov_compare::RunIdentity::default(),
-        sink: &crate::NullSink,
     })
     .expect("a consistent summary saves");
     let bytes = std::fs::read(&out).expect("read summary");

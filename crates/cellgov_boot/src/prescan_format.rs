@@ -1,10 +1,11 @@
-//! Prescan render-side formatting: collapse reserved-primary
+//! The events of a prescan report: collapse reserved-primary
 //! [`EncodingNotRecognized`] rows into one synthetic `data-in-text`
-//! line when [`CoverageMode`] cannot prove which walked bytes were
+//! event when [`CoverageMode`] cannot prove which walked bytes were
 //! instructions.
 //!
 //! [`EncodingNotRecognized`]: cellgov_ppu::instruction::PpuDecodeError::EncodingNotRecognized
 
+use cellgov_diag::{event, Event};
 use cellgov_ppu::instruction::PpuDecodeError;
 use cellgov_ppu::prescan::{CoverageMode, ElfTextCoverage, PrescanGap, PrescanReport};
 
@@ -16,20 +17,18 @@ pub fn is_reserved_primary(raw: u32) -> bool {
     (raw >> 26) == 0
 }
 
-/// Render the prescan report as a sequence of stderr-bound lines.
+/// The prescan report as a sequence of events.
 ///
 /// In [`CoverageMode::SectionFilteredAnonymous`] and
 /// [`CoverageMode::SegmentFallback`], reserved-primary
 /// `EncodingNotRecognized` gaps fold into a single synthetic
-/// `data-in-text` line; all other gaps print verbatim. Other
+/// `data-in-text` event; each other gap has its own event. Other
 /// coverage modes do not bucket.
-///
-/// The lines hold the marks of [`cellgov_log::without_marks`].
-pub fn format_prescan_report(
+pub fn prescan_events(
     report: &PrescanReport,
     coverage: &ElfTextCoverage,
     elf_path: &str,
-) -> Vec<String> {
+) -> Vec<Event> {
     let mut out = Vec::new();
     let mode_note = match coverage.mode {
         CoverageMode::SectionFilteredAnonymous => {
@@ -37,23 +36,28 @@ pub fn format_prescan_report(
         }
         _ => "",
     };
-    out.push(format!(
-        "prescan: walked {} segments, {} bytes, {} instructions \
-         ({} accepted, {} stubbed, {} rejected) in {}; coverage \
-         mode={:?}{}",
-        coverage.executable_segments,
-        coverage.bytes_scanned,
-        report.words_scanned,
-        report.words_accepted,
-        report.words_stubbed,
-        report.words_rejected,
-        elf_path,
-        coverage.mode,
-        mode_note,
+    let mode = format!("{:?}", coverage.mode);
+    out.push(event!(
+        "prescan",
+        "prescan: walked {segments} segments, {bytes} bytes, {instructions} instructions \
+         ({accepted} accepted, {stubbed} stubbed, {rejected} rejected) in {elf}; coverage \
+         mode={mode}{note}",
+        segments = coverage.executable_segments,
+        bytes = coverage.bytes_scanned,
+        instructions = report.words_scanned,
+        accepted = report.words_accepted,
+        stubbed = report.words_stubbed,
+        rejected = report.words_rejected,
+        elf = elf_path.to_string(),
+        mode = mode.clone(),
+        note = mode_note,
     ));
 
     if !report.has_gaps() {
-        out.push("prescan: no rejected encodings in walked text".to_string());
+        out.push(event!(
+            "prescan_no_gaps",
+            "prescan: no rejected encodings in walked text",
+        ));
         return out;
     }
 
@@ -85,27 +89,37 @@ pub fn format_prescan_report(
     );
 
     let printed_distinct = verbatim.len() + if bucket_distinct > 0 { 1 } else { 0 };
-    out.push(format!(
-        "prescan: {printed_distinct} distinct rejected encoding(s):"
+    out.push(event!(
+        "prescan_gaps",
+        "prescan: {encodings} distinct rejected encoding(s):",
+        encodings = printed_distinct,
     ));
     if bucket_distinct > 0 {
-        out.push(format!(
-            "  data-in-text (reserved primary 0, {:?}): {bucket_distinct} distinct encodings, {bucket_words} words",
-            coverage.mode,
+        out.push(event!(
+            "prescan_data_in_text",
+            "  data-in-text (reserved primary 0, {mode}): {encodings} distinct encodings, \
+             {words} words",
+            mode,
+            encodings = bucket_distinct,
+            words = bucket_words,
         ));
     }
     for gap in verbatim {
         // The text of an error can have the instruction word in it.
         let word = format!("0x{:08x}", gap.error.raw());
         let error = gap.error.to_string();
-        let error = error.replace(&word, &guest_bytes(4, &word));
-        out.push(format!("  {}x  {error}", gap.occurrences));
+        out.push(event!(
+            "prescan_gap",
+            "  {count}x  {error}",
+            count = gap.occurrences,
+            error = error.replace(&word, &guest_bytes(4, &word)),
+        ));
     }
-    out.push(
+    out.push(event!(
+        "prescan_reach",
         "prescan: runtime DecoderArmUnimplemented / EncodingNotRecognized is \
-         the co-equal backstop for code outside this static reach"
-            .to_string(),
-    );
+         the co-equal backstop for code outside this static reach",
+    ));
     out
 }
 

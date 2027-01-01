@@ -4,31 +4,23 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
+use cellgov_diag::{Level, Place, Record};
 use cellgov_install::manifest::{
     FirmwareIdentity, FirmwareManifest, Sha256, SUPPORTED_FORMAT_VERSION,
 };
+use cellgov_log::message;
 use cellgov_mem::GuestMemory;
 use cellgov_ppu::prx::ImportedModule;
 
 use super::{load_firmware_set_from, FirmwareCandidates};
-use crate::{BootSink, GuestStream, LineLevel};
+use crate::{BootSink, GuestStream, Stream};
 
-/// The lines of each stream. A note has the level `Info`.
 #[derive(Default)]
-struct Streams {
-    notes: RefCell<Vec<(LineLevel, String)>>,
-    warnings: RefCell<Vec<String>>,
-}
+struct Records(RefCell<Vec<(Stream, Record)>>);
 
-impl BootSink for Streams {
-    fn note(&self, line: &str) {
-        self.note_at(LineLevel::Info, line);
-    }
-    fn warn(&self, line: &str) {
-        self.warnings.borrow_mut().push(line.to_string());
-    }
-    fn note_at(&self, level: LineLevel, line: &str) {
-        self.notes.borrow_mut().push((level, line.to_string()));
+impl BootSink for Records {
+    fn record(&self, stream: Stream, record: &Record) {
+        self.0.borrow_mut().push((stream, record.clone()));
     }
     fn guest_text(&self, _stream: GuestStream, _bytes: &[u8]) {}
 }
@@ -55,21 +47,20 @@ fn a_namespace_that_no_module_provides_is_the_one_warning_of_the_load() {
         functions: Vec::new(),
         variables: Vec::new(),
     }];
-    let sink = Streams::default();
+    let sink = Records::default();
     let mut mem = GuestMemory::new(0x4_0000);
-    load_firmware_set_from(&candidates, &imports, &mut mem, 0x1_0000, None, &sink)
+    // A spawned process loads its set in the middle of the run.
+    let at = Place::at_step(7);
+    load_firmware_set_from(&candidates, &imports, &mut mem, 0x1_0000, None, at, &sink)
         .expect("an empty set loads");
-    let on_warnings = sink.warnings.into_inner();
-    assert!(on_warnings.is_empty(), "{on_warnings:?}");
-    let lines = sink.notes.into_inner();
-    let warnings: Vec<&str> = lines
+    let records = sink.0.into_inner();
+    assert!(records.iter().all(|(_, record)| record.at == at));
+    let warnings: Vec<(Stream, String)> = records
         .iter()
-        .filter(|(level, _)| *level == LineLevel::Warn)
-        .map(|(_, line)| line.as_str())
+        .filter(|(stream, record)| *stream == Stream::Warnings || record.level == Level::Warn)
+        .map(|(stream, record)| (*stream, message(&record.event)))
         .collect();
-    assert_eq!(
-        warnings,
-        ["prx: title imports namespace \"ownLibrary\": no firmware module provides it"],
-        "{lines:?}"
-    );
+    let unprovided =
+        "prx: title imports namespace \"ownLibrary\": no firmware module provides it".to_string();
+    assert_eq!(warnings, [(Stream::Notes, unprovided)], "{records:?}");
 }

@@ -38,7 +38,6 @@ fn a_region_over_the_reserved_rsx_window_is_refused_and_nothing_is_written() {
         manifest_regions: Some(&regions),
         tty_log: &[],
         identity: &cellgov_compare::RunIdentity::default(),
-        sink: &crate::NullSink,
     })
     .expect_err("the RSX window reads as provisional zeros");
     assert!(

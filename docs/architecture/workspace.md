@@ -14,7 +14,7 @@ graph BT
     ps3_abi
   end
   subgraph Primitives
-    time; float; event; mem; dma; sync; effects
+    time; float; event; diag; mem; dma; sync; effects
   end
   subgraph Execution boundary
     exec; trace
@@ -40,6 +40,7 @@ graph BT
 
   ps3_abi --> time
   time --> event
+  event --> diag
   event --> dma
   mem --> dma
   event --> sync
@@ -80,6 +81,7 @@ graph BT
   spu --> fuzz
   ps3_abi --> install
   terminal --> install
+  diag --> log
   log --> runner_ps3
   observation --> runner_ps3
   compare --> boot
@@ -113,7 +115,7 @@ Every layer that consumes PS3 ABI literals depends on it.
 
 ### Structural rules
 
-Nine structural rules:
+Ten structural rules:
 
 - `cellgov_lv2` does not depend on `cellgov_core`. The runtime calls
   the host through the narrow `Lv2Runtime` trait, and the host never
@@ -133,13 +135,17 @@ Nine structural rules:
   workspace dependency, and no runtime crate depends on it.
   *Why:* it reads the host clock, the process environment and the
   console size, so no guest-visible path reaches it.
+- `cellgov_diag` holds the record of a message: its level, the step, thread
+  and pc it is from, and its typed fields. It does no I/O. A runtime crate
+  returns an `Event`, which has no level; the host crate gives it one.
+  *Why:* the host decides what a message means and where it goes.
 - `cellgov_log` holds the form and the words of a log, and the log files of
-  a run. It has no workspace dependency. It writes files, so it is above
-  the host line. No runtime crate depends on it, directly or through
-  another crate, and `host_line_guard` checks that. The command gives it
-  the console identities, the names of the console's users, its command
-  line and the function that shows a warning, so the crate opens no
-  terminal.
+  a run. It depends on `cellgov_diag` alone and makes the text of a record.
+  It writes files, so it is above the host line. No runtime crate depends
+  on it, directly or through another crate, and `host_line_guard` checks
+  that. The command gives it the console identities, the names of the
+  console's users, its command line and the function that shows a warning,
+  so the crate opens no terminal.
   *Why:* a change of the form of a log then touches one crate.
 - `cellgov_boot` owns the PS3 process boot and the two step drivers.
   It sits above `cellgov_core` and `cellgov_install` and below
@@ -148,7 +154,7 @@ Nine structural rules:
   runs the same direction as `cellgov_cli`'s. `cellgov_boot` writes to
   no console and ends no process:
   - a refusal is a `BootError`
-  - every line of narration goes to a caller-supplied `BootSink`
+  - every message is a `cellgov_diag` record for a caller-supplied `BootSink`
 
   *Why:* the CLI decides where each channel lands and what status a
   refusal exits with.
@@ -266,6 +272,7 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_archive`       | thiserror                                                                  |
 | `cellgov_lv1_archive`   | thiserror                                                                  |
 | `cellgov_lv2_archive`   | strum, thiserror                                                           |
+| `cellgov_diag`          | none                                                                       |
 | `cellgov_boot`          | serde, serde_json, strum, thiserror, toml                                  |
 | `cellgov_install`       | aes, cbc, ctr, flate2, hmac, serde, sha1, sha2, thiserror, toml            |
 | `cellgov_terminal`      | ctrlc, terminal_size                                                       |
@@ -304,6 +311,7 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_spu` | SPU interpreter and SPU ELF loader. |
 | `cellgov_fuzz` | Deterministic PPU, SPU and loader fuzz engines; the caller owns host policy. |
 | `cellgov_testkit` | Scenario fixtures, the test runner and scratch directories for workspace tests. |
+| `cellgov_diag` | The record of a message for the log: level, place and typed fields; no I/O. |
 | `cellgov_log` | The form of a log, the marks and masks in its text, and the log files of a run. |
 | `cellgov_terminal` | Terminal capability detection and the shared progress bar for the host tools. |
 | `cellgov_micro_suite` | The microtest suite's layout: each microtest and console capture found by ID. |

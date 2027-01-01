@@ -32,6 +32,7 @@ const RUNTIME: &[&str] = &[
     "crates/cellgov_time",
     "crates/cellgov_float",
     "crates/cellgov_event",
+    "crates/cellgov_diag",
     "crates/cellgov_mem",
     "crates/cellgov_effects",
     "crates/cellgov_sync",

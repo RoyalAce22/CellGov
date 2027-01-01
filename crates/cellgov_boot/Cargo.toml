@@ -14,7 +14,8 @@ workspace = true
 [dependencies]
 cellgov_compare = { path = "../cellgov_compare" }
 cellgov_core = { path = "../cellgov_core" }
-cellgov_effects = { path = "../cellgov_effects" }
+cellgov_diag = { path = "../cellgov_diag" }
+cellgov_effects ={ path = "../cellgov_effects" }
 cellgov_event = { path = "../cellgov_event" }
 cellgov_exec = { path = "../cellgov_exec" }
 cellgov_install = { path = "../../apps/cellgov_install" }

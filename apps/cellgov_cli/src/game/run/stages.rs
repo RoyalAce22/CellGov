@@ -21,7 +21,7 @@ use super::artifacts::{save_artifacts, RunError, RunFacts};
 use super::options::{RunArtifacts, RunExecution, RunReporting};
 use super::report::{self, InsnPair, RunSpans, FREQUENCY_ROWS};
 use crate::boot_log::{err_block, err_line, out_block, out_line, Level};
-use crate::game::sink::warn_first_invariant_break;
+use crate::game::sink::report_first_invariant_break;
 
 /// Terminal-state summary from [`run_game`].
 pub struct RunSummary {
@@ -246,7 +246,7 @@ fn drive_step_loop(
     let (outcome, boot_outcome) = match step_loop(rt, &mut ctx) {
         Ok(output) => output,
         Err(error) => {
-            warn_first_invariant_break(rt, sink.as_ref());
+            report_first_invariant_break(rt, sink.as_ref());
             return Err(error.into());
         }
     };
@@ -280,9 +280,10 @@ fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) 
     for line in report::anomaly_lines(&counters) {
         out_line(Level::Warn, &line);
     }
-    warn_first_invariant_break(rt, sink);
-    report_hle_summary(&loop_out.hle_calls, sink);
-    report_insn_coverage(&loop_out.insn_coverage, sink);
+    report_first_invariant_break(rt, sink);
+    let at = cellgov_boot::now(rt);
+    report_hle_summary(at, &loop_out.hle_calls, sink);
+    report_insn_coverage(at, &loop_out.insn_coverage, sink);
     report_top_pcs(rt, &loop_out.pc_hits, sink);
     report_shadow_stats(rt, sink);
     super::unmodelled::print(rt);
@@ -293,7 +294,7 @@ fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) 
 /// so it is at [`Level::Info`], also for the default `--max-steps`.
 fn outcome_level(outcome: BootOutcome) -> Level {
     match outcome {
-        BootOutcome::Fault | BootOutcome::TimeOverflow => Level::Error,
+        BootOutcome::Fault | BootOutcome::TimeOverflow => Level::Fatal,
         BootOutcome::ProcessExit
         | BootOutcome::MaxSteps
         | BootOutcome::RsxWriteCheckpoint

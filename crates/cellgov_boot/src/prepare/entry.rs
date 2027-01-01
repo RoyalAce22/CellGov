@@ -2,6 +2,7 @@
 //! executable code, and the primary unit's registration.
 
 use cellgov_core::{AddressSpaceId, Runtime};
+use cellgov_diag::{event, Level, Place};
 use cellgov_ppu::shadow::PredecodedShadow;
 use cellgov_ppu::PpuExecutionUnit;
 
@@ -12,7 +13,7 @@ use crate::env::EnvBoolError;
 use crate::error::narrow_u32;
 use crate::guest_args::GuestArgsError;
 use crate::prx::TlsArea;
-use crate::BootError;
+use crate::{BootError, Stream};
 
 /// Where the title's primary thread starts: its entry OPD and its TLS
 /// area.
@@ -136,10 +137,16 @@ pub(super) fn seed_primary_entry_state(
             detail: format!("{e:?}"),
         })?;
     if diagnostics.print_banner && !execution.guest_args.is_empty() {
-        sink.note(&format!(
-            "guest args: argc={} argv=0x{:08x} r1=0x{r1:08x}",
-            block.argc, block.argv_addr
-        ));
+        sink.note(
+            Place::START,
+            event!(
+                "guest_args",
+                "guest args: argc={argc} argv=0x{argv:08x} r1=0x{r1:08x}",
+                argc = block.argc,
+                argv = block.argv_addr,
+                r1,
+            ),
+        );
     }
     state.set_gpr(1, r1);
     state.set_gpr(3, block.argc);
@@ -245,15 +252,20 @@ pub(super) fn build_instruction_shadow(
     let t_shadow_start = std::time::Instant::now();
     let shadow = build(0, &rt.memory().as_bytes()[..shadow_extent]);
     if crate::env::parse_bool("CELLGOV_RUNGAME_PROFILE")? {
-        let user_region_end = placement.user_region_end;
-        let prx_region_end = placement.prx_region_end;
-        let build_time = format!(
-            "rungame_profile_shadow: {passes:?} shadow build over {shadow_extent} bytes took {:.2}ms \
+        let build = event!(
+            "shadow_built",
+            "rungame_profile_shadow: {passes} shadow build over {bytes} bytes took {ms:.2}ms \
              (alloc_floor=0x{alloc_floor:08x} user_region_end=0x{user_region_end:08x} \
              code_floor=0x{code_floor:08x} prx_region_end=0x{prx_region_end:08x})",
-            t_shadow_start.elapsed().as_secs_f64() * 1000.0
+            passes = format!("{passes:?}"),
+            bytes = shadow_extent,
+            ms = t_shadow_start.elapsed().as_secs_f64() * 1000.0,
+            alloc_floor,
+            user_region_end = placement.user_region_end,
+            code_floor,
+            prx_region_end = placement.prx_region_end,
         );
-        sink.warn_at(crate::LineLevel::Debug, &build_time);
+        sink.report(Stream::Warnings, Level::Debug, Place::START, build);
     }
     Ok(Some(shadow))
 }

@@ -37,7 +37,20 @@ fn each_way_to_print_a_message_copies_it_to_the_log_beside_the_guests_text() {
     err_block(Level::Error, &block[..2]);
     err_line(Level::Error, "");
     let sink = crate::game::console_sink(std::rc::Rc::new(GuestOutput::muted()));
-    sink.note_at(cellgov_boot::LineLevel::Warn, "log test: at a level");
+    for level in [
+        Level::Fatal,
+        Level::Error,
+        Level::Warn,
+        Level::Info,
+        Level::Debug,
+        Level::Trace,
+    ] {
+        let at = cellgov_diag::Place::START;
+        let level_name = format!("{level:?}");
+        let event = cellgov_diag::event!("test", "log test: at {level_name}", level_name);
+        let record = cellgov_diag::Record { level, at, event };
+        sink.record(cellgov_boot::Stream::Notes, &record);
+    }
     guest.write(GuestStream::LogicalConsole, b"lv2(2): \x1b\r\n");
     close(0, false);
     err_line(Level::Error, "log test: after");
@@ -61,12 +74,18 @@ fn each_way_to_print_a_message_copies_it_to_the_log_beside_the_guests_text() {
         "DEBUG log test: one",
         "|   | log test",
         "ERROR log test: one",
-        "WARN  log test: at a level",
+        "FATAL log test: at Fatal",
+        "ERROR log test: at Error",
+        "WARN  log test: at Warn",
+        "INFO  log test: at Info",
+        "DEBUG log test: at Debug",
+        "TRACE log test: at Trace",
         "DEBUG guest: 11 bytes at 0 of TTY.log",
         "WARN  log test: refused",
     ];
     assert_eq!(own(DEBUG_FILE), printed);
-    printed.retain(|line| !line.starts_with("DEBUG") && !line.starts_with('|'));
+    let only_debug = |line: &&str| ["DEBUG", "TRACE", "|"].iter().any(|s| line.starts_with(s));
+    printed.retain(|line| !only_debug(line));
     assert_eq!(own(REPORT_FILE), printed);
     let head = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
     let version = format!("version   {}, commit ", env!("CARGO_PKG_VERSION"));

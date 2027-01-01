@@ -3,6 +3,8 @@
 
 use std::time::{Duration, Instant};
 
+use cellgov_diag::{event, Place};
+
 use super::types::{BootServices, DiagnosticOptions, TitleOptions};
 use crate::error::narrow_u32;
 use crate::prx::{
@@ -47,15 +49,20 @@ pub(super) fn load_firmware_set(
         .map_err(|source| FirmwareLoadError::ImportParse { source })?;
     if diagnostics.print_banner {
         let rows = modules.iter().map(|m| {
-            let first_stub = m.functions.first().map(|f| f.stub_addr).unwrap_or(0);
-            format!(
-                "  {}: {} functions, first stub at 0x{:x}",
-                m.name,
-                m.functions.len(),
-                first_stub
+            event!(
+                "import",
+                "  {module}: {functions} functions, first stub at 0x{first_stub:x}",
+                module = m.name.clone(),
+                functions = m.functions.len(),
+                first_stub = m.functions.first().map(|f| f.stub_addr).unwrap_or(0),
             )
         });
-        sink.debug_block(&format!("imports: {} modules", modules.len()), rows);
+        let imports = event!(
+            "imports",
+            "imports: {modules} modules",
+            modules = modules.len()
+        );
+        sink.debug(Place::START, imports.with_rows(rows));
     }
     let t_hle_bind = t_start.elapsed();
 
@@ -72,8 +79,13 @@ pub(super) fn load_firmware_set(
     let t_prx_load = t_start.elapsed();
     services.taps.firmware_bound(0, &host_link.exports, mem);
     if prx_modules.is_empty() {
-        let (info, requesters) =
-            install_unresolved_trampolines_only(&modules, mem, code_floor as u64, sink)?;
+        let (info, requesters) = install_unresolved_trampolines_only(
+            &modules,
+            mem,
+            code_floor as u64,
+            Place::START,
+            sink,
+        )?;
         if let Some(info) = info {
             prx_modules.push(info);
         }

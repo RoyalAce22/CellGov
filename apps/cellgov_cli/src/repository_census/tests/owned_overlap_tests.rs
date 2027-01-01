@@ -25,7 +25,7 @@ fn an_owned_byte_stop_with_two_owners_names_both_devices_in_order() {
     };
     assert_eq!(
         stop_text(&KernelRunStop::DeviceOwned(access)),
-        "Error memory: Stopped: not modelled: the value of a byte that a device owns, at real \
+        "Fatal memory: Stopped: not modelled: the value of a byte that a device owns, at real \
          address 0x84\n\
          Debug memory: a page table search by hardware thread 1\n\
          Debug memory: the owner is bus 1 device 1, bus address 0x3010004 in region 0x3010000 \

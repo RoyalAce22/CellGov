@@ -74,7 +74,7 @@ use cli::scenarios::{report, run_scenario, SCENARIOS};
 use cli::store::read;
 
 fn main() {
-    let _log = boot_log::CloseOnPanic;
+    let _log = boot_log::CloseOnPanic::new();
     let argv = collect_args_or_die();
     let Cli { globals, command } = parse::parse_or_exit(&argv);
     let (code, failed) = match dispatch(&command, &globals) {

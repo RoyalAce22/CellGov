@@ -149,7 +149,7 @@ pub fn messages(report: &str) -> Vec<(String, String)> {
         let rest = rest.strip_prefix(' ').expect("a space after the time");
         let (level, text) = rest.split_at(5);
         let source = match level {
-            "ERROR" | "WARN " | "INFO " => "boot: ",
+            "FATAL" | "ERROR" | "WARN " | "INFO " => "boot: ",
             "DEBUG" => "debug: ",
             "TRACE" => "trace: ",
             _ => panic!("the level of {line:?}"),

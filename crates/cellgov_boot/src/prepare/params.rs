@@ -3,6 +3,7 @@
 //! the kernel applies to each declaration.
 
 use cellgov_core::{default_budget_for_mode, RuntimeMode};
+use cellgov_diag::{event, Place};
 use cellgov_ps3_abi::hw::address_space::{
     PS3_PRIMARY_STACK_BASE, PS3_PRIMARY_STACK_ENTRY_RESERVE, PS3_PRIMARY_STACK_SIZE,
     PS3_PRIMARY_STACK_START,
@@ -89,7 +90,13 @@ pub(super) fn resolve_boot_params(
             // A zero budget stalls the runtime without retiring work
             // (`cellgov_core::Runtime::new` "Zero values"), so the boot
             // would never advance.
-            sink.warn("boot: budget 0 retires no work; raised to 1");
+            sink.warn(
+                Place::START,
+                event!(
+                    "budget_raised",
+                    "boot: budget 0 retires no work; raised to 1"
+                ),
+            );
             Budget::new(1)
         } else {
             b
@@ -106,11 +113,17 @@ pub(super) fn resolve_boot_params(
     let (adjusted_max_steps, effective_max_steps) =
         step_call_cap(execution.runtime_max_steps, step_budget_usize);
     if effective_max_steps != execution.runtime_max_steps {
-        sink.warn(&format!(
-            "boot: max_steps={} is not a multiple of budget={step_budget}; \
-             the effective cap is {effective_max_steps} retired instructions",
-            execution.runtime_max_steps,
-        ));
+        sink.warn(
+            Place::START,
+            event!(
+                "step_cap_rounded",
+                "boot: max_steps={asked} is not a multiple of budget={budget}; \
+                 the effective cap is {cap} retired instructions",
+                asked = execution.runtime_max_steps,
+                budget = step_budget.raw(),
+                cap = effective_max_steps,
+            ),
+        );
     }
 
     let primary_prio: u32 = resolve_primary_prio(proc_param.map(|p| p.primary_prio), sink);
@@ -157,10 +170,17 @@ fn resolve_primary_prio(declared: Option<i32>, sink: &dyn crate::BootSink) -> u3
     if (0..SYS_PROCESS_PARAM_PRIO_LIMIT).contains(&p) {
         return p as u32;
     }
-    sink.warn(&format!(
-        "boot: sys_proc_param primary_prio={p} is outside 0..{SYS_PROCESS_PARAM_PRIO_LIMIT}; \
-         the kernel does not adopt it -- using the default {DEFAULT_PRIMARY_PRIO}"
-    ));
+    sink.warn(
+        Place::START,
+        event!(
+            "primary_prio_not_adopted",
+            "boot: sys_proc_param primary_prio={declared} is outside 0..{limit}; \
+             the kernel does not adopt it -- using the default {default}",
+            declared = p,
+            limit = SYS_PROCESS_PARAM_PRIO_LIMIT,
+            default = DEFAULT_PRIMARY_PRIO,
+        ),
+    );
     DEFAULT_PRIMARY_PRIO
 }
 
@@ -196,11 +216,19 @@ fn resolve_primary_stacksize(declared: Option<u32>, sink: &dyn crate::BootSink) 
         return PS3_PRIMARY_STACK_SIZE_DEFAULT;
     };
     decode_primary_stacksize(declared).unwrap_or_else(|| {
-        sink.warn(&format!(
-            "boot: sys_proc_param primary_stacksize=0x{declared:x} is outside \
-             0x{PS3_PRIMARY_STACK_SIZE_MIN:x}..=0x{PS3_PRIMARY_STACK_SIZE_MAX:x}; the kernel \
-             does not adopt it -- using the default 0x{PS3_PRIMARY_STACK_SIZE_DEFAULT:x}"
-        ));
+        sink.warn(
+            Place::START,
+            event!(
+                "primary_stack_not_adopted",
+                "boot: sys_proc_param primary_stacksize=0x{declared:x} is outside \
+                 0x{min:x}..=0x{max:x}; the kernel \
+                 does not adopt it -- using the default 0x{default:x}",
+                declared,
+                min = PS3_PRIMARY_STACK_SIZE_MIN,
+                max = PS3_PRIMARY_STACK_SIZE_MAX,
+                default = PS3_PRIMARY_STACK_SIZE_DEFAULT,
+            ),
+        );
         PS3_PRIMARY_STACK_SIZE_DEFAULT
     })
 }

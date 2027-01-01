@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use crate::folder::{end_file, remove_if_there, DEBUG_FILE, REPORT_FILE, TTY_FILE};
 use crate::lines::refusal;
-use crate::record::{one_line, record, Level};
+use crate::record::{one_line, record};
+use crate::Level;
 
 /// The most bytes that the files of one log hold, so that a guest that prints
 /// in a loop cannot fill the disk.
@@ -306,7 +307,7 @@ impl Report {
             Ok(()) => Ok(()),
         };
         let brief = match level {
-            Level::Error | Level::Warn | Level::Info => {
+            Level::Fatal | Level::Error | Level::Warn | Level::Info => {
                 take(&mut self.brief, at, &first_line(&text))
             }
             Level::Debug | Level::Trace => Ok(()),

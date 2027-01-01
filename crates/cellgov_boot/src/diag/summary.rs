@@ -2,40 +2,74 @@
 
 use cellgov_core::{AddressSpaceId, Runtime};
 
-use super::{format_hle_idx, ranked, raw_and_mnemonic, space_tag};
-use crate::BootSink;
+use cellgov_diag::{event, Place};
 
-/// Which HLE imports the run called, and how often.
-pub fn report_hle_summary(hle_calls: &std::collections::BTreeMap<u32, usize>, sink: &dyn BootSink) {
-    let called_count = hle_calls.len();
-    if called_count == 0 {
+use super::{format_hle_idx, ranked, raw_and_mnemonic, space_tag};
+use crate::{now, BootSink};
+
+/// Which HLE imports the run that stopped `at` called, and how often.
+pub fn report_hle_summary(
+    at: Place,
+    hle_calls: &std::collections::BTreeMap<u32, usize>,
+    sink: &dyn BootSink,
+) {
+    let called = hle_calls.len();
+    if called == 0 {
         return;
     }
-    sink.note(&format!(
-        "hle_imports: {called_count} called (no binder; routed to LV2 Unsupported)"
-    ));
-    let rows = hle_calls.iter();
-    sink.debug_block(
-        "hle_imports: calls by import:",
-        rows.map(|(idx, count)| format!("  {}: {count}x", format_hle_idx(*idx))),
+    sink.note(
+        at,
+        event!(
+            "hle_imports",
+            "hle_imports: {called} called (no binder; routed to LV2 Unsupported)",
+            called,
+        ),
+    );
+    let rows = hle_calls.iter().map(|(idx, count)| {
+        event!(
+            "hle_import",
+            "  {import}: {count}x",
+            import = format_hle_idx(*idx),
+            count = *count,
+        )
+    });
+    sink.debug(
+        at,
+        event!("hle_import_calls", "hle_imports: calls by import:").with_rows(rows),
     );
 }
 
-/// Which instruction variants the run retired, most frequent first.
+/// Which instruction variants the run that stopped `at` retired, most frequent
+/// first.
 pub fn report_insn_coverage(
+    at: Place,
     insn_coverage: &std::collections::BTreeMap<&'static str, usize>,
     sink: &dyn BootSink,
 ) {
     if insn_coverage.is_empty() {
-        sink.debug("instruction_coverage: none");
+        sink.debug(
+            at,
+            event!("instruction_coverage", "instruction_coverage: none"),
+        );
         return;
     }
     let sorted = ranked(insn_coverage);
-    sink.debug_block(
-        &format!("instruction_coverage: {} variants executed", sorted.len()),
-        sorted
-            .iter()
-            .map(|(name, count)| format!("  {name}: {count}x")),
+    let rows = sorted.iter().map(|(name, count)| {
+        event!(
+            "instruction",
+            "  {name}: {count}x",
+            name = **name,
+            count = **count,
+        )
+    });
+    sink.debug(
+        at,
+        event!(
+            "instruction_coverage",
+            "instruction_coverage: {variants} variants executed",
+            variants = sorted.len(),
+        )
+        .with_rows(rows),
     );
 }
 
@@ -60,24 +94,36 @@ pub fn report_shadow_stats(rt: &mut Runtime, sink: &dyn BootSink) {
     }
     let total = total_hits + total_misses;
     if total == 0 {
-        sink.debug("shadow: no fetches recorded");
+        sink.debug(now(rt), event!("shadow", "shadow: no fetches recorded"));
         return;
     }
-    let hit_pct = (total_hits as f64 / total as f64) * 100.0;
+    let percent = |hits: u64, total: u64| (hits as f64 / total as f64) * 100.0;
     let active = per_unit.len();
-    let header = format!(
-        "shadow: {total_hits}/{total} via shadow ({hit_pct:.1}%), {total_misses} decode-on-fetch ({active} active / {total_units} registered)"
+    let summary = event!(
+        "shadow",
+        "shadow: {hits}/{total} via shadow ({percent:.1}%), {misses} decode-on-fetch \
+         ({active} active / {registered} registered)",
+        hits = total_hits,
+        total,
+        percent = percent(total_hits, total),
+        misses = total_misses,
+        active,
+        registered = total_units,
     );
     // The total is the row of a single unit.
     let rows = per_unit.iter().filter(|_| active > 1);
-    sink.debug_block(
-        &header,
-        rows.map(|(unit_id, h, m)| {
-            let t = h + m;
-            let pct = (*h as f64 / t as f64) * 100.0;
-            format!("  unit {unit_id}: {h}/{t} via shadow ({pct:.1}%), {m} decode-on-fetch")
-        }),
-    );
+    let rows = rows.map(|&(unit, hits, misses)| {
+        event!(
+            "shadow_unit",
+            "  unit {unit}: {hits}/{total} via shadow ({percent:.1}%), {misses} decode-on-fetch",
+            unit,
+            hits,
+            total = hits + misses,
+            percent = percent(hits, hits + misses),
+            misses,
+        )
+    });
+    sink.debug(now(rt), summary.with_rows(rows));
 }
 
 /// The twenty hottest PCs of the run, with the instruction at each.
@@ -100,10 +146,18 @@ pub fn report_top_pcs(
             ),
             Ok(mem) => raw_and_mnemonic(mem, pc),
         };
-        format!(
-            "  {count:>10}x  PC=0x{pc:08x}  raw={raw}  {disasm}{}",
-            space_tag(space)
+        event!(
+            "top_pc",
+            "  {count:>10}x  PC=0x{pc:08x}  raw={raw}  {disasm}{space}",
+            count = *count,
+            pc,
+            raw,
+            disasm,
+            space = space_tag(space),
         )
     });
-    sink.debug_block("top_pcs_by_hit_count:", rows);
+    sink.debug(
+        now(rt),
+        event!("top_pcs", "top_pcs_by_hit_count:").with_rows(rows),
+    );
 }

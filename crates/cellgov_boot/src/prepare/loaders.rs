@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use cellgov_core::Runtime;
+use cellgov_diag::Place;
 use cellgov_ppu::shadow::PredecodedShadow;
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::address_space::{
@@ -226,7 +227,9 @@ pub(super) fn install_spawn_loader(
         keys: Rc::clone(&services.keys),
         taps: Rc::clone(&services.taps),
     };
-    rt.set_process_spawn_loader(move |elf_bytes, mem, space| loader.load(elf_bytes, mem, space));
+    rt.set_process_spawn_loader(move |elf_bytes, mem, space, step| {
+        loader.load(elf_bytes, mem, space, Place::at_step(step as u64))
+    });
     child_init
 }
 
@@ -247,7 +250,7 @@ struct SpawnLoader {
 
 impl SpawnLoader {
     /// Loads the child image `elf_bytes` into `mem`, the memory of the
-    /// child's new address space `space`.
+    /// child's new address space `space`. The spawn occurs `at` that place.
     ///
     /// # Errors
     ///
@@ -264,6 +267,7 @@ impl SpawnLoader {
         elf_bytes: &[u8],
         mem: &mut cellgov_mem::GuestMemory,
         space: cellgov_core::AddressSpaceId,
+        at: Place,
     ) -> Result<cellgov_core::SpawnedProcessImage, cellgov_core::ProcessSpawnLoadError> {
         self.thread_shadow.withdraw();
         let plaintext = decrypt_child_self(self.keys.as_ref(), elf_bytes)?;
@@ -287,6 +291,7 @@ impl SpawnLoader {
             &imports,
             mem,
             code_floor,
+            at,
             self.sink.as_ref(),
         )?;
         let resident = ChildResident {
@@ -294,7 +299,8 @@ impl SpawnLoader {
             exit_stub_addr,
             region_size: child_mem_size as u64,
         };
-        let tls = finish_child_space(elf_bytes, mem, &prx_modules, resident, self.sink.as_ref())?;
+        let sink = self.sink.as_ref();
+        let tls = finish_child_space(elf_bytes, mem, &prx_modules, resident, at, sink)?;
         // This report follows the last refusal above. On a refusal the
         // runtime removes the child's address space (`cellgov_core`
         // `process_spawn.rs` `handle_process_spawn`). An earlier report
@@ -435,6 +441,7 @@ fn load_child_firmware(
     imports: &[cellgov_ppu::prx::ImportedModule],
     mem: &mut cellgov_mem::GuestMemory,
     code_floor: u32,
+    at: Place,
     sink: &dyn crate::BootSink,
 ) -> Result<(Vec<PrxLoadInfo>, Option<ExportMap>), cellgov_core::ProcessSpawnLoadError> {
     let (mut prx_modules, child_exports) = match firmware.dir.as_deref() {
@@ -447,6 +454,7 @@ fn load_child_firmware(
                 mem,
                 code_floor,
                 firmware.prx_base,
+                at,
                 sink,
             )
             .map_err(|e| image_load(format!("child firmware set: {e}")))?;
@@ -456,7 +464,7 @@ fn load_child_firmware(
     };
     if prx_modules.is_empty() {
         let (info, _requesters) =
-            install_unresolved_trampolines_only(imports, mem, u64::from(code_floor), sink)
+            install_unresolved_trampolines_only(imports, mem, u64::from(code_floor), at, sink)
                 .map_err(|e| image_load(format!("child trampolines: {e}")))?;
         if let Some(info) = info {
             prx_modules.push(info);
@@ -475,9 +483,10 @@ fn finish_child_space(
     mem: &mut cellgov_mem::GuestMemory,
     prx_modules: &[PrxLoadInfo],
     resident: ChildResident,
+    at: Place,
     sink: &dyn crate::BootSink,
 ) -> Result<TlsArea, cellgov_core::ProcessSpawnLoadError> {
-    let tls = place_child_tls(elf_bytes, mem, prx_modules, resident, sink)?;
+    let tls = place_child_tls(elf_bytes, mem, prx_modules, resident, at, sink)?;
     super::image::fence_title_memory(mem);
     Ok(tls)
 }
@@ -494,6 +503,7 @@ fn place_child_tls(
     mem: &mut cellgov_mem::GuestMemory,
     prx_modules: &[PrxLoadInfo],
     resident: ChildResident,
+    at: Place,
     sink: &dyn crate::BootSink,
 ) -> Result<TlsArea, cellgov_core::ProcessSpawnLoadError> {
     let resident_end = prx_modules
@@ -512,7 +522,8 @@ fn place_child_tls(
                  area inside the 0x{child_mem_size:x}-byte region",
             ),
         })?;
-    pre_init_tls(elf_bytes, mem, tls, sink).map_err(|e| image_load(format!("child TLS: {e}")))?;
+    pre_init_tls(elf_bytes, mem, tls, at, sink)
+        .map_err(|e| image_load(format!("child TLS: {e}")))?;
     install_kernel_context_opd(mem, tls)
         .map_err(|e| image_load(format!("child kernel-context OPD: {e}")))?;
     Ok(tls)

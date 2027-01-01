@@ -14,8 +14,9 @@ use cellgov_time::{Budget, InstructionCost};
 
 use super::*;
 use crate::step_loop::{PcRing, SyscallRing};
-use crate::{BootSink, GuestStream};
-use cellgov_log::without_marks;
+use crate::{BootSink, GuestStream, Stream};
+use cellgov_diag::Record;
+use cellgov_log::{message, without_marks};
 
 const SIZE: u64 = 0x1_0000;
 /// `mcrxr cr5`, which the PPU refuses as illegal.
@@ -69,10 +70,9 @@ fn faulted_step() -> (ExecutionStepResult, FaultKind) {
 struct Lines(RefCell<Vec<String>>);
 
 impl BootSink for Lines {
-    fn note(&self, line: &str) {
-        self.0.borrow_mut().push(line.to_string());
+    fn record(&self, _stream: Stream, record: &Record) {
+        self.0.borrow_mut().push(message(&record.event));
     }
-    fn warn(&self, _line: &str) {}
     fn guest_text(&self, _stream: GuestStream, _bytes: &[u8]) {}
 }
 

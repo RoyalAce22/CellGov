@@ -163,6 +163,7 @@ dependencies = [
  "cellgov_archive",
  "cellgov_compare",
  "cellgov_core",
+ "cellgov_diag",
  "cellgov_effects",
  "cellgov_event",
  "cellgov_exec",
@@ -194,6 +195,7 @@ dependencies = [
  "cellgov_boot",
  "cellgov_compare",
  "cellgov_core",
+ "cellgov_diag",
  "cellgov_dma",
  "cellgov_effects",
  "cellgov_event",
@@ -270,6 +272,13 @@ dependencies = [
  "criterion",
  "strum",
  "thiserror",
+]
+
+[[package]]
+name = "cellgov_diag"
+version = "0.0.0"
+dependencies = [
+ "cellgov_event",
 ]
 
 [[package]]
@@ -403,6 +412,7 @@ dependencies = [
 name = "cellgov_log"
 version = "0.0.0"
 dependencies = [
+ "cellgov_diag",
  "cellgov_terminal",
  "cellgov_testkit",
  "flate2",

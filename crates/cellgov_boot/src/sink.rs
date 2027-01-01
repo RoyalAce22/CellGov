@@ -5,6 +5,7 @@
 //! where each channel lands.
 
 use cellgov_core::Runtime;
+use cellgov_diag::{Event, Level, Place, Record};
 use cellgov_event::UnitId;
 
 /// Where the guest sends text.
@@ -23,69 +24,65 @@ pub enum GuestStream {
     },
 }
 
-/// What a line means to the reader of a log, whatever its stream is.
+/// Which stream of a terminal shows a record. The level does not decide it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LineLevel {
-    /// Something is not right, and the boot continues.
-    Warn,
-    /// What a boot reports with no diagnostic option.
-    Info,
-    /// A detail for a person who looks for a cause.
-    Debug,
+pub enum Stream {
+    /// The boot's own account.
+    Notes,
+    /// The warnings, and the witness lines that `boot bench` reads.
+    Warnings,
 }
 
 /// Where a boot writes its narration.
-///
-/// Cross-module contract:
-/// - Each method except [`Self::guest_text`] receives a message with
-///   no terminator, and the implementation supplies one. A message can have
-///   more than one line.
-/// - [`Self::guest_text`] receives the guest's bytes unchanged. They can
-///   end mid-line, and they can hold control bytes of a terminal.
 pub trait BootSink {
-    /// The boot's own account of a stage it completed.
-    fn note(&self, line: &str);
+    /// Takes the next `record` of the boot, for `stream`.
+    fn record(&self, stream: Stream, record: &Record);
 
-    /// An anomaly the boot survived.
-    fn warn(&self, line: &str);
-
-    /// A detail for a person who looks for a cause. By default, a note.
-    fn debug(&self, line: &str) {
-        self.note(line);
-    }
-
-    /// One line of the trace of the steps. By default, a note.
-    fn trace(&self, line: &str) {
-        self.note(line);
-    }
-
-    /// A line on the stream of [`Self::note`] with its own level in a log.
-    /// By default, a note.
-    fn note_at(&self, _level: LineLevel, line: &str) {
-        self.note(line);
-    }
-
-    /// A line on the stream of [`Self::warn`] with its own level in a log.
-    /// By default, a warning.
-    fn warn_at(&self, _level: LineLevel, line: &str) {
-        self.warn(line);
-    }
-
-    /// The next bytes that the guest sent to `stream`.
+    /// The next bytes that the guest sent to `stream`, unchanged. They can end
+    /// mid-line, and they can hold control bytes of a terminal.
     fn guest_text(&self, stream: GuestStream, bytes: &[u8]);
 }
 
 impl dyn BootSink + '_ {
-    /// Writes `rows` below `header` as one message of [`BootSink::debug`], so
-    /// that a log keeps them in one record.
-    pub(crate) fn debug_block(&self, header: &str, rows: impl Iterator<Item = String>) {
-        let mut text = header.to_string();
-        for row in rows {
-            text.push('\n');
-            text.push_str(&row);
-        }
-        self.debug(&text);
+    /// Reports `event` on `stream` at `level`.
+    pub(crate) fn report(&self, stream: Stream, level: Level, at: Place, event: Event) {
+        self.record(stream, &Record { level, at, event });
     }
+
+    /// Reports a failure that the run continues past.
+    pub fn error(&self, at: Place, event: Event) {
+        self.report(Stream::Warnings, Level::Error, at, event);
+    }
+
+    /// Reports a stubbed or assumed result.
+    pub fn warn(&self, at: Place, event: Event) {
+        self.report(Stream::Warnings, Level::Warn, at, event);
+    }
+
+    /// Reports a stage or a summary.
+    pub fn note(&self, at: Place, event: Event) {
+        self.report(Stream::Notes, Level::Info, at, event);
+    }
+
+    /// Reports a detail.
+    pub fn debug(&self, at: Place, event: Event) {
+        self.report(Stream::Notes, Level::Debug, at, event);
+    }
+
+    /// Reports a part of the trace of the steps.
+    pub fn trace(&self, at: Place, event: Event) {
+        self.report(Stream::Notes, Level::Trace, at, event);
+    }
+}
+
+/// The place of an event of no thread, now.
+pub fn now(rt: &Runtime) -> Place {
+    Place::at_step(rt.steps_taken() as u64)
+}
+
+/// The place of an event of `unit`, now.
+pub(crate) fn now_in(rt: &Runtime, unit: UnitId, pc: Option<u64>) -> Place {
+    Place::of_unit(rt.steps_taken() as u64, unit, pc)
 }
 
 /// The bytes that LV2 took from `sys_tty_write` buffers since its log held
@@ -113,7 +110,6 @@ pub(crate) fn tty_text(taken: Vec<u8>, buffer: Vec<u8>) -> Vec<u8> {
 pub struct NullSink;
 
 impl BootSink for NullSink {
-    fn note(&self, _line: &str) {}
-    fn warn(&self, _line: &str) {}
+    fn record(&self, _stream: Stream, _record: &Record) {}
     fn guest_text(&self, _stream: GuestStream, _bytes: &[u8]) {}
 }
