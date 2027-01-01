@@ -147,9 +147,8 @@ Ten structural rules:
   the text of a record and shows the names of its numbers.
   It writes files, so it is above the host line. No runtime crate depends
   on it, directly or through another crate, and `host_line_guard` checks
-  that. The command gives it the console identities, the names of the
-  console's users, its command line and the function that shows a warning,
-  so the crate opens no terminal.
+  that. The command gives it its command line and the function that shows a
+  warning, so the crate opens no terminal.
   *Why:* a change of the form of a log then touches one crate.
 - `cellgov_boot` owns the PS3 process boot and the two step drivers.
   It sits above `cellgov_core` and `cellgov_install` and below
@@ -316,7 +315,7 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_fuzz` | Deterministic PPU, SPU and loader fuzz engines; the caller owns host policy. |
 | `cellgov_testkit` | Scenario fixtures, the test runner and scratch directories for workspace tests. |
 | `cellgov_diag` | The record of a message for the log: level, place and typed fields; no I/O. |
-| `cellgov_log` | The form of a log, the marks and masks in its text, and the log files of a run. |
+| `cellgov_log` | The form of a log, and the log files of a run. |
 | `cellgov_terminal` | Terminal capability detection and the shared progress bar for the host tools. |
 | `cellgov_micro_suite` | The microtest suite's layout: each microtest and console capture found by ID. |
 | `cellgov_observation` | The observation schema and its surrounding records, with no runtime behind them. |

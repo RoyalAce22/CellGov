@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 use std::fmt::Write as _;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 
 use cellgov_diag::{CallNumber, Level, Thread};
@@ -49,7 +50,12 @@ pub enum CallEnd {
 /// which is the reason for the lock. The boot holds the lock only while it
 /// changes the lists, and a reader gives up after a bounded number of tries.
 #[derive(Debug, Default)]
-pub struct RecentCalls(Mutex<State>);
+pub struct RecentCalls {
+    /// The step count of the run. It has no lock, so each line of the log can
+    /// have it.
+    now: AtomicU64,
+    state: Mutex<State>,
+}
 
 #[derive(Debug, Default)]
 struct State {
@@ -116,11 +122,18 @@ struct Mark {
 
 impl RecentCalls {
     fn change(&self) -> MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Notes that the run took `step` steps. Each line of the log from here on
+    /// has that number.
+    pub fn at_step(&self, step: u64) {
+        self.now.store(step, Ordering::Relaxed);
     }
 
     /// Notes that `thread` was at `pc` in the step `step`.
     pub fn at_pc(&self, thread: Thread, pc: u64, step: u64) {
+        self.at_step(step);
         let mut state = self.change();
         state.pcs.push((thread, pc), RECENT_PCS);
         state.step = step;
@@ -130,7 +143,8 @@ impl RecentCalls {
     /// yet.
     pub fn made(&self, call: RecentCall, end: Option<CallEnd>) {
         let mut state = self.change();
-        state.step = call.step;
+        // The runtime can answer a call in a later step than the call's own.
+        state.step = state.step.max(call.step);
         match end {
             Some(end) => state.ended.push((call, end, call.step), RECENT_CALLS),
             None => state.open.push(call),
@@ -192,7 +206,7 @@ impl RecentCalls {
     fn try_read(&self) -> Option<MutexGuard<'_, State>> {
         const TRIES: usize = 10_000;
         for _ in 0..TRIES {
-            match self.0.try_lock() {
+            match self.state.try_lock() {
                 Ok(state) => return Some(state),
                 Err(TryLockError::Poisoned(state)) => return Some(state.into_inner()),
                 Err(TryLockError::WouldBlock) => std::thread::yield_now(),
@@ -307,6 +321,12 @@ static OF_BOOT: OnceLock<RecentCalls> = OnceLock::new();
 /// [`Level::Fatal`] in the log of the boot has this history.
 pub fn recent_calls() -> &'static RecentCalls {
     OF_BOOT.get_or_init(RecentCalls::default)
+}
+
+/// The step count of the boot, or 0 before its first step.
+pub(crate) fn step() -> u64 {
+    let now = |recent: &RecentCalls| recent.now.load(Ordering::Relaxed);
+    OF_BOOT.get().map_or(0, now)
 }
 
 /// The history for a record of `level`; see [`RecentCalls::for_record`].

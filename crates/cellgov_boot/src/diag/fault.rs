@@ -14,7 +14,7 @@ use super::{
     ascii_safe_preview, fetch_raw_at, hex_row, longest_readable_prefix, raw_word_text,
     region_label_at,
 };
-use cellgov_log::guest_bytes;
+use cellgov_log::memory_dump;
 
 /// The report line for a PPU fault of `class`: the PPE interrupt with
 /// its SRR0, SRR1 cause bits, DSISR and DAR, or the CellGov stop.
@@ -242,14 +242,14 @@ fn append_register_pointer_line(out: &mut String, mem: &GuestMemory, label: &str
         .count();
     if printable >= 4 {
         let text: String = slice[..printable].iter().map(|&b| b as char).collect();
-        out.push_str(&guest_bytes(printable as u64, &format!("{text:?}")));
+        out.push_str(&memory_dump(printable as u64, &format!("{text:?}")));
         let hidden = slice.len() - printable;
         if hidden > 0 {
             out.push_str(&format!(" (+{hidden} non-printable bytes)"));
         }
     } else {
         let first = &slice[..16.min(slice.len())];
-        out.push_str(&guest_bytes(first.len() as u64, &hex_row(first)));
+        out.push_str(&memory_dump(first.len() as u64, &hex_row(first)));
         out.push(' ');
     }
 }
@@ -294,15 +294,17 @@ pub(crate) fn append_explicit_mem_dump(out: &mut String, mem: &GuestMemory, rang
 
 /// `xxd -g1` style: 16-byte rows of hex + ASCII, offsets relative to `base_addr`.
 fn append_hex_ascii_block(out: &mut String, base_addr: u64, bytes: &[u8]) {
+    let mut rows = String::new();
     for (row, chunk) in bytes.chunks(16).enumerate() {
         let row_addr = base_addr + (row as u64) * 16;
-        out.push_str(&format!(
-            "\n      +0x{:03x} (0x{row_addr:016x}): ",
-            row * 16
+        rows.push_str(&format!(
+            "\n      +0x{:03x} (0x{row_addr:016x}): {:<47}  |{}|",
+            row * 16,
+            hex_row(chunk),
+            ascii_safe_preview(chunk)
         ));
-        let shown = format!("{:<47}  |{}|", hex_row(chunk), ascii_safe_preview(chunk));
-        out.push_str(&guest_bytes(chunk.len() as u64, &shown));
     }
+    out.push_str(&memory_dump(bytes.len() as u64, &rows));
 }
 
 pub(crate) fn format_commit_fault(

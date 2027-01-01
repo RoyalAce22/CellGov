@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use cellgov_testkit::scratch::scratch_labeled;
 
 use super::*;
-use crate::folder::{end_file, REPORT_FILE, TTY_FILE};
+use crate::folder::{end_file, GAME_FILE, LOG_FILE};
 
 /// A log of `length` bytes, which are not the same in each part of it.
 fn text(length: u64) -> Vec<u8> {
@@ -70,31 +70,47 @@ fn owned(files: &[(&str, &[u8])]) -> BTreeMap<String, Vec<u8>> {
 fn only_the_large_logs_of_runs_before_the_newest_ended_one_become_gzip_files() {
     let scratch = scratch_labeled("boot_log_compress");
     let (large, limit) = (large(), text(PLAIN_BYTES));
-    let end = end_file(TTY_FILE, 1 << 26);
+    let end = end_file(GAME_FILE, 1 << 26);
     let old = ended(
         &scratch,
         2,
         &[
-            (TTY_FILE, &large),
+            (GAME_FILE, &large),
             (&end, &large),
-            (REPORT_FILE, &limit),
+            (LOG_FILE, &limit),
             ("notes.txt", &large),
         ],
     );
     let old_gzip = [
-        ("TTY.log.gz", large.as_slice()),
-        ("TTY.end-000067108864.log.gz", &large),
-        (REPORT_FILE, &limit),
+        ("game.tty.gz", large.as_slice()),
+        ("game.end-000067108864.tty.gz", &large),
+        (LOG_FILE, &limit),
         ("notes.txt", &large),
     ];
-    let logs = [(TTY_FILE, large.as_slice()), (REPORT_FILE, &large)];
+    let logs = [(GAME_FILE, large.as_slice()), (LOG_FILE, &large)];
     let under_way = run(&scratch, 1, &logs);
+    // The logs of an older CellGov.
+    let older = ended(
+        &scratch,
+        0,
+        &[
+            ("TTY.log", &large),
+            ("debug.log", &large),
+            ("CellGov.log", b""),
+        ],
+    );
     let newest_ended = ended(&scratch, 3, &logs);
     let newest = run(&scratch, 4, &logs);
     let plain = files(&under_way.path);
 
     compress_old_runs(&scratch).expect("compress the old runs");
     assert_eq!(files(&old), owned(&old_gzip));
+    let older_gzip = [
+        ("TTY.log.gz", large.as_slice()),
+        ("debug.log.gz", &large),
+        ("CellGov.log", b""),
+    ];
+    assert_eq!(files(&older), owned(&older_gzip));
     assert_eq!(files(&newest_ended), owned(&logs));
     // Each run under way still has its lock file.
     assert_eq!(plain.len(), 3);
@@ -105,7 +121,10 @@ fn only_the_large_logs_of_runs_before_the_newest_ended_one_become_gzip_files() {
     drop((under_way, newest));
     compress_old_runs(&scratch).expect("compress the old runs");
     assert_eq!(files(&old), owned(&old_gzip));
-    let gzip = [("TTY.log.gz", large.as_slice()), ("CellGov.log.gz", &large)];
+    let gzip = [
+        ("game.tty.gz", large.as_slice()),
+        ("cellgov.log.gz", &large),
+    ];
     assert_eq!(files(&newest_ended), owned(&gzip));
 }
 
@@ -113,15 +132,15 @@ fn only_the_large_logs_of_runs_before_the_newest_ended_one_become_gzip_files() {
 fn a_run_that_another_boot_holds_stays_and_the_next_boot_compresses_it() {
     let scratch = scratch_labeled("boot_log_claimed");
     let large = large();
-    let old = ended(&scratch, 1, &[(TTY_FILE, &large)]);
+    let old = ended(&scratch, 1, &[(GAME_FILE, &large)]);
     let claim = RunFolder::claim(&old).expect("take the lock");
     assert!(claim.is_some());
     assert!(RunFolder::claim(&old).expect("ask for the lock").is_none());
     compress_run(&old).expect("leave the run");
-    assert_eq!(files(&old)[TTY_FILE], large);
+    assert_eq!(files(&old)[GAME_FILE], large);
     drop(claim);
     compress_run(&old).expect("compress the run");
-    assert_eq!(files(&old), owned(&[("TTY.log.gz", &large)]));
+    assert_eq!(files(&old), owned(&[("game.tty.gz", &large)]));
 }
 
 #[test]
@@ -137,23 +156,23 @@ fn a_compression_that_stopped_half_way_leaves_a_whole_copy_that_the_next_boot_fi
     // The files at each point where a kill can stop the work.
     type Files<'a> = &'a [(&'a str, &'a [u8])];
     let rows: [(&str, Files<'_>); 4] = [
-        ("in the write", &[("TTY.log.p1.gz.part", part)]),
-        ("before the rename", &[("TTY.log.p1.gz.part", &whole)]),
-        ("after the rename", &[("TTY.log.gz", &whole)]),
+        ("in the write", &[("game.tty.p1.gz.part", part)]),
+        ("before the rename", &[("game.tty.p1.gz.part", &whole)]),
+        ("after the rename", &[("game.tty.gz", &whole)]),
         (
             "in the write of the next boot",
-            &[("TTY.log.gz", &whole), ("TTY.log.p1.gz.part", part)],
+            &[("game.tty.gz", &whole), ("game.tty.p1.gz.part", part)],
         ),
     ];
     for (index, (row, left)) in rows.into_iter().enumerate() {
-        let run = ended(&scratch, index as u64 + 1, &[(TTY_FILE, &large)]);
+        let run = ended(&scratch, index as u64 + 1, &[(GAME_FILE, &large)]);
         for (name, bytes) in left {
             std::fs::write(run.join(name), bytes).expect("write a file");
         }
         // The killed boot leaves the lock file too.
         std::fs::write(run.join("running.lock"), "").expect("write the lock file");
         compress_run(&run).expect("compress the run");
-        assert_eq!(files(&run), owned(&[("TTY.log.gz", &large)]), "{row}");
+        assert_eq!(files(&run), owned(&[("game.tty.gz", &large)]), "{row}");
     }
 }
 
@@ -161,7 +180,7 @@ fn a_compression_that_stopped_half_way_leaves_a_whole_copy_that_the_next_boot_fi
 fn two_boots_that_compress_one_log_at_the_same_time_leave_a_whole_gzip_file() {
     let scratch = scratch_labeled("boot_log_two_at_once");
     let large = large();
-    let log = scratch.join(TTY_FILE);
+    let log = scratch.join(GAME_FILE);
     std::fs::write(&log, &large).expect("write a log");
     // The other boot opens its file first, and writes to it last.
     let other = with_end(&log, &gzip_part_end(std::process::id() + 1));
@@ -175,14 +194,14 @@ fn two_boots_that_compress_one_log_at_the_same_time_leave_a_whole_gzip_file() {
     other.set_len(1).expect("write to that file");
     drop(other);
     assert!(!log.exists());
-    assert_eq!(unzipped(&scratch.join("TTY.log.gz")), large);
+    assert_eq!(unzipped(&scratch.join("game.tty.gz")), large);
 }
 
 #[test]
 fn a_run_whose_end_the_host_does_not_tell_stays_and_the_other_ones_are_compressed() {
     let scratch = scratch_labeled("boot_log_unknown_end");
     let large = large();
-    let logs = [(TTY_FILE, large.as_slice())];
+    let logs = [(GAME_FILE, large.as_slice())];
     let runs = [1, 2, 3].map(|seconds| ended(&scratch, seconds, &logs));
     // A link to itself on Unix, and a folder on Windows: neither opens.
     let lock = runs[0].join("running.lock");
@@ -192,8 +211,8 @@ fn a_run_whose_end_the_host_does_not_tell_stays_and_the_other_ones_are_compresse
     std::fs::create_dir(&lock).expect("create a folder");
 
     assert!(compress_old_runs(&scratch).is_err());
-    assert!(runs[0].join(TTY_FILE).exists());
-    assert_eq!(files(&runs[1]), owned(&[("TTY.log.gz", &large)]));
+    assert!(runs[0].join(GAME_FILE).exists());
+    assert_eq!(files(&runs[1]), owned(&[("game.tty.gz", &large)]));
     assert_eq!(files(&runs[2]), owned(&logs));
 }
 
@@ -201,17 +220,20 @@ fn a_run_whose_end_the_host_does_not_tell_stays_and_the_other_ones_are_compresse
 fn a_log_whose_gzip_file_the_host_refuses_stays_and_the_other_ones_are_compressed() {
     let scratch = scratch_labeled("boot_log_no_gzip");
     let large = large();
-    let logs = [(TTY_FILE, large.as_slice()), (REPORT_FILE, &large)];
+    let logs = [(GAME_FILE, large.as_slice()), (LOG_FILE, &large)];
     let refused = ended(&scratch, 1, &logs);
     // No file replaces a folder.
-    std::fs::create_dir(refused.join("CellGov.log.gz")).expect("create a folder");
+    std::fs::create_dir(refused.join("cellgov.log.gz")).expect("create a folder");
     let other = ended(&scratch, 2, &logs);
     ended(&scratch, 3, &logs);
     assert!(compress_old_runs(&scratch).is_err());
-    std::fs::remove_dir(refused.join("CellGov.log.gz")).expect("remove the folder");
-    let kept = [("TTY.log.gz", large.as_slice()), (REPORT_FILE, &large)];
+    std::fs::remove_dir(refused.join("cellgov.log.gz")).expect("remove the folder");
+    let kept = [("game.tty.gz", large.as_slice()), (LOG_FILE, &large)];
     assert_eq!(files(&refused), owned(&kept));
-    let gzip = [("TTY.log.gz", large.as_slice()), ("CellGov.log.gz", &large)];
+    let gzip = [
+        ("game.tty.gz", large.as_slice()),
+        ("cellgov.log.gz", &large),
+    ];
     assert_eq!(files(&other), owned(&gzip));
 }
 
@@ -235,13 +257,13 @@ fn a_log_that_is_gone_hides_no_refusal_of_a_later_log() {
 fn a_gzip_file_that_differs_from_its_log_leaves_only_the_log() {
     let scratch = scratch_labeled("boot_log_differs");
     let large = large();
-    let run = ended(&scratch, 1, &[(TTY_FILE, &large)]);
+    let run = ended(&scratch, 1, &[(GAME_FILE, &large)]);
     let other = scratch.join("other");
     std::fs::write(&other, &large[1..]).expect("write a file");
-    let refused = compress(&run.join(TTY_FILE), |_, gzip| write_gzip(&other, gzip));
+    let refused = compress(&run.join(GAME_FILE), |_, gzip| write_gzip(&other, gzip));
     let refused = refused.expect_err("the check refuses the file");
     assert_eq!(refused.kind(), io::ErrorKind::InvalidData);
-    assert_eq!(files(&run), owned(&[(TTY_FILE, &large)]));
+    assert_eq!(files(&run), owned(&[(GAME_FILE, &large)]));
 }
 
 #[test]

@@ -1,13 +1,8 @@
 use super::*;
 
-const IDENTITY_VALUE: &str = "132,0x8,02:00:00:00:00:AB";
-/// The same identity as the boot prints it.
-const PRINTED_IDENTITY: &str = "0x84,0x8,02:00:00:00:00:ab";
-
 /// A Windows host. The store is below the working directory, which is below
 /// the home directory.
 pub(super) fn windows() -> Mask {
-    let identities = [IDENTITY_VALUE, PRINTED_IDENTITY].map(str::to_string);
     // A shorter directory is first, so the first match is not the longest one.
     let roots = [
         ("<cwd>", r"C:\Users\Ada Example\work"),
@@ -28,7 +23,7 @@ pub(super) fn windows() -> Mask {
     ];
     let given = host_paths(given.iter().map(|path| path.to_string()));
     let users = ["Ada Example", "adaex"].map(str::to_string);
-    Mask::new(&roots, &identities, &given, &users, true)
+    Mask::new(&roots, &given, &users, true)
 }
 
 /// A Unix host. The working directory is above the home directory.
@@ -57,14 +52,14 @@ fn unix() -> Mask {
         "/dev_hdd0/game/X/a",
     ];
     let given = host_paths(args.iter().map(|arg| arg.to_string()));
-    Mask::new(&roots, &[], &given, &["ada".to_string()], false)
+    Mask::new(&roots, &given, &["ada".to_string()], false)
 }
 
 /// A host whose working directory is the parent of the home directory, and
 /// whose user has the name `user`.
 fn above_home(user: &str, windows: bool) -> Mask {
     let roots = [("<home>", user.to_string())];
-    Mask::new(&roots, &[], &[], &[user.to_string()], windows)
+    Mask::new(&roots, &[], &[user.to_string()], windows)
 }
 
 fn check(mask: &Mask, rows: &[(&str, &str)]) {
@@ -268,22 +263,10 @@ fn a_line_of_a_unix_host_keeps_only_the_part_below_a_known_directory() {
 }
 
 #[test]
-fn a_line_masks_the_console_identity_a_mac_and_a_labeled_identifier() {
+fn a_line_masks_a_mac_and_a_labeled_identifier() {
     let psid = "0123456789abcdef".repeat(2);
     let labeled = format!("PSID {psid}");
-    let marked = |mac| format!("{mac} {} adaex", guest_bytes(17, mac));
-    let (dumped, masked) = (marked("02:11:22:33:44:55"), marked("<mac>"));
-    let masked = masked.replace("adaex", USER);
     let rows = [
-        (dumped.as_str(), masked.as_str()),
-        (
-            "override console_identity=0x84,0x8,02:00:00:00:00:ab",
-            "override console_identity=<console-identity>",
-        ),
-        (
-            r#"RUN_IDENTITY {"console_identity":"0x84,0x8,02:00:00:00:00:ab"}"#,
-            r#"RUN_IDENTITY {"console_identity":"<console-identity>"}"#,
-        ),
         ("mac 02:11:22:33:44:55", "mac <mac>"),
         (labeled.as_str(), "PSID <id>"),
         // A mask of host addresses would take the first of these.
@@ -294,52 +277,6 @@ fn a_line_masks_the_console_identity_a_mac_and_a_labeled_identifier() {
         (psid.as_str(), psid.as_str()),
     ];
     check(&windows(), &rows);
-}
-
-#[test]
-fn a_command_line_masks_each_argument_by_itself() {
-    let long = format!("--console-identity={IDENTITY_VALUE}");
-    let rows: [(&[&str], &str); 5] = [
-        (
-            &[
-                r"bin\cellgov",
-                "boot",
-                r"--log-dir=E:\Ada Example\x, y\z",
-                r"a\b",
-            ],
-            r"cellgov boot --log-dir=<path>/z a\b",
-        ),
-        (
-            &["cellgov", r"C:\Users\Ada Example", r"E:\Ada Example", "x/y"],
-            "cellgov <home> <path>/<user> x/y",
-        ),
-        (
-            &[
-                "cellgov",
-                "--elf-path",
-                r"..\Bob Example\x, y z",
-                "--title-manifest=My Games/../../Bob Example/a b",
-            ],
-            "cellgov --elf-path <path>/x, y z --title-manifest=<path>/a b",
-        ),
-        (
-            &["cellgov", "store/My Games/../../a b"],
-            "cellgov store/My Games/../../a b",
-        ),
-        (
-            &[
-                "cellgov",
-                "--console-identity",
-                IDENTITY_VALUE,
-                long.as_str(),
-            ],
-            "cellgov --console-identity <console-identity> --console-identity=<console-identity>",
-        ),
-    ];
-    for (args, masked) in rows {
-        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
-        assert_eq!(windows().command(&args), masked);
-    }
 }
 
 #[test]
@@ -395,9 +332,9 @@ fn a_line_masks_the_name_of_the_user_as_a_whole_word_whatever_is_around_it() {
     }
     let unix = above_home("ada", false);
     assert_eq!(unix.line("Ada and ADA~1"), "<user> and <user>~1");
-    // A longer name that starts with a shorter one, added after it.
-    let mut both = above_home("ada", true);
-    both.also_hide(&["Ada Example".to_string()]);
+    // A longer name that starts with a shorter one before it.
+    let both = ["ada", "Ada Example"].map(str::to_string);
+    let both = Mask::new(&[], &[], &both, true);
     assert_eq!(both.line("Ada Example: hi"), "<user>: hi");
 }
 
@@ -465,21 +402,14 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
     let cwd = std::env::current_dir().expect("a directory");
     let store = cwd.join("a store");
     let climbing = cwd.join("other").join("..").join("my store");
-    let paths = ["/no/games a=b/x/a.iso", "/dev_hdd0/my a=b/x.iso"].map(PathBuf::from);
-    let mask = Mask::of_process(&store, &paths, &CommandLine::default());
+    let args = ["", "/no/games a=b/x/a.iso", "/dev_hdd0/my a=b/x.iso"];
+    let mask = Mask::of_process(&store, &args.map(str::to_string));
     let below = |path: &Path| path.join("a").display().to_string();
-    assert_eq!(
-        Mask::of_process(&climbing, &[], &CommandLine::default()).line(&below(&climbing)),
-        "<vfs>/a"
-    );
+    let of_store = |store: &Path| Mask::of_process(store, &[]);
+    assert_eq!(of_store(&climbing).line(&below(&climbing)), "<vfs>/a");
     let guest = "in /dev_hdd0/my store/a";
     assert_eq!(
-        Mask::of_process(
-            Path::new("/dev_hdd0/my store"),
-            &[],
-            &CommandLine::default()
-        )
-        .line(guest),
+        of_store(Path::new("/dev_hdd0/my store")).line(guest),
         if cfg!(windows) { guest } else { "in <vfs>/a" }
     );
     let share = "//dev_nas/media/other/../my store";
@@ -498,7 +428,7 @@ fn the_mask_of_this_process_knows_its_directories_and_its_program() {
             PROGRAM,
         ),
         ("in /no/games a=b/x/b.iso".to_string(), "in <path>/b.iso"),
-        // A guest path stays as it is, also when `paths` has it.
+        // A guest path stays as it is, also when an argument has it.
         (
             "in /dev_hdd0/my a=b/x.iso".to_string(),
             "in /dev_hdd0/my a=b/x.iso",

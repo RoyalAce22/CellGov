@@ -19,7 +19,7 @@ use super::artifacts::{save_artifacts, RunError, RunFacts};
 use super::options::{RunArtifacts, RunExecution, RunReporting};
 use super::report::{self, InsnPair, RunSpans, FREQUENCY_ROWS};
 use crate::boot_log::{
-    err_block, err_line, out_block, out_end, out_line, show_recent_calls, Level,
+    err_block, out_block, out_end, out_line, show_block, show_line, show_recent_calls, Level,
 };
 
 /// Terminal-state summary from [`run_game`].
@@ -68,7 +68,7 @@ pub fn run_game(
         ..
     } = prepared;
     if reporting.profile {
-        out_block(Level::Debug, &report::startup_timing_lines(&timings));
+        show_block(&report::startup_timing_lines(&timings));
     }
 
     let loop_out = drive_step_loop(&mut rt, title, &child_init, &reporting, &sink)?;
@@ -80,10 +80,11 @@ pub fn run_game(
 
     let counters = report_outcome(&mut rt, &loop_out, sink.as_ref());
     if let Some(timing) = &loop_out.timing {
-        out_block(
-            Level::Debug,
-            &report::step_profile_lines(timing, loop_out.t_loop, loop_out.steps),
-        );
+        show_block(&report::step_profile_lines(
+            timing,
+            loop_out.t_loop,
+            loop_out.steps,
+        ));
     }
     if reporting.boot.profile_pairs {
         report_unit_profiles(&mut rt);
@@ -108,7 +109,7 @@ pub fn run_game(
     guest_output?;
 
     if let Some(line) = spans.line(loop_out.steps, dirty_pages) {
-        err_line(Level::Debug, &line);
+        show_line(&line);
     }
 
     Ok(RunSummary {

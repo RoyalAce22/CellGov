@@ -117,7 +117,7 @@ pub(crate) fn run(
 /// `doc` as JSON, with the directories of the host hidden. `store` encloses
 /// the PS3 VFS root.
 fn to_json(mut doc: Lv2DiscoverDoc, store: &std::path::Path) -> serde_json::Result<String> {
-    doc.input = mask_of_process(store, &[]).host_path(&doc.input);
+    doc.input = mask_of_process(store).host_path(&doc.input);
     serde_json::to_string_pretty(&doc)
 }
 

@@ -131,4 +131,12 @@ fn an_error_has_the_calls_since_the_last_error_and_a_fatal_record_has_all_of_the
         let expected = format!("recent calls{since}:\n{}\n{open}", calls.join("\n"));
         assert_eq!(recent.for_record(Level::Error), Some(expected), "{count}");
     }
+
+    // The runtime answers the call of step 499 in step 500.
+    recent.at_pc(Thread::Hardware(0), 0x200, 500);
+    recent.made(call(0, 499), RETURNED);
+    assert!(recent.for_record(Level::Error).is_some());
+    recent.made(call(0, 501), RETURNED);
+    let expected = format!("recent calls since step 500:\n{}\n{open}", made(501));
+    assert_eq!(recent.for_record(Level::Error), Some(expected));
 }

@@ -1,31 +1,24 @@
-//! Makes the copy of a run that a user can send to another person.
+//! Puts the log files of a run into one file for another person.
 
-use std::io;
+use std::collections::BTreeMap;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
-use crate::capped::counted_end;
-use crate::clean::Cleaner;
-use crate::compress::read_log;
-use crate::ending::ENDED;
-use crate::folder::{files_of_log, newest_run, run_with_name, DEBUG_FILE, TTY_FILE};
-use crate::head::{format_of, FORMAT};
-use crate::lines::is_tty_refusal;
-use crate::mask::{CommandLine, Mask};
-use crate::record::message_of;
-use crate::Level;
+use flate2::write::GzEncoder;
+use flate2::Compression;
 
-/// The copy of one run.
+use crate::folder::{newest_run, run_with_name, shared_files, GZIP};
+
+/// The log files of one run.
 #[derive(Debug)]
-pub struct SharedCopy {
+pub struct Bundle {
     /// The folder name of the run.
     pub run: String,
-    /// What the copy does not have, one line for each kind.
-    pub summary: Vec<String>,
-    /// The whole text of the copy.
-    pub text: String,
+    /// A `.tar.gz` file with a folder of that name, which has the files.
+    pub bytes: Vec<u8>,
 }
 
-/// Why there is no copy.
+/// Why there is no bundle.
 #[derive(Debug, thiserror::Error)]
 pub enum ShareError {
     /// The log folder has no run.
@@ -42,26 +35,12 @@ pub enum ShareError {
         /// The log folder.
         log_dir: PathBuf,
     },
-    /// The run has no log of its messages.
-    #[error(
-        "the run {run} has no {DEBUG_FILE}, so nothing says what its files hold. An older CellGov \
-         writes none. Boot again, and copy the new run"
-    )]
-    NoReport {
+    /// The run has none of the files, for example because an older CellGov
+    /// wrote its log.
+    #[error("the run {run} has no log of this format")]
+    NoLog {
         /// The folder name of the run.
         run: String,
-    },
-    /// The log of the run has another format.
-    #[error(
-        "the {DEBUG_FILE} of the run {run} has {}, and this CellGov copies only format {FORMAT}. \
-         Boot again, and copy the new run",
-        found.map_or_else(|| "no format number".to_string(), |found| format!("format {found}"))
-    )]
-    Format {
-        /// The folder name of the run.
-        run: String,
-        /// The format of its log, if the log names one.
-        found: Option<u32>,
     },
     /// The host refused a read.
     #[error("read {}: {source}", path.display())]
@@ -69,6 +48,15 @@ pub enum ShareError {
         /// The file or the folder.
         path: PathBuf,
         /// The refusal of the host.
+        #[source]
+        source: io::Error,
+    },
+    /// The bundle does not take a file.
+    #[error("bundle {name}: {source}")]
+    Bundle {
+        /// The name of the file.
+        name: String,
+        /// The reason.
         #[source]
         source: io::Error,
     },
@@ -82,42 +70,57 @@ fn at<T>(path: &Path, result: io::Result<T>) -> Result<T, ShareError> {
     })
 }
 
-/// Copies the run with the folder name `run` in `log_dir`, or the newest one.
-/// The files of the run do not change.
-///
-/// `store` encloses the PS3 VFS root, and `users` are the names of the console's
-/// users, which the guest can print. The copy hides the directory `store`, the
-/// names `users`, and what the mask of `command` hides.
+/// Bundles the log files of the run with the folder name `run` in `log_dir`, or
+/// of the newest run. The files keep their bytes. The bundle leaves out
+/// [`MEMORY_FILE`](crate::MEMORY_FILE).
 ///
 /// # Errors
 ///
 /// Returns a [`ShareError`] in these cases:
 ///
-/// - There is no such run, or it has no report.
-/// - The report has another format.
-/// - The host does not read a file, or a gzip file is damaged.
-pub fn share(
-    log_dir: &Path,
-    run: Option<&str>,
-    store: &Path,
-    users: &[String],
-    command: &CommandLine,
-) -> Result<SharedCopy, ShareError> {
-    let run = find_run(log_dir, run)?;
-    let name = run.file_name().unwrap_or_default().display().to_string();
-    let report = read_pieces(&run, DEBUG_FILE)?;
-    let Some(first) = report.first().filter(|piece| piece.offset == 0) else {
-        return Err(ShareError::NoReport { run: name });
-    };
-    let first_line = first.bytes.split(|b| *b == b'\n').next();
-    let found = first_line.and_then(format_of);
-    if found != Some(FORMAT) {
-        return Err(ShareError::Format { run: name, found });
+/// - There is no such run, or it has none of the files.
+/// - The host does not read a file.
+/// - The name or the size of a file does not fit in the bundle.
+pub fn share(log_dir: &Path, run: Option<&str>) -> Result<Bundle, ShareError> {
+    let folder = find_run(log_dir, run)?;
+    let run = folder.file_name().unwrap_or_default().display().to_string();
+    let mut files = BTreeMap::new();
+    for name in at(&folder, shared_files(&folder))? {
+        let (name, bytes) = read(&folder, name)?;
+        files.insert(name, bytes);
     }
-    let guest = read_pieces(&run, TTY_FILE)?;
-    let mut mask = Mask::of_process(store, &[], command);
-    mask.also_hide(users);
-    Ok(compose(name, &report, &guest, Cleaner::new(mask)))
+    if files.is_empty() {
+        return Err(ShareError::NoLog { run });
+    }
+    let mut out = GzEncoder::new(Vec::new(), Compression::default());
+    let mut bundled = Ok(());
+    for (name, bytes) in files {
+        let added = add_file(&mut out, &run, &name, &bytes);
+        bundled = bundled.and(added.map_err(|source| ShareError::Bundle { name, source }));
+    }
+    bundled?;
+    // Two empty blocks end an archive.
+    let ended = out.write_all(&[0; 2 * BLOCK]).and_then(|()| out.finish());
+    let bytes = ended.map_err(|source| ShareError::Bundle {
+        name: run.clone(),
+        source,
+    })?;
+    Ok(Bundle { run, bytes })
+}
+
+/// The name and the bytes of the file `name` in `folder`. A boot can compress
+/// it after the list of the files.
+fn read(folder: &Path, name: String) -> Result<(String, Vec<u8>), ShareError> {
+    let path = folder.join(&name);
+    match std::fs::read(&path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound && !name.ends_with(GZIP) => {
+            let name = name + GZIP;
+            let path = folder.join(&name);
+            let bytes = at(&path, std::fs::read(&path))?;
+            Ok((name, bytes))
+        }
+        bytes => Ok((name, at(&path, bytes)?)),
+    }
 }
 
 fn find_run(log_dir: &Path, run: Option<&str>) -> Result<PathBuf, ShareError> {
@@ -139,184 +142,48 @@ fn find_run(log_dir: &Path, run: Option<&str>) -> Result<PathBuf, ShareError> {
     })
 }
 
-/// Bytes of a log with no gap in them.
-#[derive(Debug)]
-struct Piece {
-    /// The offset of the first byte in the log.
-    offset: u64,
-    bytes: Vec<u8>,
-}
+/// The size of a block of a tar archive.
+const BLOCK: usize = 512;
 
-impl Piece {
-    fn end(&self) -> u64 {
-        // The offset comes from a file name, so it can be any number.
-        self.offset.saturating_add(self.bytes.len() as u64)
-    }
-
-    /// The lines with the offset of each one. The last one can lack its end.
-    fn lines(&self) -> impl Iterator<Item = (u64, &[u8])> {
-        let mut offset = self.offset;
-        self.bytes
-            .split_inclusive(|b| *b == b'\n')
-            .map(move |line| {
-                let start = offset;
-                offset = offset.saturating_add(line.len() as u64);
-                (start, line)
-            })
-    }
-}
-
-/// The log `log` of the folder `run`. Two files with no gap between them give
-/// one piece, because a line can go on from one to the other.
-fn read_pieces(run: &Path, log: &str) -> Result<Vec<Piece>, ShareError> {
-    let mut pieces: Vec<Piece> = Vec::new();
-    for (offset, path) in at(run, files_of_log(run, log))? {
-        let bytes = at(&path, read_log(&path))?;
-        match pieces.last_mut().filter(|last| last.end() == offset) {
-            Some(last) => last.bytes.extend(bytes),
-            None => pieces.push(Piece { offset, bytes }),
-        }
-    }
-    Ok(pieces)
-}
-
-/// `line` without its line end.
-fn content(line: &[u8]) -> &[u8] {
-    line.strip_suffix(b"\n").unwrap_or(line)
-}
-
-/// Whether `line` of the report is the last record of a run. Another record can
-/// quote the guest's text, which can look like it.
-fn is_last_record(line: &str) -> bool {
-    message_of(line, Level::Info).is_some_and(|message| message.starts_with(ENDED))
-}
-
-/// The end offset of the guest's text that the record `line` counts, if it
-/// counts any.
-fn guest_end(line: &str) -> Option<u64> {
-    message_of(line, Level::Debug).and_then(counted_end)
-}
-
-fn compose(run: String, report: &[Piece], guest: &[Piece], mut cleaner: Cleaner) -> SharedCopy {
-    let mut body = format!("== {DEBUG_FILE}\n");
-    let reported = add_report(&mut body, report, &mut cleaner);
-    add_guest_text(&mut body, guest, &reported, &mut cleaner);
-    let summary = cleaner.summary(&body);
-    let mut text = copy_head(&run, reported.has_end, &summary);
-    text.push_str(&body);
-    SharedCopy { run, summary, text }
-}
-
-/// What the report says about its run.
-#[derive(Debug, Default)]
-struct Reported {
-    /// Whether the last record of the run is there.
-    has_end: bool,
-    /// Whether the host refused a part of the guest's text.
-    guest_refused: bool,
-    /// The number of bytes that the guest printed, as the report counts them.
-    printed: u64,
-}
-
-/// Adds the report to `body`, and returns what it says about its run.
-fn add_report(body: &mut String, report: &[Piece], cleaner: &mut Cleaner) -> Reported {
-    let mut reported = Reported::default();
-    // A record is never in two files, so a gap cuts no line of the report.
-    add_pieces(body, report, true, |_, line, _| {
-        let text = String::from_utf8_lossy(line);
-        reported.has_end = is_last_record(&text);
-        reported.guest_refused |= is_tty_refusal(&text);
-        reported.printed = reported.printed.max(guest_end(&text).unwrap_or_default());
-        cleaner.report_line(line) + "\n"
-    });
-    reported
-}
-
-/// Adds the guest's text to `body`, and a note for a part that no file has.
-fn add_guest_text(body: &mut String, guest: &[Piece], reported: &Reported, cleaner: &mut Cleaner) {
-    body.push_str(&format!(
-        "\n== {TTY_FILE}: the offset of each line, and the guest's text\n"
-    ));
-    let held = guest.last().map_or(0, Piece::end);
-    let lost = reported.printed.saturating_sub(held);
-    // If a condition fails, the last line can lack a part: the guest can print
-    // it later, the host refused it, or its file is gone.
-    let is_complete = reported.has_end && !reported.guest_refused && lost == 0;
-    add_pieces(body, guest, is_complete, |offset, line, is_whole| {
-        let text = match is_whole {
-            true => cleaner.guest_line(line),
-            // The line can have only a half of an identifier, which no check
-            // knows.
-            false => cleaner.leave_out_line(line),
-        };
-        format!("{offset:>10} | {text}\n")
-    });
-    if lost > 0 {
-        // A removal of the run that stops half way leaves only some files.
-        body.push_str(&format!(
-            "<{lost} bytes of the log are missing here, because a file is gone>\n"
-        ));
-    } else if guest.iter().all(|piece| piece.bytes.is_empty()) {
-        body.push_str(match guest.is_empty() {
-            true => "The run has no such file.\n",
-            false => "The guest printed no text.\n",
-        });
-    }
-}
-
-/// The head of a copy, to the line that ends it.
-fn copy_head(run: &str, has_end: bool, summary: &[String]) -> String {
-    let mut text = format!(
-        "CellGov shared copy of a boot log, format 1\n\
-         It is for another person, and it does not have all of the log.\n\
-         run       {run}\n"
-    );
-    if !has_end {
-        text.push_str(
-            "end       the log has no last record: the boot still ran, was killed or crashed, or \
-             the log lost its end\n",
-        );
-    }
-    for line in summary {
-        text.push_str(line);
-        text.push('\n');
-    }
-    text.push_str("---\n");
-    text
-}
-
-/// Adds each line of `pieces` to `body` as `clean` returns it, and a note for
-/// each gap.
+/// Adds the file `name` of the folder `folder` to the tar archive `out`.
 ///
-/// `clean` gets the offset of the line, the line, and whether it is whole. A
-/// line beside a gap can lack a part. So can a last line with no line end,
-/// unless `is_complete` says that the log has all of its text.
-fn add_pieces(
-    body: &mut String,
-    pieces: &[Piece],
-    is_complete: bool,
-    mut clean: impl FnMut(u64, &[u8], bool) -> String,
-) {
-    let mut end = 0;
-    for (index, piece) in pieces.iter().enumerate() {
-        let starts_whole = piece.offset == end;
-        if !starts_whole {
-            body.push_str(&match piece.offset.checked_sub(end) {
-                Some(missing) => {
-                    format!("<{missing} bytes of the log are missing here, because it was cut>\n")
-                }
-                // No boot writes such files.
-                None => "<the file before this place is too long, so it was changed>\n".to_string(),
-            });
+/// # Errors
+///
+/// Returns an error if a field of the header has no room for its value.
+fn add_file(out: &mut impl io::Write, folder: &str, name: &str, bytes: &[u8]) -> io::Result<()> {
+    out.write_all(&header(folder, name, bytes.len())?)?;
+    out.write_all(bytes)?;
+    let rest = bytes.len().next_multiple_of(BLOCK) - bytes.len();
+    out.write_all(&vec![0; rest])
+}
+
+/// The `ustar` header of POSIX for a plain file of `size` bytes.
+fn header(folder: &str, name: &str, size: usize) -> io::Result<[u8; BLOCK]> {
+    let mut header = [0; BLOCK];
+    let size = format!("{size:011o}");
+    // The offset and the size of each field, and its value.
+    let fields: [(usize, usize, &str); 9] = [
+        (0, 100, name),
+        (100, 8, "0000644"),
+        (108, 8, "0000000"),
+        (116, 8, "0000000"),
+        (124, 12, &size),
+        // The time of the last change.
+        (136, 12, "00000000000"),
+        (156, 1, "0"),
+        (257, 8, "ustar\x0000"),
+        (345, 155, folder),
+    ];
+    for (at, room, value) in fields {
+        if value.len() > room {
+            return Err(io::Error::other(format!("{value:?} is too long")));
         }
-        end = piece.end();
-        let is_last = index + 1 == pieces.len();
-        for (offset, line) in piece.lines() {
-            let ends_whole = line.ends_with(b"\n") || is_last && is_complete;
-            let is_whole = (starts_whole || offset != piece.offset) && ends_whole;
-            body.push_str(&clean(offset, content(line), is_whole));
-        }
+        header[at..at + value.len()].copy_from_slice(value.as_bytes());
     }
+    // The sum counts its own field as spaces.
+    let sum: u32 = header.iter().map(|b| u32::from(*b)).sum::<u32>() + 8 * u32::from(b' ');
+    header[148..156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
+    Ok(header)
 }
 
 #[cfg(test)]

@@ -17,21 +17,35 @@ fn names(dir: &Path) -> Vec<String> {
 
 const LABEL: &str = "TEST00000-fw1.00";
 
+/// The files of [`ended_run`], sorted.
+const LOGS: [&str; 5] = [LOG_FILE, GAME_FILE, KERNEL_FILE, MEMORY_FILE, TIMELINE_FILE];
+
+/// The first file of each log that a boot writes, and of each log that an older
+/// CellGov wrote. On Windows, two of the names are equal.
+fn new_and_old_files() -> (&'static [&'static str], &'static [&'static str]) {
+    FIRST_FILES.split_at(5)
+}
+
+fn write_logs(run: &Path, names: &[&str]) {
+    for name in names {
+        std::fs::write(run.join(name), name).expect("write a log");
+    }
+}
+
 /// An ended run that started at `seconds` and has each log.
 fn ended_run(log_dir: &Path, seconds: u64) -> PathBuf {
     let run = RunFolder::create(log_dir, at(seconds), LABEL, 1).expect("create the run");
-    for name in FIRST_FILES {
-        std::fs::write(run.path.join(name), name).expect("write a log");
-    }
+    write_logs(&run.path, new_and_old_files().0);
     run.path.clone()
 }
 
-/// [`ended_run`], with the form of name that an older CellGov gave.
+/// An ended run of an older CellGov, with its form of name and its files.
 fn older_run(log_dir: &Path, seconds: u64) -> PathBuf {
     let start = utc_text(at(seconds)).replace(['-', ':'], "");
     let name = start.replace(['T', '.'], "-").replace('Z', "-p1");
     let path = log_dir.join(name);
-    std::fs::rename(ended_run(log_dir, seconds), &path).expect("rename the run");
+    std::fs::create_dir_all(&path).expect("create the run");
+    write_logs(&path, new_and_old_files().1);
     path
 }
 
@@ -141,16 +155,18 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
         })
         .collect();
     for name in [
-        end_file(TTY_FILE, 9),
-        end_file(TTY_FILE, 1 << 40) + ".gz",
-        end_file(REPORT_FILE, 9) + &gzip_part_end(9),
+        end_file(GAME_FILE, 9),
+        end_file(GAME_FILE, 1 << 40) + ".gz",
+        end_file(LOG_FILE, 9) + &gzip_part_end(9),
+        "TTY.end-000000000009.log".to_string(),
         "latest.txt.part".to_string(),
     ] {
         std::fs::write(runs[0].join(name), "of a boot").expect("write a file");
     }
     // Every third run has only compressed logs.
-    for run in runs.iter().skip(2).step_by(3) {
-        for name in FIRST_FILES {
+    for (index, run) in runs.iter().enumerate().skip(2).step_by(3) {
+        let (new, old) = new_and_old_files();
+        for name in if index % 2 == 0 { new } else { old } {
             let gzip = run.join(format!("{name}.gz"));
             std::fs::rename(run.join(name), gzip).expect("rename a log");
         }
@@ -163,6 +179,7 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
         "TTY.log.gz.part",
         "TTY.log.p.gz.part",
         "TTY.log.p9x.gz.part",
+        "game.end-000000000009.log",
         "latest.txt",
         "mine.end-000000000009.log",
         "mine.gz",
@@ -175,7 +192,7 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
     let others = ["0-notes", "notes", "19700101T000000.007Z-p1"];
     for other in others {
         std::fs::create_dir(dir.join(other)).expect("create a folder");
-        std::fs::write(dir.join(other).join(TTY_FILE), "").expect("write a file");
+        std::fs::write(dir.join(other).join(GAME_FILE), "").expect("write a file");
     }
     std::fs::write(dir.join("0.txt"), "mine").expect("write a file");
 
@@ -187,11 +204,12 @@ fn a_new_run_leaves_the_kept_runs_and_removes_only_what_a_boot_wrote() {
     kept.sort();
     assert_eq!(names(&dir), kept);
     assert_eq!(names(&runs[1]), own);
-    assert_eq!(names(&runs[3]), [REPORT_FILE, TTY_FILE, DEBUG_FILE]);
+    assert_eq!(names(&runs[3]), ["CellGov.log", "TTY.log", "debug.log"]);
     assert_eq!(
         names(&runs[5]),
         ["CellGov.log.gz", "TTY.log.gz", "debug.log.gz"]
     );
+    assert_eq!(names(&runs[4]), LOGS);
 }
 
 #[test]
@@ -199,7 +217,7 @@ fn the_pointer_names_the_run_that_started_last_whichever_boot_writes_it() {
     let scratch = scratch_labeled("boot_log_latest");
     let start = |seconds| {
         let run = RunFolder::create(&scratch, at(seconds), LABEL, 1).expect("create the run");
-        std::fs::write(run.path.join(TTY_FILE), "").expect("write a log");
+        std::fs::write(run.path.join(GAME_FILE), "").expect("write a log");
         run
     };
     let pointer = scratch.join(LATEST_FILE);
@@ -216,20 +234,20 @@ fn the_pointer_names_the_run_that_started_last_whichever_boot_writes_it() {
     let third = start(3);
     point_to_newest(&scratch, &third.path).expect("write the pointer");
     assert_eq!(named(), name(3));
-    assert_eq!(names(&third.path), [TTY_FILE, LOCK_FILE]);
+    assert_eq!(names(&third.path), [GAME_FILE, LOCK_FILE]);
     drop(starting);
 
     std::fs::remove_file(&pointer).expect("remove the pointer");
     std::fs::create_dir(&pointer).expect("create a folder");
     assert!(point_to_newest(&scratch, &third.path).is_err());
-    assert_eq!(names(&third.path), [TTY_FILE, LOCK_FILE]);
+    assert_eq!(names(&third.path), [GAME_FILE, LOCK_FILE]);
 }
 
 #[test]
 fn a_run_that_still_writes_stays_until_it_ends_and_a_killed_one_counts_as_ended() {
     let scratch = scratch_labeled("boot_log_running");
     let running = RunFolder::create(&scratch, at(1), LABEL, 1).expect("create the run");
-    std::fs::write(running.path.join(TTY_FILE), "").expect("write a log");
+    std::fs::write(running.path.join(GAME_FILE), "").expect("write a log");
     let killed = ended_run(&scratch, 2);
     // A killed boot leaves its lock file, and the host drops the lock.
     std::fs::write(killed.join(LOCK_FILE), "").expect("write the lock file");
@@ -238,13 +256,13 @@ fn a_run_that_still_writes_stays_until_it_ends_and_a_killed_one_counts_as_ended(
     std::fs::create_dir(&starting).expect("create a folder");
 
     remove_old_runs(&scratch, 0, at(4)).expect("remove the old runs");
-    assert_eq!(names(&running.path), [TTY_FILE, LOCK_FILE]);
+    assert_eq!(names(&running.path), [GAME_FILE, LOCK_FILE]);
     assert!(!killed.exists());
     assert!(starting.exists());
 
     let path = running.path.clone();
     drop(running);
-    assert_eq!(names(&path), [TTY_FILE]);
+    assert_eq!(names(&path), [GAME_FILE]);
     remove_old_runs(&scratch, 0, at(4)).expect("remove the old runs");
     assert!(!path.exists());
 }
@@ -288,10 +306,15 @@ fn a_run_whose_lock_the_host_does_not_open_stays_and_the_next_one_goes() {
 
     assert!(has_ended(&unread, true).is_err());
     assert!(remove_old_runs(&scratch, 0, at(3)).is_err());
-    assert_eq!(
-        names(&unread),
-        [REPORT_FILE, TTY_FILE, DEBUG_FILE, LOCK_FILE]
-    );
+    let left = [
+        LOG_FILE,
+        GAME_FILE,
+        KERNEL_FILE,
+        MEMORY_FILE,
+        LOCK_FILE,
+        TIMELINE_FILE,
+    ];
+    assert_eq!(names(&unread), left);
     assert!(!ended.exists());
 }
 

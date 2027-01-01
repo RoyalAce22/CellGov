@@ -1,5 +1,4 @@
-//! Compresses the logs of the runs that ended before the last one, and reads a
-//! log in either form.
+//! Compresses the logs of the runs that ended before the last one.
 
 use std::fs::File;
 use std::io::{self, BufReader, Read};
@@ -14,7 +13,7 @@ use crate::folder::{
 };
 
 /// The most bytes of a log that stays plain. Ten runs of such logs take less
-/// than 2 MB, and a plain log is easier to open.
+/// than 4 MB, and a plain log is easier to open.
 const PLAIN_BYTES: u64 = 64 << 10;
 
 /// The size of one read in [`check`].
@@ -123,23 +122,6 @@ fn write_gzip(log: &Path, gzip: &Path) -> io::Result<()> {
     let mut encoder = GzEncoder::new(File::create(gzip)?, Compression::default());
     io::copy(&mut File::open(log)?, &mut encoder)?;
     encoder.finish()?.sync_all()
-}
-
-/// The bytes of `log`, also if a boot put a gzip file in its place.
-///
-/// # Errors
-///
-/// Returns the host's error if it reads neither file, or an error if the gzip
-/// file is damaged.
-pub(crate) fn read_log(log: &Path) -> io::Result<Vec<u8>> {
-    match std::fs::read(log) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        bytes => return bytes,
-    }
-    let gzip = BufReader::new(File::open(with_end(log, GZIP))?);
-    let mut bytes = Vec::new();
-    GzDecoder::new(gzip).read_to_end(&mut bytes)?;
-    Ok(bytes)
 }
 
 /// Compares the contents of `gzip` with `log`.

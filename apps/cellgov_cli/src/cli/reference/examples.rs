@@ -147,8 +147,8 @@ pub(crate) const EXAMPLES: &[Examples] = &[
     Examples {
         path: "log share",
         lines: &[
-            "cellgov log share --output boot.txt",
-            "cellgov log share 20261225T120626.345Z-TEST00000-fw4.93-p4242 --output boot.txt",
+            "cellgov log share --output boot.tar.gz",
+            "cellgov log share 20261225T120626.345Z-TEST00000-fw4.93-p4242 --output boot.tar.gz",
         ],
     },
     Examples {

@@ -58,6 +58,9 @@ pub enum Stream {
     Warnings,
     /// No stream. Only the log of the boot has the record.
     LogOnly,
+    /// The warnings, but the log of the boot does not have the record. A record
+    /// with a host time goes here, so that two equal boots have equal logs.
+    TerminalOnly,
 }
 
 /// Where a boot writes its narration.

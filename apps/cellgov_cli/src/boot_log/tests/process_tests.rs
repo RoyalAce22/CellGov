@@ -1,7 +1,11 @@
-use cellgov_log::{DEBUG_FILE, LATEST_FILE, REPORT_FILE, TTY_FILE};
+use std::path::PathBuf;
+
+use cellgov_log::{KERNEL_FILE, LATEST_FILE, LOG_FILE, TIMELINE_FILE};
 use cellgov_testkit::scratch::scratch_labeled;
 
-use super::super::{close, err_block, err_line, out_block, warn_line};
+use super::super::{
+    close, err_block, err_line, out_block, show_block, show_line, warn_line, Level,
+};
 use super::*;
 use crate::cli::parse::{try_parse, BootCommand, Command, DevCommand};
 use crate::guest_output::GuestOutput;
@@ -23,19 +27,22 @@ impl GuestReceiver for Refuses {
 fn each_way_to_print_a_message_copies_it_to_the_log_beside_the_guests_text() {
     // Only this test opens the log of the process. Other tests of the process
     // can print while it is open, so each line of this one has a mark.
-    const TIME: usize = "    0.000000 ".len();
+    const STEP: usize = "           0 ".len();
     let scratch = scratch_labeled("boot_log_process");
     let dir = scratch.join("log");
     hold();
     warn_line("log test: held");
-    let tty = open(&dir, &scratch, &Subject::default()).expect("open the log");
-    let guest = GuestOutput::to(vec![Box::new(Refuses)]).with_log(Some(tty));
+    let log = open(&dir, &Subject::default()).expect("open the log");
+    let guest = GuestOutput::to(vec![Box::new(Refuses)]).with_log(Some(log));
     println!("log test: outcome {}", dir.display());
     eprintln!("log test: more");
     let block = ["", "log test: one", "  | log test", ""].map(str::to_string);
-    out_block(Level::Debug, &block);
+    out_block(Level::Info, &block);
     err_block(Level::Error, &block[..2]);
     err_line(Level::Error, "");
+    // Lines with a host time have no copy.
+    show_line("log test: 1.0 s");
+    show_block(&block);
     let sink = crate::game::console_sink(std::rc::Rc::new(GuestOutput::muted()));
     for level in [
         Level::Fatal,
@@ -58,55 +65,59 @@ fn each_way_to_print_a_message_copies_it_to_the_log_beside_the_guests_text() {
     let name = std::fs::read_to_string(dir.join(LATEST_FILE)).expect("read the pointer");
     let run = dir.join(name.trim_end());
     assert_eq!(
-        std::fs::read(run.join(TTY_FILE)).unwrap(),
+        std::fs::read(run.join(KERNEL_FILE)).unwrap(),
         b"lv2(2): \x1b\r\n"
     );
     let own = |file: &str| -> Vec<String> {
         let log = std::fs::read_to_string(run.join(file)).expect("read a log");
-        let texts = log.lines().filter_map(|line| line.get(TIME..));
-        let own = texts.filter(|text| text.contains("log test") || text.contains("guest: "));
+        let texts = log.lines().filter_map(|line| line.get(STEP..));
+        let own = texts.filter(|text| text.contains("log test") || text.contains("kernel: "));
         own.map(str::to_string).collect()
     };
     let mut printed = vec![
         "WARN  log test: held",
-        "INFO  log test: outcome <vfs>/log",
+        "INFO  log test: outcome ..",
         "INFO  log test: more",
-        "DEBUG log test: one",
+        "INFO  log test: one",
         "|   | log test",
         "ERROR log test: one",
         "FATAL log test: at Fatal",
         "ERROR log test: at Error",
         "WARN  log test: at Warn",
         "INFO  log test: at Info",
-        "DEBUG log test: at Debug",
-        "TRACE log test: at Trace",
-        "DEBUG guest: 11 bytes at 0 of TTY.log",
+        r"TEXT  kernel: lv2(2): \x1b",
         "WARN  log test: refused",
     ];
-    assert_eq!(own(DEBUG_FILE), printed);
-    let only_debug = |line: &&str| ["DEBUG", "TRACE", "|"].iter().any(|s| line.starts_with(s));
-    printed.retain(|line| !only_debug(line));
-    assert_eq!(own(REPORT_FILE), printed);
-    let head = std::fs::read_to_string(run.join(REPORT_FILE)).unwrap();
+    assert_eq!(own(TIMELINE_FILE), printed);
+    printed.retain(|line| !line.starts_with("TEXT"));
+    assert_eq!(own(LOG_FILE), printed);
+    let head = std::fs::read_to_string(run.join(LOG_FILE)).unwrap();
     let version = format!("version   {}, commit ", env!("CARGO_PKG_VERSION"));
     assert!(head.lines().nth(1).unwrap().starts_with(&version), "{head}");
 }
 
 #[test]
-fn a_command_line_gives_each_spelling_of_its_console_identities() {
-    const GIVEN: &str = "132,0x8,02:00:00:00:00:AB";
-    const PRINTED: &str = "0x84,0x8,02:00:00:00:00:ab";
-    let joined = format!("--console-identity={GIVEN}");
-    let rows: [(&[&str], &[&str]); 5] = [
-        (&["cellgov", "--console-identity", GIVEN], &[GIVEN, PRINTED]),
-        (&["cellgov", &joined], &[GIVEN, PRINTED]),
-        (&["cellgov", "--console-identity"], &[]),
-        (&["cellgov", "--console-identity", "x"], &[]),
-        (&["cellgov", GIVEN], &[]),
+fn each_stream_of_the_guest_has_the_source_that_wrote_it() {
+    let tty = |process, unit| GuestStream::Tty {
+        process,
+        unit,
+        channel: 3,
+    };
+    let game = |process| TextSource::Game {
+        process,
+        channel: 3,
+    };
+    let id = GuestProcess::Id(0x100_0300);
+    let unit = Some(cellgov_event::UnitId::new(1));
+    let rows = [
+        (GuestStream::LogicalConsole, TextSource::Kernel),
+        (tty(id, None), game(Some(0x100_0300))),
+        // The threads of a process share a line.
+        (tty(id, unit), game(Some(0x100_0300))),
+        (tty(GuestProcess::Unknown, unit), game(None)),
     ];
-    for (args, expected) in rows {
-        let line: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
-        assert_eq!(identities(&line), expected, "{args:?}");
+    for (stream, source) in rows {
+        assert_eq!(source_of(stream), source);
     }
 }
 

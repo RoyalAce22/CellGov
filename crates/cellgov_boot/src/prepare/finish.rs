@@ -92,7 +92,7 @@ pub(super) fn dump_boot_memory(rt: &Runtime, addrs: &[u64], sink: &dyn crate::Bo
                     "mem[0x{addr:x}] ({region}): {bytes}",
                     addr,
                     region = crate::diag::region_label_at(rt.memory(), addr, 32),
-                    bytes = cellgov_log::guest_bytes(32, &crate::diag::hex_row(&slice)),
+                    bytes = cellgov_log::memory_dump(32, &crate::diag::hex_row(&slice)),
                 ),
                 None => event!("memory_unmapped", "mem[0x{addr:x}]: unmapped", addr),
             },

@@ -16,7 +16,7 @@ use cellgov_ps3_abi::hw::address_space::PS3_USER_TEXT_FLOOR;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_BIT2;
 
 use crate::diag::hex_row;
-use cellgov_log::guest_bytes;
+use cellgov_log::memory_dump;
 
 const MAX_BACK_CHAIN_FRAMES: usize = 32;
 
@@ -47,17 +47,11 @@ pub(super) fn append_stack_walk(out: &mut String, mem: &GuestMemory, regs: &Faul
         walk.terminated.as_str(),
     ));
     for (idx, f) in walk.frames.iter().enumerate() {
-        let saved_lr = format!("0x{:016x}", f.saved_lr);
-        let (saved_lr, kind) = match f.call_kind {
-            Some(kind) => (saved_lr, kind.as_str()),
-            // The initial frame has no word to read.
-            None if f.saved_lr == 0 => (saved_lr, "not-a-call"),
-            // The word is no return address, so it can be any bytes.
-            None => (guest_bytes(8, &saved_lr), "not-a-call"),
-        };
         out.push_str(&format!(
-            "\n    #{idx:>2} sp=0x{:016x}  saved_lr={saved_lr}  via {kind}",
+            "\n    #{idx:>2} sp=0x{:016x}  saved_lr=0x{:016x}  via {}",
             f.sp,
+            f.saved_lr,
+            f.call_kind.map_or("not-a-call", CallKind::as_str),
         ));
     }
     if walk.terminated == Termination::InvalidBackChain {
@@ -77,10 +71,11 @@ fn append_back_chain_byte_dump(out: &mut String, mem: &GuestMemory, sp: u64) {
         return;
     };
     out.push_str(&format!("\n    bytes at sp=0x{sp:016x}:"));
+    let mut rows = String::new();
     for (row, chunk) in slice.chunks(16).enumerate() {
-        let shown = guest_bytes(chunk.len() as u64, &hex_row(chunk));
-        out.push_str(&format!("\n      +0x{:03x}: {shown}", row * 16));
+        rows.push_str(&format!("\n      +0x{:03x}: {}", row * 16, hex_row(chunk)));
     }
+    out.push_str(&memory_dump(DUMP_LEN, &rows));
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

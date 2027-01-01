@@ -6,7 +6,7 @@ use cellgov_boot::{BootSink, GuestStream, Stream};
 use cellgov_diag::{event, Record};
 use cellgov_log::{message, recent_calls, RecentCalls};
 
-use crate::boot_log::{copy, err_line, out_line};
+use crate::boot_log::{copy, err_line, out_line, show_line, Level};
 use crate::guest_output::GuestOutput;
 
 /// Writes a boot's stream of warnings to stderr, and its stream of notes to
@@ -17,10 +17,11 @@ struct ConsoleSink {
 
 impl BootSink for ConsoleSink {
     fn record(&self, stream: Stream, record: &Record) {
-        let print = match stream {
+        let print: fn(Level, &str) = match stream {
             Stream::Notes => out_line,
             Stream::Warnings => err_line,
             Stream::LogOnly => copy,
+            Stream::TerminalOnly => |_, line| show_line(line),
         };
         print(record.level, &message(&record.event));
     }
@@ -42,9 +43,10 @@ pub(crate) struct StderrSink {
 
 impl BootSink for StderrSink {
     fn record(&self, stream: Stream, record: &Record) {
-        let print = match stream {
+        let print: fn(Level, &str) = match stream {
             Stream::Notes | Stream::Warnings => err_line,
             Stream::LogOnly => copy,
+            Stream::TerminalOnly => |_, line| show_line(line),
         };
         print(record.level, &message(&record.event));
     }
@@ -70,16 +72,14 @@ pub(crate) fn report_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dy
     else {
         return;
     };
-    // The detail can hold a string of the guest, such as a path or an argument
-    // of a program, and it does not say where the string starts and ends.
-    let detail = format!("{detail} (the first of {})", seen.invariant_break_count);
     sink.error(
         cellgov_boot::now(rt),
         event!(
             "lv2_invariant_break",
-            "lv2 host invariant break at {site}: {detail}",
+            "lv2 host invariant break at {site}: {detail} (the first of {count})",
             site = site.to_string(),
-            detail = cellgov_log::guest_bytes(detail.len() as u64, &detail),
+            detail = detail.to_string(),
+            count = seen.invariant_break_count,
         ),
     );
 }

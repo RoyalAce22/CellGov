@@ -82,9 +82,8 @@ fn anonymous_mode_buckets_primary_zero_and_keeps_others_verbatim() {
     let verbatim: Vec<&String> = lines.iter().filter(|l| l.starts_with("  ")).collect();
     assert_eq!(verbatim.len(), 3, "1 bucket + 2 verbatim rows");
     assert!(lines.iter().any(|l| l.contains("missing mfdsisr")));
-    let word = guest_bytes(4, "0x38000000");
-    let unknown = format!("  7x  no documented encoding for raw {word}");
-    assert!(lines.contains(&unknown), "{lines:?}");
+    let unknown = "  7x  no documented encoding for raw 0x38000000";
+    assert!(lines.iter().any(|line| line == unknown), "{lines:?}");
 }
 
 #[test]
@@ -94,9 +93,9 @@ fn segment_fallback_mode_buckets_primary_zero_too() {
     let lines = format_prescan_report(&r, &c, "<synth>");
     assert!(lines.iter().any(|l| l.contains("data-in-text")));
     assert!(lines.iter().any(|l| l.contains("missing mfdsisr")));
-    assert!(lines.iter().any(
-        |l| cellgov_log::without_marks(l).contains("no documented encoding for raw 0x38000000")
-    ));
+    assert!(lines
+        .iter()
+        .any(|l| l.contains("no documented encoding for raw 0x38000000")));
 }
 
 #[test]

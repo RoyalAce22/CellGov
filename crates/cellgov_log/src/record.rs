@@ -1,12 +1,11 @@
-//! The form of a line in `CellGov.log` and `debug.log`. `docs/reference/boot_log.md`
-//! describes it for a reader of a log.
+//! The form of a line in `cellgov.log` and `timeline.log`.
+//! `docs/reference/boot_log.md` describes it for a reader of a log.
 
 use std::fmt::Write as _;
-use std::time::Duration;
 
 use cellgov_diag::Level;
 
-use crate::shown_bytes::{message_parts, MessagePart};
+use crate::guest_text::TextSource;
 
 fn name_of(level: Level) -> &'static str {
     match level {
@@ -19,6 +18,19 @@ fn name_of(level: Level) -> &'static str {
     }
 }
 
+/// Whether a log that has the messages down to `lowest` has one of `level`.
+pub(crate) fn passes(level: Level, lowest: Level) -> bool {
+    let depth = |level| match level {
+        Level::Fatal => 0,
+        Level::Error => 1,
+        Level::Warn => 2,
+        Level::Info => 3,
+        Level::Debug => 4,
+        Level::Trace => 5,
+    };
+    depth(level) <= depth(lowest)
+}
+
 /// The source of a message of `level` that names none.
 fn source_of(level: Level) -> &'static str {
     match level {
@@ -28,16 +40,11 @@ fn source_of(level: Level) -> &'static str {
     }
 }
 
-/// The record of the message `text`, written `at` this time after the start
-/// of the run. Each of its lines has a line end.
-pub fn record(at: Duration, level: Level, text: &str) -> String {
-    let mut out = format!(
-        "{:>5}.{:06} {:<5}",
-        at.as_secs(),
-        at.subsec_micros(),
-        name_of(level)
-    );
-    let text = in_log(text);
+/// The record of the message `text`, written after `step` steps, or `None` for
+/// a message with no place among the steps. Each of its lines has a line end.
+pub(crate) fn record(step: Option<u64>, level: Level, text: &str) -> String {
+    let step = step.map_or_else(|| "-".to_owned(), |step| step.to_string());
+    let mut out = format!("{step:>12} {:<5}", name_of(level));
     let mut lines = text.split('\n');
     let first = lines.next().unwrap_or_default();
     if !text.is_empty() && !names_source(first) {
@@ -51,10 +58,17 @@ pub fn record(at: Duration, level: Level, text: &str) -> String {
     out
 }
 
+/// The line that `source` printed, complete after `step` steps, with a line
+/// end.
+pub(crate) fn guest_line(step: u64, source: TextSource, text: &str) -> String {
+    let space = if text.is_empty() { "" } else { " " };
+    format!("{step:>12} TEXT  {source}:{space}{text}\n")
+}
+
 /// The lines of `text` as further lines of a record.
-pub fn further_lines(text: &str) -> String {
+pub(crate) fn further_lines(text: &str) -> String {
     let mut out = String::new();
-    for line in in_log(text).split('\n') {
+    for line in text.split('\n') {
         push_further(&mut out, line);
     }
     out
@@ -66,80 +80,8 @@ fn push_further(out: &mut String, line: &str) {
     out.push('\n');
 }
 
-/// The message of the record of `level` that starts with `line`, or `None` for
-/// a record of another level and for a further line of a record. [`record`]
-/// writes this form.
-pub fn message_of(line: &str, level: Level) -> Option<&str> {
-    // The time is before the first space. A further line has a `|` there.
-    let (time, rest) = line.trim_start().split_once(' ')?;
-    if time == "|" {
-        return None;
-    }
-    rest.strip_prefix(&format!("{:<5} ", name_of(level)))
-}
-
-/// `text` with `<bytes 4: 0x60000000>` for a part that [`guest_bytes`] marks.
-///
-/// An escape breaks each such form in the unmarked text. An escape also replaces
-/// each `>` in a marked part. Thus a reader can find each part and its end.
-///
-/// [`guest_bytes`]: crate::shown_bytes::guest_bytes
-fn in_log(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for part in message_parts(text) {
-        match part {
-            MessagePart::Text(text) => push_escaped(&mut out, text),
-            MessagePart::GuestBytes { count, shown } => {
-                let shown = one_line(shown).replace('>', "\\x3e");
-                let _ = write!(out, "{BYTES}{count}: {shown}>");
-            }
-        }
-    }
-    out
-}
-
-/// Adds `text` to `out`, with an escape for each [`BYTES`] form in it.
-fn push_escaped(out: &mut String, mut text: &str) {
-    while let Some(found) = find_bytes(text) {
-        out.push_str(found.before);
-        out.push_str("\\x3c");
-        text = &text[found.before.len() + 1..];
-    }
-    out.push_str(text);
-}
-
-/// The start of the form of a marked part in a log.
-const BYTES: &str = "<bytes ";
-
-/// The first marked part in a line of a log.
-#[derive(Debug, PartialEq, Eq)]
-pub struct FoundBytes<'a> {
-    /// The text before the part.
-    pub before: &'a str,
-    /// How many bytes of guest memory the part shows.
-    pub count: u64,
-    /// The text after the part, or `None` if the line ends inside the part.
-    pub after: Option<&'a str>,
-}
-
-/// The first marked part of `line`, or `None` if it has none.
-pub fn find_bytes(line: &str) -> Option<FoundBytes<'_>> {
-    line.match_indices(BYTES).find_map(|(at, form)| {
-        // A search for the colon through the whole line, at each start of the
-        // form, would be quadratic in the length of the line.
-        let form = &line[at + form.len()..];
-        let (count, shown) = form.split_at(form.find(|c: char| !c.is_ascii_digit())?);
-        let shown = shown.strip_prefix(": ")?;
-        Some(FoundBytes {
-            before: &line[..at],
-            count: count.parse().ok()?,
-            after: shown.split_once('>').map(|(_, after)| after),
-        })
-    })
-}
-
 /// `text` on one line, with an escape for each control character.
-pub fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {

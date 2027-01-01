@@ -7,8 +7,8 @@ use cellgov_core::{
 use cellgov_diag::{event, Event, Level, Outcome, Place, Thread};
 use cellgov_event::UnitId;
 use cellgov_log::{
-    args_text, call_name, call_source, gap_line, guest_bytes, is_exit, pc_text, result_text,
-    thread_text, CallEnd, RecentCall, RecentCalls,
+    args_text, call_name, call_source, gap_line, is_exit, pc_text, result_text, thread_text,
+    CallEnd, RecentCall, RecentCalls,
 };
 use cellgov_ps3_abi::lv2::syscall::TTY_WRITE;
 
@@ -56,11 +56,14 @@ pub(crate) fn report_pending_breaks(rt: &mut Runtime, sink: &dyn BootSink) {
     rt.lv2_host_mut().mark_pending_invariant_breaks_reported();
 }
 
-/// Puts `pc`, which the last step of `rt` gives for `thread`, into the history
-/// of `sink`.
+/// Puts the last step of `rt`, and `pc`, which it gives for `thread`, into the
+/// history of `sink`.
 pub(crate) fn note_pc(rt: &Runtime, sink: &dyn BootSink, thread: Thread, pc: Option<u64>) {
-    if let (Some(recent), Some(pc)) = (sink.recent_calls(), pc) {
-        recent.at_pc(thread, pc, rt.steps_taken() as u64);
+    let step = rt.steps_taken() as u64;
+    match (sink.recent_calls(), pc) {
+        (Some(recent), Some(pc)) => recent.at_pc(thread, pc, step),
+        (Some(recent), None) => recent.at_step(step),
+        (None, _) => {}
     }
 }
 
@@ -256,9 +259,7 @@ fn invariant_break(rt: &Runtime, taken: &HostInvariantBreak) -> (Stream, Level, 
         "lv2_invariant_break",
         "lv2 host invariant break at {site}: {detail}: {from}",
         site = broken.site,
-        // The detail can hold a string of the guest, such as a path, and it
-        // does not say where the string starts and ends.
-        detail = guest_bytes(broken.details.len() as u64, &broken.details),
+        detail = broken.details.clone(),
         from = match (call, unit) {
             (Some(call), _) => format!(
                 "{} args {}, pc {}, {}",

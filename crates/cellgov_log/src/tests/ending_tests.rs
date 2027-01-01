@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use cellgov_diag::{CallNumber, Thread};
 use cellgov_ps3_abi::lv2::syscall::{PROCESS_GETPID, TIMER_USLEEP};
@@ -10,13 +10,16 @@ use cellgov_testkit::scratch::scratch_labeled;
 
 use super::*;
 use crate::capped::Limits;
-use crate::folder::{DEBUG_FILE, LATEST_FILE, REPORT_FILE, TTY_FILE};
+use crate::folder::{GAME_FILE, KERNEL_FILE, LATEST_FILE, LOG_FILE, TIMELINE_FILE};
+use crate::guest_text::TextSource;
 use crate::head::Subject;
-use crate::lines::{copy, hold, inside_a_write, limit, open, show, Program, TtyLog};
+use crate::lines::{
+    copy, hold, inside_a_write, limit, open, show, GuestLog, Program, DEFAULT_LEVEL,
+};
 use crate::recent::{recent_calls, CallEnd, RecentCall};
 
 #[test]
-fn the_last_record_says_the_exit_the_outcome_the_steps_and_the_time() {
+fn the_last_record_says_the_exit_the_outcome_and_the_steps() {
     let stop = Some(Stop {
         outcome: "guest fault",
         steps: 6,
@@ -26,17 +29,17 @@ fn the_last_record_says_the_exit_the_outcome_the_steps_and_the_time() {
         (
             exit(10, false),
             stop,
-            "run: ended, exit 10, guest fault, 6 steps, 12.0 s",
+            "run: ended, exit 10, guest fault, 6 steps",
         ),
         // A command can fail after its boot stopped.
-        (exit(14, true), stop, "run: ended, exit 14, error, 12.0 s"),
-        (exit(1, true), None, "run: ended, exit 1, error, 12.0 s"),
-        (exit(0, false), None, "run: ended, exit 0, 12.0 s"),
-        (End::Panic, None, "run: ended, exit 101, panic, 12.0 s"),
-        (End::Interrupt, None, "run: ended, Ctrl-C, 12.0 s"),
+        (exit(14, true), stop, "run: ended, exit 14, error"),
+        (exit(1, true), None, "run: ended, exit 1, error"),
+        (exit(0, false), None, "run: ended, exit 0"),
+        (End::Panic, None, "run: ended, exit 101, panic"),
+        (End::Interrupt, None, "run: ended, Ctrl-C"),
     ];
     for (end, stop, expected) in rows {
-        assert_eq!(end.text(stop, Duration::from_millis(12_004)), expected);
+        assert_eq!(end.text(stop), expected);
     }
 }
 
@@ -55,7 +58,8 @@ const POLL: Duration = Duration::from_millis(5);
 const COMMAND_END: Duration = Duration::from_millis(200);
 
 /// Opens a log in `dir` that gets the ends of this process.
-fn open_in(dir: &Path) -> TtyLog {
+fn open_in(dir: &Path) -> GuestLog {
+    hold(show);
     let (subject, program) = (Subject::default(), Program::default());
     let watch = || {
         record_ends(EndRecorder {
@@ -63,7 +67,7 @@ fn open_in(dir: &Path) -> TtyLog {
             interrupted,
         });
     };
-    open(dir, dir, &subject, &program, watch).expect("open the log")
+    open(dir, &subject, &program, DEFAULT_LEVEL, watch).expect("open the log")
 }
 
 /// The lines of the history of [`note_calls`].
@@ -94,40 +98,61 @@ fn note_calls() {
     calls.at_pc(Thread::Hardware(0), 0x1_0008, 3);
 }
 
-/// Opens a log in `dir` and ends in the named way.
-fn end_by(way: &str, dir: &Path) {
-    hold(show);
-    open_in(dir);
+/// Starts a boot in this thread, with a log in `dir`. The guest leaves a line
+/// with no end.
+fn start_boot(dir: &Path) {
+    let mut log = open_in(dir);
     copy(Level::Info, "test: before");
     note_calls();
-    let boot = |work: fn()| {
-        let named = std::thread::Builder::new().name("boot".to_string());
+    log.write(TextSource::Kernel, b"cut off");
+}
+
+/// Opens a log in `dir` and ends in the named way.
+fn end_by(way: &str, dir: &Path) {
+    let dir = dir.to_path_buf();
+    let run = |name: &str, work: Box<dyn FnOnce() + Send>| {
+        let named = std::thread::Builder::new().name(name.to_string());
         named.spawn(work).expect("start a thread").join()
     };
+    // The boot runs on the thread that panics.
+    let boot = |dir: PathBuf, work: fn(&Path)| {
+        let work = move || {
+            start_boot(&dir);
+            let _log = CloseOnPanic::new();
+            work(&dir);
+        };
+        drop(run("boot", Box::new(work)));
+    };
     match way {
-        "a panic" => drop(boot(|| {
-            let _log = CloseOnPanic::new();
-            let dir = std::env::var_os(DIR).expect("a log folder");
-            panic!("no file {}", Path::new(&dir).join("x").display());
-        })),
-        "a panic inside a write to the log" => drop(boot(|| {
-            let _log = CloseOnPanic::new();
-            inside_a_write(|| panic!("inside"));
-        })),
+        "a panic" => {
+            return boot(dir, |dir| {
+                panic!("no file {}", dir.join("x").display());
+            });
+        }
+        "a panic inside a write to the log" => {
+            return boot(dir, |_| inside_a_write(|| panic!("inside")));
+        }
+        "a panic inside a change of the history" => {
+            return boot(dir, |_| {
+                recent_calls().inside_a_change(|| panic!("inside"));
+            });
+        }
+        _ => {}
+    }
+    start_boot(&dir);
+    match way {
+        "a close" => close(1, true),
         "a panic of a thread that the command goes on without" => {
-            drop(boot(|| panic!("beside")));
+            drop(run("beside", Box::new(|| panic!("beside"))));
             copy(Level::Info, "test: after");
             close(0, false);
         }
         "a panic inside a write to the log that the command goes on without" => {
-            drop(boot(|| inside_a_write(|| panic!("beside"))));
+            let work = || inside_a_write(|| panic!("beside"));
+            drop(run("beside", Box::new(work)));
             copy(Level::Info, "test: after");
             close(0, false);
         }
-        "a panic inside a change of the history" => drop(boot(|| {
-            let _log = CloseOnPanic::new();
-            recent_calls().inside_a_change(|| panic!("inside"));
-        })),
         "Ctrl-C while a change of the history hangs" => {
             let (locked, is_locked) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
@@ -200,22 +225,17 @@ fn run_copy(test: &str, way: &str, dir: &Path) -> ExitStatus {
     }
 }
 
-/// The records of `report` after its head, without their times.
-fn records(report: &str) -> Vec<String> {
-    let mut records = Vec::new();
-    for line in report.lines().skip(8) {
-        let text = &line["    0.000000 ".len()..];
-        let untimed = match text.strip_prefix("INFO  run: ended, ") {
-            Some(end) => {
-                let (how, time) = end.rsplit_once(", ").expect("a time");
-                assert!(time.ends_with(" s"), "{line}");
-                format!("INFO  run: ended, {how}")
-            }
-            None => text.to_string(),
-        };
-        records.push(untimed);
-    }
-    records
+/// The lines of `log` after its head, without the spaces before the step. The
+/// history of [`note_calls`] is `<history>`, and a line with a place in this file
+/// is `| at`.
+fn records(log: &str) -> Vec<String> {
+    let lines: Vec<&str> = log.lines().skip(9).map(str::trim_start).collect();
+    let lines = lines.join("\n").replace(&HISTORY.join("\n"), "<history>");
+    let lines = lines.lines().map(|line| {
+        let is_place = line.starts_with("|   at ") && line.contains("ending_tests.rs:");
+        if is_place { "| at" } else { line }.to_owned()
+    });
+    lines.collect()
 }
 
 /// The one run folder in `dir`.
@@ -252,11 +272,14 @@ fn guest_text(index: u32) -> String {
 
 /// Logs 100 messages and 100 texts of the guest, and dies with no end.
 fn print_and_die(dir: &Path) {
-    hold(show);
-    let mut tty = open_in(dir);
-    limit(&mut tty, SMALL);
+    let mut log = open_in(dir);
+    limit(SMALL);
+    let game = TextSource::Game {
+        process: None,
+        channel: 0,
+    };
     for index in 0..100 {
-        tty.write(guest_text(index).as_bytes());
+        log.write(game, guest_text(index).as_bytes());
         copy(Level::Info, &format!("test: message {index}"));
     }
     // This ends the process without the end of the log, as a kill does. An
@@ -278,7 +301,7 @@ fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() 
     let ends = |log: &str| -> Vec<(u64, &str)> {
         let prefix = format!("{log}.end-");
         let ends = files.iter().filter_map(|(name, text)| {
-            let offset = name.strip_prefix(&prefix)?.strip_suffix(".log")?;
+            let (offset, _) = name.strip_prefix(&prefix)?.split_once('.')?;
             Some((offset.parse().expect("an offset"), text.as_str()))
         });
         ends.collect()
@@ -286,28 +309,30 @@ fn a_boot_that_dies_past_the_limits_leaves_the_start_and_the_end_of_both_logs() 
 
     // The end file at 2100 is gone.
     let printed: String = (0..100).map(guest_text).collect();
-    assert_eq!(files[TTY_FILE], printed[..1500]);
+    assert_eq!(files[GAME_FILE], printed[..1500]);
     assert_eq!(
-        ends("TTY"),
+        ends("game"),
         [(2700, &printed[2700..3300]), (3300, &printed[3300..])]
     );
 
-    let report = &files[DEBUG_FILE];
-    let cut = "WARN  boot log: cut: debug.log, limit 1500 bytes\n";
-    assert!(report.starts_with("CellGov log, format 5\n"), "{report}");
-    assert!(report.ends_with(cut), "{report}");
-    let [(oldest, first), (newest, last)] = ends("debug")[..] else {
-        panic!("two end files: {:?}", files.keys());
-    };
-    assert_eq!(newest, oldest + first.len() as u64);
-    assert!(last.ends_with(" INFO  test: message 99\n"), "{last}");
-    let missing = oldest - report.len() as u64;
-    let gap = format!(
-        "WARN  boot log: cut: {missing} bytes missing between debug.log and \
-         debug.end-{oldest:012}.log"
-    );
-    let notice = last.lines().next().expect("a record");
-    assert_eq!(notice.get("    0.000000 ".len()..), Some(gap.as_str()));
+    for name in [LOG_FILE, TIMELINE_FILE] {
+        let log = &files[name];
+        let cut = format!("WARN  boot log: cut: {name}, limit 1500 bytes\n");
+        assert!(log.starts_with("CellGov log, format 6\n"), "{log}");
+        assert!(log.ends_with(&cut), "{log}");
+        let [(oldest, first), (newest, last)] = ends(name.trim_end_matches(".log"))[..] else {
+            panic!("two end files: {:?}", files.keys());
+        };
+        assert_eq!(newest, oldest + first.len() as u64);
+        assert!(last.ends_with(" INFO  test: message 99\n"), "{last}");
+        let dropped = oldest - log.len() as u64;
+        let gap = format!(
+            "WARN  boot log: cut: {dropped} bytes dropped at {} of {name}",
+            log.len()
+        );
+        let notice = last.lines().next().expect("a record");
+        assert_eq!(notice.trim_start(), format!("0 {gap}"));
+    }
 }
 
 #[test]
@@ -316,51 +341,60 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
         end_by(way.to_str().expect("a way"), Path::new(&dir));
         return;
     }
-    let before = "INFO  test: before";
-    let panicked = "INFO  run: ended, exit 101, panic";
+    let before = "0 INFO  test: before";
+    // The part of a line that the guest did not end.
+    let text = "3 TEXT  kernel: cut off";
+    let panicked = "3 INFO  run: ended, exit 101, panic";
     let interrupted = &[
         before,
-        "INFO  run: stopped by Ctrl-C",
+        text,
+        "3 INFO  run: stopped by Ctrl-C",
         "<history>",
-        "INFO  run: ended, Ctrl-C",
+        "3 INFO  run: ended, Ctrl-C",
     ][..];
     let in_use = "| recent calls: in use";
+    // The record of the other thread has no step, so it is last.
     let goes_on = &[
         before,
-        "ERROR panic: thread 'boot': beside",
-        "|   at ",
+        "3 INFO  test: after",
+        text,
+        "3 INFO  run: ended, exit 0",
+        "- ERROR panic: thread 'beside': beside",
+        "| at",
         "<history>",
-        "INFO  test: after",
-        "INFO  run: ended, exit 0",
     ][..];
-    let rows: [(&str, bool, &[&str]); 10] = [
+    let no_file = format!(
+        "3 FATAL panic: thread 'boot': no file ..{}x",
+        std::path::MAIN_SEPARATOR
+    );
+    let rows: [(&str, bool, &[&str]); 11] = [
+        (
+            "a close",
+            false,
+            &[before, text, "3 INFO  run: ended, exit 1, error"],
+        ),
         ("Ctrl-C", true, interrupted),
         ("Ctrl-C while a write to stderr hangs", true, interrupted),
         ("Ctrl-C while a write to the log hangs", true, &[before]),
         (
             "Ctrl-C while a change of the history hangs",
             true,
-            &[before, interrupted[1], in_use, interrupted[3]],
+            &[before, text, interrupted[2], in_use, interrupted[4]],
         ),
         ("Ctrl-C while the command ends", true, interrupted),
         (
             "a panic",
             false,
-            &[
-                before,
-                "FATAL panic: thread 'boot': no file <vfs>/x",
-                "|   at ",
-                "<history>",
-                panicked,
-            ],
+            &[before, &no_file, "| at", "<history>", text, panicked],
         ),
         (
             "a panic inside a write to the log",
             false,
             &[
                 before,
-                "FATAL panic: thread 'boot': inside",
-                "|   at ",
+                text,
+                "3 FATAL panic: thread 'boot': inside",
+                "| at",
                 "<history>",
                 panicked,
             ],
@@ -370,9 +404,10 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
             false,
             &[
                 before,
-                "FATAL panic: thread 'boot': inside",
-                "|   at ",
+                "3 FATAL panic: thread 'boot': inside",
+                "| at",
                 in_use,
+                text,
                 panicked,
             ],
         ),
@@ -397,20 +432,13 @@ fn each_abnormal_end_leaves_its_records_in_a_bounded_time() {
             by_interrupt,
             "{way}: {status}"
         );
-        let mut files = files(&run_of(&dir));
-        let report = files.remove(DEBUG_FILE).expect("the report");
-        let brief = files.remove(REPORT_FILE).expect("the brief log");
-        let histories = |log: &str| records(log).join("\n").matches(&HISTORY.join("\n")).count();
-        assert_eq!(histories(&brief), histories(&report), "{way}: {brief}");
-        let lines = records(&report).join("\n");
-        let lines = lines.replace(&HISTORY.join("\n"), "<history>");
-        let mut found: Vec<String> = lines.split('\n').map(str::to_owned).collect();
-        for record in &mut found {
-            if let Some(place) = record.strip_prefix("|   at ") {
-                assert!(place.contains("ending_tests.rs:"), "{way}: {report}");
-                *record = "|   at ".to_string();
-            }
-        }
-        assert_eq!(found, expected, "{way}: {report}");
+        let files = files(&run_of(&dir));
+        assert_eq!(files[KERNEL_FILE], "cut off", "{way}");
+        let own: Vec<&str> = expected.iter().copied().filter(|l| *l != text).collect();
+        assert_eq!(records(&files[LOG_FILE]), own, "{way}");
+        // The messages of another thread are only in the other log.
+        let timeline = expected.iter().copied();
+        let timeline: Vec<&str> = timeline.take_while(|l| !l.starts_with('-')).collect();
+        assert_eq!(records(&files[TIMELINE_FILE]), timeline, "{way}");
     }
 }

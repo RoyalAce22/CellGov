@@ -78,32 +78,15 @@ fn stored_kernels(root: &Path) -> BTreeMap<String, (String, PathBuf)> {
     kernels
 }
 
-/// The number of bytes of each write to the console of the kernel, from the
-/// records of the calls in `messages`. A write of no bytes is left out.
-fn console_writes(messages: &[(String, String)]) -> Vec<usize> {
-    let calls = messages.iter().filter_map(|(_, text)| {
-        // The further lines of a stop also name calls.
-        let own = text.lines().next()?;
-        let (_, args) = own.split_once("undocumented_function_107 (107) returned 0x0: args ")?;
-        args.split(' ').nth(1)
-    });
-    let size = |arg: &str| {
-        let digits = arg.strip_prefix("0x").expect("a hexadecimal number");
-        usize::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{arg}: {e}"))
-    };
-    calls.map(size).filter(|bytes| *bytes > 0).collect()
-}
-
-/// Takes each message that is not at `DEBUG` out of `messages`: the warnings
-/// about calls with a gap, and then the summary of them.
+/// Checks that `messages` are the warnings about calls with a gap, and then the
+/// summary of them.
 ///
 /// # Panics
 ///
 /// Panics if a message is of another kind. Panics if the summary does not name
 /// the call of each warning one time, and no other call.
-fn take_gaps(messages: &mut Vec<(String, String)>) -> Vec<(String, String)> {
-    let taken: Vec<_> = messages.extract_if(.., |(l, _)| l != "DEBUG").collect();
-    let [warnings @ .., (level, summary)] = &taken[..] else {
+fn check_gaps(messages: &[(String, String)]) {
+    let [warnings @ .., (level, summary)] = messages else {
         panic!("no summary of the gaps");
     };
     let rows = summary.strip_prefix("gaps:\n").expect("a summary");
@@ -126,7 +109,6 @@ fn take_gaps(messages: &mut Vec<(String, String)>) -> Vec<(String, String)> {
     rows.sort();
     calls.sort();
     assert_eq!(rows, calls);
-    taken
 }
 
 #[test]
@@ -180,44 +162,54 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             label.map(|(label, _)| label),
             Some(&*format!("lv2-kernel-fw{fw}"))
         );
-        assert_eq!(read(&run.join("TTY.log")), text);
-        let report = read(&run.join("debug.log"));
-        // The log hides the store and the temporary directory.
+        // This kernel stops before its first process.
+        assert_eq!(read(&run.join("kernel.tty")), text);
+        assert_eq!(read(&run.join("game.tty")), "");
+        let report = read(&run.join("cellgov.log"));
         let below_store = kernel
             .strip_prefix(root.join(DEFAULT_VFS_ROOT))
             .expect("the store holds the kernel")
             .display()
             .to_string();
-        let title = format!(
-            "none, the LV2 kernel <vfs>/{}",
-            below_store.replace('\\', "/")
-        );
         let [.., command, logged_title, logged_fw] = boot_log_messages::head(&report);
         assert!(
-            command.starts_with("cellgov dev repository-census --log-dir <tmp>/"),
+            command.starts_with("cellgov dev repository-census --log-dir .. "),
             "{command}"
         );
-        assert_eq!((logged_title, logged_fw), (title.as_str(), *fw));
-        let scratch_name = output.file_name().expect("a name").to_string_lossy();
-        let printed = stdout.replace(
-            &output.display().to_string(),
-            &format!("<tmp>/{scratch_name}"),
+        // The start of the path depends on where the checkout is: the log writes
+        // a path below the home folder from there.
+        assert!(
+            logged_title.starts_with("none, the LV2 kernel ")
+                && logged_title.ends_with(&below_store),
+            "{logged_title}"
         );
+        assert_eq!(logged_fw, *fw);
+        // The scratch folder has the folder of the logs.
+        let up = Path::new("..").join("..");
+        let printed = stdout.replace(&output.display().to_string(), &up.display().to_string());
         let mut logged = boot_log_messages::messages(&report);
-        let parts = boot_log_messages::take_guest_prints(&mut logged, text.as_bytes());
-        // The record of a call comes before its text, so each write to the
-        // console has a record of its own.
-        let sizes: Vec<_> = parts.iter().map(|part| part.len()).collect();
-        assert_eq!(sizes, console_writes(&logged));
+        let mut timeline = boot_log_messages::messages(&read(&run.join("timeline.log")));
+        let kernel_lines = text.trim_end_matches('\n').split('\n');
+        let kernel_lines: Vec<_> = kernel_lines
+            .map(|line| match line {
+                "" => "kernel:".to_string(),
+                line => format!("kernel: {line}"),
+            })
+            .collect();
+        assert_eq!(
+            boot_log_messages::take_guest_lines(&mut timeline),
+            kernel_lines
+        );
+        assert_eq!(timeline, logged);
         let end = boot_log_messages::take_end(&mut logged);
         assert!(end.starts_with("exit 0, boot stopped, "), "{end}");
 
         // The report on stdout comes after the messages of the boot.
-        let report_at = logged
+        let gaps_at = logged
             .iter()
-            .position(|(_, text)| text.starts_with("firmware: "));
+            .position(|(_, text)| text.starts_with("gaps:"));
         let mut boot = logged;
-        let logged = boot.split_off(report_at.expect("the start of the report"));
+        let logged = boot.split_off(gaps_at.expect("the end of the boot") + 1);
         // This kernel stops before its first process.
         let is_stage = |(_, text): &mut (String, String)| text.starts_with("stage: ");
         let stages: Vec<_> = boot.extract_if(.., is_stage).collect();
@@ -226,29 +218,25 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
         };
         assert_eq!(level, "INFO");
         assert!(stage.starts_with("stage: kernel at 0x"), "{stage}");
-        let gaps = take_gaps(&mut boot);
-        let lines: Vec<_> = gaps.iter().flat_map(|(_, text)| text.lines()).collect();
+        check_gaps(&boot);
+        let lines: Vec<_> = boot.iter().flat_map(|(_, text)| text.lines()).collect();
         assert_eq!(boot_lines, lines);
-        for (level, call) in &boot {
-            assert!(level == "DEBUG" && call.starts_with("lv1: "), "{call}");
-        }
         // `messages` leaves out a `boot:` that the log can have added.
         let bare = |line: &str| line.strip_prefix("boot: ").unwrap_or(line).to_string();
         let printed: Vec<String> = printed.lines().map(bare).collect();
         // Only the log has the history of the stop.
+        let stops = logged.iter().filter(|(level, _)| level == "FATAL");
+        assert_eq!(stops.count(), 1, "{logged:?}");
         let logged = logged.iter().flat_map(|(level, text)| {
             let (own, history) = text.split_once("\nrecent calls:").unwrap_or((text, ""));
             assert_eq!(history.is_empty(), level != "FATAL", "{text}");
             own.lines()
         });
-        assert_eq!(logged.map(bare).collect::<Vec<_>>(), printed);
-        let brief = boot_log_messages::messages(&read(&run.join("CellGov.log")));
-        let stops = brief.iter().filter(|(level, _)| level == "FATAL");
-        assert_eq!(stops.count(), 1, "{brief:?}");
-        let (warnings, others): (Vec<_>, Vec<_>) =
-            brief.iter().partition(|(level, _)| level == "WARN");
-        assert_eq!(warnings, gaps[..gaps.len() - 1].iter().collect::<Vec<_>>());
-        assert!(others.len() <= 10, "{others:?}");
+        // The report has details too, which the log leaves out.
+        let mut printed = printed.iter();
+        for line in logged.map(bare) {
+            assert!(printed.any(|p| *p == line), "{line}: {stdout}");
+        }
 
         // The volume refuses a name that starts with a full stop. The refusal
         // comes after the check of the kernel, and it adds no log.

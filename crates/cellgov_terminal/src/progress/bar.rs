@@ -10,7 +10,7 @@ use crate::caps::{RenderMode, TermCaps};
 use crate::ending::{install_interrupt_hook, install_panic_hook};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 /// EWMA time constant for the rate, in seconds.
@@ -90,18 +90,6 @@ impl BarStop {
                 .0;
         }
     }
-}
-
-/// Takes each threshold line that a bar writes.
-static LINE_COPY: OnceLock<fn(&str)> = OnceLock::new();
-
-/// Gives `copy` each line that a [`RenderMode::Plain`] bar writes from here
-/// on, without its line end.
-///
-/// The render thread calls `copy`. The first call of this function in a
-/// process sets `copy`, and later calls change nothing.
-pub fn copy_plain_lines(copy: fn(&str)) {
-    let _ = LINE_COPY.set(copy);
 }
 
 /// Marks a cursor and taskbar restore as pending.
@@ -522,9 +510,6 @@ impl<'a> RenderLoop<'a> {
             plain_indeterminate_line(snap, self.task)
         };
         let _ = writeln!(err, "{line}");
-        if let Some(copy) = LINE_COPY.get() {
-            copy(&line);
-        }
         self.first_plain = false;
         self.last_plain = now;
         self.last_plain_decile = decile;

@@ -35,7 +35,7 @@ fn hex_from(addr: u64) -> String {
     let numbers: Vec<String> = (addr..addr + 32)
         .map(|a| format!("{:02x}", byte_at(a)))
         .collect();
-    cellgov_log::guest_bytes(32, &numbers.join(" "))
+    cellgov_log::memory_dump(32, &numbers.join(" "))
 }
 
 fn dump(addr: u64) -> String {

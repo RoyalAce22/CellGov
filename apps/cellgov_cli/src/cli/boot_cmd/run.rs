@@ -9,7 +9,7 @@ use cellgov_terminal::progress::ProgressBar;
 use cellgov_time::Budget;
 
 use crate::boot_log::Subject;
-use crate::composition::banner::log_id;
+use crate::composition::banner::shown_id;
 use crate::game;
 use crate::guest_output::GuestOutput;
 use crate::progress::RUN_TASK;
@@ -81,10 +81,7 @@ pub(crate) fn run_game(
         &args.named_files(&inputs.elf_path, std::env::var_os),
     )
     .map_err(|e| boot_run_error(&e))?;
-    let subject = Subject {
-        paths: inputs.host_paths(),
-        ..log_subject(&inputs.title, &inputs.composition)
-    };
+    let subject = log_subject(&inputs.title, &inputs.composition);
     let guest_output = guest_output.with_log(args.log.open(&vfs_root, &subject));
     let result = ProgressBar::run(render.caps(), &RUN_TASK, inputs.title.name(), |sink| {
         game::run_game(
@@ -164,7 +161,7 @@ pub(crate) fn run_game(
 
 /// The title and the firmware of a boot, for the head of its log.
 fn log_subject(title: &TitleManifest, composition: &BootComposition) -> Subject {
-    let id = log_id(title);
+    let id = shown_id(title);
     let game = composition.identity.game.as_ref();
     let version = game.and_then(|game| game.app_version.as_ref());
     let version = version.map_or("version unknown", AppVersion::value);
@@ -176,7 +173,6 @@ fn log_subject(title: &TitleManifest, composition: &BootComposition) -> Subject 
             FirmwareChoice::Unmanaged { .. } => None,
             FirmwareChoice::None => Some("none".to_string()),
         },
-        paths: Vec::new(),
     }
 }
 

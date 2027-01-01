@@ -43,6 +43,11 @@ fn a_break_of_an_init_pass_is_reported_once_and_left_to_no_later_step() {
     let sink: Rc<dyn BootSink> = Rc::clone(&log) as _;
     run_child_init(&mut rt, &pending, plan, &sink).expect("no module runs");
 
+    assert_eq!(
+        log.texts("lv2_invariant_break").len(),
+        1,
+        "the pass reports its break"
+    );
     assert_eq!(rt.lv2_host().pending_invariant_breaks().len(), 1);
     // A run can end here, before a step takes the break.
     report_pending_breaks(&mut rt, sink.as_ref());

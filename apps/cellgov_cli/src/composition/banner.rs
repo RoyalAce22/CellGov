@@ -15,33 +15,29 @@ fn short_digest(hex: &str) -> String {
 
 /// Returns the banner lines in print order.
 pub(crate) fn render(title: &TitleManifest, composition: &BootComposition) -> Vec<String> {
-    render_with_id(&title.content_id, title, composition)
-}
-
-/// Returns the lines of [`render`] as the log of the boot has them.
-pub(crate) fn render_for_log(title: &TitleManifest, composition: &BootComposition) -> Vec<String> {
-    render_with_id(log_id(title), title, composition)
-}
-
-/// The ID of `title` in the log of its boot.
-///
-/// The content ID of a title built beside its manifest can be the name of a
-/// host directory, so the log has the short name of such a title.
-pub(crate) fn log_id(title: &TitleManifest) -> &str {
-    match &title.source {
-        GameSource::ManifestRelative { .. } => title.name(),
-        GameSource::Hdd | GameSource::Disc | GameSource::FirmwareExec { .. } => &title.content_id,
-    }
-}
-
-fn render_with_id(id: &str, title: &TitleManifest, composition: &BootComposition) -> Vec<String> {
     let mut lines = vec![
-        format!("title    {}  {id}  {}", title.name(), title.display_name()),
+        format!(
+            "title    {}  {}  {}",
+            title.name(),
+            shown_id(title),
+            title.display_name()
+        ),
         render_game(composition),
         render_firmware(&composition.firmware),
     ];
     lines.extend(composition.identity.render_lines().into_iter().skip(2));
     lines
+}
+
+/// The ID of `title` for a reader.
+///
+/// The content ID of a title built beside its manifest can be the name of a
+/// host folder, also of the home folder, so such a title shows its short name.
+pub(crate) fn shown_id(title: &TitleManifest) -> &str {
+    match &title.source {
+        GameSource::ManifestRelative { .. } => title.name(),
+        GameSource::Hdd | GameSource::Disc | GameSource::FirmwareExec { .. } => &title.content_id,
+    }
 }
 
 fn render_game(composition: &BootComposition) -> String {

@@ -9,8 +9,6 @@ use cellgov_diag::{event, Event};
 use cellgov_ppu::instruction::PpuDecodeError;
 use cellgov_ppu::prescan::{CoverageMode, ElfTextCoverage, PrescanGap, PrescanReport};
 
-use cellgov_log::guest_bytes;
-
 /// True for raw words whose primary opcode is reserved/illegal in
 /// the PowerPC PPU ISA. Primary 0 only.
 pub fn is_reserved_primary(raw: u32) -> bool {
@@ -89,14 +87,11 @@ pub fn prescan_events(
         ));
     }
     for gap in verbatim {
-        // The text of an error can have the instruction word in it.
-        let word = format!("0x{:08x}", gap.error.raw());
-        let error = gap.error.to_string();
         out.push(event!(
             "prescan_gap",
             "  {count}x  {error}",
             count = gap.occurrences,
-            error = error.replace(&word, &guest_bytes(4, &word)),
+            error = gap.error.to_string(),
         ));
     }
     out

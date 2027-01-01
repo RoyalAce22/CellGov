@@ -8,6 +8,7 @@ mod anchor_structure;
 mod bench_all_tally;
 mod boot_firmware_floor_warning;
 mod boot_log;
+mod boot_log_text;
 mod build_checkout;
 mod cli_reference;
 mod compare_baseline_round_trip;

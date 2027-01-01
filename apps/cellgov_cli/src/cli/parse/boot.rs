@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::value;
-use crate::boot_log::{Subject, TtyLog};
+use crate::boot_log::{GuestLog, Subject};
 use crate::cli::args::CliArgError;
 use crate::env_vars;
 use cellgov_boot::manifest::CheckpointTrigger;
@@ -161,12 +161,11 @@ impl BootLogArgs {
     }
 
     /// Starts the log of the boot; see [`crate::boot_log::open`].
-    pub(crate) fn open(&self, vfs_root: &Path, subject: &Subject) -> Option<TtyLog> {
+    pub(crate) fn open(&self, vfs_root: &Path, subject: &Subject) -> Option<GuestLog> {
         if self.no_log {
             return None;
         }
-        let store = crate::cli::keys::install_root_of(vfs_root);
-        crate::boot_log::open(&self.directory(vfs_root), &store, subject)
+        crate::boot_log::open(&self.directory(vfs_root), subject)
     }
 
     pub(crate) fn directory(&self, vfs_root: &Path) -> PathBuf {

@@ -1,5 +1,5 @@
-//! The fault, commit-fault, exit and trace reports mark each byte of guest
-//! memory that they show.
+//! The fault, commit-fault, exit and trace reports mark each dump of guest
+//! memory, and only a dump.
 
 use std::cell::RefCell;
 
@@ -16,7 +16,7 @@ use super::*;
 use crate::step_loop::PcRing;
 use crate::{BootSink, GuestStream, Stream};
 use cellgov_diag::Record;
-use cellgov_log::{message, without_marks};
+use cellgov_log::{memory_dump, message};
 
 const SIZE: u64 = 0x1_0000;
 /// `mcrxr cr5`, which the PPU refuses as illegal.
@@ -76,87 +76,60 @@ impl BootSink for Lines {
     fn guest_text(&self, _stream: GuestStream, _bytes: &[u8]) {}
 }
 
-/// Checks that `report` has the marked line of each row, and that
-/// [`without_marks`] turns that line into the text beside it.
-fn check(report: &str, rows: &[(String, &str)]) {
-    let lines: Vec<&str> = report.lines().collect();
-    for (marked, read) in rows {
-        assert!(lines.contains(&marked.as_str()), "{marked:?}:\n{report}");
-        assert_eq!(without_marks(marked), *read);
+/// Checks that `report` has each of `parts`, which are whole lines.
+fn check(report: &str, parts: &[String]) {
+    let report = format!("\n{report}\n");
+    for part in parts {
+        assert!(
+            report.contains(&format!("\n{part}\n")),
+            "{part:?}:\n{report}"
+        );
     }
 }
 
-fn bytes(count: u64, shown: &str) -> String {
-    cellgov_log::guest_bytes(count, shown)
-}
-
 #[test]
-fn a_fault_report_marks_each_byte_that_it_shows() {
+fn a_fault_report_marks_each_dump_that_it_shows() {
     let rt = runtime();
     let (result, kind) = faulted_step();
     let mut ring = PcRing::new();
     ring.push((AddressSpaceId::BOOT, PC));
     let ranges = [(HEX, 20), (2 * SIZE - 2, 4)];
     let report = format_fault(&rt, UnitId::new(0), &result, &kind, 7, &ring, &ranges);
-    let word = bytes(4, "0x7e800400");
     let ab = |count: usize| vec!["ab"; count].join(" ");
-    let rows = [
-        (
-            format!(
-                "FAULT at step 7: PROGRAM_INTERRUPT illegal at SRR0=0x00002000 \
-                 SRR1[43:47]=0b01000 (raw={word})"
-            ),
-            "FAULT at step 7: PROGRAM_INTERRUPT illegal at SRR0=0x00002000 \
-             SRR1[43:47]=0b01000 (raw=0x7e800400)",
+    let pointer = |shown| format!("    [r4=0x0000000000004000 (flat)]: {shown} ");
+    let rows = format!(
+        "\n      +0x000 (0x0000000000004000): {}  |................|\
+         \n      +0x010 (0x0000000000004010): {}{}  |....|",
+        ab(16),
+        ab(4),
+        " ".repeat(36)
+    );
+    let parts = [
+        "FAULT at step 7: PROGRAM_INTERRUPT illegal at SRR0=0x00002000 SRR1[43:47]=0b01000 \
+         (raw=0x7e800400)"
+            .to_owned(),
+        format!(
+            "    [r3=0x0000000000003000 (flat)]: {} (+54 non-printable bytes)",
+            memory_dump(10, r#""key \"7\" of""#)
         ),
-        (
-            format!(
-                "    [r3=0x0000000000003000 (flat)]: {} (+54 non-printable bytes)",
-                bytes(10, r#""key \"7\" of""#)
-            ),
-            r#"    [r3=0x0000000000003000 (flat)]: "key \"7\" of" (+54 non-printable bytes)"#,
-        ),
-        (
-            format!(
-                "    [r4=0x0000000000004000 (flat)]: {} ",
-                bytes(16, &ab(16))
-            ),
-            "    [r4=0x0000000000004000 (flat)]: \
-             ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ",
-        ),
-        (
-            format!(
-                "      +0x000: {}",
-                bytes(16, "00 00 00 00 00 00 00 18 00 00 00 00 00 00 00 00")
-            ),
-            "      +0x000: 00 00 00 00 00 00 00 18 00 00 00 00 00 00 00 00",
-        ),
-        (
-            format!(
-                "      +0x000 (0x0000000000004000): {}",
-                bytes(16, &format!("{}  |................|", ab(16)))
-            ),
-            "      +0x000 (0x0000000000004000): \
-             ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab  |................|",
-        ),
-        (
-            format!(
-                "      +0x010 (0x0000000000004010): {}",
-                bytes(4, &format!("{}{}  |....|", ab(4), " ".repeat(36)))
-            ),
-            "      +0x010 (0x0000000000004010): \
-             ab ab ab ab                                      |....|",
-        ),
-        (
-            format!("    0x00002000  raw={word}  Mcrxr"),
-            "    0x00002000  raw=0x7e800400  Mcrxr",
-        ),
+        pointer(memory_dump(16, &ab(16))),
+        "    0x00002000  raw=0x7e800400  Mcrxr".to_owned(),
     ];
-    check(&report, &rows);
+    check(&report, &parts);
+    assert!(report.contains(&memory_dump(20, &rows)), "{report}");
+    // The 128 bytes at the stack pointer are one dump too.
+    let stack = (0..8).map(|row| {
+        let first = if row == 0 { "18" } else { "00" };
+        let zeros = |count: usize| vec!["00"; count].join(" ");
+        let row = row * 16;
+        format!("\n      +0x{row:03x}: {} {first} {}", zeros(7), zeros(8))
+    });
+    let stack: String = stack.collect();
+    assert!(report.contains(&memory_dump(128, &stack)), "{report}");
 }
 
 #[test]
-fn an_exit_report_and_a_trace_mark_each_byte_that_they_show() {
+fn an_exit_report_and_a_trace_have_no_dump() {
     let tty = TtyCapture {
         fd: 0,
         raw_bytes: b"pass 7\r\n12345".to_vec(),
@@ -167,33 +140,20 @@ fn an_exit_report_and_a_trace_mark_each_byte_that_they_show() {
         call_pc: PC,
     };
     let report = format_process_exit(&exit, Some(&tty), 3);
-    let hex = "70 61 73 73 20 37 0d 0a  31 32 33 34 35";
-    let rows = [
-        (
-            format!("    {} ", bytes(13, hex)),
-            "    70 61 73 73 20 37 0d 0a  31 32 33 34 35 ",
-        ),
-        (
-            format!("  decoded: \"{}\"", bytes(13, "pass 7..12345")),
-            "  decoded: \"pass 7..12345\"",
-        ),
+    let parts = [
+        "    70 61 73 73 20 37 0d 0a  31 32 33 34 35 ",
+        "  decoded: \"pass 7..12345\"",
     ];
-    check(&report, &rows);
+    check(&report, &parts.map(str::to_owned));
 
-    // The tag of a write with no printable byte stays outside the mark.
+    // The tag of a write with no printable byte stays outside the text.
     let tty = TtyCapture {
         raw_bytes: vec![0x01, 0x02],
         ..tty
     };
     let report = format_process_exit(&exit, Some(&tty), 3);
-    let rows = [
-        (format!("    {} ", bytes(2, "01 02")), "    01 02 "),
-        (
-            format!("  decoded: \"{}\" (all non-printable)", bytes(2, "..")),
-            "  decoded: \"..\" (all non-printable)",
-        ),
-    ];
-    check(&report, &rows);
+    let parts = ["    01 02 ", "  decoded: \"..\" (all non-printable)"];
+    check(&report, &parts.map(str::to_owned));
 
     let rt = runtime();
     let (mut result, _) = faulted_step();
@@ -201,28 +161,22 @@ fn an_exit_report_and_a_trace_mark_each_byte_that_they_show() {
     result.syscall_args = Some([TTY_WRITE, 0, 2 * SIZE - 4, 8, 0, 0, 0, 0, 0]);
     let lines = Lines::default();
     report_trace_line(&rt, UnitId::new(0), &result, 3, &lines);
-    let word = bytes(4, "0x7e800400");
-    let rows = [
-        (
-            format!("[   3] u0 PC=0x00002000  raw={word}  yr=Fault"),
-            "[   3] u0 PC=0x00002000  raw=0x7e800400  yr=Fault",
-        ),
-        (
-            format!("       -> tty (partial 4/8): {}", bytes(4, "....")),
-            "       -> tty (partial 4/8): ....",
-        ),
+    let parts = [
+        "[   3] u0 PC=0x00002000  raw=0x7e800400  yr=Fault",
+        "       -> tty (partial 4/8): ....",
     ];
-    check(&lines.0.borrow().join("\n"), &rows);
+    check(&lines.0.borrow().join("\n"), &parts.map(str::to_owned));
 }
 
 #[test]
-fn a_commit_fault_marks_the_words_of_the_last_steps() {
+fn a_commit_fault_shows_the_words_of_the_last_steps() {
     let rt = runtime();
     let mut ring = PcRing::new();
     ring.push((AddressSpaceId::BOOT, PC));
     let error = CommitError::PayloadLengthMismatch { effect_index: 0 };
     let report = format_commit_fault(&rt, &error, 7, UnitId::new(0), &ring);
-    let word = bytes(4, "0x7e800400");
-    let row = format!("    0x00002000  raw={word}  Mcrxr");
-    check(&report, &[(row, "    0x00002000  raw=0x7e800400  Mcrxr")]);
+    check(
+        &report,
+        &["    0x00002000  raw=0x7e800400  Mcrxr".to_owned()],
+    );
 }

@@ -1,6 +1,6 @@
 //! The inputs one boot resolves: the title, its composition and the loaded executable.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use cellgov_compare::BootOverrides;
 
@@ -23,43 +23,6 @@ pub(in crate::cli) struct BootInputs {
     /// `None` for raw-ELF inputs (boot serves the retail fallback).
     pub(in crate::cli) authority_id: Option<u64>,
     pub(in crate::cli) control_flags1: Option<u32>,
-}
-
-impl BootInputs {
-    /// The executable, its directories, and each host path that the manifest
-    /// gives directly or through an environment variable.
-    pub(super) fn host_paths(&self) -> Vec<PathBuf> {
-        let elf_path = PathBuf::from(&self.elf_path);
-        let content = self.title.content.as_ref();
-        let mounts = &self.title.mounts;
-        let variables = content
-            .and_then(|content| content.override_base_env.as_deref())
-            .into_iter()
-            .chain(
-                mounts
-                    .iter()
-                    .filter_map(|mount| mount.override_env.as_deref()),
-            );
-        let mut bases = self.composition.eboot_dirs.clone();
-        bases.extend(elf_path.parent().map(Path::to_path_buf));
-        bases.extend(variables.filter_map(std::env::var_os).map(PathBuf::from));
-        let files: Vec<PathBuf> = content
-            .iter()
-            .flat_map(|content| &content.files)
-            .map(|file| PathBuf::from(&file.host_path))
-            .collect();
-        let hosts = mounts.iter().filter_map(|mount| mount.host.as_ref());
-        let mut paths = vec![elf_path];
-        paths.extend(
-            bases
-                .iter()
-                .flat_map(|base| files.iter().map(move |file| base.join(file))),
-        );
-        paths.extend(bases);
-        paths.extend(files);
-        paths.extend(hosts.map(PathBuf::from));
-        paths
-    }
 }
 
 pub(in crate::cli) fn resolve_boot_inputs(

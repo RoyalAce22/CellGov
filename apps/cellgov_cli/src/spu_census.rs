@@ -176,7 +176,7 @@ fn print_json(
     vfs_root: &Path,
 ) -> Result<(), CommandError> {
     let store = install_root_of(vfs_root);
-    let mask = mask_of_process(&store, &[]);
+    let mask = mask_of_process(&store);
     // For a VFS root such as `..`, the store is `../..`, and a title with no
     // install record has a path that starts only with the VFS root.
     let roots = [store.as_path(), vfs_root];

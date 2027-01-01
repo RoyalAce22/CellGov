@@ -1,7 +1,8 @@
 //! The console text of a run that a refused access to the area stops.
 
-use cellgov_core::CallEvent;
+use cellgov_core::{CallEvent, CallNumber};
 use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_SYSTEM_RESET_THREAD1;
+use cellgov_ps3_abi::lv1::call::LOGICAL_CONSOLE_SEND;
 
 use super::super::run_end::{add_ppu_unit, after_nops, pause};
 use super::*;
@@ -60,6 +61,11 @@ fn a_console_send_that_waits_until_the_step_of_a_refused_access_gives_its_text()
         calls.len(),
         1,
         "the refused step answers the send: {calls:?}"
+    );
+    let send = CallNumber::Hypercall(LOGICAL_CONSOLE_SEND);
+    assert!(
+        matches!(&calls[..], [CallEvent::Made(call)] if call.number == send),
+        "{calls:?}"
     );
     assert_eq!(run.console, 1u64.to_be_bytes());
     assert_eq!(*log.text.borrow(), run.console);

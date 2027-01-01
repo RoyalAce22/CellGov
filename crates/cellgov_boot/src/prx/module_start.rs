@@ -4,7 +4,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
-use std::time::Instant;
 
 use cellgov_core::{AddressSpaceId, Runtime, RuntimeStep, StepError};
 use cellgov_diag::{event, Event, Gap, Level, Place, System, Thread};
@@ -307,9 +306,6 @@ pub fn run_module_start(
     );
     let ms_unit_id = spawn_module_start_unit(rt, prx_info, env, ms)?;
 
-    // Wall-clock display only: never feeds `sync_state_hash` or a
-    // scheduling decision.
-    let t_start = Instant::now();
     let mut stats = ModuleStartStats::new(ms.code);
     let result: Result<usize, ModuleStartError> = loop {
         if stats.steps >= PER_MODULE_STEP_BUDGET {
@@ -370,17 +366,15 @@ pub fn run_module_start(
         }
     };
 
-    let elapsed = t_start.elapsed();
     sink.debug(
         now(rt),
         event!(
             "module_start_ended",
-            "module_start: {outcome}, {steps} steps, {pcs} distinct PCs, {time}",
+            "module_start: {outcome}, {steps} steps, {pcs} distinct PCs",
             // A record of its own has the error.
             outcome = if result.is_ok() { "returned" } else { "failed" },
             steps = stats.steps,
             pcs = stats.distinct_pcs.len(),
-            time = format!("{elapsed:.1?}"),
         ),
     );
     if !stats.hle_calls.is_empty() {

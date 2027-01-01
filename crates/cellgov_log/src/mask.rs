@@ -1,5 +1,5 @@
 //! Masks host paths, the name of the user and console identifiers in the text
-//! that enters a log or a JSON document of a command.
+//! that enters a JSON document of a command.
 //!
 //! A path below a known directory keeps the part below it. Any other
 //! absolute host path, and a relative path that leaves the working directory,
@@ -12,25 +12,20 @@
 use std::path::{Component, Path, PathBuf};
 
 use crate::redact::{redact_identifiers, MASKED_HOST, MASKED_ID, MASKED_MAC};
-use crate::shown_bytes::{guest_bytes, message_parts, MessagePart};
 
 /// What stands for the program's own path.
 const PROGRAM: &str = "cellgov";
 /// What stands for the directory that encloses the PS3 VFS root.
-pub(crate) const VFS: &str = "<vfs>";
+const VFS: &str = "<vfs>";
 /// What stands for the working directory.
-pub(crate) const CWD: &str = "<cwd>";
+const CWD: &str = "<cwd>";
 /// What stands for the temporary directory.
-pub(crate) const TMP: &str = "<tmp>";
+const TMP: &str = "<tmp>";
 /// What stands for the directories of a path below no known directory.
-pub(crate) const OTHER: &str = "<path>";
-pub(crate) const HOME: &str = "<home>";
+const OTHER: &str = "<path>";
+const HOME: &str = "<home>";
 /// What stands for the name of the user outside of a known directory.
-pub(crate) const USER: &str = "<user>";
-/// What stands for a console identity from the command line.
-pub(crate) const IDENTITY: &str = "<console-identity>";
-/// What stands for a number, or a row of numbers, that can be an identifier.
-pub(crate) const HEX: &str = "<hex>";
+const USER: &str = "<user>";
 /// The marks that can stand directly before a path.
 const OPENS_WORD: &str = "\"'`=([{<,;:|";
 
@@ -94,24 +89,13 @@ impl Names {
     }
 }
 
-/// The command line that started a process.
-#[derive(Debug, Clone, Default)]
-pub struct CommandLine {
-    /// Each argument, the program first.
-    pub args: Vec<String>,
-    /// Each spelling of a console identity that the arguments give.
-    pub identities: Vec<String>,
-}
-
-/// What the log or the document of one process hides.
+/// What the documents of one process hide.
 #[derive(Debug)]
 pub struct Mask {
     roots: Vec<Root>,
-    /// Each path that the command line, a variable or the title gives, and its
-    /// directory. Their names are known, so a line does not have to mark where
-    /// they end.
+    /// Each path that the command line or a variable gives, and its directory.
+    /// Their names are known, so a line does not have to mark where they end.
     given: Vec<Root>,
-    identities: Vec<String>,
     /// The names of the user, the longest one first.
     users: Vec<Vec<char>>,
     /// Whether names ignore case and can have an 8.3 short form.
@@ -119,28 +103,29 @@ pub struct Mask {
 }
 
 impl Mask {
-    /// The mask for this process, which `command` started. `store` encloses the
-    /// PS3 VFS root. `paths` are host paths that the command line does not have.
-    pub fn of_process(store: &Path, paths: &[PathBuf], command: &CommandLine) -> Self {
+    /// The mask for this process, which has the arguments `args`, the program
+    /// first. `store` encloses the PS3 VFS root.
+    pub fn of_process(store: &Path, args: &[String]) -> Self {
         let home = std::env::home_dir();
         let cwd = std::env::current_dir().ok();
         let roots = directory_roots(store, home.as_deref(), cwd.as_deref());
-        let given = given_paths(&command.args, paths);
+        let given = given_paths(args);
         let users = account_names(home.as_deref());
-        Self::new(&roots, &command.identities, &given, &users, cfg!(windows))
+        Self::new(&roots, &given, &users, cfg!(windows))
     }
 
-    /// A mask for the directories `roots`, each with its label, the console
-    /// `identities`, the paths `given` and the names `users`. The first
-    /// of two equal directories wins.
+    /// A mask for the directories `roots`, each with its label, the paths `given`
+    /// and the names `users`. The first of two equal directories wins.
     fn new(
         roots: &[(&'static str, String)],
-        identities: &[String],
         given: &[String],
         users: &[String],
         windows: bool,
     ) -> Self {
-        let mut mask = Self {
+        let names = users.iter().map(|name| name.trim().chars().collect());
+        let mut users: Vec<Vec<char>> = names.filter(|name: &Vec<_>| !name.is_empty()).collect();
+        users.sort_by_key(|name| std::cmp::Reverse(name.len()));
+        Self {
             roots: roots
                 .iter()
                 .filter_map(|(label, path)| Root::parse(label, path))
@@ -160,41 +145,14 @@ impl Mask {
                 .flat_map(|path| [path.directory(), Some(path)])
                 .flatten()
                 .collect(),
-            identities: identities.to_vec(),
-            users: Vec::new(),
+            users,
             windows,
-        };
-        mask.also_hide(users);
-        mask
+        }
     }
 
-    /// Masks each of `names` too, as the name of the user.
-    pub(crate) fn also_hide(&mut self, names: &[String]) {
-        let names = names.iter().map(|name| name.trim().chars().collect());
-        self.users
-            .extend(names.filter(|name: &Vec<char>| !name.is_empty()));
-        self.users.sort_by_key(|name| std::cmp::Reverse(name.len()));
-    }
-
-    /// `text` as the log holds it. It keeps the marks of
-    /// [`crate::shown_bytes::guest_bytes`].
+    /// `text` as a document holds it.
     pub fn line(&self, text: &str) -> String {
-        let parts = message_parts(text).into_iter().map(|part| match part {
-            MessagePart::Text(text) => self.unmarked(text),
-            MessagePart::GuestBytes { count, shown } => guest_bytes(count, &self.unmarked(shown)),
-        });
-        parts.collect()
-    }
-
-    /// `text`, which has no marks, as the log holds it.
-    fn unmarked(&self, text: &str) -> String {
         self.mask(text, false)
-    }
-
-    /// `text` with only its host paths and the identities of the command line
-    /// masked. It can still have a name of the user outside of a path.
-    pub(crate) fn directories(&self, text: &str) -> String {
-        self.paths_and_identities(text, false)
     }
 
     /// `path`, which is one path of the host, with its directories masked.
@@ -219,45 +177,20 @@ impl Mask {
         }
     }
 
-    /// The command line `args` as the log holds it.
-    pub(crate) fn command(&self, args: &[String]) -> String {
-        let args = args.iter().skip(1).map(|arg| self.mask(arg, true));
-        std::iter::once(PROGRAM.to_string())
-            .chain(args)
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-
     /// With `argument`, a path at the start of `text` or after a `=` goes to
     /// the end of `text`.
     fn mask(&self, text: &str, argument: bool) -> String {
-        let masked = self.paths_and_identities(text, argument);
+        let masked = self.paths(text, argument);
         self.user_names(&redact_identifiers(&masked))
-    }
-
-    fn paths_and_identities(&self, text: &str, argument: bool) -> String {
-        let mut masked = self.paths(text, argument);
-        for identity in &self.identities {
-            masked = masked.replace(identity, IDENTITY);
-        }
-        masked
     }
 
     /// `text` with [`USER`] in place of each name of the user, except in the
     /// marks that stand for another text.
-    pub(crate) fn user_names(&self, text: &str) -> String {
+    fn user_names(&self, text: &str) -> String {
         let roots = self.roots.iter().map(|root| root.label);
         let marks: Vec<&str> = roots
             .filter(|label| label.starts_with('<'))
-            .chain([
-                OTHER,
-                HOME,
-                IDENTITY,
-                MASKED_ID,
-                MASKED_MAC,
-                MASKED_HOST,
-                HEX,
-            ])
+            .chain([OTHER, HOME, MASKED_ID, MASKED_MAC, MASKED_HOST])
             .collect();
         let chars: Vec<char> = text.chars().collect();
         let mut out = String::with_capacity(text.len());
@@ -604,14 +537,13 @@ fn directory_roots(
     roots
 }
 
-/// The host paths that `args` and the `CELLGOV_` variables give, with `paths`
-/// and each other form of all of these and of their directories.
-fn given_paths(args: &[String], paths: &[PathBuf]) -> Vec<String> {
+/// The host paths that `args` and the `CELLGOV_` variables give, and each other
+/// form of these and of their directories.
+fn given_paths(args: &[String]) -> Vec<String> {
     let variables = std::env::vars_os()
         .filter(|(name, _)| name.to_string_lossy().starts_with("CELLGOV_"))
         .map(|(_, value)| lossy(value.as_ref()));
     let mut given = host_paths(args.iter().skip(1).cloned().chain(variables));
-    given.extend(paths.iter().map(|path| lossy(path)));
     let other_forms: Vec<String> = given
         .iter()
         .flat_map(|path| Path::new(path).ancestors().take(2))

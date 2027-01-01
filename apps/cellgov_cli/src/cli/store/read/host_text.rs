@@ -34,7 +34,7 @@ pub(crate) trait StoreDoc: Clone + serde::Serialize {
 ///
 /// Returns an error if `serde_json` refuses the document.
 pub(super) fn to_json<T: StoreDoc>(store: &Path, doc: &T) -> serde_json::Result<String> {
-    let mask = mask_of_process(store, &[]);
+    let mask = mask_of_process(store);
     let mut doc = doc.clone();
     for text in doc.host_texts() {
         match text {

@@ -265,7 +265,7 @@ pub(super) fn build_instruction_shadow(
             code_floor,
             prx_region_end = placement.prx_region_end,
         );
-        sink.report(Stream::Warnings, Level::Debug, Place::START, build);
+        sink.report(Stream::TerminalOnly, Level::Debug, Place::START, build);
     }
     Ok(Some(shadow))
 }

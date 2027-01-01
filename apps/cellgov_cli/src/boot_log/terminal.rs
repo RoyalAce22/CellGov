@@ -31,7 +31,7 @@ macro_rules! eprintln {
 }
 
 /// Prints `line` on stdout and copies it. The copy keeps the marks of
-/// [`cellgov_log::guest_bytes`], and the terminal does not show them.
+/// [`cellgov_log::memory_dump`], and the terminal does not show them.
 pub(crate) fn out_line(level: Level, line: &str) {
     std::println!("{}", without_marks(line));
     copy(level, line);
@@ -57,13 +57,20 @@ pub(crate) fn show_recent_calls() {
 
 /// Prints `line` on stderr and copies it.
 pub(crate) fn err_line(level: Level, line: &str) {
-    err_line_as(level, line, line);
+    std::eprintln!("{}", without_marks(line));
+    copy(level, line);
 }
 
-/// Prints `line` on stderr, without marks, and copies `logged` in its place.
-pub(crate) fn err_line_as(level: Level, line: &str, logged: &str) {
+/// Prints `line` on stderr with no copy. The log has no host time.
+pub(crate) fn show_line(line: &str) {
     std::eprintln!("{}", without_marks(line));
-    copy(level, logged);
+}
+
+/// Prints `lines` on stdout with no copy. The log has no host time.
+pub(crate) fn show_block(lines: &[String]) {
+    for line in lines {
+        std::println!("{line}");
+    }
 }
 
 /// Prints a warning about the log on stderr.

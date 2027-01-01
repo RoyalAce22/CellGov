@@ -1,7 +1,6 @@
 //! The folder of each run: its log files, the newest run, and the removal of
 //! old runs.
 
-use std::collections::BTreeMap;
 use std::fs::{File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -9,15 +8,30 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::date::rfc3339;
 
-/// The guest's bytes, unchanged.
-pub const TTY_FILE: &str = "TTY.log";
-/// The command line, and what a reader needs first: the messages at `INFO` and
-/// above, one line each.
-pub const REPORT_FILE: &str = "CellGov.log";
-/// The command line and each line that the command prints.
-pub const DEBUG_FILE: &str = "debug.log";
-/// The first file of each log of a run.
-const FIRST_FILES: [&str; 3] = [TTY_FILE, REPORT_FILE, DEBUG_FILE];
+/// The bytes that LV2 prints, unchanged.
+pub const KERNEL_FILE: &str = "kernel.tty";
+/// The bytes that the guest's processes print, unchanged.
+pub const GAME_FILE: &str = "game.tty";
+/// The messages of CellGov.
+pub const LOG_FILE: &str = "cellgov.log";
+/// The messages of CellGov and the text of the guest, in order.
+pub const TIMELINE_FILE: &str = "timeline.log";
+/// The dumps of guest memory. Only a run with a dump has it.
+pub const MEMORY_FILE: &str = "memory.log";
+/// The first file of each log that [`share()`](crate::share()) bundles.
+const SHARED_FILES: [&str; 4] = [KERNEL_FILE, GAME_FILE, LOG_FILE, TIMELINE_FILE];
+/// The first file of each log of a run. The last three are the logs of an older
+/// CellGov.
+const FIRST_FILES: [&str; 8] = [
+    KERNEL_FILE,
+    GAME_FILE,
+    LOG_FILE,
+    TIMELINE_FILE,
+    MEMORY_FILE,
+    "TTY.log",
+    "CellGov.log",
+    "debug.log",
+];
 /// A boot holds a lock on this file while it runs, and removes it at its end.
 /// The host drops the lock of a killed boot.
 const LOCK_FILE: &str = "running.lock";
@@ -29,8 +43,8 @@ const OFFSET_DIGITS: usize = 12;
 /// The name of the end file of the log `name` whose first byte is at `offset`
 /// of that log.
 pub(crate) fn end_file(name: &str, offset: u64) -> String {
-    let stem = name.strip_suffix(".log").unwrap_or(name);
-    format!("{stem}.end-{offset:0width$}.log", width = OFFSET_DIGITS)
+    let (stem, kind) = name.rsplit_once('.').unwrap_or((name, "log"));
+    format!("{stem}.end-{offset:0width$}.{kind}", width = OFFSET_DIGITS)
 }
 
 /// The end of the name of a compressed log.
@@ -75,14 +89,16 @@ fn is_run_file(name: &str) -> bool {
 
 /// Whether [`end_file`] gives `name` to an end file of a run.
 fn is_end_file(name: &str) -> bool {
-    let mut logs = FIRST_FILES.into_iter();
-    end_offset(name).is_some_and(|offset| logs.any(|log| end_file(log, offset) == name))
+    FIRST_FILES.iter().any(|log| is_end_of(log, name))
 }
 
-/// The number in `name`, if `name` can be the name of an end file.
-fn end_offset(name: &str) -> Option<u64> {
-    let (_, offset) = name.strip_suffix(".log")?.split_once(".end-")?;
-    offset.parse().ok()
+/// Whether [`end_file`] gives `name` to an end file of the log `log`.
+fn is_end_of(log: &str, name: &str) -> bool {
+    let offset = || -> Option<u64> {
+        let (_, end) = name.split_once(".end-")?;
+        end.split_once('.')?.0.parse().ok()
+    };
+    offset().is_some_and(|offset| end_file(log, offset) == name)
 }
 
 /// The most characters of the label in the name of a run folder.
@@ -313,25 +329,22 @@ pub(crate) fn run_with_name(log_dir: &Path, name: &str) -> io::Result<Option<Pat
     Ok(runs.find(|run| run.file_name().is_some_and(|found| found == name)))
 }
 
-/// The files of the log `log` in the folder `run`, in order. Each one has the
-/// offset of its first byte in the log, and its name without [`GZIP`].
+/// The names of the files of [`SHARED_FILES`] in the folder `run`, plain and
+/// compressed, sorted.
 ///
 /// # Errors
 ///
 /// Returns the host's error if it does not list `run`.
-pub(crate) fn files_of_log(run: &Path, log: &str) -> io::Result<BTreeMap<u64, PathBuf>> {
-    let mut files = BTreeMap::new();
-    for name in run_files(run)? {
-        let name = name.strip_suffix(GZIP).unwrap_or(&name);
-        let offset = match name == log {
-            true => Some(0),
-            false => end_offset(name).filter(|offset| end_file(log, *offset) == name),
-        };
-        if let Some(offset) = offset {
-            files.insert(offset, run.join(name));
-        }
-    }
-    Ok(files)
+pub(crate) fn shared_files(run: &Path) -> io::Result<Vec<String>> {
+    let mut names = run_files(run)?;
+    names.retain(|name| {
+        let name = name.strip_suffix(GZIP).unwrap_or(name);
+        SHARED_FILES
+            .iter()
+            .any(|log| *log == name || is_end_of(log, name))
+    });
+    names.sort();
+    Ok(names)
 }
 
 /// Writes the folder name of the newest run of `log_dir` that has a log to

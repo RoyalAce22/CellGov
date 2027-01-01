@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use cellgov_core::Runtime;
+use cellgov_core::{CallEvent, CallNumber, Runtime};
 use cellgov_log::RECENT_CALLS;
 use cellgov_ppu::supervisor::SupervisorState;
 use cellgov_ppu::PpuExecutionUnit;
@@ -207,12 +207,8 @@ fn a_hang_lists_an_open_call_that_is_older_than_the_whole_history() {
     }
     let blocked = format!(", pc 0x{:x}, thread 0, step ", PROGRAM + 4);
     assert!(open[0].contains(&blocked), "{open:?}");
-    assert!(
-        open[2..]
-            .iter()
-            .all(|line| line.starts_with("  lv1: pause (")),
-        "{open:?}"
-    );
+    // A pause that no step answers is no open call.
+    assert_eq!(open.len(), 2, "{open:?}");
 }
 
 #[test]
@@ -273,6 +269,13 @@ fn a_console_send_that_waits_until_the_step_of_a_refusal_gives_its_text() {
     );
     let calls = &rt.observations().calls;
     assert_eq!(calls.len(), 2, "the refused step answers both: {calls:?}");
+    let send = CallNumber::Hypercall(LOGICAL_CONSOLE_SEND);
+    assert!(
+        calls
+            .iter()
+            .any(|event| matches!(event, CallEvent::Made(call) if call.number == send)),
+        "{calls:?}"
+    );
     assert_eq!(run.console, 1u64.to_be_bytes());
     assert_eq!(*log.text.borrow(), run.console);
 }

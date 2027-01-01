@@ -109,7 +109,7 @@ fn lines_of(
             Err(_) => out,
         };
         // These verbs read no store, so no directory gets the mark `<vfs>`.
-        let mask = mask_of_process(Path::new(""), &[]);
+        let mask = mask_of_process(Path::new(""));
         *out = mask.host_path(&below.display().to_string()).into();
     }
     report.render(json)

@@ -7,9 +7,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use cellgov_boot::GuestStream;
-use cellgov_log::shown_bytes::push_rendered;
+use cellgov_log::push_rendered;
 
-use crate::boot_log::TtyLog;
+use crate::boot_log::GuestLog;
 use crate::cli::parse::GuestOutputArgs;
 
 /// Marks each shown line as the guest's.
@@ -80,7 +80,7 @@ pub(crate) struct GuestOutput {
 }
 
 /// Opens the log of a boot that is not certain yet.
-type OpenLog = Box<dyn FnOnce() -> Option<TtyLog>>;
+type OpenLog = Box<dyn FnOnce() -> Option<GuestLog>>;
 
 impl GuestOutput {
     /// Applies `args` and the global `--quiet`. Creates the raw file, or
@@ -133,14 +133,14 @@ impl GuestOutput {
     }
 
     /// Gives the text to `log` too.
-    pub(crate) fn with_log(self, log: Option<TtyLog>) -> Self {
+    pub(crate) fn with_log(self, log: Option<GuestLog>) -> Self {
         self.add_log(log);
         self
     }
 
     /// Puts `log` before the other receivers. A receiver that warns about a
     /// text then finds the text in the log already.
-    fn add_log(&self, log: Option<TtyLog>) {
+    fn add_log(&self, log: Option<GuestLog>) {
         if let Some(log) = log {
             self.receivers.borrow_mut().insert(0, Box::new(log));
         }
@@ -148,7 +148,7 @@ impl GuestOutput {
 
     /// Keeps `open` until [`Self::start_log`], for a command that can still
     /// refuse its boot.
-    pub(crate) fn with_later_log(self, open: impl FnOnce() -> Option<TtyLog> + 'static) -> Self {
+    pub(crate) fn with_later_log(self, open: impl FnOnce() -> Option<GuestLog> + 'static) -> Self {
         *self.later_log.borrow_mut() = Some(Box::new(open));
         self
     }

@@ -20,7 +20,7 @@ use registry::{boot_anchor_path, titles, workspace_root, TitleUnderTest};
 
 #[path = "common/boot_log_messages.rs"]
 mod boot_log_messages;
-use boot_log_messages::{messages, run_folders, take_end, take_guest_prints};
+use boot_log_messages::{messages, run_folders, take_end, take_guest_lines};
 
 #[path = "common/registry.rs"]
 mod registry;
@@ -39,13 +39,9 @@ struct Run {
 fn run(args: &[&str]) -> Option<Run> {
     let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
         .args(args)
-        // The log hides an absolute VFS root that the terminal shows. The
-        // default root is relative, so both spell each path alike.
+        // The log writes an absolute VFS root in another form than the terminal.
+        // The default root is relative, so both spell each path alike.
         .env_remove("CELLGOV_PS3_VFS_ROOT")
-        // A log hides the name of the user, which can be a word of the
-        // messages, and the terminal does not.
-        .envs(["USERNAME", "USER", "LOGNAME"].map(|name| (name, "no-such-user")))
-        .envs(["HOME", "USERPROFILE"].map(|name| (name, "no-such-user")))
         .current_dir(workspace_root())
         .output()
         .expect("spawn cellgov");
@@ -266,29 +262,38 @@ fn the_boot_run_bar_never_changes_what_stdout_says() {
         "a threshold line landed on the result stream"
     );
 
-    // The log of the first boot has each line of both streams, the bar's
-    // too, and not the guest's text.
+    // Two equal boots have equal logs apart from the head, also with a bar in one
+    // of them, whose lines have a host time. The terminal has each line of the
+    // log.
     let runs = run_folders(&log);
-    let first = runs.first().expect("the run of the first boot");
-    let report = std::fs::read_to_string(first.join("debug.log")).expect("read the report");
-    let mut messages = messages(&report);
-    let tty = std::fs::read(first.join("TTY.log")).expect("read the guest's text");
-    take_guest_prints(&mut messages, &tty);
-    take_end(&mut messages);
-    let mut logged: Vec<&str> = messages
-        .iter()
-        .flat_map(|(_, text)| text.lines())
-        .filter(|line| !line.is_empty())
-        .collect();
-    let mut printed: Vec<&str> = with_bar
-        .run
-        .stderr
-        .lines()
-        .filter(|line| !line.starts_with("guest: "))
-        .chain(with_bar.run.stdout.lines())
-        .filter(|line| !line.is_empty())
-        .collect();
-    logged.sort_unstable();
-    printed.sort_unstable();
-    assert_eq!(logged, printed);
+    let [first, second] = &runs[..] else {
+        panic!("two runs: {runs:?}");
+    };
+    let read = |run: &std::path::Path, name| {
+        std::fs::read(run.join(name)).unwrap_or_else(|e| panic!("read {name}: {e}"))
+    };
+    for name in ["kernel.tty", "game.tty"] {
+        assert!(read(first, name) == read(second, name), "{name}");
+    }
+    for name in ["cellgov.log", "timeline.log"] {
+        let of_run = |run| String::from_utf8_lossy(&read(run, name)).into_owned();
+        let report = of_run(first);
+        // The records with their steps, which `messages` leaves out.
+        let records = |report: &str| -> String {
+            let (_, records) = report.split_once("\n---\n").expect("the end of the head");
+            records.to_string()
+        };
+        assert_eq!(records(&report), records(&of_run(second)), "{name}");
+        let mut messages = messages(&report);
+        take_guest_lines(&mut messages);
+        take_end(&mut messages);
+        // Only the log has the stages.
+        messages.retain(|(_, text)| !text.starts_with("stage: "));
+        let logged = messages.iter().flat_map(|(_, text)| text.lines());
+        for line in logged.filter(|line| !line.is_empty()) {
+            let streams = [&with_bar.run.stdout, &with_bar.run.stderr];
+            let is_printed = streams.iter().any(|text| text.lines().any(|l| l == line));
+            assert!(is_printed, "{name}: {line}");
+        }
+    }
 }

@@ -144,7 +144,8 @@ fn a_child_image_that_does_not_load_gives_an_error_with_the_reason() {
     let refused = (Stream::Warnings, Level::Error, "lv2_invariant_break");
     assert_eq!(failed, [refused]);
     let texts = log.texts("lv2_invariant_break");
-    let start = "lv2 host invariant break at runtime.process_spawn_image_load_failed: ";
+    let start = "lv2 host invariant break at runtime.process_spawn_image_load_failed: \
+                 spawn loader rejected \"/test/child.self\": child image parse failed: ";
     assert!(
         texts.iter().any(|text| text.starts_with(start)),
         "{texts:?}"

@@ -14,14 +14,18 @@ use cellgov_testkit::paths::workspace_root;
 use super::boot_firmware_floor_warning::{Store, FIRMWARE, TITLE_ID};
 
 #[path = "../common/boot_log_messages.rs"]
-mod boot_log_messages;
-use boot_log_messages::{head, messages, run_folders, take_end, take_guest_prints};
+pub(super) mod boot_log_messages;
+use boot_log_messages::{head, messages, run_folders, take_end, take_guest_lines};
 
-/// The most records of a `CellGov.log`, so that a person can read all of it.
+/// The most records of a log at the usual level, so that a person can read all
+/// of it.
 const MOST_RECORDS: usize = 40;
 
+/// The files of a run with no dump, sorted.
+const FILES: [&str; 4] = ["cellgov.log", "game.tty", "kernel.tty", "timeline.log"];
+
 /// The executable of the title, below the store.
-const EBOOT: &str = "dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN";
+pub(super) const EBOOT: &str = "dev_hdd0/game/TEST00000/USRDIR/EBOOT.BIN";
 
 /// A store whose executable has the ELF magic and nothing else, so that the
 /// boot starts and then refuses it.
@@ -32,7 +36,7 @@ fn store(label: &str) -> Store {
 }
 
 /// Where [`program`] loads its code.
-const TEXT: u32 = 0x1_0000;
+pub(super) const TEXT: u32 = 0x1_0000;
 
 /// A PPU executable with one instruction, a branch to itself.
 fn endless_loop() -> Vec<u8> {
@@ -41,7 +45,7 @@ fn endless_loop() -> Vec<u8> {
 }
 
 /// The code of the system call `number` with `arguments` from r3 on.
-fn system_call(number: u64, arguments: &[u32]) -> Vec<u32> {
+pub(super) fn system_call(number: u64, arguments: &[u32]) -> Vec<u32> {
     let mut code = Vec::new();
     for (register, argument) in (3..).zip(arguments) {
         // [PPC-Book1 p:51 s:3.3.8] addis D-form: OPCD 15, RT, RA, SI.
@@ -58,7 +62,7 @@ fn system_call(number: u64, arguments: &[u32]) -> Vec<u32> {
 
 /// A PPU executable that runs `code` from its first word. `data` follows the
 /// code in one writable segment, and the descriptor of the entry follows both.
-fn program(code: &[u32], data: &[u8]) -> Vec<u8> {
+pub(super) fn program(code: &[u32], data: &[u8]) -> Vec<u8> {
     const HEADERS: usize = 64 + 2 * 56;
     let mut body: Vec<u8> = code.iter().flat_map(|word| word.to_be_bytes()).collect();
     body.extend(data);
@@ -135,19 +139,16 @@ fn caller_of_each_kind() -> Vec<u8> {
     program(&code, b"")
 }
 
-/// `line` with `label` in place of `directory`, as the log spells the path.
-fn masked(line: &str, directory: &Path, label: &str) -> String {
-    let directory = directory.display().to_string();
-    let words: Vec<String> = line
-        .replace(&directory, label)
-        .replace(&directory.replace('\\', "/"), label)
-        .split(' ')
-        .map(|word| match word.contains(label) {
-            true => word.replace('\\', "/"),
-            false => word.to_string(),
-        })
-        .collect();
-    words.join(" ")
+/// The path from a run folder of a store to `name` in that store.
+fn from_run(name: &str) -> String {
+    let path = Path::new("..").join("..").join(name);
+    path.display().to_string()
+}
+
+/// `line` with the path of `store` as the log of a boot spells it.
+fn logged(line: &str, store: &Path) -> String {
+    let up = Path::new("..").join("..");
+    line.replace(&store.display().to_string(), &up.display().to_string())
 }
 
 /// The entries of `dir`, sorted.
@@ -169,22 +170,30 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
     assert!(!log.exists(), "--no-log writes no log");
     assert!(stderr.contains("boot run: parse ELF: "), "{stderr}");
 
-    let logged = store.boot_with(&[]);
-    assert_eq!(logged, (code, stdout.clone(), stderr.clone()));
+    let with_log = store.boot_with(&[]);
+    assert_eq!(with_log, (code, stdout.clone(), stderr.clone()));
     let named = || -> PathBuf {
         let name = std::fs::read_to_string(log.join("latest.txt")).expect("read the pointer");
         log.join(name.strip_suffix('\n').expect("one line"))
     };
     let first = named();
-    let files = ["CellGov.log", "TTY.log", "debug.log"].map(|name| first.join(name));
+    // Each boot has all of the files.
+    let files = FILES.map(|name| first.join(name));
     assert_eq!(entries(&first), files);
-    let report = std::fs::read_to_string(&files[2]).expect("read the report");
+    let read = |file: &Path| std::fs::read_to_string(file).expect("read a file");
+    assert_eq!((&*read(&files[1]), &*read(&files[2])), ("", ""));
+    let report = read(&files[0]);
+    assert_eq!(read(&files[3]), report);
     let messages = messages(&report);
     for line in stderr.lines().chain(stdout.lines()) {
-        let line = masked(line, &store.root, "<vfs>");
-        assert!(
+        // These lines are at `DEBUG`.
+        let details = ["RUN_IDENTITY ", "BENCH_BOOT_INPUTS_RESOLVED: "];
+        let is_kept = !details.iter().any(|start| line.starts_with(start));
+        let line = logged(line, &store.root);
+        assert_eq!(
             messages.iter().any(|(_, text)| *text == line),
-            "no line {line:?}:\n{report}"
+            is_kept,
+            "{line:?}:\n{report}"
         );
     }
 
@@ -194,8 +203,7 @@ fn a_boot_logs_its_lines_beside_the_vfs_root_and_the_next_boot_keeps_them() {
     let second = named();
     assert!(second > first, "{second:?}");
     assert_eq!(entries(&log), [first, second, log.join("latest.txt")]);
-    let kept = std::fs::read_to_string(&files[2]).expect("read the first report again");
-    assert_eq!(kept, report);
+    assert_eq!(read(&files[0]), report);
 }
 
 /// The variables of a boot's environment.
@@ -249,11 +257,12 @@ fn build_title_beside_manifest(root: &Path) {
 
 #[test]
 fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is() {
-    let store = Store::below("boot_log_head", "example-user", None);
+    let store = Store::below("boot_log_head", "beside-id", None);
     std::fs::write(store.root.join(EBOOT), b"\x7fELF").expect("write the executable");
     let raw = store.root.join("raw firmware");
     std::fs::create_dir(&raw).expect("create the raw firmware");
     let raw = raw.display().to_string();
+    let raw_flag = format!("--firmware-dir {} ", from_run("raw firmware"));
     let none = [("CELLGOV_NO_FIRMWARE_DIR", Path::new("1"))];
     let recorded = format!("{TITLE_ID} 01.00");
     let unrecorded = format!("{TITLE_ID} version unknown");
@@ -272,7 +281,7 @@ fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is
             |_| {},
             &["--firmware-dir", &raw],
             &[],
-            "--firmware-dir <vfs>/raw firmware ",
+            &raw_flag,
             &recorded,
             "unknown",
         ),
@@ -286,7 +295,7 @@ fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is
             "none",
         ),
         (
-            "a title beside its manifest, in a directory with the name of a user",
+            "a title beside its manifest",
             build_title_beside_manifest,
             &[],
             &[],
@@ -304,8 +313,9 @@ fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is
         let mut runs = run_folders(&store.root.join("log"));
         assert_eq!(runs.len(), index + 1, "{row}: {stderr}");
         let run = runs.pop().expect("the run of the boot");
-        let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
-        let [build, started, host, command, title, logged_firmware] = head(&report);
+        let report = std::fs::read_to_string(run.join("cellgov.log")).expect("read the report");
+        let [build, started, duration, host, command, title, logged_firmware] = head(&report);
+        assert!(duration.trim_end().ends_with(" s"), "{row}: {duration}");
 
         let build_start = concat!(env!("CARGO_PKG_VERSION"), ", commit ");
         let profile = if cfg!(debug_assertions) {
@@ -341,8 +351,10 @@ fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is
         assert_eq!(
             command,
             format!(
-                "cellgov boot run {shown}--title-manifest <vfs>/title.toml --max-steps 1 \
-                 --no-progress --vfs-root <vfs>/dev_hdd0"
+                "cellgov boot run {shown}--title-manifest {} --max-steps 1 --no-progress \
+                 --vfs-root {}",
+                from_run("title.toml"),
+                from_run("dev_hdd0")
             ),
             "{row}"
         );
@@ -351,8 +363,13 @@ fn a_head_names_the_build_the_kind_of_host_and_the_boot_and_not_whose_host_it_is
     }
 }
 
-/// The level and the start of each message that a log must have one time.
+/// The level and the start of each message of a boot. The log has it one time
+/// from `INFO` up, and no time below. Below `INFO`, the terminal has it, unless
+/// the level is [`NOWHERE`].
 type Levels<'a> = &'a [(&'a str, &'a str)];
+
+/// A `DEBUG` message that the terminal does not show.
+const NOWHERE: &str = "nowhere";
 
 /// The name of a case, its executable, its flags, its exit code, the outcome
 /// in its last record and its levels.
@@ -364,7 +381,7 @@ fn whole_history(text: &str) -> bool {
 }
 
 #[test]
-fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same() {
+fn a_log_has_the_messages_from_info_up_and_the_end_and_the_streams_stay_the_same() {
     // Primary opcode 0 is no instruction of the PPU.
     let fault = program(&[0], b"");
     let traced = [
@@ -445,8 +462,8 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 ("WARN", "tty_oob_captures_dropped: 1"),
                 ("WARN", "sys_tty_write: dropped 8 bytes at 0x7fff0000: "),
                 // The call names the missing part, and the warning the reason.
-                ("DEBUG", "lv2: Not modelled: the text of a TTY write"),
-                ("DEBUG", "lv2 host invariant break at "),
+                (NOWHERE, "lv2: Not modelled: the text of a TTY write"),
+                (NOWHERE, "lv2 host invariant break at "),
             ],
         ),
         (
@@ -518,15 +535,13 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 assert!(found, "{row}: {start:?}:\n{stderr}");
             }
         }
-        // `--profile` prints host times.
-        if !flags.contains(&"--profile") {
-            let unlogged = boot(&[flags, &["--no-log"]].concat());
-            assert_eq!((logged_code, stdout, stderr), unlogged, "{row}");
-        }
-
         let run = run_folders(&store.root.join("log")).pop().expect("a run");
-        let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
+        let read = |name| std::fs::read_to_string(run.join(name)).expect("read a log");
+        let report = read("cellgov.log");
         let mut messages = messages(&report);
+        let mut timeline = boot_log_messages::messages(&read("timeline.log"));
+        take_guest_lines(&mut timeline);
+        assert_eq!(timeline, messages, "{row}");
         let end = take_end(&mut messages);
         assert_eq!(end, format!("exit {code}, {outcome}"), "{row}:\n{report}");
         for (level, start) in expected {
@@ -535,7 +550,21 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
                 .filter(|(_, text)| text.starts_with(start))
                 .map(|(level, _)| level.as_str())
                 .collect();
-            assert_eq!(found, [*level], "{row}: {start:?}:\n{report}");
+            let is_kept = ["FATAL", "ERROR", "WARN", "INFO"].contains(level);
+            let kept: &[&str] = if is_kept { &[level] } else { &[] };
+            assert_eq!(found, kept, "{row}: {start:?}:\n{report}");
+            let first = start.lines().next().unwrap_or_default();
+            let mut shown = stdout.lines().chain(stderr.lines());
+            let is_shown = shown.any(|line| line.starts_with(first));
+            assert!(
+                is_kept || is_shown != (*level == NOWHERE),
+                "{row}: {start:?}"
+            );
+        }
+        // `--profile` prints host times.
+        if !flags.contains(&"--profile") {
+            let unlogged = boot(&[flags, &["--no-log"]].concat());
+            assert_eq!((logged_code, stdout, stderr), unlogged, "{row}");
         }
         let stages: Vec<_> = messages
             .iter()
@@ -555,26 +584,16 @@ fn a_log_gives_each_message_its_level_and_the_end_and_the_streams_stay_the_same(
             let expected = expected.iter().filter(|(level, _)| *level == failure);
             assert_eq!(found.count(), expected.count(), "{row}:\n{report}");
         }
-        let brief = std::fs::read_to_string(run.join("CellGov.log")).expect("read the brief log");
-        let brief = boot_log_messages::messages(&brief);
-        assert!(brief.len() <= MOST_RECORDS, "{row}:\n{brief:?}");
-        for (level, text) in &brief {
+        assert!(messages.len() <= MOST_RECORDS, "{row}:\n{report}");
+        for (level, text) in &messages {
             assert!(level != "DEBUG" && level != "TRACE", "{row}: {text}");
-            // The history is all that has further lines.
-            let further = text.split_once('\n').map(|(_, further)| further);
-            let has_history = further.is_some_and(|text| text.starts_with("recent calls"));
-            assert_eq!(has_history, further.is_some(), "{row}: {text}");
-        }
-        for (level, text) in messages.iter().chain(&brief) {
             let has_history = text.contains("\nrecent calls");
             let failed = level == "FATAL" || level == "ERROR" || text.starts_with("outcome: ");
             assert_eq!(has_history, failed && ran, "{row}: {text}");
         }
-        for log in [&messages, &brief] {
-            let end = log.iter().find(|(_, text)| text.starts_with("outcome: "));
-            let whole = end.is_some_and(|(_, text)| whole_history(text));
-            assert_eq!(whole, ran, "{row}: {end:?}");
-        }
+        let end = { messages.iter() }.find(|(_, text)| text.starts_with("outcome: "));
+        let whole = end.is_some_and(|(_, text)| whole_history(text));
+        assert_eq!(whole, ran, "{row}: {end:?}");
     }
 }
 
@@ -597,7 +616,7 @@ fn a_panic_of_the_command_is_in_the_log_before_the_last_record() {
     assert_eq!(out.status.code(), Some(101), "{stderr}");
 
     let run = run_folders(&store.root.join("log")).pop().expect("a run");
-    let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
+    let report = std::fs::read_to_string(run.join("cellgov.log")).expect("read the report");
     let mut messages = messages(&report);
     assert_eq!(take_end(&mut messages), "exit 101, panic", "{report}");
     let (level, text) = messages.pop().expect("the panic");
@@ -630,10 +649,25 @@ fn with_interrupt_ignored(command: &std::process::Command) -> std::process::Comm
     shell
 }
 
-/// Sends SIGINT to a boot with no end of its own, after the log of the boot
-/// has the stage of the title. A boot has no history before its first step.
+/// A PPU executable that prints `cut off` with no line end, and then branches to
+/// itself.
+#[cfg(unix)]
+fn printer_with_no_end() -> Vec<u8> {
+    let text = b"cut off";
+    let code = |data_at: u32| {
+        let arguments = [0, data_at, text.len() as u32, data_at + 8];
+        let mut code = system_call(syscall::TTY_WRITE, &arguments);
+        // [PPC-Book1 p:24 s:2.4.1] `b .`: opcode 18 with a displacement of 0.
+        code.push(0x4800_0000);
+        code
+    };
+    let bytes = 4 * code(TEXT).len() as u32;
+    program(&code(TEXT + bytes), &[&text[..], &[0; 5]].concat())
+}
+
+/// Sends SIGINT to a boot with no end of its own, after the guest printed.
 /// Returns the status of a boot that ends within `limit` after the signal, and
-/// the log. It kills a boot that continues.
+/// its `timeline.log`. It kills a boot that continues.
 #[cfg(unix)]
 fn interrupt_a_boot(
     ignored: bool,
@@ -648,7 +682,7 @@ fn interrupt_a_boot(
     const POLL: Duration = Duration::from_millis(5);
 
     let store = Store::new(&format!("boot_log_interrupt_{ignored}"), None);
-    std::fs::write(store.root.join(EBOOT), endless_loop()).expect("write the executable");
+    std::fs::write(store.root.join(EBOOT), printer_with_no_end()).expect("write the executable");
     let log = store.root.join("log");
     let mut command = store.command(
         &["--max-steps", "1099511627776"],
@@ -663,12 +697,12 @@ fn interrupt_a_boot(
         .spawn()
         .expect("spawn cellgov boot run");
     let start = Instant::now();
-    let report = || -> String {
+    let read = |name: &str| -> String {
         let run = log.is_dir().then(|| run_folders(&log).pop()).flatten();
-        run.and_then(|run| std::fs::read_to_string(run.join("debug.log")).ok())
+        run.and_then(|run| std::fs::read_to_string(run.join(name)).ok())
             .unwrap_or_default()
     };
-    while start.elapsed() < START_LIMIT && !report().contains(" stage: title at ") {
+    while start.elapsed() < START_LIMIT && read("game.tty") != "cut off" {
         std::thread::sleep(POLL);
     }
     let pid = Pid::from_u32(child.id());
@@ -686,7 +720,7 @@ fn interrupt_a_boot(
         child.kill().expect("stop the boot");
         child.wait().expect("reap the boot");
     }
-    (status, report())
+    (status, read("timeline.log"))
 }
 
 #[cfg(unix)]
@@ -705,6 +739,11 @@ fn ctrl_c_ends_a_boot_and_its_log_unless_the_boot_started_with_it_ignored() {
     );
     let mut messages = messages(&report);
     assert_eq!(take_end(&mut messages), "Ctrl-C", "{report}");
+    let guest = take_guest_lines(&mut messages);
+    assert!(
+        matches!(&guest[..], [line] if line.ends_with(": cut off")),
+        "{report}"
+    );
     let (level, text) = messages.last().expect("the stop");
     assert_eq!(level, "INFO", "{report}");
     assert!(
@@ -719,7 +758,7 @@ fn ctrl_c_ends_a_boot_and_its_log_unless_the_boot_started_with_it_ignored() {
 }
 
 #[test]
-fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are() {
+fn a_timeline_has_each_line_of_the_guest_between_the_messages_around_it() {
     let store = Store::new("boot_log_guest_prints", None);
     std::fs::write(store.root.join(EBOOT), printer()).expect("write the executable");
     let raw = store.root.join("guest.bin");
@@ -731,292 +770,157 @@ fn a_log_says_between_which_messages_the_guest_printed_and_where_its_bytes_are()
     assert_eq!(code, 0, "{stdout}{stderr}");
 
     let run = run_folders(&store.root.join("log")).pop().expect("a run");
-    let tty = std::fs::read(run.join("TTY.log")).expect("read the guest's text");
-    assert_eq!(tty, PRINTED.concat());
-    assert_eq!(std::fs::read(&raw).expect("read the raw file"), tty);
+    let game = std::fs::read(run.join("game.tty")).expect("read the guest's text");
+    assert_eq!(game, PRINTED.concat());
+    assert_eq!(std::fs::read(&raw).expect("read the raw file"), game);
+    let kernel = std::fs::read(run.join("kernel.tty")).expect("read the kernel's text");
+    assert!(kernel.is_empty());
 
-    let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
-    let mut messages = messages(&report);
-    let refused = "sys_tty_write: dropped ";
-    let levels: Vec<&str> = messages
+    let report = std::fs::read_to_string(run.join("timeline.log")).expect("read the timeline");
+    let messages = messages(&report);
+    let around: Vec<&str> = messages
         .iter()
-        .filter(|(_, text)| text.starts_with("guest: ") || text.starts_with(refused))
-        .map(|(level, _)| level.as_str())
+        .map(|(level, text)| match level.as_str() {
+            "TEXT" => text.as_str(),
+            _ => text.split(' ').next().unwrap_or_default(),
+        })
+        .skip_while(|text| !text.starts_with("game, "))
+        .take(5)
         .collect();
-    assert_eq!(levels, ["DEBUG", "DEBUG", "WARN", "DEBUG"], "{report}");
-    let parts = take_guest_prints(&mut messages, &tty);
-    assert_eq!(parts, PRINTED, "{report}");
+    let lines = [
+        "game, process 0x1000500: one",
+        "game, process 0x1000500: two",
+        "sys_tty_write:",
+        "game, process 0x1000500: \\x00three",
+        "outcome:",
+    ];
+    assert_eq!(around, lines, "{report}");
 }
 
-/// A boot whose terminal output has a name that its log must not have.
-struct PrivateRow<'a> {
+/// A boot that names paths, and its log.
+struct PathRow<'a> {
     name: &'a str,
-    /// The home directory of the boot.
-    home: &'a Path,
-    /// The working directory of the boot.
+    /// The working directory.
     from: &'a Path,
     flags: Vec<&'a str>,
     code: i32,
-    /// Texts that the terminal must have.
-    printed: Vec<&'a str>,
-    /// Texts that the log must have.
-    logged: Vec<&'a str>,
+    /// Texts that `cellgov.log` must have.
+    logged: Vec<String>,
 }
 
 #[test]
-fn a_log_names_no_private_directory_and_no_console_while_the_terminal_names_both() {
+fn no_log_has_the_name_of_the_home_folder_while_the_terminal_has_it() {
     const USER: &str = "Ada Example";
-    const ACCOUNT: &str = "ada.account";
-    const MAC: &str = "02:11:22:33:44:AB";
-    let store = Store::below("boot_log_private", &format!("{USER}/store"), None);
-    let home = store.root.parent().expect("the home directory");
+    let store = Store::below("boot_log_home", &format!("{USER}/store"), None);
+    let home = store.root.parent().expect("the home folder");
     std::fs::write(store.root.join(EBOOT), endless_loop()).expect("write the executable");
+    // Primary opcode 0 is no instruction of the PPU, so this title faults.
+    let title = home.join("a title");
+    std::fs::create_dir(&title).expect("create the folder");
+    write_manifest_with_no_id(&title, ".");
+    std::fs::write(title.join("EBOOT.BIN"), program(&[0], b"")).expect("write the title");
     let below = |name: &str| home.join(name).display().to_string();
-    let above = home.parent().expect("the parent of the home directory");
-    let (observation, trace) = (below(&format!("{ACCOUNT}.json")), below("run.state"));
-    std::fs::create_dir(home.join("games a=b")).expect("create the directory");
-    let in_field = below("games a=b/seen.json");
-    let around = store.root.join("..");
-    let named_file = below(&format!("{USER}.json"));
+    let (observation, trace) = (below("seen.json"), below("run.state"));
     let refused = below("no folder/run.state");
-    let identity = format!("132,8,{MAC}");
-    let long = format!("--console-identity={identity}");
-    let saves = ["--save-observation", &observation, "--save-state-trace"];
-    let set = "--console-identity <console-identity>";
-    let named = "console_identity=0x84,0x8,02:11:22:33:44:ab";
-    // Primary opcode 0 is no instruction of the PPU, so the title faults.
-    write_manifest_with_no_id(home, ".");
-    std::fs::write(home.join("EBOOT.BIN"), program(&[0], b"")).expect("write the title");
-    let manifest = below("title.toml");
-    let beside = vec!["--title-manifest", &manifest];
-    let relative_manifest = format!("{USER}/title.toml");
-    let banner = format!("title    beside-fixture  {USER}  Firmware floor fixture\n");
-    let logged_banner = "title    beside-fixture  beside-fixture  Firmware floor fixture\n";
-    // A title below `home/directory`, whose manifest has `changed` in the place
-    // of `text`.
-    let write_title = |directory: &str, source: &str, text: &str, changed: &str| {
-        let beside = home.join(directory);
-        std::fs::create_dir_all(beside.join(source)).expect("create the source");
-        std::fs::copy(
-            home.join("EBOOT.BIN"),
-            beside.join(source).join("EBOOT.BIN"),
-        )
-        .expect("copy the title");
-        write_manifest_with_no_id(&beside, source);
-        let manifest = beside.join("title.toml");
-        let whole = std::fs::read_to_string(&manifest).expect("read the manifest");
-        std::fs::write(&manifest, whole.replace(text, changed)).expect("change the manifest");
-        manifest.display().to_string()
-    };
-    let content = "host_path = \"EBOOT.BIN\" }]\n";
-    let source_manifest = write_title("t1", "games a=b/x", "", "");
-    let changed = "host_path = \"mods a=b/no.bin\" }]\n";
-    let content_manifest = write_title("t2", "x", content, changed);
-    let changed = format!("{content}override_base_env = \"MODS\"\n");
-    let variable_manifest = write_title("t3", "x", content, &changed);
-    let mount = "[[fs.mounts]]\nprefix = \"/mods\"\nhost = \"/no/mods a=b/x\"\n";
-    let mount_manifest = write_title("t4", "x", content, &format!("{content}\n{mount}"));
-    let mount = "[[fs.mounts]]\nprefix = \"/mods\"\noverride_env = \"MODS\"\n";
-    let variable_mount = write_title("t5", "x", content, &format!("{content}\n{mount}"));
-    let executable = below("EBOOT.BIN");
-    let workspace = workspace_root();
+    let manifest = title.join("title.toml").display().to_string();
+    // The loader takes the name of the home folder as the ID of this title.
+    write_manifest_with_no_id(home, "a title");
+    let home_manifest = below("title.toml");
+    let away = "/no folder/run.state";
+    let in_home = |name: &str| Path::new("~").join(name).display().to_string();
+    let (from, above) = (workspace_root(), home.parent().expect("a folder above"));
+    let relative = format!("{USER}/no folder/run.state");
     let rows = [
-        PrivateRow {
-            name: "a source directory with a name that looks like a field of a line",
-            home: &store.root,
-            from: workspace,
-            flags: vec!["--title-manifest", &source_manifest],
-            code: 10,
-            printed: vec!["games a=b/x/EBOOT.BIN "],
-            logged: vec![
-                "eboot=<path>/EBOOT.BIN ",
-                "from EBOOT directories (<path>/x)",
-            ],
-        },
-        PrivateRow {
-            name: "a content file of the manifest in such a directory",
-            home: &store.root,
-            from: workspace,
-            flags: vec!["--title-manifest", &content_manifest],
-            code: 1,
-            printed: vec!["mods a=b/no.bin for guest path"],
-            logged: vec!["content: read <path>/no.bin for guest path"],
-        },
-        PrivateRow {
-            name: "such a directory in a variable that the manifest names",
-            home: &store.root,
-            from: workspace,
-            flags: vec!["--title-manifest", &variable_manifest],
-            code: 1,
-            printed: vec!["mods a=b"],
-            logged: vec!["content: read <path>/EBOOT.BIN for guest path"],
-        },
-        PrivateRow {
-            name: "a mount of the manifest below such a directory",
-            home: &store.root,
-            from: workspace,
-            flags: vec!["--title-manifest", &mount_manifest],
-            code: 1,
-            printed: vec!["/no/mods a=b/x does not exist"],
-            logged: vec![": <path>/x does not exist"],
-        },
-        PrivateRow {
-            name: "a mount in a variable that the manifest names",
-            home: &store.root,
-            from: workspace,
-            flags: vec!["--title-manifest", &variable_mount],
-            code: 1,
-            printed: vec!["/no/mods a=b/x does not exist"],
-            logged: vec![": <path>/x does not exist"],
-        },
-        PrivateRow {
-            name: "a content file beside an executable of the command line",
-            home: &store.root,
-            from: workspace,
-            flags: vec!["--title-manifest", &content_manifest, &executable],
-            code: 1,
-            printed: vec!["mods a=b/no.bin for guest path"],
-            logged: vec!["content: read <path>/no.bin for guest path"],
-        },
-        PrivateRow {
-            name: "both files saved, and an identity",
-            home,
-            from: workspace,
-            flags: [&saves[..], &[&trace, "--console-identity", &identity]].concat(),
-            code: 11,
-            printed: vec![USER, ACCOUNT, named],
-            logged: vec![
-                set,
-                "bytes, <home>/<user>.json",
-                "override console_identity=<console-identity>",
-                r#""console_identity":"<console-identity>""#,
-            ],
-        },
-        PrivateRow {
-            name: "a home directory whose variable does not end in its name",
-            home: &around,
-            from: workspace,
-            flags: vec!["--save-observation", &named_file],
-            code: 11,
-            printed: vec![USER],
-            logged: vec!["bytes, <home>/<user>.json"],
-        },
-        PrivateRow {
-            name: "an error that names a path",
-            home,
-            from: workspace,
-            flags: [&saves[..], &[&refused]].concat(),
-            code: 1,
-            printed: vec![USER],
-            logged: vec!["save-state-trace: write <home>/no folder/run.state ("],
-        },
-        PrivateRow {
-            name: "the other form of the flag",
-            home,
-            from: workspace,
-            flags: vec![&long],
-            code: 11,
-            printed: vec![USER, named],
-            logged: vec!["--console-identity=<console-identity>"],
-        },
-        PrivateRow {
-            name: "a title beside its manifest, in the home directory",
-            home,
-            from: workspace,
-            flags: beside.clone(),
-            code: 10,
-            printed: vec![&banner],
-            logged: vec![
-                "--title-manifest <home>/title.toml ",
-                logged_banner,
-                "eboot=<home>/EBOOT.BIN ",
-                "from EBOOT directories (<home>/.)",
-                "FATAL outcome: ",
-            ],
-        },
-        PrivateRow {
-            name: "a relative path to that title, from above the home directory",
-            home,
+        PathRow {
+            name: "a relative path from a folder above the home folder",
             from: above,
-            flags: vec!["--title-manifest", &relative_manifest],
-            code: 10,
-            printed: vec![&banner],
+            flags: vec!["--save-state-trace", &relative],
+            code: 1,
             logged: vec![
-                "--title-manifest <home>/title.toml ",
-                logged_banner,
-                "eboot=<home>/EBOOT.BIN ",
-                "from EBOOT directories (<home>/.)",
-                "FATAL outcome: ",
+                "--save-state-trace ~/no folder/run.state".to_owned(),
+                "save-state-trace: write ~/no folder/run.state".to_owned(),
             ],
         },
-        PrivateRow {
-            name: "a directory with a name that looks like a field of a line",
-            home: &store.root,
-            from: workspace,
-            flags: vec!["--save-observation", &in_field],
+        PathRow {
+            name: "files in the store and in the home folder",
+            from,
+            flags: vec![
+                "--save-observation",
+                &observation,
+                "--save-state-trace",
+                &trace,
+            ],
             code: 11,
-            printed: vec!["games a=b"],
-            logged: vec!["bytes, <path>/seen.json"],
-        },
-        PrivateRow {
-            name: "a title beside its manifest, below no known directory",
-            home: &store.root,
-            from: workspace,
-            flags: beside,
-            code: 10,
-            printed: vec![&banner],
             logged: vec![
-                "--title-manifest <path>/title.toml ",
-                logged_banner,
-                "eboot=<path>/EBOOT.BIN ",
-                "from EBOOT directories (<path>/.)",
-                "FATAL outcome: ",
+                format!("--save-observation {}", in_home("seen.json")),
+                format!("--vfs-root {}\n", from_run("dev_hdd0")),
+                format!("bytes, {}\n", in_home("seen.json")),
+                format!("elf: {}", from_run("")),
             ],
+        },
+        PathRow {
+            name: "an error that names a path",
+            from,
+            flags: vec!["--save-state-trace", &refused],
+            code: 1,
+            logged: vec![format!(
+                "save-state-trace: write {}",
+                in_home("no folder/run.state")
+            )],
+        },
+        PathRow {
+            name: "a title in the home folder",
+            from,
+            flags: vec!["--title-manifest", &manifest],
+            code: 10,
+            logged: vec![
+                format!("elf: {}", in_home("a title")),
+                "FATAL outcome: ".to_owned(),
+            ],
+        },
+        PathRow {
+            name: "a title whose manifest is directly in the home folder",
+            from,
+            flags: vec!["--title-manifest", &home_manifest],
+            code: 10,
+            logged: vec!["title     beside-fixture version unknown, ".to_owned()],
+        },
+        PathRow {
+            name: "a path below neither folder",
+            from,
+            flags: vec!["--save-state-trace", away],
+            code: 1,
+            logged: vec![format!("save-state-trace: write {away}")],
         },
     ];
-    let log = store.root.join("log");
-    for private in rows {
-        let PrivateRow {
+    for path in rows {
+        let PathRow {
             name: row,
-            home,
             from,
             flags,
             code,
-            printed,
-            logged: shown,
-        } = private;
+            logged,
+        } = path;
         let variables = [
             ("HOME", home),
             ("USERPROFILE", home),
-            ("USERNAME", Path::new(ACCOUNT)),
-            ("USER", Path::new(ACCOUNT)),
-            // The store of the test is below the temporary directory.
-            ("TMP", store.root.as_path()),
-            ("TMPDIR", store.root.as_path()),
             // The synthetic firmware has no module, and a run needs none.
             ("CELLGOV_NO_FIRMWARE_DIR", Path::new("1")),
-            ("MODS", Path::new("/no/mods a=b/x")),
         ];
         let flags = [&flags[..], &["--budget", "1"]].concat();
-        let boot = |flags: &[&str]| store.boot_from(from, flags, &variables);
-        let unlogged = boot(&[&flags[..], &["--no-log"]].concat());
-        let logged = boot(&flags);
-        assert_eq!(logged, unlogged, "{row}");
-        let (logged_code, stdout, stderr) = logged;
+        let (logged_code, stdout, stderr) = store.boot_from(from, &flags, &variables);
         assert_eq!(logged_code, code, "{row}: {stderr}");
-        let terminal = format!("{stdout}{stderr}").replace("\r\n", "\n");
-        for text in printed {
-            assert!(terminal.contains(text), "{row}: no {text:?}:\n{terminal}");
+        assert!(format!("{stdout}{stderr}").contains(USER), "{row}");
+        let run = run_folders(&store.root.join("log")).pop().expect("a run");
+        for (file, bytes) in files(&run) {
+            let text = String::from_utf8_lossy(&bytes);
+            assert!(!text.contains(USER), "{row}: {}: {text}", file.display());
         }
-
-        let run = run_folders(&log).pop().expect("the run of the boot");
-        let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
-        let lower = report.to_lowercase();
-        for hidden in [USER, ACCOUNT, MAC, "132,8", "0x84,0x8", " a=b"] {
-            assert!(!lower.contains(&hidden.to_lowercase()), "{row}: {report}");
-        }
-        for text in shown {
-            assert!(report.contains(text), "{row}: no {text:?}:\n{report}");
+        let report = std::fs::read_to_string(run.join("cellgov.log")).expect("read the log");
+        let report = report.replace('\\', "/");
+        for text in logged {
+            let text = text.replace('\\', "/");
+            assert!(report.contains(&text), "{row}: no {text:?}:\n{report}");
         }
     }
 }
@@ -1038,8 +942,6 @@ fn share(store: &Store, arguments: &[&std::ffi::OsStr]) -> (i32, String, String)
         .arg("--vfs-root")
         .arg(store.root.join("dev_hdd0"))
         .env_remove("CELLGOV_PS3_VFS_ROOT")
-        .envs(["USERNAME", "USER", "LOGNAME"].map(|name| (name, "no-such-user")))
-        .envs(["HOME", "USERPROFILE"].map(|name| (name, store.root.join("no-such-user"))))
         .output()
         .expect("spawn cellgov log share");
     let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).replace("\r\n", "\n");
@@ -1048,100 +950,68 @@ fn share(store: &Store, arguments: &[&std::ffi::OsStr]) -> (i32, String, String)
 }
 
 #[test]
-fn a_shared_copy_has_no_identifier_and_no_dump_of_the_guest_and_the_run_stays_the_same() {
-    // Invented identifiers.
-    const PSID: &str = "7A6B5C4D3E2F1A0B9C8D7E6F5A4B3C2D";
-    const MAC: &str = "02:11:22:33:44:AB";
-    let printed = format!("{PSID}\n\x1b[31mPSID {PSID}\x1b[0m\nat {MAC}, ready\n");
-    let data = [printed.as_bytes(), &[0; 4]].concat();
-    let ends = [
-        ("a fault", vec![0], 10),
-        ("an exit", system_call(syscall::PROCESS_EXIT, &[0]), 0),
-    ];
+fn a_bundle_has_each_log_and_not_the_dump_and_the_run_stays_the_same() {
+    // An invented address. No log and no bundle hides one.
+    const MAC: &str = "02:11:22:33:44:ab";
     let store = Store::new("boot_log_share", None);
-    for (row, end, code) in ends {
-        let program_at = |data_at: u32| {
-            let length = printed.len() as u32;
-            let arguments = [0, data_at, length, data_at + length];
-            [system_call(syscall::TTY_WRITE, &arguments), end.clone()].concat()
-        };
-        let data_at = TEXT + 4 * program_at(TEXT).len() as u32;
-        let eboot = program(&program_at(data_at), &data);
-        std::fs::write(store.root.join(EBOOT), eboot).expect("write the executable");
-        let address = format!("0x{data_at:x}");
-        let range = format!("{address}:20");
-        let flags = [
-            "--trace",
-            "--prescan",
-            "--max-steps",
-            "4096",
-            "--dump-mem-boot",
-            &address,
-            "--dump-mem-fault",
-            &range,
-        ];
-        let (boot_code, _, stderr) =
-            store.boot_in(&flags, &[("CELLGOV_NO_FIRMWARE_DIR", Path::new("1"))]);
-        assert_eq!(boot_code, code, "{row}: {stderr}");
-        let run = run_folders(&store.root.join("log")).pop().expect("a run");
-        let before = files(&run);
-        let report = std::fs::read_to_string(run.join("debug.log")).expect("read the report");
-        // The word of a system call, the first bytes of the text, and a word of
-        // the text that the prescan refuses as an instruction.
-        let marked = [
-            "raw=<bytes 4: 0x44000002>",
-            "37 41 36 42",
-            "<bytes 4: 0x45324631>",
-        ];
-        for text in marked {
-            assert!(report.contains(text), "{row}: no {text:?}:\n{report}");
-        }
-
-        let output = store.root.join(format!("{code}.txt"));
-        let arguments = ["--output".as_ref(), output.as_os_str()];
-        let (share_code, stdout, stderr) = share(&store, &arguments);
-        assert_eq!(share_code, 0, "{row}: {stderr}");
-        assert_eq!(files(&run), before, "{row}");
-        let copy = std::fs::read_to_string(&output).expect("read the copy");
-        for hidden in [&PSID[..8], MAC, "37 41 36 42", "44000002", "45324631"] {
-            assert!(!copy.contains(hidden), "{row}: {hidden:?}:\n{copy}");
-        }
-        assert!(
-            !copy.contains(|c: char| c.is_control() && c != '\n'),
-            "{row}: {copy}"
-        );
-        let dumps = copy.matches("<bytes ").count();
-        assert_eq!(copy.matches(": left out>").count(), dumps, "{row}:\n{copy}");
-        let (_, guest) = copy.split_once("guest's text\n").expect("the guest's text");
-        let expected =
-            "         0 | <hex>\n        33 |  PSID <id> \n        80 | at <mac>, ready\n";
-        assert_eq!(guest, expected, "{row}");
-        for kept in ["masked    <mac> (1)", "left out  dumps of guest memory ("] {
-            assert!(
-                copy.contains(kept) && stdout.contains(kept),
-                "{row}: {stdout}"
-            );
-        }
-        // The store has no home directory.
-        for told in ["no filter finds everything", "the name of a user of the"] {
-            assert!(stderr.contains(told), "{row}: {stderr}");
-        }
-        if code == 10 {
-            assert!(copy.contains(&format!("r4 =0x{data_at:016x}")), "{copy}");
-        }
+    let eboot = program(&[0], MAC.as_bytes());
+    std::fs::write(store.root.join(EBOOT), eboot).expect("write the executable");
+    let identity = format!("132,8,{MAC}");
+    let flags = [
+        "--dump-mem-boot",
+        "0x10000",
+        "--dump-mem-fault",
+        "0x10000:20",
+        "--console-identity",
+        &identity,
+        "--budget",
+        "1",
+    ];
+    let (code, stdout, stderr) =
+        store.boot_in(&flags, &[("CELLGOV_NO_FIRMWARE_DIR", Path::new("1"))]);
+    assert_eq!(code, 10, "{stderr}");
+    let log = store.root.join("log");
+    let run = run_folders(&log).pop().expect("a run");
+    let before = files(&run);
+    let read = |name| std::fs::read_to_string(run.join(name)).expect("read a log");
+    // The bytes of the text, as the dumps of the two flags and those of r0 and
+    // CTR show them.
+    let dumped = "30 32 3a 31 31";
+    let memory = read("memory.log");
+    assert_eq!(memory.matches(dumped).count(), 4, "{memory}");
+    assert_eq!(stdout.matches(dumped).count(), 4, "{stdout}");
+    for name in ["cellgov.log", "timeline.log"] {
+        let log = read(name);
+        assert!(!log.contains(dumped), "{log}");
+        assert!(log.contains("bytes in memory.log>"), "{log}");
+        assert!(log.contains(MAC), "{log}");
     }
+
+    let output = store.root.join("run.tar.gz");
+    let name = run.file_name().expect("a name");
+    let (code, stdout, stderr) = share(&store, &["--output".as_ref(), output.as_os_str()]);
+    assert_eq!((code, &*stderr), (0, ""));
+    let told = format!(
+        "run       {}\nbundle    {}\n",
+        name.to_string_lossy(),
+        output.display()
+    );
+    assert_eq!(stdout, told);
+    assert_eq!(files(&run), before);
+    // The tests of the crate that makes the bundle unpack it.
+    let bundle = cellgov_log::share(&log, None).expect("bundle the run");
+    let written = std::fs::read(&output).expect("read the bundle");
+    assert!(written == bundle.bytes);
 
     // `log share` keeps each file that exists, and the run's own logs are such
     // files.
-    let run = run_folders(&store.root.join("log")).pop().expect("a run");
-    let before = files(&run);
-    let (name, log) = (run.file_name().expect("a name"), run.join("TTY.log"));
-    let (code, _, stderr) = share(&store, &[name, "--output".as_ref(), log.as_os_str()]);
+    let kept = run.join("game.tty");
+    let (code, _, stderr) = share(&store, &[name, "--output".as_ref(), kept.as_os_str()]);
     assert_eq!(code, 1, "{stderr}");
-    assert!(stderr.contains("TTY.log exists already"), "{stderr}");
+    assert!(stderr.contains("game.tty exists already"), "{stderr}");
     assert_eq!(files(&run), before);
 
-    // A copy does not take the place of a compressed log.
+    // A bundle does not take the place of a compressed log.
     let packed = store.root.join("packed.log");
     std::fs::write(store.root.join("packed.log.gz"), "a log").expect("write a file");
     let (code, _, stderr) = share(&store, &["--output".as_ref(), packed.as_os_str()]);

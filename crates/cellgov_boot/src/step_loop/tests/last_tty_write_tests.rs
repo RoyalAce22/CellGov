@@ -126,6 +126,11 @@ fn a_write_whose_commit_raises_an_mfc_exception_still_reaches_the_sink() {
     let end = step_loop(&mut rt, &mut ctx).expect("the loop runs");
     assert_eq!(end.outcome, BootOutcome::Fault);
     assert_eq!(end.event.name, "mfc_exception");
+    let text = cellgov_log::message(&end.event);
+    assert!(
+        text.starts_with("outcome: SPU_MFC_EXCEPTION at step "),
+        "{text}"
+    );
     let notes = narration.notes.borrow();
     assert_eq!(
         notes.last().map(String::as_str),

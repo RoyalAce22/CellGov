@@ -9,7 +9,7 @@ use super::{
 use crate::sink::now_in;
 use crate::BootSink;
 use cellgov_diag::{event, Place};
-use cellgov_log::{guest_bytes, Hypercall, SystemCall};
+use cellgov_log::{Hypercall, SystemCall};
 
 /// Report the step `unit` just retired: its PC, the raw word there, and
 /// the syscall or hypercall it dispatched.
@@ -87,7 +87,7 @@ fn report_trace_tty(
             "       -> tty (partial {readable}/{len}): {text}",
             readable,
             len,
-            text = guest_bytes(readable, &ascii_safe_preview(&bytes)),
+            text = ascii_safe_preview(&bytes),
         )
     } else {
         event!(

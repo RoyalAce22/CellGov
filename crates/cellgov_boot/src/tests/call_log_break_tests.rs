@@ -61,11 +61,9 @@ fn an_invariant_break_is_an_error_the_first_time_at_its_site_and_names_its_threa
         let (stream, level, at, event) = invariant_break(&rt, &taken);
         assert_eq!((stream, level), expected, "{taken:?}");
         assert_eq!(at.thread, unit.map(Thread::Unit));
-        // The mark is around the detail only.
-        let marked = guest_bytes(10, "path /a: b");
         assert_eq!(
             text(&event),
-            format!("lv2 host invariant break at a.site: {marked}: {from}")
+            format!("lv2 host invariant break at a.site: path /a: b: {from}")
         );
     }
 }

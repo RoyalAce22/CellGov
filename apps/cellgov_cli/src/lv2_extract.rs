@@ -112,7 +112,7 @@ pub(crate) fn run(
 /// `output` becomes the name of the file. The caller gave its directory, so it
 /// can still open the file.
 fn to_json(mut doc: Lv2ExtractDoc, store: &Path) -> serde_json::Result<String> {
-    doc.source = mask_of_process(store, &[]).host_path(&doc.source);
+    doc.source = mask_of_process(store).host_path(&doc.source);
     doc.output = output_name(&doc.firmware);
     serde_json::to_string_pretty(&doc)
 }

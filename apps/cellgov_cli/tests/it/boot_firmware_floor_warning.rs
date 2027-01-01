@@ -202,10 +202,6 @@ impl Store {
             // An exported switch would boot with no firmware, and so
             // with no floor warning.
             .env_remove("CELLGOV_NO_FIRMWARE_DIR")
-            // A log hides the name of the user, which can be a word of the
-            // messages.
-            .envs(["USERNAME", "USER", "LOGNAME"].map(|name| (name, "no-such-user")))
-            .envs(["HOME", "USERPROFILE"].map(|name| (name, self.root.join("no-such-user"))))
             .envs(variables.iter().copied())
             .current_dir(workspace_root());
         command

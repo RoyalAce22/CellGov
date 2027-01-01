@@ -3,8 +3,6 @@
 
 use cellgov_mem::GuestMemory;
 
-use cellgov_log::guest_bytes;
-
 pub(crate) fn ascii_safe_preview(bytes: &[u8]) -> String {
     bytes
         .iter()
@@ -25,9 +23,9 @@ pub(crate) fn fetch_raw_at(mem: &GuestMemory, pc: u64) -> Option<u32> {
     Some(u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
 }
 
-/// The instruction word `raw` as `0x%08x`, marked as guest memory.
+/// The instruction word `raw` as `0x%08x`.
 pub(crate) fn raw_word_text(raw: u32) -> String {
-    guest_bytes(4, &format!("0x{raw:08x}"))
+    format!("0x{raw:08x}")
 }
 
 /// `bytes` as two-digit hexadecimal numbers with a space between them.
