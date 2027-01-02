@@ -1,5 +1,5 @@
 use super::tests::stop_text;
-use super::*;
+use cellgov_boot::kernel::KernelRunStop;
 use cellgov_boot::kernel::{DeviceOwnedAccess, DeviceOwnedCause, DeviceOwner};
 use cellgov_ps3_abi::hw::ohci::HC_CONTROL;
 use cellgov_ps3_abi::lv1::device_bus::mmio_region;

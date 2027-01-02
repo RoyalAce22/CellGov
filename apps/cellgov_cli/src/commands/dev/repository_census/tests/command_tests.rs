@@ -2,7 +2,9 @@ use super::*;
 use crate::commands::dev::census_support;
 use crate::commands::dev::DevCommand;
 use crate::commands::Command;
+use cellgov_boot::kernel::KernelRunStop;
 use cellgov_boot::kernel::KernelStorageRequest;
+use cellgov_lv1::HypercallRefusal;
 use cellgov_lv1::SectorSource;
 use cellgov_testkit::scratch::scratch_labeled;
 
@@ -348,10 +350,7 @@ fn the_report_tells_a_program_from_a_module_and_lists_the_storage_requests_on_re
 #[test]
 fn a_missing_table_loads_as_no_rows() {
     let output = scratch_labeled("repository_census_missing");
-    assert_eq!(
-        load_existing(&output.join(REPOSITORY_READ.file())).expect("load"),
-        Vec::new()
-    );
+    assert_eq!(load_existing(&output).expect("load"), Vec::new());
 }
 
 fn bi_rgntotal() -> cellgov_ps3_abi::lv1::repository::RepositoryKey {
@@ -407,7 +406,7 @@ pub(super) fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
 #[test]
 fn a_boot_cut_off_by_its_step_cap_yields_no_rows() {
     assert!(matches!(
-        census_rows(PUP_355, 100, &boot_stopped_by(KernelRunStop::StepCap)),
+        census_rows(PUP_355, 100, &boot_stopped_by(KernelRunStop::StepCap), None),
         Err(RepositoryCensusError::StepCap {
             max_steps: 100,
             steps: 100,
@@ -424,7 +423,7 @@ fn a_boot_stopped_by_a_refused_read_keeps_that_read_as_refused() {
         pc: 0x8000_0000_0000_ce3c,
     });
     let rows =
-        census_rows(PUP_355, 100, &boot_stopped_by(stop)).expect("a refusal is a census end");
+        census_rows(PUP_355, 100, &boot_stopped_by(stop), None).expect("a refusal is a census end");
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].pup_sha256, PUP_355);
     assert_eq!(rows[0].key, bi_rgntotal());

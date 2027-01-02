@@ -4,7 +4,7 @@
 use cellgov_boot::kernel::{DeviceMmioCause, GpuAccess, GpuWindow};
 
 use super::tests::stop_text;
-use super::*;
+use cellgov_boot::kernel::KernelRunStop;
 
 #[test]
 fn a_gpu_stop_names_the_window_the_offset_each_address_and_the_cause() {

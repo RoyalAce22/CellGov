@@ -28,6 +28,7 @@ pub(crate) mod repository_census;
 mod rpcs3_attribute;
 mod spu_census;
 mod spu_disasm;
+pub(crate) mod table_files;
 pub(crate) mod title_census_scope;
 mod titles_gen;
 mod workspace_gen;

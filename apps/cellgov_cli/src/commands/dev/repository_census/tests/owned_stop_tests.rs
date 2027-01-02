@@ -1,7 +1,9 @@
 use super::tests::stop_text;
-use super::*;
+use cellgov_boot::kernel::KernelRunStop;
 use cellgov_boot::kernel::{DeviceOwnedAccess, DeviceOwnedCause, DeviceOwner};
+use cellgov_lv1::HypercallRefusal;
 use cellgov_ps3_abi::hw::ohci::HC_CONTROL;
+use cellgov_ps3_abi::lv1::call as lv1_call;
 use cellgov_ps3_abi::lv1::device_bus::mmio_region;
 
 const EA: u64 = 0x8000_0000_0000_0080;

@@ -7,19 +7,16 @@ use std::sync::Arc;
 
 use cellgov_boot::kernel::{
     program_paths, run_kernel_narrated, CacheVolume, DiskVolume, DiskVolumeError, FlashVolume,
-    FlashVolumeError, KernelRun, KernelRunError, KernelRunStop, KernelServices,
+    FlashVolumeError, HostDependence, KernelRun, KernelRunError, KernelServices,
     SegmentServiceUnavailable, SelfSegmentService,
 };
 use cellgov_diag::{Gap, System};
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
-use cellgov_lv1::{
-    HypercallRefusal, MissingSectors, RefusedSegment, SegmentRefusal, SegmentRequest,
-};
+use cellgov_lv1::{MissingSectors, RefusedSegment, SegmentRequest};
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
 use cellgov_lv2_archive::{self as archive, ExtractionError};
 use cellgov_ps3_abi::format::dev_flash::DEV_FLASH3_MOUNT;
-use cellgov_ps3_abi::lv1::call as lv1_call;
 
 use crate::boot_log::Level;
 use crate::cli::exit::{CommandError, CommandExitCode, Diagnostic};
@@ -32,6 +29,9 @@ use crate::game::StderrSink;
 use crate::guest_output::{GuestOutput, GuestOutputError};
 use crate::lv2_tables::{check_committed_kernel, CommittedKernelError};
 
+use super::super::table_files::{
+    all_present, read_rows, render, shown_path, table_path, write_table, TableFileError,
+};
 use super::report::{
     progress_records, source_records, stop_records, storage_request_record, thread_records, Record,
 };
@@ -162,34 +162,8 @@ enum RepositoryCensusError {
     },
     #[error(transparent)]
     MixedRead(#[from] lv1_archive::MixedRepositoryRead),
-    #[error("read existing {}: {source}", path.display())]
-    Read {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("parse existing {}: {source}", REPOSITORY_READ.name)]
-    Parse {
-        #[source]
-        source: cellgov_archive::ArchiveError,
-    },
-    #[error("render {}: {source}", REPOSITORY_READ.name)]
-    Render {
-        #[source]
-        source: cellgov_archive::ArchiveError,
-    },
-    #[error("create output directory {}: {source}", path.display())]
-    CreateOutput {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("write {}: {source}", path.display())]
-    Write {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
+    #[error(transparent)]
+    Table(#[from] TableFileError),
     #[error(transparent)]
     GuestOutput(#[from] GuestOutputError),
 }
@@ -230,11 +204,10 @@ pub(crate) fn run(
     });
     let nodes: BTreeSet<_> = boot.repository_reads.iter().map(|read| read.key).collect();
     let end = format!(
-        "{} reads, {} nodes, {}/{}",
+        "{} reads, {} nodes, {}",
         boot.repository_reads.len(),
         nodes.len(),
-        args.output_dir.display(),
-        REPOSITORY_READ.file()
+        shown_path(&args.output_dir, &REPOSITORY_READ)
     );
     write_record(out, &Record::new(Level::Info, "repository-census", end))?;
     Ok(CommandExitCode::SUCCESS)
@@ -250,7 +223,7 @@ pub(crate) fn open_guest_output(
     args: &RepositoryCensusArgs,
     quiet: bool,
 ) -> Result<GuestOutput, GuestOutputError> {
-    let table = args.output_dir.join(REPOSITORY_READ.file());
+    let table = table_path(&args.output_dir, &REPOSITORY_READ);
     let others = [
         ("the kernel", args.path.clone()),
         ("the repository read table", table),
@@ -312,14 +285,16 @@ fn emit(
     for record in report(args, &boot, no_segments.as_ref()) {
         write_record(&mut out, &record)?;
     }
-    check_segments(&boot, no_segments.as_ref())?;
-    let fresh = census_rows(&args.pup_sha256, args.max_steps, &boot)?;
-    let path = args.output_dir.join(REPOSITORY_READ.file());
-    let mut rows = load_existing(&path)?;
+    let fresh = census_rows(
+        &args.pup_sha256,
+        args.max_steps,
+        &boot,
+        no_segments.as_ref(),
+    )?;
+    let mut rows = load_existing(&args.output_dir)?;
     lv1_archive::replace_repository_reads(&mut rows, &args.pup_sha256, fresh);
-    let text = lv1_archive::repository_read_tsv(&rows)
-        .map_err(|source| RepositoryCensusError::Render { source })?;
-    write(&path, &text)?;
+    let text = render(&REPOSITORY_READ, lv1_archive::repository_read_tsv(&rows))?;
+    write_table(&args.output_dir, &REPOSITORY_READ, &text)?;
     guest_output?;
     Ok(boot)
 }
@@ -457,61 +432,6 @@ fn opened_records(
     records
 }
 
-/// Checks that the reads of `boot` do not depend on the keys or the memory of this host.
-///
-/// The kernel takes another path after a failed authentication. A boot with no service stops at its
-/// first program segment request, and a boot on a host with too little memory stops at a large
-/// segment. The rows of such a boot must not replace rows in the table.
-///
-/// # Errors
-///
-/// - Returns [`RepositoryCensusError::SegmentKey`] if the service had no key for a program.
-/// - Returns [`RepositoryCensusError::SegmentHostMemory`] if the host had no memory for a segment.
-/// - Returns [`RepositoryCensusError::NoSegmentService`] if the boot stopped at a program segment
-///   request and `no_segments` says why it has no service.
-fn check_segments(
-    boot: &KernelRun,
-    no_segments: Option<&SegmentServiceUnavailable>,
-) -> Result<(), RepositoryCensusError> {
-    let (steps, reads) = (boot.steps, boot.repository_reads.len());
-    for &refused in &boot.refused_segments {
-        match refused.reason {
-            SegmentRefusal::NoKey => {
-                return Err(RepositoryCensusError::SegmentKey {
-                    steps,
-                    reads,
-                    refused,
-                })
-            }
-            SegmentRefusal::NoHostMemory => {
-                return Err(RepositoryCensusError::SegmentHostMemory {
-                    steps,
-                    reads,
-                    refused,
-                })
-            }
-            // Each other reason is the same on each host.
-            SegmentRefusal::Damaged { .. } | SegmentRefusal::Unsupported { .. } => {}
-        }
-    }
-    match (&boot.stop, no_segments) {
-        (
-            KernelRunStop::Refused(HypercallRefusal::UnmodelledInput {
-                number: lv1_call::AUTHENTICATE_PROGRAM_SEGMENT,
-                what,
-                ..
-            }),
-            Some(unavailable),
-        ) => Err(RepositoryCensusError::NoSegmentService {
-            steps,
-            reads,
-            what: *what,
-            unavailable: unavailable.clone(),
-        }),
-        _ => Ok(()),
-    }
-}
-
 /// Checks that the installed `dev_flash` tree `tree` comes from the PUP
 /// `pup_sha256`, which the census rows name.
 ///
@@ -534,76 +454,69 @@ fn check_dev_flash_pup(tree: &Path, pup_sha256: &str) -> Result<(), RepositoryCe
 }
 
 /// Converts one kernel boot's repository reads into rows for `pup_sha256`.
-///
-/// A capped boot stops where the cap falls, and a boot whose sector source fails stops where the
-/// host did not give a file. The rows of such a boot must not replace rows in the table.
+/// `no_segments` says why the boot has no program segment service.
 ///
 /// # Errors
 ///
-/// - Returns [`RepositoryCensusError::StepCap`] if the boot reached its step cap.
-/// - Returns [`RepositoryCensusError::SectorSource`] if the boot stopped because a sector source
-///   gave no bytes. A boot with no source for the region is a census end.
+/// - Returns the error that states the [`HostDependence`] if the boot depends on this host. The
+///   rows of such a boot must not replace rows in the table.
 /// - Returns [`RepositoryCensusError::MixedRead`] if
 ///   [`lv1_archive::repository_read_rows_of`] refuses the reads.
 fn census_rows(
     pup_sha256: &str,
     max_steps: usize,
     boot: &KernelRun,
+    no_segments: Option<&SegmentServiceUnavailable>,
 ) -> Result<Vec<RepositoryReadRow>, RepositoryCensusError> {
-    if matches!(boot.stop, KernelRunStop::StepCap) {
-        return Err(RepositoryCensusError::StepCap {
-            max_steps,
-            steps: boot.steps,
-            reads: boot.repository_reads.len(),
+    let (steps, reads) = (boot.steps, boot.repository_reads.len());
+    if let Some(dependence) = boot.host_dependence(no_segments) {
+        return Err(match dependence {
+            HostDependence::SegmentKey(refused) => RepositoryCensusError::SegmentKey {
+                steps,
+                reads,
+                refused,
+            },
+            HostDependence::SegmentHostMemory(refused) => {
+                RepositoryCensusError::SegmentHostMemory {
+                    steps,
+                    reads,
+                    refused,
+                }
+            }
+            HostDependence::NoSegmentService { what, unavailable } => {
+                RepositoryCensusError::NoSegmentService {
+                    steps,
+                    reads,
+                    what,
+                    unavailable,
+                }
+            }
+            HostDependence::StepCap => RepositoryCensusError::StepCap {
+                max_steps,
+                steps,
+                reads,
+            },
+            HostDependence::SectorSource(missing) => RepositoryCensusError::SectorSource {
+                steps,
+                reads,
+                missing,
+            },
         });
-    }
-    match &boot.missing_sectors {
-        Some(missing @ MissingSectors::Source { .. }) => {
-            return Err(RepositoryCensusError::SectorSource {
-                steps: boot.steps,
-                reads: boot.repository_reads.len(),
-                missing: Box::new(missing.clone()),
-            });
-        }
-        // Each other reason is the same on each host, so the boot is a census end.
-        Some(
-            MissingSectors::NoSource { .. }
-            | MissingSectors::FlagClear { .. }
-            | MissingSectors::FlagSet { .. },
-        )
-        | None => {}
     }
     lv1_archive::repository_read_rows_of(pup_sha256, &boot.repository_reads)
         .map_err(RepositoryCensusError::from)
 }
 
-/// The rows of the table at `path`, or none when no table is there.
-fn load_existing(path: &Path) -> Result<Vec<RepositoryReadRow>, RepositoryCensusError> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(source) => {
-            return Err(RepositoryCensusError::Read {
-                path: path.to_path_buf(),
-                source,
-            })
-        }
-    };
-    cellgov_archive::parse(&REPOSITORY_READ, &text)
-        .and_then(|table| lv1_archive::repository_read_rows(&table))
-        .map_err(|source| RepositoryCensusError::Parse { source })
-}
-
-fn write(path: &Path, text: &str) -> Result<(), RepositoryCensusError> {
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
-    std::fs::create_dir_all(parent).map_err(|source| RepositoryCensusError::CreateOutput {
-        path: parent.to_path_buf(),
-        source,
-    })?;
-    std::fs::write(path, text).map_err(|source| RepositoryCensusError::Write {
-        path: path.to_path_buf(),
-        source,
-    })
+/// The rows of the table under `output_dir`, or none when no table is there.
+fn load_existing(output_dir: &Path) -> Result<Vec<RepositoryReadRow>, TableFileError> {
+    if !all_present(output_dir, &[&REPOSITORY_READ])? {
+        return Ok(Vec::new());
+    }
+    read_rows(
+        output_dir,
+        &REPOSITORY_READ,
+        lv1_archive::repository_read_rows,
+    )
 }
 
 #[cfg(test)]

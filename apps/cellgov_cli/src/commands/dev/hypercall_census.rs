@@ -20,6 +20,8 @@ use crate::cli::reference::Examples;
 use crate::cli::self_load::{decrypt_ppu_self, load_file};
 use crate::lv2_tables::{check_committed_kernel, CommittedKernelError};
 
+use super::table_files::{self, read_rows, render, write_table, TableFileError};
+
 pub(super) const EXAMPLES: Examples = Examples {
     path: "dev hypercall-census",
     lines: &[
@@ -65,44 +67,10 @@ enum HypercallCensusError {
     Extraction(#[from] ExtractionError),
     #[error(transparent)]
     Kernel(#[from] CommittedKernelError),
+    #[error(transparent)]
+    Table(#[from] TableFileError),
     #[error("scan kernel: {0}")]
     Scan(#[from] CallerScanError),
-    #[error(
-        "existing hypercall census is partial under {}; hypercall_site.tsv and \
-         hypercall_unresolved.tsv must both be present or both absent",
-        path.display()
-    )]
-    ExistingPartial { path: PathBuf },
-    #[error("read existing {}: {source}", path.display())]
-    Read {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("parse existing {table}: {source}")]
-    Parse {
-        table: &'static str,
-        #[source]
-        source: cellgov_archive::ArchiveError,
-    },
-    #[error("render {table}: {source}")]
-    Render {
-        table: &'static str,
-        #[source]
-        source: cellgov_archive::ArchiveError,
-    },
-    #[error("create output directory {}: {source}", path.display())]
-    CreateOutput {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("write {}: {source}", path.display())]
-    Write {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
 }
 
 pub(super) fn run(
@@ -186,11 +154,8 @@ fn write_census(
         &HYPERCALL_UNRESOLVED,
         lv1_archive::hypercall_unresolved_tsv(&census.unresolved),
     )?;
-    write(&args.output_dir.join(HYPERCALL_SITE.file()), &site_text)?;
-    write(
-        &args.output_dir.join(HYPERCALL_UNRESOLVED.file()),
-        &unresolved_text,
-    )?;
+    write_table(&args.output_dir, &HYPERCALL_SITE, &site_text)?;
+    write_table(&args.output_dir, &HYPERCALL_UNRESOLVED, &unresolved_text)?;
     Ok(summary)
 }
 
@@ -228,66 +193,21 @@ fn census_of(pup_sha256: &str, sites: &[CallerSite]) -> HypercallCensus {
     }
 }
 
-/// One table's rendered text, or the render error naming the table.
-fn render(
-    table: &cellgov_archive::TableSpec,
-    rendered: Result<String, cellgov_archive::ArchiveError>,
-) -> Result<String, HypercallCensusError> {
-    rendered.map_err(|source| HypercallCensusError::Render {
-        table: table.name,
-        source,
-    })
-}
-
 fn load_existing(output_dir: &Path) -> Result<HypercallCensus, HypercallCensusError> {
-    let site_path = output_dir.join(HYPERCALL_SITE.file());
-    let unresolved_path = output_dir.join(HYPERCALL_UNRESOLVED.file());
-    match (site_path.is_file(), unresolved_path.is_file()) {
-        (false, false) => Ok(HypercallCensus::default()),
-        (true, true) => Ok(HypercallCensus {
-            sites: read_rows(
-                &site_path,
-                &HYPERCALL_SITE,
-                lv1_archive::hypercall_site_rows,
-            )?,
-            unresolved: read_rows(
-                &unresolved_path,
-                &HYPERCALL_UNRESOLVED,
-                lv1_archive::hypercall_unresolved_rows,
-            )?,
-        }),
-        _ => Err(HypercallCensusError::ExistingPartial {
-            path: output_dir.to_path_buf(),
-        }),
+    if !table_files::all_present(output_dir, &[&HYPERCALL_SITE, &HYPERCALL_UNRESOLVED])? {
+        return Ok(HypercallCensus::default());
     }
-}
-
-fn read_rows<T>(
-    path: &Path,
-    spec: &'static cellgov_archive::TableSpec,
-    rows: fn(&cellgov_archive::Table) -> Result<Vec<T>, cellgov_archive::ArchiveError>,
-) -> Result<Vec<T>, HypercallCensusError> {
-    let text = std::fs::read_to_string(path).map_err(|source| HypercallCensusError::Read {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    cellgov_archive::parse(spec, &text)
-        .and_then(|table| rows(&table))
-        .map_err(|source| HypercallCensusError::Parse {
-            table: spec.name,
-            source,
-        })
-}
-
-fn write(path: &Path, text: &str) -> Result<(), HypercallCensusError> {
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
-    std::fs::create_dir_all(parent).map_err(|source| HypercallCensusError::CreateOutput {
-        path: parent.to_path_buf(),
-        source,
-    })?;
-    std::fs::write(path, text).map_err(|source| HypercallCensusError::Write {
-        path: path.to_path_buf(),
-        source,
+    Ok(HypercallCensus {
+        sites: read_rows(
+            output_dir,
+            &HYPERCALL_SITE,
+            lv1_archive::hypercall_site_rows,
+        )?,
+        unresolved: read_rows(
+            output_dir,
+            &HYPERCALL_UNRESOLVED,
+            lv1_archive::hypercall_unresolved_rows,
+        )?,
     })
 }
 

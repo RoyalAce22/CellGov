@@ -235,13 +235,15 @@ fn the_emitter_replaces_its_pups_rows_and_keeps_another_pups() {
             })
             .collect(),
     };
-    write(
-        &output.join(HYPERCALL_SITE.file()),
+    write_table(
+        &output,
+        &HYPERCALL_SITE,
         &lv1_archive::hypercall_site_tsv(&held.sites).expect("render"),
     )
     .expect("write");
-    write(
-        &output.join(HYPERCALL_UNRESOLVED.file()),
+    write_table(
+        &output,
+        &HYPERCALL_UNRESOLVED,
         &lv1_archive::hypercall_unresolved_tsv(&held.unresolved).expect("render"),
     )
     .expect("write");
@@ -361,13 +363,14 @@ fn the_emitter_reports_each_escape_walk_that_stopped_at_a_limit() {
 #[test]
 fn an_existing_archive_with_one_hypercall_table_is_refused_as_partial() {
     let output = scratch_labeled("hypercall_census_partial");
-    write(
-        &output.join(HYPERCALL_SITE.file()),
+    write_table(
+        &output,
+        &HYPERCALL_SITE,
         &lv1_archive::hypercall_site_tsv(&[]).expect("render"),
     )
     .expect("write");
     assert!(matches!(
         load_existing(output.as_ref()),
-        Err(HypercallCensusError::ExistingPartial { .. })
+        Err(HypercallCensusError::Table(TableFileError::Partial { .. }))
     ));
 }

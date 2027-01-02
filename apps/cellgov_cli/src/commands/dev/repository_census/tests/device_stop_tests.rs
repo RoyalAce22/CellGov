@@ -1,5 +1,5 @@
 use super::tests::stop_text;
-use super::*;
+use cellgov_boot::kernel::KernelRunStop;
 use cellgov_boot::kernel::{DeviceMmioAccess, DeviceMmioCause};
 use cellgov_ps3_abi::lv1::device_bus::{mmio_region, MMIO_REAL_BASE};
 

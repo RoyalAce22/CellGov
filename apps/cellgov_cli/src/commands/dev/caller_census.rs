@@ -25,6 +25,8 @@ use crate::composition::refusal::firmware_refusal;
 use cellgov_install::store::inventory::{FirmwareEntry, InventoryError, StoreInventory};
 use cellgov_install::store::select::{select_firmware, FirmwareSelectError};
 
+use super::table_files::{self, read_rows, render, write_table, TableFileError};
+
 pub(super) const EXAMPLES: Examples = Examples {
     path: "dev caller-census",
     lines: &[
@@ -132,40 +134,8 @@ enum CallerCensusError {
     FirmwareRows(#[source] cellgov_archive::FirmwareTableError),
     #[error(transparent)]
     PupTable(#[from] crate::lv2_tables::CommittedPupError),
-    #[error("read existing {}: {source}", path.display())]
-    ExistingRead {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("existing caller census is partial under {}; all three tables must be present", path.display())]
-    ExistingPartial { path: PathBuf },
-    #[error("parse existing {table}.tsv: {source}")]
-    ExistingParse {
-        table: &'static str,
-        #[source]
-        source: ArchiveError,
-    },
-    #[error("render {table}.tsv: {source}")]
-    Render {
-        table: &'static str,
-        #[source]
-        source: ArchiveError,
-    },
-    #[error("create output directory {}: {source}", path.display())]
-    CreateOutput {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("output table path {} has no parent", path.display())]
-    OutputParent { path: PathBuf },
-    #[error("write {}: {source}", path.display())]
-    Write {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
+    #[error(transparent)]
+    Table(#[from] TableFileError),
     #[error("key vault: {0}")]
     Vault(#[from] KeyVaultError),
 }
@@ -356,56 +326,25 @@ fn push_rows(census: &mut CallerCensus, pup_sha256: &str, module: &str, callers:
 }
 
 fn merge_existing(output_dir: &Path, tables: &mut CensusTables) -> Result<(), CallerCensusError> {
-    let specs = [&CALLER, &CALLER_UNRESOLVED, &REACH];
-    let paths: Vec<PathBuf> = specs
-        .iter()
-        .map(|spec| output_dir.join(spec.file()))
-        .collect();
-    let present = paths.iter().filter(|path| path.is_file()).count();
-    if present == 0 {
+    if !table_files::all_present(output_dir, &[&CALLER, &CALLER_UNRESOLVED, &REACH])? {
         return Ok(());
-    }
-    if present != paths.len() {
-        return Err(CallerCensusError::ExistingPartial {
-            path: output_dir.to_path_buf(),
-        });
     }
     let pups = crate::lv2_tables::committed_pup_rows()?;
     let valid: BTreeSet<&str> = pups.iter().map(|row| row.pup_sha256.as_str()).collect();
     let existing = CallerCensus {
-        caller: read_existing(output_dir, &CALLER, archive::caller_rows)?,
-        unresolved: read_existing(
+        caller: read_rows(output_dir, &CALLER, archive::caller_rows)?,
+        unresolved: read_rows(
             output_dir,
             &CALLER_UNRESOLVED,
             archive::caller_unresolved_rows,
         )?,
-        reach: read_existing(output_dir, &REACH, archive::reach_rows)?,
+        reach: read_rows(output_dir, &REACH, archive::reach_rows)?,
     };
     tables.census.merge_existing(existing, &valid);
     Ok(())
 }
 
-fn read_existing<T>(
-    output_dir: &Path,
-    spec: &'static cellgov_archive::TableSpec,
-    rows: fn(&cellgov_archive::Table) -> Result<Vec<T>, cellgov_archive::ArchiveError>,
-) -> Result<Vec<T>, CallerCensusError> {
-    let path = output_dir.join(spec.file());
-    let text = std::fs::read_to_string(&path)
-        .map_err(|source| CallerCensusError::ExistingRead { path, source })?;
-    cellgov_archive::parse(spec, &text)
-        .and_then(|table| rows(&table))
-        .map_err(|source| CallerCensusError::ExistingParse {
-            table: spec.name,
-            source,
-        })
-}
-
-fn write_tables(output_dir: &Path, tables: &CensusTables) -> Result<(), CallerCensusError> {
-    std::fs::create_dir_all(output_dir).map_err(|source| CallerCensusError::CreateOutput {
-        path: output_dir.to_path_buf(),
-        source,
-    })?;
+fn write_tables(output_dir: &Path, tables: &CensusTables) -> Result<(), TableFileError> {
     let census = &tables.census;
     for (spec, rendered) in [
         (&CALLER, archive::caller_tsv(&census.caller)),
@@ -415,19 +354,7 @@ fn write_tables(output_dir: &Path, tables: &CensusTables) -> Result<(), CallerCe
         ),
         (&REACH, archive::reach_tsv(&census.reach)),
     ] {
-        let text = rendered.map_err(|source| CallerCensusError::Render {
-            table: spec.name,
-            source,
-        })?;
-        let path = output_dir.join(spec.file());
-        let parent = path
-            .parent()
-            .ok_or_else(|| CallerCensusError::OutputParent { path: path.clone() })?;
-        std::fs::create_dir_all(parent).map_err(|source| CallerCensusError::CreateOutput {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-        std::fs::write(&path, text).map_err(|source| CallerCensusError::Write { path, source })?;
+        write_table(output_dir, spec, &render(spec, rendered)?)?;
     }
     Ok(())
 }

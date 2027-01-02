@@ -20,6 +20,8 @@ use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::self_load::{decrypt_ppu_self, load_file};
 
+use super::table_files::{self, read_rows, render, write_table, write_text, TableFileError};
+
 pub(super) const EXAMPLES: Examples = Examples {
     path: "dev lv2-census",
     lines: &[
@@ -70,40 +72,10 @@ enum Lv2CensusError {
     Extraction(#[from] ExtractionError),
     #[error("{0}; pass --replace-version to accept the movement")]
     Movement(#[source] ExtractionError),
-    #[error("existing kernel census is partial under {}; kernel.tsv, stub.tsv, subentry.tsv, and gate.tsv must all be present", path.display())]
-    ExistingPartial { path: PathBuf },
-    #[error("read existing {}: {source}", path.display())]
-    Read {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("parse existing {table}: {source}")]
-    Parse {
-        table: &'static str,
-        #[source]
-        source: cellgov_archive::ArchiveError,
-    },
-    #[error("render {table}: {source}")]
-    Render {
-        table: &'static str,
-        #[source]
-        source: cellgov_archive::ArchiveError,
-    },
+    #[error(transparent)]
+    Table(#[from] TableFileError),
     #[error("firmware {fw} census differs from the existing {}", path.display())]
     CensusConflict { fw: String, path: PathBuf },
-    #[error("create output directory {}: {source}", path.display())]
-    CreateOutput {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("write {}: {source}", path.display())]
-    Write {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
 }
 
 pub(super) fn run(
@@ -202,17 +174,6 @@ fn emit(args: &Lv2CensusArgs, elf: &[u8]) -> Result<EmitSummary, Lv2CensusError>
         subentries: new_subentry_count,
         gated: gated_count,
         removed_pups,
-    })
-}
-
-/// One table's rendered text, or the render error naming the table.
-fn render(
-    table: &cellgov_archive::TableSpec,
-    rendered: Result<String, cellgov_archive::ArchiveError>,
-) -> Result<String, Lv2CensusError> {
-    rendered.map_err(|source| Lv2CensusError::Render {
-        table: table.name,
-        source,
     })
 }
 
@@ -351,44 +312,16 @@ fn build_gate_rows(pup_sha256: &str, gates: &BTreeMap<usize, Lv2Gate>) -> Vec<Ga
 }
 
 fn load_existing(output_dir: &Path) -> Result<ExtractedRows, Lv2CensusError> {
-    let kernel_path = output_dir.join(KERNEL.file());
-    let stub_path = output_dir.join(STUB.file());
-    let subentry_path = output_dir.join(SUBENTRY.file());
-    let gate_path = output_dir.join(CAPABILITY_GATE.file());
-    match (
-        kernel_path.is_file(),
-        stub_path.is_file(),
-        subentry_path.is_file(),
-        gate_path.is_file(),
-    ) {
-        (false, false, false, false) => Ok(ExtractedRows::default()),
-        (true, true, true, true) => Ok(ExtractedRows {
-            kernels: read_rows(&kernel_path, &KERNEL, archive::kernel_rows)?,
-            stubs: read_rows(&stub_path, &STUB, archive::stub_rows)?,
-            subentries: read_rows(&subentry_path, &SUBENTRY, archive::subentry_rows)?,
-            gates: read_rows(&gate_path, &CAPABILITY_GATE, archive::gate_rows)?,
-        }),
-        _ => Err(Lv2CensusError::ExistingPartial {
-            path: output_dir.to_path_buf(),
-        }),
+    let specs = [&KERNEL, &STUB, &SUBENTRY, &CAPABILITY_GATE];
+    if !table_files::all_present(output_dir, &specs)? {
+        return Ok(ExtractedRows::default());
     }
-}
-
-fn read_rows<T>(
-    path: &Path,
-    spec: &'static cellgov_archive::TableSpec,
-    rows: fn(&cellgov_archive::Table) -> Result<Vec<T>, cellgov_archive::ArchiveError>,
-) -> Result<Vec<T>, Lv2CensusError> {
-    let text = std::fs::read_to_string(path).map_err(|source| Lv2CensusError::Read {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    cellgov_archive::parse(spec, &text)
-        .and_then(|table| rows(&table))
-        .map_err(|source| Lv2CensusError::Parse {
-            table: spec.name,
-            source,
-        })
+    Ok(ExtractedRows {
+        kernels: read_rows(output_dir, &KERNEL, archive::kernel_rows)?,
+        stubs: read_rows(output_dir, &STUB, archive::stub_rows)?,
+        subentries: read_rows(output_dir, &SUBENTRY, archive::subentry_rows)?,
+        gates: read_rows(output_dir, &CAPABILITY_GATE, archive::gate_rows)?,
+    })
 }
 
 fn write_all(
@@ -399,21 +332,17 @@ fn write_all(
     subentry_text: &str,
     gate_text: &str,
 ) -> Result<(), Lv2CensusError> {
-    let census_dir = args.output_dir.join("census");
-    std::fs::create_dir_all(&census_dir).map_err(|source| Lv2CensusError::CreateOutput {
-        path: census_dir.clone(),
-        source,
-    })?;
     let census_path = args.output_dir.join(archive::census_file(&args.fw));
-    let existing = if census_path.is_file() {
-        Some(
-            std::fs::read_to_string(&census_path).map_err(|source| Lv2CensusError::Read {
-                path: census_path.clone(),
+    let existing = match std::fs::read_to_string(&census_path) {
+        Ok(text) => Some(text),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(source) => {
+            return Err(TableFileError::Read {
+                path: census_path,
                 source,
-            })?,
-        )
-    } else {
-        None
+            }
+            .into())
+        }
     };
     let write_census = match archive::census_needs_write(
         existing.as_deref(),
@@ -431,25 +360,13 @@ fn write_all(
         Err(error) => return Err(error.into()),
     };
     if write_census {
-        write(&census_path, census_text)?;
+        write_text(&census_path, census_text)?;
     }
-    write(&args.output_dir.join(KERNEL.file()), kernel_text)?;
-    write(&args.output_dir.join(STUB.file()), stub_text)?;
-    write(&args.output_dir.join(SUBENTRY.file()), subentry_text)?;
-    write(&args.output_dir.join(CAPABILITY_GATE.file()), gate_text)?;
+    write_table(&args.output_dir, &KERNEL, kernel_text)?;
+    write_table(&args.output_dir, &STUB, stub_text)?;
+    write_table(&args.output_dir, &SUBENTRY, subentry_text)?;
+    write_table(&args.output_dir, &CAPABILITY_GATE, gate_text)?;
     Ok(())
-}
-
-fn write(path: &Path, text: &str) -> Result<(), Lv2CensusError> {
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
-    std::fs::create_dir_all(parent).map_err(|source| Lv2CensusError::CreateOutput {
-        path: parent.to_path_buf(),
-        source,
-    })?;
-    std::fs::write(path, text).map_err(|source| Lv2CensusError::Write {
-        path: path.to_path_buf(),
-        source,
-    })
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {

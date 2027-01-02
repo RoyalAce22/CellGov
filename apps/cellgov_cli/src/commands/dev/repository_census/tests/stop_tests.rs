@@ -2,7 +2,9 @@ use super::tests::{boot_stopped_by, shown, stop_text};
 use super::*;
 use crate::cli::exit::CommandExitCode;
 use cellgov_boot::kernel::KernelPosition;
+use cellgov_boot::kernel::KernelRunStop;
 use cellgov_effects::FaultKind;
+use cellgov_lv1::HypercallRefusal;
 use cellgov_lv1::{PausedThread, SectorSourceError};
 use cellgov_ppu::exec::PpuFault;
 
@@ -204,7 +206,10 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
             )
         );
     }
-    assert_eq!(census_rows("00", 10, &boot).expect("a census end"), vec![]);
+    assert_eq!(
+        census_rows("00", 10, &boot, None).expect("a census end"),
+        vec![]
+    );
 
     // The commit of a step that faults can also complete the read.
     let fault = FaultKind::Guest(0x0000_0007);
@@ -264,7 +269,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
             ..boot.clone()
         };
         // The message counts the run's own 10 steps under a cap of 100.
-        let error = census_rows("00", 100, &failed).expect_err(text);
+        let error = census_rows("00", 100, &failed, None).expect_err(text);
         assert_eq!(
             error.to_string(),
             format!("no rows, 10 steps, 1 reads: region 2 of storage device 4: {text}")
@@ -283,7 +288,10 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         missing_sectors: Some(MissingSectors::FlagClear { device, region }),
         ..boot.clone()
     };
-    assert_eq!(census_rows("00", 10, &clear).expect("a census end"), vec![]);
+    assert_eq!(
+        census_rows("00", 10, &clear, None).expect("a census end"),
+        vec![]
+    );
     let text = shown(&stop_records(&clear, 10));
     let line = "Fatal storage: Stopped: not modelled: a storage transfer, when flag bit 2 is clear";
     assert_eq!(text.lines().next(), Some(line));
@@ -389,7 +397,7 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
         progress: Default::default(),
     };
     assert_eq!(
-        census_rows("00", 10, &boot).expect("a pause is where CellGov stops the boot"),
+        census_rows("00", 10, &boot, None).expect("a pause is where CellGov stops the boot"),
         vec![RepositoryReadRow {
             pup_sha256: "00".to_string(),
             key,

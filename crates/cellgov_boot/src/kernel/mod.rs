@@ -17,6 +17,7 @@ mod disk_volume;
 mod flash_volume;
 mod from_entry;
 mod gpu_access;
+mod host_dependence;
 mod host_tree;
 mod map;
 mod program_path;
@@ -42,6 +43,7 @@ pub use from_entry::{
     KernelSystemCall, TracedKernelRun, RECENT_PCS,
 };
 pub use gpu_access::{GpuAccess, GpuWindow};
+pub use host_dependence::HostDependence;
 pub use host_tree::HostTreeError;
 pub use map::{KernelImage, KernelMapError};
 pub use program_path::program_paths;

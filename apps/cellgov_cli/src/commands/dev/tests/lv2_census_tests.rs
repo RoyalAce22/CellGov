@@ -118,6 +118,22 @@ fn changed_census_requires_an_explicit_version_replacement() {
         std::fs::read_to_string(&path).expect("read census"),
         "new\n"
     );
+
+    // A census that the host does not read is refused, and is never taken as absent.
+    std::fs::remove_file(&path).expect("remove census");
+    std::fs::create_dir(&path).expect("a directory with the census name");
+    let unread = write_all(&args, "new\n", "moved\n", "stub\n", "subentry\n", "gate\n");
+    assert!(
+        matches!(
+            &unread,
+            Err(Lv2CensusError::Table(TableFileError::Read { path: named, .. })) if *named == path
+        ),
+        "{unread:?}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(output.join(KERNEL.file())).expect("read kernel table"),
+        "kernel\n"
+    );
 }
 
 #[test]
@@ -137,6 +153,6 @@ fn an_existing_archive_without_subentries_is_refused_as_partial() {
 
     assert!(matches!(
         load_existing(output.as_ref()),
-        Err(Lv2CensusError::ExistingPartial { .. })
+        Err(Lv2CensusError::Table(TableFileError::Partial { .. }))
     ));
 }

@@ -2,6 +2,8 @@
 //! says about the service, and the boots that give no rows.
 
 use super::*;
+use cellgov_boot::kernel::KernelRunStop;
+use cellgov_lv1::{HypercallRefusal, SegmentRefusal};
 
 static UNAVAILABLE: SegmentServiceUnavailable = SegmentServiceUnavailable::DecryptDisabled;
 
@@ -81,7 +83,7 @@ fn a_boot_whose_reads_depend_on_the_hosts_keys_or_memory_gives_no_rows() {
     ];
     for (row, boot, expected) in rows {
         let unavailable = boot.segment_service.is_none().then_some(&UNAVAILABLE);
-        let error = check_segments(&boot, unavailable).err();
+        let error = census_rows("00", 100, &boot, unavailable).err();
         assert_eq!(error.map(|error| error.to_string()), expected, "{row}");
     }
 }

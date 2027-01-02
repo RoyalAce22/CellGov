@@ -5,7 +5,7 @@ use cellgov_boot::kernel::{SpeAreaAccess, SpeAreaCause};
 use cellgov_core::SpuAreaRefusal;
 
 use super::tests::stop_text;
-use super::*;
+use cellgov_boot::kernel::KernelRunStop;
 
 /// The stop at `offset` in the area of the physical SPU 3, which starts at
 /// real address 0x20000080000.

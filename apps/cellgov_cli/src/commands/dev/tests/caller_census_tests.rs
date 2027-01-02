@@ -208,6 +208,6 @@ fn a_partial_existing_census_is_refused() {
     std::fs::remove_file(root.join(REACH.file())).expect("remove one table");
     assert!(matches!(
         merge_existing(&root, &mut empty),
-        Err(CallerCensusError::ExistingPartial { .. })
+        Err(CallerCensusError::Table(TableFileError::Partial { .. }))
     ));
 }
