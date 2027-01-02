@@ -1768,29 +1768,29 @@ pub(super) fn positions(code: &Code, address: u64) -> impl Iterator<Item = (usiz
 }
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_ctr_flow_bound_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_ctr_flow_bound_tests.rs"]
 mod bound_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_ctr_flow_inject_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_ctr_flow_inject_tests.rs"]
 mod inject_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_ctr_flow_srr_inject_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_ctr_flow_srr_inject_tests.rs"]
 mod srr_inject_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_ctr_flow_ranged_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_ctr_flow_ranged_tests.rs"]
 mod ranged_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_ctr_flow_widen_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_ctr_flow_widen_tests.rs"]
 mod widen_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_ctr_flow_unwritten_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_ctr_flow_unwritten_tests.rs"]
 mod unwritten_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_ctr_flow_hypercall_console_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_ctr_flow_hypercall_console_tests.rs"]
 mod hypercall_console_tests;

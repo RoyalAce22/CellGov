@@ -1333,5 +1333,5 @@ impl Worklist {
 }
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_join_flow_counted_entry_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_join_flow_counted_entry_tests.rs"]
 mod counted_entry_tests;

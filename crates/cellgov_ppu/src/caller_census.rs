@@ -933,381 +933,381 @@ fn gpr_run(first: u8, count: u32) -> u32 {
 }
 
 #[cfg(test)]
-#[path = "tests/caller_census_tests.rs"]
+#[path = "tests/caller_census/caller_census_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_refused_tests.rs"]
+#[path = "tests/caller_census/caller_census_refused_tests.rs"]
 mod refused_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_update_form_tests.rs"]
+#[path = "tests/caller_census/caller_census_update_form_tests.rs"]
 mod update_form_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_tests.rs"]
 mod hypercall_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_shape_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_shape_tests.rs"]
 mod hypercall_shape_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_entry_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_entry_tests.rs"]
 mod hypercall_entry_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_mode_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_mode_tests.rs"]
 mod hypercall_real_mode_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_mode_indirect_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_mode_indirect_tests.rs"]
 mod hypercall_real_mode_indirect_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_mode_switch_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_mode_switch_tests.rs"]
 mod hypercall_real_mode_switch_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_decrement_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_decrement_tests.rs"]
 mod hypercall_ctr_decrement_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_call_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_call_tests.rs"]
 mod hypercall_ctr_call_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_toc_candidate_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_toc_candidate_tests.rs"]
 mod hypercall_toc_candidate_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_written_gprs_tests.rs"]
+#[path = "tests/caller_census/caller_census_written_gprs_tests.rs"]
 mod written_gprs_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_mode_join_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_mode_join_tests.rs"]
 mod hypercall_real_mode_join_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_join_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_join_tests.rs"]
 mod hypercall_ctr_join_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_virtual_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_virtual_tests.rs"]
 mod hypercall_ctr_virtual_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_rfid_low_bits_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_rfid_low_bits_tests.rs"]
 mod hypercall_rfid_low_bits_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_mode_alias_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_mode_alias_tests.rs"]
 mod hypercall_real_mode_alias_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_rfid_real_mode_low_bits_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_rfid_real_mode_low_bits_tests.rs"]
 mod hypercall_rfid_real_mode_low_bits_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_jump_table_low_bits_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_jump_table_low_bits_tests.rs"]
 mod hypercall_jump_table_low_bits_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_copy_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_copy_tests.rs"]
 mod hypercall_ctr_copy_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_return_copy_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_return_copy_tests.rs"]
 mod hypercall_ctr_return_copy_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_stack_copy_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_stack_copy_tests.rs"]
 mod hypercall_ctr_stack_copy_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_alias_constant_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_alias_constant_tests.rs"]
 mod hypercall_real_alias_constant_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_alias_named_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_alias_named_tests.rs"]
 mod hypercall_real_alias_named_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_alias_word_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_alias_word_tests.rs"]
 mod hypercall_real_alias_word_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_sign_extended_word_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_sign_extended_word_tests.rs"]
 mod hypercall_sign_extended_word_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_constant_join_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_constant_join_tests.rs"]
 mod hypercall_constant_join_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_constant_escape_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_constant_escape_tests.rs"]
 mod hypercall_constant_escape_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_cut_off_walk_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_cut_off_walk_tests.rs"]
 mod hypercall_cut_off_walk_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_callee_stack_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_callee_stack_tests.rs"]
 mod hypercall_ctr_callee_stack_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_invalid_form_tests.rs"]
+#[path = "tests/caller_census/caller_census_invalid_form_tests.rs"]
 mod invalid_form_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_rfid_low_word_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_rfid_low_word_tests.rs"]
 mod hypercall_rfid_low_word_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_mode32_branch_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_mode32_branch_tests.rs"]
 mod hypercall_mode32_branch_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_mode32_review_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_mode32_review_tests.rs"]
 mod hypercall_mode32_review_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_rfid_lost_srr0_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_rfid_lost_srr0_tests.rs"]
 mod hypercall_rfid_lost_srr0_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_join_drop_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_join_drop_tests.rs"]
 mod hypercall_join_drop_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_jump_table_alias_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_jump_table_alias_tests.rs"]
 mod hypercall_jump_table_alias_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_jump_table_entry_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_jump_table_entry_tests.rs"]
 mod hypercall_jump_table_entry_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_reach_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_reach_tests.rs"]
 mod hypercall_reach_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_skip_return_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_skip_return_tests.rs"]
 mod hypercall_skip_return_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_slot_base_return_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_slot_base_return_tests.rs"]
 mod hypercall_slot_base_return_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_slot_return_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_slot_return_tests.rs"]
 mod hypercall_slot_return_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_stepped_lr_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_stepped_lr_tests.rs"]
 mod hypercall_stepped_lr_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_stepped_slot_return_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_stepped_slot_return_tests.rs"]
 mod hypercall_stepped_slot_return_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_storage_lost_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_storage_lost_tests.rs"]
 mod hypercall_storage_lost_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_toc_drop_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_toc_drop_tests.rs"]
 mod hypercall_toc_drop_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_progression_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_progression_tests.rs"]
 mod hypercall_progression_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_progression_mode32_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_progression_mode32_tests.rs"]
 mod hypercall_progression_mode32_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_counted_loop_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_counted_loop_tests.rs"]
 mod hypercall_counted_loop_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_loaded_step_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_loaded_step_tests.rs"]
 mod hypercall_loaded_step_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_named_data_branch_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_named_data_branch_tests.rs"]
 mod hypercall_named_data_branch_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_call_return_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_call_return_tests.rs"]
 mod hypercall_call_return_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_unfollowed_write_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_unfollowed_write_tests.rs"]
 mod hypercall_unfollowed_write_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_flag_lost_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_flag_lost_tests.rs"]
 mod hypercall_flag_lost_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_flag_cell_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_flag_cell_tests.rs"]
 mod hypercall_flag_cell_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_vector_cell_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_vector_cell_tests.rs"]
 mod hypercall_vector_cell_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_bcctr_return_copy_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_bcctr_return_copy_tests.rs"]
 mod hypercall_ctr_bcctr_return_copy_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_memory_copy_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_memory_copy_tests.rs"]
 mod hypercall_ctr_memory_copy_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_string_slots_console_tests.rs"]
+#[path = "tests/caller_census/caller_census_string_slots_console_tests.rs"]
 mod string_slots_console_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_unwritten_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_unwritten_tests.rs"]
 mod hypercall_ctr_unwritten_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_copy_unfollowed_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_copy_unfollowed_tests.rs"]
 mod hypercall_ctr_copy_unfollowed_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_fp_vector_copy_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_fp_vector_copy_tests.rs"]
 mod hypercall_ctr_fp_vector_copy_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_vector_table_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_vector_table_tests.rs"]
 mod hypercall_vector_table_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_rfid_walk_end_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_rfid_walk_end_tests.rs"]
 mod hypercall_rfid_walk_end_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_msr_bits_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_msr_bits_tests.rs"]
 mod hypercall_msr_bits_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_closed_branch_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_closed_branch_tests.rs"]
 mod hypercall_closed_branch_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_alias_gate_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_alias_gate_tests.rs"]
 mod hypercall_alias_gate_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_hrfid_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_hrfid_tests.rs"]
 mod hypercall_hrfid_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_closed_alias_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_closed_alias_tests.rs"]
 mod hypercall_closed_alias_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_return_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_return_tests.rs"]
 mod hypercall_real_return_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_translation_on_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_translation_on_tests.rs"]
 mod hypercall_translation_on_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_context_restore_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_context_restore_tests.rs"]
 mod hypercall_context_restore_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_saved_srr_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_saved_srr_tests.rs"]
 mod hypercall_saved_srr_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_closed_writer_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_closed_writer_tests.rs"]
 mod hypercall_closed_writer_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_mode32_join_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_mode32_join_tests.rs"]
 mod hypercall_mode32_join_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_switch_toc_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_switch_toc_tests.rs"]
 mod hypercall_switch_toc_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_written_r2_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_written_r2_tests.rs"]
 mod hypercall_written_r2_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_indirect_written_r2_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_indirect_written_r2_tests.rs"]
 mod hypercall_indirect_written_r2_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_return_point_toc_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_return_point_toc_tests.rs"]
 mod hypercall_return_point_toc_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_exit_toc_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_exit_toc_tests.rs"]
 mod hypercall_exit_toc_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_rfid_lost_srr0_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_rfid_lost_srr0_tests.rs"]
 mod hypercall_real_rfid_lost_srr0_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_low_alias_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_low_alias_tests.rs"]
 mod hypercall_real_low_alias_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_mode32_successor_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_mode32_successor_tests.rs"]
 mod hypercall_mode32_successor_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_mode32_direct_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_mode32_direct_tests.rs"]
 mod hypercall_mode32_direct_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_mode32_wrap_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_mode32_wrap_tests.rs"]
 mod hypercall_mode32_wrap_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_target_low_alias_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_target_low_alias_tests.rs"]
 mod hypercall_target_low_alias_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_loaded_ctr_call_toc_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_loaded_ctr_call_toc_tests.rs"]
 mod hypercall_loaded_ctr_call_toc_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_direct_target_join_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_direct_target_join_tests.rs"]
 mod hypercall_direct_target_join_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_mode32_wrap_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_mode32_wrap_tests.rs"]
 mod hypercall_real_mode32_wrap_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_real_forms_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_real_forms_tests.rs"]
 mod hypercall_real_forms_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_ctr_srr0_copy_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_ctr_srr0_copy_tests.rs"]
 mod hypercall_ctr_srr0_copy_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_seam_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_seam_tests.rs"]
 mod hypercall_seam_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_sc_lr_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_sc_lr_tests.rs"]
 mod hypercall_sc_lr_tests;
 
 #[cfg(test)]
-#[path = "tests/caller_census_hypercall_sc_ctr_tests.rs"]
+#[path = "tests/caller_census/caller_census_hypercall_sc_ctr_tests.rs"]
 mod hypercall_sc_ctr_tests;

@@ -972,13 +972,13 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
 }
 
 #[cfg(test)]
-#[path = "tests/decode_tests.rs"]
+#[path = "tests/decode/decode_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/decode_proptests.rs"]
+#[path = "tests/decode/decode_proptests.rs"]
 mod proptests;
 
 #[cfg(test)]
-#[path = "tests/decode_vscr_tests.rs"]
+#[path = "tests/decode/decode_vscr_tests.rs"]
 mod vscr_tests;

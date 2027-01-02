@@ -315,5 +315,5 @@ impl SlotSet {
 }
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_slot_set_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_slot_set_tests.rs"]
 mod tests;

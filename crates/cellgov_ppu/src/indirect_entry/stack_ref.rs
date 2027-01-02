@@ -727,5 +727,5 @@ fn join_map<K: Ord + Copy>(own: &mut BTreeMap<K, StackRef>, other: &BTreeMap<K, 
 }
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_stack_ref_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_stack_ref_tests.rs"]
 mod tests;

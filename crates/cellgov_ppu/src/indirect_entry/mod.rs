@@ -53,125 +53,125 @@ use crate::hypercall_cfg::{Code, CodeSegment};
 use crate::instruction::PpuInstruction;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_partial_constant_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_partial_constant_tests.rs"]
 mod partial_constant_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_toc_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_toc_tests.rs"]
 mod toc_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_path_end_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_path_end_tests.rs"]
 mod path_end_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_function_toc_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_function_toc_tests.rs"]
 mod function_toc_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_toc_candidate_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_toc_candidate_tests.rs"]
 mod toc_candidate_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_rfid_low_word_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_rfid_low_word_tests.rs"]
 mod rfid_low_word_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_lost_srr_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_lost_srr_tests.rs"]
 mod lost_srr_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_join_drop_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_join_drop_tests.rs"]
 mod join_drop_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_reach_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_reach_tests.rs"]
 mod reach_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_byte_load_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_byte_load_tests.rs"]
 mod byte_load_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_cells_console_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_cells_console_tests.rs"]
 mod cells_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_fp_vector_console_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_fp_vector_console_tests.rs"]
 mod fp_vector_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_srr_carry_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_srr_carry_tests.rs"]
 mod srr_carry_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_real_rfid_lost_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_real_rfid_lost_tests.rs"]
 mod real_rfid_lost_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_mode32_direct_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_mode32_direct_tests.rs"]
 mod mode32_direct_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_hsrr_carry_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_hsrr_carry_tests.rs"]
 mod hsrr_carry_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_carry_order_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_carry_order_tests.rs"]
 mod carry_order_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_ctr_flow_return_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_ctr_flow_return_tests.rs"]
 mod ctr_flow_return_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_enter_toc_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_enter_toc_tests.rs"]
 mod enter_toc_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_mode32_alias_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_mode32_alias_tests.rs"]
 mod mode32_alias_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_join_marks_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_join_marks_tests.rs"]
 mod join_marks_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_join_stepped_slots_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_join_stepped_slots_tests.rs"]
 mod join_stepped_slots_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_hsrr_interrupt_carry_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_hsrr_interrupt_carry_tests.rs"]
 mod hsrr_interrupt_carry_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_srr_interrupt_carry_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_srr_interrupt_carry_tests.rs"]
 mod srr_interrupt_carry_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_segment_fall_through_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_segment_fall_through_tests.rs"]
 mod segment_fall_through_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_real_mode32_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_real_mode32_tests.rs"]
 mod real_mode32_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_seam_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_seam_tests.rs"]
 mod seam_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_counted_shape_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_counted_shape_tests.rs"]
 mod counted_shape_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_hypercall_lr_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_hypercall_lr_tests.rs"]
 mod hypercall_lr_tests;
 
 #[cfg(test)]
-#[path = "../tests/indirect_entry_hypercall_lr_console_tests.rs"]
+#[path = "../tests/indirect_entry/indirect_entry_hypercall_lr_console_tests.rs"]
 mod hypercall_lr_console_tests;

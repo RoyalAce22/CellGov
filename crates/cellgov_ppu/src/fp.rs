@@ -283,25 +283,25 @@ pub fn execute_fp59(
 use cellgov_ps3_abi::hw::ppc_isa::PPC_F64_SIGN_BIT;
 
 #[cfg(test)]
-#[path = "tests/fp_tests.rs"]
+#[path = "tests/fp/fp_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/fp_console_tests.rs"]
+#[path = "tests/fp/fp_console_tests.rs"]
 mod fp_console_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_estimate_tests.rs"]
+#[path = "tests/fp/fp_estimate_tests.rs"]
 mod fp_estimate_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_estimate_console_tests.rs"]
+#[path = "tests/fp/fp_estimate_console_tests.rs"]
 mod fp_estimate_console_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_writes_tests.rs"]
+#[path = "tests/fp/fp_writes_tests.rs"]
 mod fp_writes_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_format_facts_tests.rs"]
+#[path = "tests/fp/fp_format_facts_tests.rs"]
 mod fp_format_facts_tests;

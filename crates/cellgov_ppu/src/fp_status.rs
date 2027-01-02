@@ -111,37 +111,37 @@ pub(crate) fn fsel_takes_frc(a: u64) -> bool {
 }
 
 #[cfg(test)]
-#[path = "tests/fp_status_tests.rs"]
+#[path = "tests/fp/fp_status_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/fp_compare_tests.rs"]
+#[path = "tests/fp/fp_compare_tests.rs"]
 mod fp_compare_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_compare_console_tests.rs"]
+#[path = "tests/fp/fp_compare_console_tests.rs"]
 mod fp_compare_console_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_status_console_tests.rs"]
+#[path = "tests/fp/fp_status_console_tests.rs"]
 mod fp_status_console_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_addmul_console_tests.rs"]
+#[path = "tests/fp/fp_addmul_console_tests.rs"]
 mod fp_addmul_console_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_divsqrt_console_tests.rs"]
+#[path = "tests/fp/fp_divsqrt_console_tests.rs"]
 mod fp_divsqrt_console_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_fma_console_tests.rs"]
+#[path = "tests/fp/fp_fma_console_tests.rs"]
 mod fp_fma_console_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_convert_console_tests.rs"]
+#[path = "tests/fp/fp_convert_console_tests.rs"]
 mod fp_convert_console_tests;
 
 #[cfg(test)]
-#[path = "tests/fp_enabled_console_tests.rs"]
+#[path = "tests/fp/fp_enabled_console_tests.rs"]
 mod fp_enabled_console_tests;
