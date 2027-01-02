@@ -271,9 +271,9 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/spu_commands_tests.rs"]
+#[path = "tests/spu/spu_commands_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/spu_commands_pages_tests.rs"]
+#[path = "tests/spu/spu_commands_pages_tests.rs"]
 mod pages_tests;

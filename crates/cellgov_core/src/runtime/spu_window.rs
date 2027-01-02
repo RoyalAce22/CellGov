@@ -121,5 +121,5 @@ pub(super) fn window_target(
 }
 
 #[cfg(test)]
-#[path = "tests/spu_window_tests.rs"]
+#[path = "tests/spu/spu_window_tests.rs"]
 mod tests;

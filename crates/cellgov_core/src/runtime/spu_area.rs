@@ -1280,5 +1280,5 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/spu_area_state_tests.rs"]
+#[path = "tests/spu/spu_area_state_tests.rs"]
 mod state_tests;

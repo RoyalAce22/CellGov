@@ -424,9 +424,9 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/spu_proxy_status_tests.rs"]
+#[path = "tests/spu/spu_proxy_status_tests.rs"]
 mod status_tests;
 
 #[cfg(test)]
-#[path = "tests/spu_proxy_tests.rs"]
+#[path = "tests/spu/spu_proxy_tests.rs"]
 mod tests;

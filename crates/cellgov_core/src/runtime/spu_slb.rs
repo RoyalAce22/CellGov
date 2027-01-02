@@ -257,5 +257,5 @@ impl SpuStorageView<'_> {
 }
 
 #[cfg(test)]
-#[path = "tests/spu_slb_tests.rs"]
+#[path = "tests/spu/spu_slb_tests.rs"]
 mod tests;

@@ -20,7 +20,7 @@ use std::cell::Cell;
 
 #[path = "runtime_determinism_tests.rs"]
 mod determinism;
-#[path = "runtime_dma_tests.rs"]
+#[path = "dma/runtime_dma_tests.rs"]
 mod dma;
 #[path = "runtime_driver_queue_flags_tests.rs"]
 mod driver_queue_flags;

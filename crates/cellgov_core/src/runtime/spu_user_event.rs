@@ -82,11 +82,11 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/spu_user_event_tests.rs"]
+#[path = "tests/spu/spu_user_event_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/spu_user_event_refusal_tests.rs"]
+#[path = "tests/spu/spu_user_event_refusal_tests.rs"]
 mod refusal_tests;
 
 #[cfg(test)]

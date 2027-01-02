@@ -754,45 +754,45 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/dma_space_tests.rs"]
+#[path = "tests/dma/dma_space_tests.rs"]
 mod dma_space_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_shared_view_tests.rs"]
+#[path = "tests/dma/dma_shared_view_tests.rs"]
 mod dma_shared_view_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_invalidation_tests.rs"]
+#[path = "tests/dma/dma_invalidation_tests.rs"]
 mod dma_invalidation_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_translation_tests.rs"]
+#[path = "tests/dma/dma_translation_tests.rs"]
 mod dma_translation_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_ordering_tests.rs"]
+#[path = "tests/dma/dma_ordering_tests.rs"]
 mod dma_ordering_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_held_list_tests.rs"]
+#[path = "tests/dma/dma_held_list_tests.rs"]
 mod dma_held_list_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_proxy_wake_tests.rs"]
+#[path = "tests/dma/dma_proxy_wake_tests.rs"]
 mod dma_proxy_wake_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_get_unlanded_tests.rs"]
+#[path = "tests/dma/dma_get_unlanded_tests.rs"]
 mod dma_get_unlanded_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_probe_reach_tests.rs"]
+#[path = "tests/dma/dma_probe_reach_tests.rs"]
 mod dma_probe_reach_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_owned_reach_tests.rs"]
+#[path = "tests/dma/dma_owned_reach_tests.rs"]
 mod dma_owned_reach_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_owned_count_tests.rs"]
+#[path = "tests/dma/dma_owned_count_tests.rs"]
 mod dma_owned_count_tests;

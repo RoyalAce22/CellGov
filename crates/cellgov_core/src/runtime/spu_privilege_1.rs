@@ -291,5 +291,5 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/spu_privilege_1_tests.rs"]
+#[path = "tests/spu/spu_privilege_1_tests.rs"]
 pub(super) mod tests;

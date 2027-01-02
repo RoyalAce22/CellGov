@@ -281,33 +281,33 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/mfc_exception_at_drain_tests.rs"]
+#[path = "tests/mfc/mfc_exception_at_drain_tests.rs"]
 mod mfc_exception_at_drain_tests;
 
 #[cfg(test)]
-#[path = "tests/mfc_exception_hold_tests.rs"]
+#[path = "tests/mfc/mfc_exception_hold_tests.rs"]
 mod mfc_exception_hold_tests;
 
 #[cfg(test)]
-#[path = "tests/mfc_exception_cause_tests.rs"]
+#[path = "tests/mfc/mfc_exception_cause_tests.rs"]
 mod mfc_exception_cause_tests;
 
 #[cfg(test)]
-#[path = "tests/mfc_exception_console_tests.rs"]
+#[path = "tests/mfc/mfc_exception_console_tests.rs"]
 mod mfc_exception_console_tests;
 
 #[cfg(test)]
-#[path = "tests/mfc_exception_second_tests.rs"]
+#[path = "tests/mfc/mfc_exception_second_tests.rs"]
 mod mfc_exception_second_tests;
 
 #[cfg(test)]
-#[path = "tests/mfc_error_behind_fault_console_tests.rs"]
+#[path = "tests/mfc/mfc_error_behind_fault_console_tests.rs"]
 mod mfc_error_behind_fault_console_tests;
 
 #[cfg(test)]
-#[path = "tests/mfc_segment_edges_console_tests.rs"]
+#[path = "tests/mfc/mfc_segment_edges_console_tests.rs"]
 mod mfc_segment_edges_console_tests;
 
 #[cfg(test)]
-#[path = "tests/mfc_put_front_console_tests.rs"]
+#[path = "tests/mfc/mfc_put_front_console_tests.rs"]
 mod mfc_put_front_console_tests;

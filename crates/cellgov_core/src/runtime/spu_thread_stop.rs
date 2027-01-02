@@ -153,19 +153,19 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/spu_thread_stop_tests.rs"]
+#[path = "tests/spu/spu_thread_stop_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/spu_group_join_null_console_tests.rs"]
+#[path = "tests/spu/spu_group_join_null_console_tests.rs"]
 mod join_null_console_tests;
 
 #[cfg(test)]
-#[path = "tests/spu_thread_exit_dma_tests.rs"]
+#[path = "tests/spu/spu_thread_exit_dma_tests.rs"]
 mod exit_dma_tests;
 
 #[cfg(test)]
-#[path = "tests/spu_thread_stop_refusal_tests.rs"]
+#[path = "tests/spu/spu_thread_stop_refusal_tests.rs"]
 mod refusal_tests;
 
 #[cfg(test)]

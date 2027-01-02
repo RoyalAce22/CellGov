@@ -60,16 +60,16 @@ mod second_signal;
 #[path = "held_call_tests.rs"]
 mod held_call;
 
-#[path = "spu_interrupt_order_tests.rs"]
+#[path = "../spu/spu_interrupt_order_tests.rs"]
 mod spu_interrupt_order;
 
-#[path = "device_interrupt_tests.rs"]
+#[path = "../device_interrupt_tests.rs"]
 mod device_interrupt;
 
-#[path = "display_clock_tests.rs"]
+#[path = "../display_clock_tests.rs"]
 mod display_clock;
 
-#[path = "storage_completion_tests.rs"]
+#[path = "../storage_completion/storage_completion_tests.rs"]
 mod storage_completion;
 
 #[path = "hypercall_decrementer_wake_tests.rs"]
@@ -81,7 +81,7 @@ mod decrementer_expiry;
 #[path = "hypercall_spe_request_wait_tests.rs"]
 mod spe_request_wait;
 
-#[path = "segment_load_tests.rs"]
+#[path = "../segment_load_tests.rs"]
 mod segment_load;
 
 /// The `sc` of the kernel's port call in the setup of a thread's record

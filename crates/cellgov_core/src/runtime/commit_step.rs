@@ -1100,7 +1100,7 @@ mod tests;
 mod space_batch_tests;
 
 #[cfg(test)]
-#[path = "tests/dma_refusal_status_tests.rs"]
+#[path = "tests/dma/dma_refusal_status_tests.rs"]
 mod dma_refusal_status_tests;
 
 #[cfg(test)]

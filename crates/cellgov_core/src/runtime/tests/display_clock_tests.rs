@@ -87,7 +87,7 @@ pub(super) fn runtime_with_context(mask: u64) -> Runtime {
     rt
 }
 
-#[path = "spu_area_due_event_tests.rs"]
+#[path = "spu/spu_area_due_event_tests.rs"]
 mod spu_area_due_event;
 
 fn next_event(rt: &Runtime) -> Option<u64> {

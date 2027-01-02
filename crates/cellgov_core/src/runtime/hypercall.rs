@@ -889,45 +889,45 @@ fn traced_disposition(disposition: &HypercallDisposition) -> TracedHypercallDisp
 }
 
 #[cfg(test)]
-#[path = "tests/hypercall_dispatch_tests.rs"]
+#[path = "tests/hypercall/hypercall_dispatch_tests.rs"]
 mod hypercall_dispatch_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_vector_tests.rs"]
+#[path = "tests/hypercall/hypercall_vector_tests.rs"]
 mod hypercall_vector_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_return_path_tests.rs"]
+#[path = "tests/hypercall/hypercall_return_path_tests.rs"]
 mod hypercall_return_path_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_return_ctr_tests.rs"]
+#[path = "tests/hypercall/hypercall_return_ctr_tests.rs"]
 mod hypercall_return_ctr_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_external_tests.rs"]
+#[path = "tests/hypercall/hypercall_external_tests.rs"]
 mod hypercall_external_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_signal_tests.rs"]
+#[path = "tests/hypercall/hypercall_signal_tests.rs"]
 mod hypercall_signal_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_select_caller_tests.rs"]
+#[path = "tests/hypercall/hypercall_select_caller_tests.rs"]
 mod hypercall_select_caller_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_data_breakpoint_tests.rs"]
+#[path = "tests/hypercall/hypercall_data_breakpoint_tests.rs"]
 mod hypercall_data_breakpoint_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_unsourced_tests.rs"]
+#[path = "tests/hypercall/hypercall_unsourced_tests.rs"]
 mod hypercall_unsourced_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_unsourced_dma_tests.rs"]
+#[path = "tests/hypercall/hypercall_unsourced_dma_tests.rs"]
 mod hypercall_unsourced_dma_tests;
 
 #[cfg(test)]
-#[path = "tests/hypercall_dma_window_tests.rs"]
+#[path = "tests/hypercall/hypercall_dma_window_tests.rs"]
 mod hypercall_dma_window_tests;

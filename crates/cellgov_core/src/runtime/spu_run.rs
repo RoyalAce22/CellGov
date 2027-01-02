@@ -374,9 +374,9 @@ impl Runtime {
 }
 
 #[cfg(test)]
-#[path = "tests/spu_run_tests.rs"]
+#[path = "tests/spu/spu_run_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/spu_area_hypercall_tests.rs"]
+#[path = "tests/spu/spu_area_hypercall_tests.rs"]
 mod hypercall_tests;
