@@ -121,7 +121,7 @@ Usage: cellgov diff zoom [OPTIONS] <A.zoom.state> <B.zoom.state> <STEP>
 
 ```
 Exit codes particular to this command:
-  30  neither window covers the requested step
+  30  one or both windows lack the requested step
   31  a zoom trace failed to decode
 ```
 
