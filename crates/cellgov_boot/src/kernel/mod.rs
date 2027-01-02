@@ -72,5 +72,5 @@ mod map_tests;
 mod acquire_tests;
 
 #[cfg(test)]
-#[path = "tests/from_entry_tests.rs"]
+#[path = "tests/from_entry/from_entry_tests.rs"]
 mod from_entry_tests;

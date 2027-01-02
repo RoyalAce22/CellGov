@@ -17,11 +17,11 @@ use cellgov_ps3_abi::hw::ohci::{
 use super::{ENABLE, OWNED, RECORD, RECORD_SLOTS, SLOT_WORDS, STATUS, WORDS};
 
 #[cfg(test)]
-#[path = "tests/ohci_record_tests.rs"]
+#[path = "tests/ohci/ohci_record_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_record_master_enable_tests.rs"]
+#[path = "tests/ohci/ohci_record_master_enable_tests.rs"]
 mod master_enable_tests;
 
 /// The HcInterruptStatus bits that are known 0 only while the walked

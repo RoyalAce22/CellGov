@@ -108,70 +108,70 @@ use super::mmio_real::{DeviceMmioError, MmioTables};
 use super::start_tick::{start_tick_words, ticks_since_start, START_TICK_WORDS};
 
 #[cfg(test)]
-#[path = "tests/ehci_firmware_rule_tests.rs"]
+#[path = "tests/ehci/ehci_firmware_rule_tests.rs"]
 mod firmware_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_bit_set_rule_tests.rs"]
+#[path = "tests/ehci/ehci_bit_set_rule_tests.rs"]
 mod bit_set_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_async_list_rule_tests.rs"]
+#[path = "tests/ehci/ehci_async_list_rule_tests.rs"]
 mod async_list_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_periodic_list_rule_tests.rs"]
+#[path = "tests/ehci/ehci_periodic_list_rule_tests.rs"]
 mod periodic_list_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_start_rule_tests.rs"]
+#[path = "tests/ehci/ehci_start_rule_tests.rs"]
 mod start_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_periodic_enable_rule_tests.rs"]
+#[path = "tests/ehci/ehci_periodic_enable_rule_tests.rs"]
 mod periodic_enable_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_periodic_iso_rule_tests.rs"]
+#[path = "tests/ehci/ehci_periodic_iso_rule_tests.rs"]
 mod periodic_iso_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_frame_list_size_tests.rs"]
+#[path = "tests/ehci/ehci_frame_list_size_tests.rs"]
 mod frame_list_size_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_interrupt_enable_tests.rs"]
+#[path = "tests/ehci/ehci_interrupt_enable_tests.rs"]
 mod interrupt_enable_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_page_span_tests.rs"]
+#[path = "tests/ehci/ehci_page_span_tests.rs"]
 mod page_span_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_walk_record_tests.rs"]
+#[path = "tests/ehci/ehci_walk_record_tests.rs"]
 mod walk_record_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_configflag_rule_tests.rs"]
+#[path = "tests/ehci/ehci_configflag_rule_tests.rs"]
 mod configflag_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_expiry_settle_tests.rs"]
+#[path = "tests/ehci/ehci_expiry_settle_tests.rs"]
 mod expiry_settle_tests;
 #[cfg(test)]
-#[path = "tests/ehci_port_config_tests.rs"]
+#[path = "tests/ehci/ehci_port_config_tests.rs"]
 mod port_config_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_port_status_tests.rs"]
+#[path = "tests/ehci/ehci_port_status_tests.rs"]
 mod port_status_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_port_power_tests.rs"]
+#[path = "tests/ehci/ehci_port_power_tests.rs"]
 mod port_power_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_port_owner_tests.rs"]
+#[path = "tests/ehci/ehci_port_owner_tests.rs"]
 mod port_owner_tests;
 
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.

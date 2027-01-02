@@ -119,39 +119,39 @@ use walk::CompanionMemory;
 mod record;
 
 #[cfg(test)]
-#[path = "tests/ohci_rule_tests.rs"]
+#[path = "tests/ohci/ohci_rule_tests.rs"]
 mod rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_pointer_rule_tests.rs"]
+#[path = "tests/ohci/ohci_pointer_rule_tests.rs"]
 mod pointer_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_status_rule_tests.rs"]
+#[path = "tests/ohci/ohci_status_rule_tests.rs"]
 mod status_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_routing_line_tests.rs"]
+#[path = "tests/ohci/ohci_routing_line_tests.rs"]
 mod routing_line_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_owned_tests.rs"]
+#[path = "tests/ohci/ohci_owned_tests.rs"]
 mod owned_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_status_clear_tests.rs"]
+#[path = "tests/ohci/ohci_status_clear_tests.rs"]
 mod status_clear_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_reset_record_tests.rs"]
+#[path = "tests/ohci/ohci_reset_record_tests.rs"]
 mod reset_record_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_start_tests.rs"]
+#[path = "tests/ohci/ohci_start_tests.rs"]
 mod start_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_port_config_tests.rs"]
+#[path = "tests/ohci/ohci_port_config_tests.rs"]
 mod port_config_tests;
 
 /// The index of each register in a controller's register file.

@@ -1343,13 +1343,13 @@ fn commit(mem: &mut GuestMemory, at: u64, bytes: &[u8]) -> Result<(), KernelRunE
 }
 
 #[cfg(test)]
-#[path = "tests/from_entry_gpu_tests.rs"]
+#[path = "tests/from_entry/from_entry_gpu_tests.rs"]
 mod gpu_tests;
 
 #[cfg(test)]
-#[path = "tests/from_entry_route_tests.rs"]
+#[path = "tests/from_entry/from_entry_route_tests.rs"]
 mod route_tests;
 
 #[cfg(test)]
-#[path = "tests/from_entry_storage_tests.rs"]
+#[path = "tests/from_entry/from_entry_storage_tests.rs"]
 mod storage_tests;

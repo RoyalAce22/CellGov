@@ -43,7 +43,7 @@ mod real_tests;
 mod no_region_tests;
 
 #[cfg(test)]
-#[path = "tests/device_mmio_ehci_rule_tests.rs"]
+#[path = "tests/ehci/device_mmio_ehci_rule_tests.rs"]
 mod ehci_rule_tests;
 
 #[path = "ehci.rs"]
@@ -62,31 +62,31 @@ mod ohci;
 mod start_tick;
 
 #[cfg(test)]
-#[path = "tests/ohci_line_tests.rs"]
+#[path = "tests/ohci/ohci_line_tests.rs"]
 mod ohci_line_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_enable_rule_tests.rs"]
+#[path = "tests/ohci/ohci_enable_rule_tests.rs"]
 mod ohci_enable_rule_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_declare_tests.rs"]
+#[path = "tests/ohci/ohci_declare_tests.rs"]
 mod ohci_declare_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_start_memory_tests.rs"]
+#[path = "tests/ohci/ohci_start_memory_tests.rs"]
 mod ohci_start_memory_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_handler_read_tests.rs"]
+#[path = "tests/ohci/ohci_handler_read_tests.rs"]
 mod ohci_handler_read_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_handler_disable_tests.rs"]
+#[path = "tests/ohci/ohci_handler_disable_tests.rs"]
 mod ohci_handler_disable_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_pointer_tests.rs"]
+#[path = "tests/ohci/ohci_pointer_tests.rs"]
 mod ohci_pointer_tests;
 
 #[cfg(test)]
@@ -98,59 +98,59 @@ mod device_owned_tests;
 mod device_owned_overlap_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_cross_controller_tests.rs"]
+#[path = "tests/ohci/ohci_cross_controller_tests.rs"]
 mod ohci_cross_controller_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_companion_owned_tests.rs"]
+#[path = "tests/ehci/ehci_companion_owned_tests.rs"]
 mod ehci_companion_owned_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_root_hub_tests.rs"]
+#[path = "tests/ohci/ohci_root_hub_tests.rs"]
 mod ohci_root_hub_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_frame_tests.rs"]
+#[path = "tests/ohci/ohci_frame_tests.rs"]
 mod ohci_frame_tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_frame_number_tests.rs"]
+#[path = "tests/ohci/ohci_frame_number_tests.rs"]
 mod ohci_frame_number_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_tests.rs"]
+#[path = "tests/ehci/ehci_tests.rs"]
 mod ehci_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_setup_tests.rs"]
+#[path = "tests/ehci/ehci_setup_tests.rs"]
 mod ehci_setup_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_bit_set_tests.rs"]
+#[path = "tests/ehci/ehci_bit_set_tests.rs"]
 mod ehci_bit_set_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_list_register_tests.rs"]
+#[path = "tests/ehci/ehci_list_register_tests.rs"]
 mod ehci_list_register_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_start_tests.rs"]
+#[path = "tests/ehci/ehci_start_tests.rs"]
 mod ehci_start_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_frame_index_tests.rs"]
+#[path = "tests/ehci/ehci_frame_index_tests.rs"]
 mod ehci_frame_index_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_second_controller_tests.rs"]
+#[path = "tests/ehci/ehci_second_controller_tests.rs"]
 mod ehci_second_controller_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_load_expiry_tests.rs"]
+#[path = "tests/ehci/ehci_load_expiry_tests.rs"]
 mod ehci_load_expiry_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_byte_record_tests.rs"]
+#[path = "tests/ehci/ehci_byte_record_tests.rs"]
 mod ehci_byte_record_tests;
 
 /// Why CellGov stops at an access to the MMIO of a device.

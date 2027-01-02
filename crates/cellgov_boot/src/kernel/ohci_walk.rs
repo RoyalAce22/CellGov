@@ -18,11 +18,11 @@ use cellgov_ps3_abi::hw::ohci::{
 };
 
 #[cfg(test)]
-#[path = "tests/ohci_walk_tests.rs"]
+#[path = "tests/ohci/ohci_walk_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/ohci_walk_byte_order_tests.rs"]
+#[path = "tests/ohci/ohci_walk_byte_order_tests.rs"]
 mod byte_order_tests;
 
 /// The most distinct EDs that the walk reads: twice the 63 EDs of the
