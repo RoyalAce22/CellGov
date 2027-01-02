@@ -1,33 +1,28 @@
-//! The store's read surface: `status`, and the `list` / `show` /
-//! `verify` verbs under `firmware` and `title`.
+//! The read surface of the store, which `status` and the read verbs of
+//! `firmware` and `title` share: the view, its documents, and how a
+//! command prints them.
 //!
 //! Results go to stdout -- one JSON document under `--format json`,
-//! aligned columns otherwise. `firmware kernels` also refreshes its
-//! operator-local coverage report; no command here changes an installed
-//! artefact. Warnings and hints go to stderr.
+//! aligned columns otherwise. Warnings and hints go to stderr.
 
 mod collect;
 mod host_text;
-mod kernels;
-mod list;
 pub(crate) mod model;
-mod pups;
 mod render;
 mod size;
-mod status;
 mod verify;
 mod view;
 
-pub(crate) use kernels::firmware_kernels;
-pub(crate) use list::{firmware_list, firmware_show, title_list, title_show};
-pub(crate) use pups::firmware_verify_pups;
-pub(crate) use status::status;
-pub(crate) use verify::{firmware_verify, title_verify};
-pub(crate) use view::store_root;
+pub(crate) use collect::StoreView;
+#[cfg(feature = "decrypt")]
+pub(crate) use host_text::to_json;
+pub(crate) use render::{emit, human_bytes};
+pub(crate) use size::tree_bytes;
+pub(crate) use verify::{finish_verify, render_entry};
+pub(crate) use view::{store_root, view};
 
-use render::{emit, human_bytes};
-use size::tree_bytes;
-use view::view;
+#[cfg(test)]
+pub(crate) use verify::render_verify;
 
 #[cfg(test)]
 #[path = "tests/read_tests.rs"]

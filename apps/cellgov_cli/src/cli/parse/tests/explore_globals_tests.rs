@@ -3,7 +3,8 @@
 use clap::Parser as _;
 
 use super::globals::ReadsGlobals as _;
-use super::{Cli, Command};
+use super::Cli;
+use crate::commands::Command;
 
 fn command_of(argv: &[&str]) -> Command {
     let mut full = vec!["cellgov"];

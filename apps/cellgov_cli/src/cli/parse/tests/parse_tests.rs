@@ -2,8 +2,11 @@
 
 use clap::{CommandFactory, Parser};
 
-use super::globals::ReadsGlobals as _;
 use super::*;
+use crate::commands::boot::*;
+use crate::commands::dev::disasm_count::MAX_DISASM_COUNT;
+use crate::commands::dev::*;
+use crate::commands::Command;
 
 fn parse(argv: &[&str]) -> Result<Cli, clap::Error> {
     let mut full = vec!["cellgov"];
@@ -231,7 +234,7 @@ fn boot_bench_all_stands_in_for_the_title_selector_and_alone_takes_a_save_tally(
 
 #[test]
 fn boot_bench_all_with_firmware_dir_reaches_the_usage_refusal() {
-    // clap accepts the pair: `bench_all::refuse_firmware_dir` names the
+    // clap accepts the pair: `sweep::refuse_firmware_dir` names the
     // refusal, and it runs only on a parsed invocation.
     assert!(parse(&["boot", "bench", "--all", "--firmware-dir", "ext"]).is_ok());
     assert_eq!(
@@ -880,14 +883,9 @@ fn a_disasm_count_takes_the_ceiling_and_refuses_the_step_past_it() {
 
 #[test]
 fn a_vfs_root_is_refused_where_nothing_reads_one() {
-    for command in [
-        Command::Diff(DiffCommand::Diverge {
-            a: "a".into(),
-            b: "b".into(),
-        }),
-        Command::Scenario(ScenarioCommand::List),
-    ] {
-        assert!(!command.globals_read().vfs_root);
+    for argv in [&["diff", "diverge", "a", "b"][..], &["scenario", "list"]] {
+        let cli = parse(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+        assert!(!cli.command.globals_read().vfs_root, "{argv:?}");
     }
 }
 

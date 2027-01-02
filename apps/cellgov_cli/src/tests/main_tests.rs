@@ -1,136 +1,9 @@
-//! Dispatch coverage: every command the tree declares reaches a
-//! handler.
+//! What the command tree declares in each build, and the names it keeps free.
 
 use clap::CommandFactory as _;
 
 use super::*;
-
-/// Every leaf `dispatch` and `dispatch_dev` route, as the path an
-/// operator types.
-fn declared_paths() -> Vec<String> {
-    let mut out = Vec::new();
-    collect(&Cli::command(), &mut Vec::new(), &mut out);
-    out
-}
-
-fn collect(command: &clap::Command, prefix: &mut Vec<String>, out: &mut Vec<String>) {
-    let mut leaf = true;
-    for sub in command.get_subcommands() {
-        // `help` is clap's own, not one this binary dispatches.
-        if sub.get_name() == "help" {
-            continue;
-        }
-        leaf = false;
-        prefix.push(sub.get_name().to_string());
-        collect(sub, prefix, out);
-        prefix.pop();
-    }
-    if leaf && !prefix.is_empty() {
-        out.push(prefix.join(" "));
-    }
-}
-
-const DISPATCHED: &[&str] = &[
-    "status",
-    "firmware install",
-    "firmware list",
-    "firmware show",
-    "firmware verify",
-    "firmware verify-pups",
-    "firmware kernels",
-    "firmware uninstall",
-    "title install",
-    "title install-update",
-    "title list",
-    "title show",
-    "title verify",
-    "title uninstall",
-    "keys show",
-    "keys import",
-    "keys remove",
-    "self decrypt",
-    "boot run",
-    "boot bench",
-    "boot bench-once",
-    "log share",
-    "diff compare",
-    "diff observations",
-    "diff diverge",
-    "diff zoom",
-    "explore",
-    "explore micro",
-    "explore title",
-    "scenario list",
-    "scenario run",
-    "scenario dump",
-    "ps3 status",
-    "ps3 deploy",
-    "ps3 run",
-    "ps3 fetch",
-    "ps3 cleanup",
-    "ps3 capture",
-    "ps3 convert",
-    "ps3 unlock",
-    "ps3 peek",
-    "dev ref lv1 list",
-    "dev ref lv1 show",
-    "dev ref lv1 find",
-    "dev ref lv2 list",
-    "dev ref lv2 show",
-    "dev ref lv2 find",
-    "dev ref facts list",
-    "dev ref facts show",
-    "dev ref facts find",
-    "dev ref facts add",
-    "dev ref facts edit",
-    "dev ref facts withdraw",
-    "dev ref facts tag add",
-    "dev ref facts check",
-    "dev ref sql",
-    "dev disasm",
-    "dev spu-disasm",
-    "dev spu-census",
-    "dev ppu-census",
-    "dev ppu-coverage-gen",
-    "dev prx-imports",
-    "dev funcs",
-    "dev lv2-discover",
-    "dev lv2-census",
-    "dev hypercall-census",
-    "dev repository-census",
-    #[cfg(feature = "decrypt")]
-    "dev lv2-extract",
-    #[cfg(feature = "decrypt")]
-    "dev caller-census",
-    "dev rpcs3-attribute",
-    "dev fixture-gen",
-    "dev titles-gen",
-    "dev cli-gen",
-    "dev workspace-gen",
-    "dev relations-gen",
-    "dev relations-check",
-    "dev completions",
-    "dev gen-manifest",
-    "dev record-anchors",
-    "dev oracle-gap",
-    "dev ppu-trace-replay",
-    "dev fuzz ppu-instruction",
-    "dev fuzz ppu-sequence",
-    "dev fuzz spu-instruction",
-    "dev fuzz spu-sequence",
-    "dev fuzz semantic",
-    "dev fuzz raw",
-    "dev fuzz census",
-    "dev fuzz census-merge",
-    "dev fuzz replay",
-    "dev fuzz evaluate",
-    "dev fuzz compare",
-    "dev fuzz smoke",
-    "dev fuzz promote",
-    "dev fuzz spu-reference",
-    "dev fuzz ppu-reference",
-    "dev fuzz spu-documented",
-];
+use crate::cli::scenarios::SCENARIOS;
 
 #[test]
 #[cfg(not(feature = "decrypt"))]
@@ -206,28 +79,6 @@ fn lv2_extract_accepts_the_vfs_root_and_json_globals() {
     .collect();
     let cli = parse::try_parse(&argv).expect("the extraction invocation parses");
     assert_eq!(parse::global_refusal(&cli), None);
-}
-
-#[test]
-fn every_declared_command_is_dispatched() {
-    let declared = declared_paths();
-    for path in &declared {
-        assert!(
-            DISPATCHED.contains(&path.as_str()),
-            "{path} is in the tree but not in the dispatch table",
-        );
-    }
-    for path in DISPATCHED {
-        // `explore` is the one command with both a positional form and
-        // a subcommand, so the walk reports only the subcommand.
-        if *path == "explore" {
-            continue;
-        }
-        assert!(
-            declared.contains(&(*path).to_string()),
-            "{path} is dispatched but no longer in the tree",
-        );
-    }
 }
 
 #[test]

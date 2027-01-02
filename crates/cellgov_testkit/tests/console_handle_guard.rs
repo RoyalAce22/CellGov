@@ -44,11 +44,10 @@ struct Site {
 
 const SITES: [Site; 15] = [
     Site {
-        path: "apps/cellgov_cli/src/cli/cli_gen.rs",
+        path: "apps/cellgov_cli/src/commands/dev/completions.rs",
         count: 1,
         shield: Shield::Reason,
-        reason:
-            "`completions` binds stdout; the tests call `write_body` with a writer of their own",
+        reason: "`run` binds stdout; the tests call `write_body` with a writer of their own",
     },
     Site {
         path: "apps/cellgov_cli/src/cli/confirm.rs",
@@ -57,31 +56,31 @@ const SITES: [Site; 15] = [
         reason: "flushes stderr after an `eprint!` prompt and writes no byte",
     },
     Site {
-        path: "apps/cellgov_cli/src/cli/fuzz/entry.rs",
+        path: "apps/cellgov_cli/src/commands/dev/fuzz/host.rs",
         count: 1,
         shield: Shield::NonTestItem,
         reason: "the write of the non-test build; the test build prints with `print!`",
     },
     Site {
-        path: "apps/cellgov_cli/src/cli/ppu_trace_replay.rs",
+        path: "apps/cellgov_cli/src/commands/dev/ppu_trace_replay.rs",
         count: 1,
         shield: Shield::Reason,
         reason: "`run` binds stdout; the tests call `run_to` with a buffer",
     },
     Site {
-        path: "apps/cellgov_cli/src/cli/ref_db.rs",
+        path: "apps/cellgov_cli/src/commands/dev/reference/query.rs",
         count: 1,
         shield: Shield::Reason,
         reason: "the dev ref tests capture stdout from a child process",
     },
     Site {
-        path: "apps/cellgov_cli/src/cli/store/read/status.rs",
+        path: "apps/cellgov_cli/src/commands/status.rs",
         count: 1,
         shield: Shield::Reason,
         reason: "reads whether stderr is a terminal and writes no byte",
     },
     Site {
-        path: "apps/cellgov_cli/src/disasm/entry.rs",
+        path: "apps/cellgov_cli/src/commands/dev/disasm/command.rs",
         count: 1,
         shield: Shield::Reason,
         reason: "`dev disasm` binds stdout; the tests call `stream::disassemble` with a buffer",
@@ -95,14 +94,14 @@ const SITES: [Site; 15] = [
                  the warnings with `eprintln!`",
     },
     Site {
-        path: "apps/cellgov_cli/src/repository_census/command.rs",
+        path: "apps/cellgov_cli/src/commands/dev/repository_census/command.rs",
         count: 1,
         shield: Shield::Reason,
         reason: "`run` binds stdout; the tests call `emit` and `write_line` with a writer of \
                  their own",
     },
     Site {
-        path: "apps/cellgov_cli/src/spu_disasm.rs",
+        path: "apps/cellgov_cli/src/commands/dev/spu_disasm.rs",
         count: 1,
         shield: Shield::Reason,
         reason: "`dev spu-disasm` binds stdout; the tests call `write_words` with a buffer",

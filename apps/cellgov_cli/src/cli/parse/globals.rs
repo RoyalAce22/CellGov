@@ -2,9 +2,8 @@
 //! Clap propagates flags that precede the subcommand after it checks conflicts.
 //! This module checks those flags on the parsed command tree.
 
-use super::diff::OutputFormat;
-use super::store::{FirmwareCommand, KeysCommand, TitleCommand};
-use super::tree::{Cli, Command};
+use super::tree::{Cli, OutputFormat};
+use crate::commands::Command;
 
 /// The global flags that one command reads. The command refuses the others.
 ///
@@ -77,29 +76,11 @@ pub(crate) fn global_refusal(cli: &Cli) -> Option<GlobalRefusal> {
 
 /// Whether `--output` on this command already names a store root.
 fn names_its_own_store_root(command: &Command) -> bool {
-    match command {
-        Command::Firmware(FirmwareCommand::Install(a)) => a.output.output.is_some(),
-        Command::Firmware(
-            FirmwareCommand::List
-            | FirmwareCommand::Show { .. }
-            | FirmwareCommand::Verify { .. }
-            | FirmwareCommand::VerifyPups { .. }
-            | FirmwareCommand::Kernels
-            | FirmwareCommand::Uninstall(_),
-        ) => false,
-        Command::Title(title) => match title {
-            TitleCommand::Install(a) => a.output.output.is_some(),
-            TitleCommand::InstallUpdate(a) => a.output.output.is_some(),
-            TitleCommand::Uninstall(a) => a.output.output.is_some(),
-            TitleCommand::List | TitleCommand::Show { .. } | TitleCommand::Verify { .. } => false,
-        },
-        Command::Keys(keys) => match keys {
-            KeysCommand::Show { output, .. } | KeysCommand::Remove { output } => {
-                output.output.is_some()
-            }
-            KeysCommand::Import(a) => a.output.output.is_some(),
-        },
-        Command::Status
+    let output = match command {
+        Command::Firmware(command) => command.store_output(),
+        Command::Title(command) => command.store_output(),
+        Command::Keys(command) => command.store_output(),
+        Command::Status(_)
         | Command::SelfCmd(_)
         | Command::Boot(_)
         | Command::Log(_)
@@ -107,6 +88,7 @@ fn names_its_own_store_root(command: &Command) -> bool {
         | Command::Explore(_)
         | Command::Scenario(_)
         | Command::Ps3(_)
-        | Command::Dev(_) => false,
-    }
+        | Command::Dev(_) => None,
+    };
+    output.is_some_and(|output| output.output.is_some())
 }

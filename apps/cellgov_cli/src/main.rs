@@ -1,5 +1,5 @@
 //! Builds the `cellgov` command line for PS3 title installation, boot, and comparison.
-//! The command tree in `cli::reference` supplies command help, the CLI reference, and
+//! The command tree in `commands` supplies command help, the CLI reference, and
 //! shell completions.
 //!
 //! The crate is a thin shim over the library crates. It keeps:
@@ -9,6 +9,17 @@
 //!   location of the VFS root and the key vault
 //! - argument shape and dispatch
 //! - the anchor-fixture layout and the title-page generator
+//!
+//! `commands` mirrors what the operator types: one directory for each noun and one file or
+//! directory for each verb. To add a verb:
+//!
+//! - Write its file. It holds the arguments, the examples, the global flags that the verb
+//!   reads, and `run`. The verb has its own arguments type, so a route to another verb's
+//!   `run` does not compile.
+//! - Add it to the lists in the `mod.rs` of its noun.
+//! - Regenerate `docs/cli/` with `cellgov dev cli-gen`.
+//!
+//! Code that is not a command stays outside `commands`.
 //!
 //! If any other function needs none of these, put it in the library crate that owns its
 //! domain:
@@ -37,47 +48,24 @@
 // First, so that its `println!` and `eprintln!` are the ones of each module.
 #[macro_use]
 mod boot_log;
-#[cfg(feature = "decrypt")]
-mod caller_census;
 mod cli;
+mod commands;
 mod composition;
-mod disasm;
-mod dump_prx_imports;
 mod env_vars;
-mod funcs;
 mod game;
 mod guest_output;
-mod hypercall_census;
-mod lv2_census;
-mod lv2_discover;
-#[cfg(feature = "decrypt")]
-mod lv2_extract;
 mod lv2_tables;
-mod oracle_gap;
 mod paths;
-mod ppu_census;
 mod progress;
-mod repository_census;
-mod spu_census;
-mod spu_disasm;
 mod title_images;
 
-use std::path::Path;
-
-use cli::confirm::Answers;
-use cli::exit::{CommandError, CommandExitCode};
-use cli::parse::{
-    self, BootCommand, Cli, Command, DevCommand, DiffCommand, FirmwareCommand, Globals,
-    KeysCommand, LogCommand, ScenarioCommand, SelfCommand, TitleCommand,
-};
-use cli::scenarios::{report, run_scenario, SCENARIOS};
-use cli::store::read;
+use cli::parse::{self, Cli};
 
 fn main() {
     let _log = boot_log::CloseOnPanic::new();
     let argv = collect_args_or_die();
     let Cli { globals, command } = parse::parse_or_exit(&argv);
-    let (code, failed) = match dispatch(&command, &globals) {
+    let (code, failed) = match commands::run(&command, &globals) {
         Ok(code) => (code, false),
         Err(error) => match cli::exit::report(error) {
             Some(code) => (code, true),
@@ -87,207 +75,6 @@ fn main() {
     // The exit runs no destructor.
     boot_log::close(code.value(), failed);
     std::process::exit(i32::from(code.value()));
-}
-
-fn dispatch(command: &Command, globals: &Globals) -> Result<CommandExitCode, CommandError> {
-    let vfs_flag = globals.vfs_root.as_deref();
-    let answers = Answers {
-        yes: globals.yes,
-        no_input: globals.no_input,
-    };
-    match command {
-        Command::Status => {
-            read::status(&read::store_root(vfs_flag)?, globals.format, globals.quiet)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        Command::Firmware(FirmwareCommand::List) => {
-            read::firmware_list(&read::store_root(vfs_flag)?, globals.format)
-        }
-        Command::Firmware(FirmwareCommand::Show { version }) => {
-            read::firmware_show(&read::store_root(vfs_flag)?, version, globals.format)
-        }
-        Command::Firmware(FirmwareCommand::Verify { version }) => {
-            read::firmware_verify(&read::store_root(vfs_flag)?, version, globals.format)
-        }
-        Command::Firmware(FirmwareCommand::VerifyPups { pup_directory }) => {
-            read::firmware_verify_pups(&read::store_root(vfs_flag)?, pup_directory, globals.format)
-        }
-        Command::Firmware(FirmwareCommand::Kernels) => {
-            read::firmware_kernels(&read::store_root(vfs_flag)?, globals.format)
-        }
-        Command::Firmware(FirmwareCommand::Uninstall(args)) => {
-            cli::store::uninstall::firmware(args, &read::store_root(vfs_flag)?, answers)
-        }
-        Command::Title(TitleCommand::List) => {
-            read::title_list(&read::store_root(vfs_flag)?, globals.format)
-        }
-        Command::Title(TitleCommand::Show { title_id }) => {
-            read::title_show(&read::store_root(vfs_flag)?, title_id, globals.format)
-        }
-        Command::Title(TitleCommand::Verify { title_id, ver }) => read::title_verify(
-            &read::store_root(vfs_flag)?,
-            title_id,
-            ver.as_deref(),
-            globals.format,
-        ),
-        Command::Firmware(FirmwareCommand::Install(args)) => {
-            let store = store_root(&args.output, vfs_flag)?;
-            cli::store::firmware::install(args, &store, globals.render(), globals.verbose)
-        }
-        Command::Title(TitleCommand::Install(args)) => {
-            let store = store_root(&args.output, vfs_flag)?;
-            cli::store::title::install(args, &store, globals.render())
-        }
-        Command::Title(TitleCommand::InstallUpdate(args)) => {
-            let store = store_root(&args.output, vfs_flag)?;
-            cli::store::title::install_update(args, &store, globals.render())
-        }
-        Command::Title(TitleCommand::Uninstall(args)) => {
-            let store = store_root(&args.output, vfs_flag)?;
-            cli::store::uninstall::title(args, &store, answers)
-        }
-        Command::Keys(keys) => {
-            let output = match keys {
-                KeysCommand::Show { output, .. } | KeysCommand::Remove { output } => output,
-                KeysCommand::Import(args) => &args.output,
-            };
-            let store = store_root(output, vfs_flag)?;
-            cli::store::keys_cmd::run(keys, &store)
-        }
-        Command::SelfCmd(SelfCommand::Decrypt(args)) => {
-            let vfs_root = cli::title::resolve_ps3_vfs_root(vfs_flag)?;
-            let store = cli::keys::install_root_of(&vfs_root);
-            cli::store::self_decrypt::run(args, &vfs_root, &store)
-        }
-        Command::Boot(BootCommand::Run(args)) => {
-            cli::boot_cmd::run_game(args, vfs_flag, globals.render())
-        }
-        Command::Boot(BootCommand::Bench(args)) => {
-            cli::boot_cmd::bench_boot(args, vfs_flag, globals.render())
-        }
-        Command::Boot(BootCommand::BenchOnce(args)) => {
-            cli::boot_cmd::bench_boot_once(args, vfs_flag, globals.render())
-        }
-        Command::Log(LogCommand::Share(args)) => {
-            cli::log_cmd::share(args, &cli::title::resolve_ps3_vfs_root(vfs_flag)?)
-        }
-        Command::Diff(DiffCommand::Compare(args)) => {
-            cli::compare::run(args, globals.format, SCENARIOS)
-        }
-        Command::Diff(DiffCommand::Observations { a, b }) => {
-            cli::compare::run_compare_observations(a, b, globals.format)
-        }
-        Command::Diff(DiffCommand::Diverge { a, b }) => cli::compare::run_diverge(a, b),
-        Command::Diff(DiffCommand::Zoom { a, b, step, unit }) => {
-            cli::compare::run_zoom(a, b, *step, *unit)
-        }
-        Command::Explore(args) => cli::explore::run(args, globals.format, SCENARIOS, vfs_flag),
-        Command::Scenario(ScenarioCommand::List) => {
-            for name in SCENARIOS {
-                println!("{name}");
-            }
-            Ok(CommandExitCode::SUCCESS)
-        }
-        Command::Scenario(ScenarioCommand::Run { name }) => match run_scenario(name) {
-            Some((label, result)) => {
-                println!("{}", report(label, &result));
-                Ok(CommandExitCode::SUCCESS)
-            }
-            None => Err(CommandError::failed(format!(
-                "unknown scenario: {name}\navailable: {}",
-                SCENARIOS.join(", ")
-            ))),
-        },
-        Command::Scenario(ScenarioCommand::Dump { name }) => {
-            cli::dump::run(name, SCENARIOS)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        Command::Ps3(ps3) => cli::ps3::run(ps3, globals.format, answers),
-        Command::Dev(dev) => dispatch_dev(dev, vfs_flag, globals),
-    }
-}
-
-fn dispatch_dev(
-    dev: &DevCommand,
-    vfs_flag: Option<&Path>,
-    globals: &Globals,
-) -> Result<CommandExitCode, CommandError> {
-    match dev {
-        DevCommand::Ref(command) => cli::ref_db::run(command, globals.format),
-        DevCommand::Disasm(args) => disasm::run(args, vfs_flag),
-        DevCommand::SpuDisasm(args) => spu_disasm::run(args, vfs_flag),
-        DevCommand::SpuCensus(args) => spu_census::run(args, vfs_flag, globals.format),
-        DevCommand::PpuCensus(args) => ppu_census::run(args, vfs_flag, globals.format),
-        DevCommand::PpuCoverageGen(args) => cli::ppu_coverage_gen::run(args),
-        DevCommand::PrxImports(args) => {
-            dump_prx_imports::run(args, vfs_flag)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::Funcs(args) => {
-            funcs::run(args, vfs_flag)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::Lv2Discover(args) => {
-            lv2_discover::run(args, vfs_flag, globals.format)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::Lv2Census(args) => {
-            lv2_census::run(args, vfs_flag)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::HypercallCensus(args) => {
-            hypercall_census::run(args, vfs_flag)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::RepositoryCensus(args) => {
-            repository_census::run(args, vfs_flag, globals.quiet)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        #[cfg(feature = "decrypt")]
-        DevCommand::Lv2Extract(args) => lv2_extract::run(args, vfs_flag, globals.format),
-        #[cfg(feature = "decrypt")]
-        DevCommand::CallerCensus(args) => caller_census::run(args, vfs_flag),
-        DevCommand::Rpcs3Attribute(args) => {
-            cli::rpcs3_attribute::run(args)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::FixtureGen(args) => cli::fixture_gen::run(args, vfs_flag),
-        DevCommand::TitlesGen(args) => cli::titles_gen::run(args),
-        DevCommand::CliGen(args) => {
-            cli::cli_gen::run(args)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::WorkspaceGen(args) => {
-            cli::workspace_gen::run(args)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::RelationsGen(args) => {
-            cli::relations::generate(args)?;
-            Ok(CommandExitCode::SUCCESS)
-        }
-        DevCommand::RelationsCheck(args) => cli::relations::check(args),
-        DevCommand::Completions(args) => cli::cli_gen::completions(args),
-        DevCommand::GenManifest(args) => cli::gen_manifest::run(args, vfs_flag),
-        DevCommand::RecordAnchors(args) => cli::record_anchors::run(args, globals.render()),
-        DevCommand::OracleGap => oracle_gap::run(vfs_flag),
-        DevCommand::PpuTraceReplay(args) => cli::ppu_trace_replay::run(args, globals.format),
-        DevCommand::Fuzz(args) => cli::fuzz::run_with_render(args, globals.render()),
-    }
-}
-
-/// Returns the parent directory of the resolved PS3 VFS root when `--output` is absent.
-///
-/// # Errors
-///
-/// Returns an error if `--output` is absent and the command cannot resolve the PS3 VFS root.
-fn store_root(
-    output: &parse::VfsOutput,
-    vfs_flag: Option<&Path>,
-) -> Result<std::path::PathBuf, CommandError> {
-    Ok(match &output.output {
-        Some(dir) => dir.clone(),
-        None => cli::store::read::store_root(vfs_flag)?,
-    })
 }
 
 /// Materialize argv as `Vec<String>`, dying with a structured error
@@ -308,7 +95,3 @@ fn collect_args_or_die() -> Vec<String> {
 #[cfg(test)]
 #[path = "tests/main_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "tests/census_support.rs"]
-mod census_support;

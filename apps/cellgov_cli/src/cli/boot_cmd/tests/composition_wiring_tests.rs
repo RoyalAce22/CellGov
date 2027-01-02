@@ -1,5 +1,4 @@
-//! Boot-family use of a resolved composition, and of the selection
-//! flags it reads from the command line.
+//! Boot-family use of a resolved composition.
 
 use std::path::PathBuf;
 
@@ -7,14 +6,6 @@ use super::*;
 use cellgov_boot::compose::{FirmwareChoice, GameChoice};
 use cellgov_install::store::inventory::FirmwareEntry;
 use cellgov_install::store::select::{FirmwareSelectedBy, ManagedFirmware};
-
-fn selection(fw: Option<&str>, game_ver: Option<&str>, dir: Option<&str>) -> BootSelection {
-    BootSelection {
-        fw: fw.map(str::to_string),
-        game_ver: game_ver.map(str::to_string),
-        firmware_dir: dir.map(PathBuf::from),
-    }
-}
 
 fn managed(entry_dir: &str) -> BootComposition {
     BootComposition {
@@ -69,29 +60,4 @@ fn a_firmware_free_boot_names_no_module_directory() {
         firmware_module_dir(&composition).expect("firmware-free composition resolves"),
         None
     );
-}
-
-#[test]
-fn the_selection_capture_carries_every_flag_a_child_re_resolves_from() {
-    let owned = selection_args(
-        &selection(Some("4.91"), Some("02.51"), None),
-        Some(Path::new("elsewhere/dev_hdd0")),
-    );
-    let owned = owned.expect("selection paths resolve");
-    let selection = owned.as_args();
-    assert_eq!(selection.vfs_root, Some("elsewhere/dev_hdd0"));
-    assert_eq!(selection.fw, Some("4.91"));
-    assert_eq!(selection.game_ver, Some("02.51"));
-    assert_eq!(selection.firmware_dir, None);
-}
-
-#[test]
-fn an_invocation_naming_no_selection_flag_captures_none_of_them() {
-    let owned = selection_args(&selection(None, None, None), None);
-    let owned = owned.expect("selection paths resolve");
-    let selection = owned.as_args();
-    assert_eq!(selection.vfs_root, None);
-    assert_eq!(selection.fw, None);
-    assert_eq!(selection.game_ver, None);
-    assert_eq!(selection.firmware_dir, None);
 }

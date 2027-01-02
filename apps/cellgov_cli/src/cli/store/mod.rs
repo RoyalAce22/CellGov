@@ -1,18 +1,13 @@
-//! Handlers for the commands that read and write the content store:
+//! What the commands that read and write the content store share:
 //! `status`, `firmware`, `title`, `keys`, and `self decrypt`.
 
 #[cfg(feature = "decrypt")]
 mod container;
 mod error;
-pub(crate) mod firmware;
-pub(crate) mod keys_cmd;
 #[cfg(feature = "decrypt")]
-pub(crate) mod rap;
+pub(crate) mod firmware_report;
 pub(crate) mod read;
 mod registry;
-pub(crate) mod self_decrypt;
-pub(crate) mod title;
-pub(crate) mod uninstall;
 
 #[cfg(feature = "decrypt")]
 pub(crate) use container::{container_label, install_caps, map_container, megabytes, vault};

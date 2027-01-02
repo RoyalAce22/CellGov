@@ -6,6 +6,7 @@ use cellgov_testkit::fixtures::{self, ScenarioFixture};
 use cellgov_testkit::runner::{run, ScenarioOutcome, ScenarioResult};
 
 use super::exit::CommandError;
+use super::run_warnings::{report_first_invariant_break, report_first_mfc_exception};
 use super::self_load::load_file;
 
 pub(crate) fn run_scenario(name: &str) -> Option<(&str, ScenarioResult)> {
@@ -32,9 +33,9 @@ pub(crate) fn run_scenario(name: &str) -> Option<(&str, ScenarioResult)> {
         _ => return None,
     };
     let result = run(fixture);
-    super::compare::report_first_invariant_break(result.first_invariant_break.as_ref());
+    report_first_invariant_break(result.first_invariant_break.as_ref());
     let exception = result.mfc_exception.map(|e| e.to_string());
-    super::compare::report_first_mfc_exception(exception.as_deref());
+    report_first_mfc_exception(exception.as_deref());
     Some((label, result))
 }
 

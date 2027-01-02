@@ -4,7 +4,7 @@ use clap::{Arg, ArgAction, Command};
 
 use super::{examples, schema};
 use crate::cli::exit_codes::CONTRACT;
-use crate::cli::fixture_gen::apply_subs;
+use crate::cli::template::apply_subs;
 
 const INDEX_TEMPLATE: &str = include_str!("../templates/cli/README.md.template");
 const EXIT_CODES_TEMPLATE: &str = include_str!("../templates/cli/exit_codes.md.template");

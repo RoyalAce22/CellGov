@@ -5,7 +5,9 @@ use clap::Parser as _;
 
 use super::super::test_fixtures::{bench_manifest, bench_options, test_cell};
 use super::*;
-use crate::cli::parse::{BootCommand, Cli, Command};
+use crate::cli::parse::Cli;
+use crate::commands::boot::BootCommand;
+use crate::commands::Command;
 use cellgov_boot::manifest;
 
 #[test]
@@ -96,6 +98,7 @@ fn the_encoded_child_invocation_parses_back_into_the_same_run() {
     let Command::Boot(BootCommand::BenchOnce(child)) = cli.command else {
         panic!("child argv {argv:?} did not select `boot bench-once`");
     };
+    let child = child.bench;
     assert_eq!(child.run_index, Some(0));
     assert_eq!(child.selector.title.as_deref(), Some(title.name()));
     assert_eq!(child.selector.content_id, None);
@@ -156,6 +159,7 @@ fn an_unmanaged_firmware_tree_reaches_the_child_as_the_flag() {
     let Command::Boot(BootCommand::BenchOnce(child)) = cli.command else {
         panic!("child argv {argv:?} did not select `boot bench-once`");
     };
+    let child = child.bench;
     assert_eq!(
         child.selection.firmware_dir.as_deref(),
         Some(Path::new("elsewhere/sys/external")),

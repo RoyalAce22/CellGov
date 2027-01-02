@@ -10,6 +10,7 @@ mod tree;
 #[cfg(test)]
 mod normalize;
 
+pub(crate) use examples::Examples;
 pub(crate) use render::{carries_footer, render_pages, Page};
 pub(crate) use tree::command_tree;
 

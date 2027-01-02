@@ -156,7 +156,7 @@ fn collect_names(cmd: &clap::Command, out: &mut Vec<String>) {
 
 #[test]
 fn completions_are_produced_for_every_declared_shell() {
-    use crate::cli::parse::CompletionShell;
+    use crate::commands::dev::completions::{generator, CompletionShell};
     let names = command_names();
     assert!(
         names.len() > 40,
@@ -169,12 +169,7 @@ fn completions_are_produced_for_every_declared_shell() {
         CompletionShell::Pwsh,
     ] {
         let mut out = Vec::new();
-        clap_complete::generate(
-            crate::cli::cli_gen::generator(shell),
-            &mut command_tree(),
-            "cellgov",
-            &mut out,
-        );
+        clap_complete::generate(generator(shell), &mut command_tree(), "cellgov", &mut out);
         let script = String::from_utf8(out).expect("completion scripts are UTF-8");
         for name in &names {
             assert!(

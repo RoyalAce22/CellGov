@@ -1,14 +1,17 @@
-//! The clap types: the root, its global flags, and the noun-verb tree.
+//! The clap types of the root and its global flags.
 
-use clap::{Parser, Subcommand};
+use clap::Parser;
 
-use super::boot::{BenchArgs, BenchGateArgs, BootRunArgs};
-use super::dev::DevCommand;
-use super::diff::{DiffCommand, ExploreArgs, OutputFormat, ScenarioCommand};
-use super::globals::{GlobalsRead, ReadsGlobals};
-use super::log::LogCommand;
-use super::ps3::Ps3Command;
-use super::store::{FirmwareCommand, KeysCommand, SelfCommand, TitleCommand};
+use crate::cli::confirm::Answers;
+use crate::commands::Command;
+
+/// Human tables or one JSON document.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum OutputFormat {
+    #[default]
+    Human,
+    Json,
+}
 
 /// The deterministic oracle's one command-line entry point.
 #[derive(Debug, Parser)]
@@ -80,105 +83,11 @@ impl Globals {
             force_ansi: self.force_ansi,
         }
     }
-}
-
-/// The top-level nouns.
-#[derive(Debug, Subcommand)]
-pub(crate) enum Command {
-    /// What this machine holds, and which cells have an anchor.
-    Status,
-    /// Installed PS3 system software.
-    #[command(subcommand)]
-    Firmware(FirmwareCommand),
-    /// Installed games and their updates.
-    #[command(subcommand)]
-    Title(TitleCommand),
-    /// The operator's key vault.
-    #[command(subcommand)]
-    Keys(KeysCommand),
-    /// Operations on a SELF outside the store.
-    #[command(subcommand)]
-    #[command(name = "self")]
-    SelfCmd(SelfCommand),
-    /// Boot a title through the deterministic runtime.
-    #[command(subcommand, after_help = FIRMWARE_SELECTION)]
-    Boot(BootCommand),
-    /// The logs of the last boots.
-    #[command(subcommand)]
-    Log(LogCommand),
-    /// Compare two runs.
-    #[command(subcommand)]
-    Diff(DiffCommand),
-    /// Explore a scenario's schedule space.
-    Explore(ExploreArgs),
-    /// Run a synthetic SPU/PPU scenario.
-    #[command(subcommand)]
-    Scenario(ScenarioCommand),
-    /// Run a microtest on a retail PS3 and capture what it observes.
-    #[command(subcommand)]
-    Ps3(Ps3Command),
-    /// Maintainer tooling.
-    #[command(subcommand)]
-    Dev(DevCommand),
-}
-
-impl ReadsGlobals for Command {
-    fn globals_read(&self) -> GlobalsRead {
-        match self {
-            Self::Status => GlobalsRead {
-                vfs_root: true,
-                format: true,
-                quiet: true,
-                verbose: false,
-                force_ansi: false,
-            },
-            Self::Firmware(command) => command.globals_read(),
-            Self::Title(command) => command.globals_read(),
-            Self::Keys(command) => command.globals_read(),
-            Self::SelfCmd(command) => command.globals_read(),
-            Self::Boot(command) => command.globals_read(),
-            Self::Log(command) => command.globals_read(),
-            Self::Diff(command) => command.globals_read(),
-            Self::Explore(args) => args.globals_read(),
-            Self::Scenario(command) => command.globals_read(),
-            Self::Ps3(command) => command.globals_read(),
-            Self::Dev(command) => command.globals_read(),
-        }
-    }
-}
-
-/// How every boot-family command picks its firmware.
-const FIRMWARE_SELECTION: &str = "Firmware selection:
-  --fw names an installed version and outranks the record. Without it,
-  a disc title boots the firmware its install record says it shipped
-  with. When the store does not hold that version, it refuses by name.
-  Any other title, and a disc whose record names none, boots the only
-  installed firmware. With none or several installed, the store
-  refuses. A disc record names none when:
-    - the disc carried no update package;
-    - the install declined it;
-    - the record is older than the field.
-  Nothing prompts. --firmware-dir names a tree outside the store and
-  marks the run unmanaged.";
-
-/// `cellgov boot ...`
-#[derive(Debug, Subcommand)]
-pub(crate) enum BootCommand {
-    /// Boot a title and report where it stopped.
-    Run(Box<BootRunArgs>),
-    /// Boot a title several times and gate the set against its anchor.
-    Bench(Box<BenchGateArgs>),
-    /// One bench measurement, with no run set around it and no anchor
-    /// gate.
-    BenchOnce(Box<BenchArgs>),
-}
-
-impl ReadsGlobals for BootCommand {
-    fn globals_read(&self) -> GlobalsRead {
-        match self {
-            Self::Run(args) => args.globals_read(),
-            Self::Bench(args) => args.globals_read(),
-            Self::BenchOnce(args) => args.globals_read(),
+    /// Returns how the command answers its confirmation prompts.
+    pub fn answers(&self) -> Answers {
+        Answers {
+            yes: self.yes,
+            no_input: self.no_input,
         }
     }
 }

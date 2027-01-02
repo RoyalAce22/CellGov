@@ -167,6 +167,9 @@ Ten structural rules:
 - `cellgov_cli` builds the workspace's one binary, `cellgov`, and is a
   thin shim over the library crates; its crate documentation states
   which concerns it keeps and when a function belongs in a library.
+  Its `commands` directory mirrors the command tree: a directory for each
+  noun, and a file or directory for each verb. A new verb is one new file
+  and its lines in the `mod.rs` of its noun.
 - `runner_ps3` links no runtime. It reaches the console over
   `std::net` and depends on `cellgov_log`, `cellgov_observation` and
   `cellgov_ps3_abi` alone; `runner_footprint_guard` fails if its normal

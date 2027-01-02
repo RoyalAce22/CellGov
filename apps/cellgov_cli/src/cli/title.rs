@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use super::exit::CommandError;
-use super::parse::TitleSelector;
+use crate::commands::boot::TitleSelector;
 
 /// Registry directory for `--title` and `--content-id`, relative to the working directory.
 /// This directory holds title manifests. The store holds installed content separately.

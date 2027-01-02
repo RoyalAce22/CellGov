@@ -43,7 +43,7 @@ pub(crate) enum CommandError {
     Reference(#[from] cellgov_ref_db::RefDbError),
 
     #[error("dev ref facts: {0}")]
-    FactTables(#[from] super::ref_facts::FactTablesError),
+    FactTables(#[from] crate::commands::dev::reference::facts::FactTablesError),
 
     #[error("dev ref: stdout: {0}")]
     ReferenceStdout(#[source] std::io::Error),
@@ -57,7 +57,7 @@ pub(crate) enum CommandError {
     StepCap(#[source] Diagnostic),
 
     #[error(transparent)]
-    Fuzz(#[from] super::fuzz::FuzzCliError),
+    Fuzz(#[from] crate::commands::dev::fuzz::FuzzCliError),
 
     #[error("{diagnostic}")]
     Status {

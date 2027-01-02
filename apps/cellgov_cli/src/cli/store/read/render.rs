@@ -16,7 +16,7 @@ fn emit_json<T: StoreDoc>(store: &Path, doc: &T) -> Result<(), CommandError> {
 
 /// Prints `doc` as JSON, or runs `human`. `store` is the root of the store
 /// that `doc` describes.
-pub(super) fn emit<T: StoreDoc>(
+pub(crate) fn emit<T: StoreDoc>(
     format: OutputFormat,
     store: &Path,
     doc: &T,
@@ -32,7 +32,7 @@ pub(super) fn emit<T: StoreDoc>(
 }
 
 /// A byte count in the unit an operator reads at a glance.
-pub(super) fn human_bytes(bytes: u64) -> String {
+pub(crate) fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
     let mut unit = 0;

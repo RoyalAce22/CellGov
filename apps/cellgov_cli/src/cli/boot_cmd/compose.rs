@@ -1,4 +1,4 @@
-//! Boot composition and selection arguments for child runs.
+//! Resolves a boot selection into a composition and its plan.
 
 use std::path::Path;
 
@@ -10,14 +10,14 @@ use cellgov_boot::compose::ResolvedPlan;
 
 use crate::cli::env::parse_env_bool;
 use crate::cli::exit::CommandError;
-use crate::cli::parse::BootSelection;
+use crate::commands::boot::BootSelection;
 
 /// Set to `1` by synthetic harnesses (e.g. the microtest suite) to
 /// suppress the auto-default.
 pub(crate) const DISABLE_DEFAULT_ENV: &str = crate::env_vars::NO_FIRMWARE_DIR;
 
 #[derive(Debug, thiserror::Error)]
-pub(in crate::cli) enum CompositionResolutionError {
+pub(crate) enum CompositionResolutionError {
     #[error(transparent)]
     Compose(#[from] ComposeError),
     #[error(transparent)]
@@ -34,7 +34,7 @@ impl CompositionResolutionError {
 }
 
 /// Resolves the selection and prints its banner before the boot starts.
-pub(in crate::cli) fn resolve_composition(
+pub(crate) fn resolve_composition(
     selection: &BootSelection,
     vfs_root: &Path,
     title: &cellgov_boot::manifest::TitleManifest,
@@ -54,7 +54,7 @@ pub(in crate::cli) fn resolve_composition(
 ///
 /// - Returns a composition error if composition fails.
 /// - Returns an input error if the command input is invalid.
-pub(in crate::cli) fn try_resolve_composition(
+pub(crate) fn try_resolve_composition(
     selection: &BootSelection,
     vfs_root: &Path,
     title: &cellgov_boot::manifest::TitleManifest,
@@ -105,7 +105,7 @@ pub(in crate::cli) fn try_resolve_composition(
 /// # Errors
 ///
 /// Returns an error if the module path is not valid UTF-8.
-pub(in crate::cli) fn firmware_module_dir(
+pub(crate) fn firmware_module_dir(
     composition: &BootComposition,
 ) -> Result<Option<String>, CommandError> {
     let Some(dir) = cellgov_boot::compose::firmware_module_dir(composition) else {
@@ -120,53 +120,8 @@ pub(in crate::cli) fn firmware_module_dir(
     Ok(Some(dir.to_string()))
 }
 
-/// Owns the selection arguments for a child process.
-pub(in crate::cli) struct OwnedSelection {
-    fw: Option<String>,
-    game_ver: Option<String>,
-    firmware_dir: Option<String>,
-    vfs_root: Option<String>,
-}
-
-impl OwnedSelection {
-    pub(in crate::cli) fn as_args(&self) -> game::SelectionArgs<'_> {
-        game::SelectionArgs {
-            fw: self.fw.as_deref(),
-            game_ver: self.game_ver.as_deref(),
-            firmware_dir: self.firmware_dir.as_deref(),
-            vfs_root: self.vfs_root.as_deref(),
-        }
-    }
-}
-
-/// A path a child invocation must be able to spell back on its own
-/// command line.
-fn forwardable(path: Option<&Path>, flag: &str) -> Result<Option<String>, CommandError> {
-    path.map(|p| {
-        p.to_str().map(str::to_string).ok_or_else(|| {
-            CommandError::failed(format!(
-                "{flag} {} is not valid UTF-8, so a child run cannot be given it",
-                p.display()
-            ))
-        })
-    })
-    .transpose()
-}
-
-pub(in crate::cli) fn selection_args(
-    selection: &BootSelection,
-    vfs_flag: Option<&Path>,
-) -> Result<OwnedSelection, CommandError> {
-    Ok(OwnedSelection {
-        fw: selection.fw.clone(),
-        game_ver: selection.game_ver.clone(),
-        firmware_dir: forwardable(selection.firmware_dir.as_deref(), "--firmware-dir")?,
-        vfs_root: forwardable(vfs_flag, "--vfs-root")?,
-    })
-}
-
 /// The plan as the bench and run paths take it.
-pub(in crate::cli) fn anchor_plan(plan: &ResolvedPlan) -> game::AnchorPlan<'_> {
+pub(crate) fn anchor_plan(plan: &ResolvedPlan) -> game::AnchorPlan<'_> {
     game::AnchorPlan {
         cell: plan.cell.as_ref(),
         max_steps: plan.max_steps,
@@ -179,7 +134,7 @@ pub(in crate::cli) fn anchor_plan(plan: &ResolvedPlan) -> game::AnchorPlan<'_> {
 /// # Errors
 ///
 /// Returns an error if the cap does not fit `usize`.
-pub(in crate::cli) fn plan_max_steps(
+pub(crate) fn plan_max_steps(
     plan: &ResolvedPlan,
     title: &cellgov_boot::manifest::TitleManifest,
 ) -> Result<usize, CommandError> {

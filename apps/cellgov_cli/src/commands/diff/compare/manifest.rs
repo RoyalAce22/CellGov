@@ -1,0 +1,199 @@
+//! Manifest compare, against one baseline or every observation in a directory.
+
+use cellgov_compare::{
+    compare_multi, format_multi_human, format_multi_json, region_descriptors, CompareMode,
+    Observation, RegionDescriptor,
+};
+
+use crate::cli::exit::{CommandError, CommandExitCode};
+use crate::cli::observations::load_observations_with_paths;
+use crate::cli::parse::OutputFormat;
+use crate::cli::scenarios::scenario_factory;
+
+use super::scenario::{
+    classification_exit, print_hash_lines, report_against_baseline, report_identity,
+    require_determinism, save_baseline,
+};
+
+/// Reports `UNSUPPORTED` for a manifest without a CellGov scenario when no baseline flag is present.
+///
+/// # Errors
+///
+/// Returns an error if `baseline_flag` is present: there is no CellGov run to save or compare.
+fn unsupported_manifest(
+    manifest_path: &str,
+    test_name: &str,
+    reason: &str,
+    baseline_flag: Option<&str>,
+) -> Result<(), CommandError> {
+    match baseline_flag {
+        Some(flag) => Err(CommandError::failed(format!(
+            "manifest {manifest_path}: {reason}; {flag} needs a CellGov run, and this manifest names none"
+        ))),
+        None => {
+            println!("test: {test_name}");
+            println!("classification: UNSUPPORTED");
+            println!("reason: {reason}");
+            Ok(())
+        }
+    }
+}
+
+pub(super) fn run_manifest_compare(
+    manifest_path: &str,
+    mode: CompareMode,
+    format: OutputFormat,
+    save_path: Option<String>,
+    against_path: Option<String>,
+    observations_dir: Option<String>,
+    scenarios_list: &[&str],
+) -> Result<CommandExitCode, CommandError> {
+    let manifest =
+        cellgov_compare::manifest::load(std::path::Path::new(manifest_path)).map_err(|error| {
+            CommandError::failed(format!(
+                "failed to load manifest {manifest_path}: {error:?}"
+            ))
+        })?;
+
+    let test_name = &manifest.test.name;
+
+    let baseline_flag = if save_path.is_some() {
+        Some("--save-baseline")
+    } else if against_path.is_some() {
+        Some("--against-baseline")
+    } else if observations_dir.is_some() {
+        Some("--observations-dir")
+    } else {
+        None
+    };
+
+    let regions: Vec<RegionDescriptor> = region_descriptors(&manifest.observe);
+
+    let Some(cellgov_section) = &manifest.cellgov else {
+        unsupported_manifest(
+            manifest_path,
+            test_name,
+            "no [cellgov] section in manifest",
+            baseline_flag,
+        )?;
+        return Ok(CommandExitCode::SUCCESS);
+    };
+
+    let Some(factory) = scenario_factory(&cellgov_section.scenario) else {
+        unsupported_manifest(
+            manifest_path,
+            test_name,
+            &format!(
+                "unknown CellGov scenario \"{}\" (available: {})",
+                cellgov_section.scenario,
+                scenarios_list.join(", ")
+            ),
+            baseline_flag,
+        )?;
+        return Ok(CommandExitCode::SUCCESS);
+    };
+
+    if let Some(path) = save_path {
+        save_baseline(&factory, test_name, &path, &regions)?;
+        return Ok(CommandExitCode::SUCCESS);
+    }
+
+    let obs = require_determinism(&factory, test_name, &regions)?;
+    let shown = Shown {
+        manifest_path,
+        test_name,
+        format,
+    };
+
+    if let Some(dir) = observations_dir {
+        compare_observations_dir(&shown, &dir, &obs, mode)
+    } else if let Some(path) = against_path {
+        report_against_baseline(
+            &[("test", test_name), ("manifest", manifest_path)],
+            test_name,
+            &path,
+            &obs,
+            mode,
+            format,
+        )
+    } else {
+        print_determinism_observation(&shown, &obs)?;
+        Ok(CommandExitCode::SUCCESS)
+    }
+}
+
+struct Shown<'a> {
+    manifest_path: &'a str,
+    test_name: &'a str,
+    format: OutputFormat,
+}
+
+fn compare_observations_dir(
+    shown: &Shown<'_>,
+    dir: &str,
+    obs: &Observation,
+    mode: CompareMode,
+) -> Result<CommandExitCode, CommandError> {
+    let (baseline_paths, baselines): (Vec<std::path::PathBuf>, Vec<Observation>) =
+        load_observations_with_paths(dir)?.into_iter().unzip();
+    if baselines.is_empty() {
+        return Err(CommandError::failed(format!(
+            "no observation .json files found in {dir}"
+        )));
+    }
+    for (path, baseline) in baseline_paths.iter().zip(&baselines) {
+        report_identity(baseline, &path.display().to_string(), obs, shown.test_name);
+    }
+    let result = compare_multi(&baselines, obs, mode);
+    match shown.format {
+        OutputFormat::Human => {
+            println!("test: {}", shown.test_name);
+            println!("manifest: {}", shown.manifest_path);
+            println!("observations-dir: {dir}");
+            print!("{}", format_multi_human(&result, baselines.len()));
+        }
+        OutputFormat::Json => {
+            println!(
+                "{}",
+                format_multi_json(&result, &baselines, obs).map_err(|error| {
+                    CommandError::failed(format!("compare: encode multi-baseline JSON: {error}"))
+                })?
+            );
+        }
+    }
+    Ok(CommandExitCode::new(classification_exit(
+        result.classification,
+    )))
+}
+
+fn print_determinism_observation(shown: &Shown<'_>, obs: &Observation) -> Result<(), CommandError> {
+    match shown.format {
+        OutputFormat::Human => {
+            println!("test: {}", shown.test_name);
+            println!("manifest: {}", shown.manifest_path);
+            println!("determinism: ok");
+            println!("outcome: {:?}", obs.outcome);
+            println!("events: {}", obs.events.len());
+            println!("regions: {}", obs.memory_regions.len());
+            for region in &obs.memory_regions {
+                println!(
+                    "  {} addr=0x{:x} size={}",
+                    region.name,
+                    region.addr,
+                    region.data.len()
+                );
+            }
+            print_hash_lines(obs);
+            println!("steps: {}", obs.metadata.steps.unwrap_or(0));
+        }
+        OutputFormat::Json => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(obs).map_err(|error| {
+                    CommandError::failed(format!("compare: encode observation JSON: {error}"))
+                })?
+            );
+        }
+    }
+    Ok(())
+}

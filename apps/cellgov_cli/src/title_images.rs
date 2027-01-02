@@ -10,8 +10,8 @@ use cellgov_install::store::StoreInventory;
 use cellgov_ps3_abi::format::elf::ELF_MAGIC;
 
 use crate::cli::exit::CommandError;
-use crate::cli::parse::TitleCensusScope;
 use crate::cli::self_load::decrypt_ppu_self;
+use crate::commands::dev::title_census_scope::TitleCensusScope;
 
 /// What a census reads: the titles in scope and the store that holds them.
 pub(crate) struct CensusInputs {

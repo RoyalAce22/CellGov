@@ -7,7 +7,9 @@ use clap::Parser as _;
 
 use super::super::test_fixtures::{bench_manifest, bench_options, set_of, test_cell};
 use super::*;
-use crate::cli::parse::{BootCommand, Cli, Command};
+use crate::cli::parse::Cli;
+use crate::commands::boot::BootCommand;
+use crate::commands::Command;
 
 #[test]
 fn every_printed_localization_argv_parses_back_into_the_run() {
@@ -57,6 +59,7 @@ fn every_printed_localization_argv_parses_back_into_the_run() {
         let Command::Boot(BootCommand::BenchOnce(child)) = cli.command else {
             panic!("localization argv {argv:?} did not select `boot bench-once`");
         };
+        let child = child.bench;
         assert_eq!(child.selector.title.as_deref(), Some(title.name()));
         assert_eq!(child.selection.fw.as_deref(), Some("4.93"));
         assert_eq!(child.selection.game_ver.as_deref(), Some("02.51"));

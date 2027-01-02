@@ -5,7 +5,10 @@ use cellgov_event::UnitId;
 use cellgov_testkit::scratch::scratch_labeled;
 
 use super::*;
-use crate::cli::parse::{global_refusal, try_parse, BootCommand, Command, DevCommand};
+use crate::cli::parse::{global_refusal, try_parse};
+use crate::commands::boot::BootCommand;
+use crate::commands::dev::DevCommand;
+use crate::commands::Command;
 
 const CONSOLE: GuestStream = GuestStream::LogicalConsole;
 
@@ -326,7 +329,7 @@ fn a_raw_file_that_the_boot_also_reads_or_writes_is_refused_and_keeps_its_bytes(
                 GuestOutput::open(&args.guest_output, true, &others)
             }
             Command::Dev(DevCommand::RepositoryCensus(args)) => {
-                crate::repository_census::open_guest_output(&args, true)
+                crate::commands::dev::repository_census::open_guest_output(&args, true)
             }
             _ => panic!("{argv:?} parsed as another command"),
         };

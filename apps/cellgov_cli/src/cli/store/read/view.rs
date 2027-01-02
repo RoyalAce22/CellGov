@@ -14,7 +14,7 @@ use super::collect::StoreView;
 /// # Errors
 ///
 /// Returns an error when the inventory or title registry cannot be read.
-pub(super) fn view(root: &Path) -> Result<StoreView, CommandError> {
+pub(crate) fn view(root: &Path) -> Result<StoreView, CommandError> {
     let inventory =
         StoreInventory::read(root).map_err(|error| CommandError::failed(error.to_string()))?;
     let registry_dir = Path::new(crate::cli::title::DEFAULT_TITLE_REGISTRY_DIR);

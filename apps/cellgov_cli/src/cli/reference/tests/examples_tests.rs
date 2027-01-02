@@ -1,6 +1,6 @@
 //! Example blocks against the tree they document.
 
-use super::examples::{lines_for, EXAMPLES, MAX_EXAMPLES};
+use super::examples::{all, lines_for, MAX_EXAMPLES};
 use super::*;
 
 /// Space-separated path below `cellgov` for every command that takes
@@ -104,15 +104,15 @@ fn the_root_declares_examples() {
 #[test]
 fn the_table_declares_a_block_for_more_than_thirty_commands() {
     assert!(
-        EXAMPLES.len() > 30,
+        all().count() > 30,
         "the table declares {} blocks",
-        EXAMPLES.len()
+        all().count()
     );
 }
 
 #[test]
 fn every_example_block_holds_one_to_three_invocations() {
-    for e in EXAMPLES {
+    for e in all() {
         assert!(
             (1..=MAX_EXAMPLES).contains(&e.lines.len()),
             "{:?} declares {} examples",
@@ -124,7 +124,7 @@ fn every_example_block_holds_one_to_three_invocations() {
 
 #[test]
 fn no_two_example_entries_name_the_same_command() {
-    let mut seen: Vec<&str> = EXAMPLES.iter().map(|e| e.path).collect();
+    let mut seen: Vec<&str> = all().map(|e| e.path).collect();
     let declared = seen.len();
     seen.sort_unstable();
     seen.dedup();
@@ -137,7 +137,7 @@ fn no_two_example_entries_name_the_same_command() {
 
 #[test]
 fn no_example_line_is_blank() {
-    for e in EXAMPLES {
+    for e in all() {
         for line in e.lines {
             assert!(
                 !line.trim().is_empty(),
@@ -150,7 +150,7 @@ fn no_example_line_is_blank() {
 
 #[test]
 fn every_example_names_the_command_it_documents() {
-    for e in EXAMPLES {
+    for e in all() {
         let expected = format!("cellgov {}", e.path);
         let expected = expected.trim_end();
         for line in e.lines {
@@ -164,7 +164,7 @@ fn every_example_names_the_command_it_documents() {
 
 #[test]
 fn no_example_needs_shell_quoting() {
-    for e in EXAMPLES {
+    for e in all() {
         for line in e.lines {
             assert!(
                 !line.contains(['"', '\'', '|', '>', '<', '$']),
@@ -177,7 +177,7 @@ fn no_example_needs_shell_quoting() {
 #[test]
 fn every_example_parses_against_the_command_tree() {
     let mut checked = 0usize;
-    for e in EXAMPLES {
+    for e in all() {
         for line in e.lines {
             let parsed = crate::cli::parse::parse_with_path(&argv(line));
             let (cli, path) = match parsed {
@@ -205,7 +205,7 @@ fn every_example_parses_against_the_command_tree() {
 #[test]
 fn no_example_path_is_absent_from_the_tree() {
     let leaves = leaf_paths();
-    for e in EXAMPLES {
+    for e in all() {
         assert!(
             e.path.is_empty() || leaves.iter().any(|p| p == e.path),
             "{:?} names no leaf of the command tree",
@@ -218,7 +218,7 @@ fn no_example_path_is_absent_from_the_tree() {
 fn examples_reach_the_help_of_the_command_that_declares_them() {
     let tree = built();
     let mut checked = 0usize;
-    for e in EXAMPLES {
+    for e in all() {
         let mut cmd = resolve(&tree, e.path)
             .unwrap_or_else(|| panic!("{:?} names no command in the tree", e.path));
         let help = cmd.render_help().to_string();

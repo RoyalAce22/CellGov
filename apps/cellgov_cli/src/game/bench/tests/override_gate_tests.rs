@@ -5,7 +5,9 @@ use clap::Parser as _;
 
 use super::super::anchor::incomparable_reasons;
 use super::super::test_fixtures::{bench_manifest, bench_options, test_cell};
-use crate::cli::parse::{BootCommand, Cli, Command};
+use crate::cli::parse::Cli;
+use crate::commands::boot::BootCommand;
+use crate::commands::Command;
 use cellgov_compare::{BootOverrides, RunIdentity};
 
 fn every_override() -> BootOverrides {
@@ -125,7 +127,7 @@ fn the_child_invocation_carries_the_override_set() {
     let Command::Boot(BootCommand::BenchOnce(child)) = cli.command else {
         panic!("child argv {argv:?} did not select `boot bench-once`");
     };
-    assert_eq!(child.overrides.overrides(), every_override());
+    assert_eq!(child.bench.overrides.overrides(), every_override());
 }
 
 #[test]

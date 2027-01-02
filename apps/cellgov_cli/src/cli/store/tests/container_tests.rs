@@ -57,15 +57,21 @@ fn rust_sources(dir: &std::path::Path, prefix: &str, out: &mut Vec<(String, std:
 
 #[test]
 fn only_this_module_resolves_render_flags_for_a_store_command() {
-    let needle = concat!("render", ".caps()");
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cli/store");
-    let mut sources = Vec::new();
-    rust_sources(&dir, "", &mut sources);
-    assert!(
-        sources.len() > 20,
-        "the scan found {} files in {dir:?}; it is not reading the store tree",
-        sources.len()
-    );
+    let needle = concat!(".caps", "()");
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let status = "commands/status.rs";
+    let mut sources = vec![(status.to_string(), src.join(status))];
+    for tree in [
+        "cli/store",
+        "commands/firmware",
+        "commands/keys",
+        "commands/self_cmd",
+        "commands/title",
+    ] {
+        let before = sources.len();
+        rust_sources(&src.join(tree), tree, &mut sources);
+        assert!(sources.len() > before, "the scan found no file in {tree}");
+    }
     let resolving: std::collections::BTreeSet<String> = sources
         .into_iter()
         .filter(|(_, path)| {
@@ -77,7 +83,7 @@ fn only_this_module_resolves_render_flags_for_a_store_command() {
         .collect();
     assert_eq!(
         resolving,
-        std::collections::BTreeSet::from(["container.rs".to_string()]),
+        std::collections::BTreeSet::from(["cli/store/container.rs".to_string()]),
         "a store command must start its bar from install_caps, not resolve the flags itself"
     );
 }

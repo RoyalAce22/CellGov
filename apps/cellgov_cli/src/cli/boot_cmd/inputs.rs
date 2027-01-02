@@ -7,25 +7,25 @@ use cellgov_compare::BootOverrides;
 use crate::composition::BootComposition;
 
 use crate::cli::exit::CommandError;
-use crate::cli::parse::{BootSelection, TitleSelector};
 use crate::cli::self_load::{LoadPpuImageError, LoadedPpuImage};
 use crate::cli::title::resolve_title_manifest;
+use crate::commands::boot::{BootSelection, TitleSelector};
 
 use super::compose::resolve_composition;
 
-pub(in crate::cli) struct BootInputs {
-    pub(in crate::cli) title: cellgov_boot::manifest::TitleManifest,
-    pub(in crate::cli) composition: BootComposition,
-    pub(in crate::cli) elf_path: String,
+pub(crate) struct BootInputs {
+    pub(crate) title: cellgov_boot::manifest::TitleManifest,
+    pub(crate) composition: BootComposition,
+    pub(crate) elf_path: String,
     /// Supplies the loaded ELF bytes to `prepare()` to avoid loading the image twice.
-    pub(in crate::cli) elf_data: Vec<u8>,
+    pub(crate) elf_data: Vec<u8>,
     /// Program authority id from the SELF identification header;
     /// `None` for raw-ELF inputs (boot serves the retail fallback).
-    pub(in crate::cli) authority_id: Option<u64>,
-    pub(in crate::cli) control_flags1: Option<u32>,
+    pub(crate) authority_id: Option<u64>,
+    pub(crate) control_flags1: Option<u32>,
 }
 
-pub(in crate::cli) fn resolve_boot_inputs(
+pub(crate) fn resolve_boot_inputs(
     selector: &TitleSelector,
     selection: &BootSelection,
     overrides: BootOverrides,
@@ -76,7 +76,7 @@ pub(in crate::cli) fn resolve_boot_inputs(
 /// - the dump is absent;
 /// - a candidate cannot load;
 /// - the command cannot pass the EBOOT path to a child command.
-pub(in crate::cli) fn try_resolve_cell_inputs(
+pub(crate) fn try_resolve_cell_inputs(
     title: cellgov_boot::manifest::TitleManifest,
     composition: BootComposition,
     vfs_root: &Path,

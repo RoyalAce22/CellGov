@@ -6,7 +6,7 @@ use std::path::Path;
 ///
 /// `bytes` is a floor whenever `unreadable` is non-zero.
 #[derive(Debug, Default)]
-pub(super) struct TreeSize {
+pub(crate) struct TreeSize {
     /// Total bytes of the regular files the walk read.
     pub bytes: u64,
     /// Entries the walk did not count in `bytes`.
@@ -20,7 +20,7 @@ pub(super) struct TreeSize {
 ///
 /// An absent directory holds nothing; one that refuses for any other
 /// reason counts as unreadable.
-pub(super) fn tree_bytes(dir: &Path) -> TreeSize {
+pub(crate) fn tree_bytes(dir: &Path) -> TreeSize {
     let entries = match std::fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return TreeSize::default(),

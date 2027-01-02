@@ -105,7 +105,7 @@ impl BenchOptions<'_> {
                     "--guest-arg supplies {n} guest argv entries; the anchor is recorded with none"
                 )),
                 TrajectoryOverride::Boot(overrides) => {
-                    for (flag, value) in crate::cli::parse::override_flags(overrides) {
+                    for (flag, value) in crate::commands::boot::override_flags(overrides) {
                         let spelled =
                             value.map_or_else(|| flag.to_string(), |v| format!("{flag} {v}"));
                         reasons.push(format!(
@@ -157,7 +157,7 @@ impl BenchOptions<'_> {
         for arg in self.guest_args {
             cmd.arg("--guest-arg").arg(arg);
         }
-        for (flag, value) in crate::cli::parse::override_flags(&self.identity.overrides) {
+        for (flag, value) in crate::commands::boot::override_flags(&self.identity.overrides) {
             cmd.arg(flag);
             if let Some(v) = value {
                 cmd.arg(v);

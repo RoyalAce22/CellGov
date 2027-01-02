@@ -10,7 +10,7 @@ use cellgov_boot::GuestStream;
 use cellgov_log::push_rendered;
 
 use crate::boot_log::GuestLog;
-use crate::cli::parse::GuestOutputArgs;
+use crate::commands::boot::GuestOutputArgs;
 
 /// Marks each shown line as the guest's.
 const PREFIX: &str = "guest: ";

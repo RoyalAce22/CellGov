@@ -144,6 +144,9 @@ pub(crate) const HYPERVISOR_NOT_RECORDED: &str = concat!(
 /// that tree.
 pub(crate) const NO_VERSION_KEY: &str = "no version key";
 
+/// What a record line reads when the key names no record path.
+pub(crate) const NO_RECORD: &str = "-- (the key is not a store directory name)";
+
 /// A version as a human report prints it: under the key that named
 /// it, the way a boot summary's game identity prints one.
 ///

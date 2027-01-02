@@ -5,7 +5,10 @@ use cellgov_testkit::scratch::scratch_labeled;
 
 use super::super::{close, err_block, err_line, out_block, show_block, show_line, warn_line};
 use super::*;
-use crate::cli::parse::{try_parse, BootCommand, BootLogArgs, Command, DevCommand};
+use crate::cli::parse::try_parse;
+use crate::commands::boot::{BootCommand, BootLogArgs};
+use crate::commands::dev::DevCommand;
+use crate::commands::Command;
 use crate::guest_output::GuestOutput;
 
 /// A receiver that warns about each text that it gets.

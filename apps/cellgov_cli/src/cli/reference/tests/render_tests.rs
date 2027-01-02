@@ -185,7 +185,7 @@ fn a_switch_does_not_advertise_clap_s_implicit_false_default() {
 fn every_declared_example_reaches_the_reference() {
     let body = body();
     let mut checked = 0usize;
-    for entry in crate::cli::reference::examples::EXAMPLES {
+    for entry in crate::cli::reference::examples::all() {
         for line in entry.lines {
             assert!(
                 body.contains(&format!("\n$ {line}\n")),
