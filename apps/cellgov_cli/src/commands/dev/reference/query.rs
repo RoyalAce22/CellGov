@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
-use crate::cli::parse::{Globals, GlobalsRead, OutputFormat};
+use crate::cli::parse::{Globals, GlobalsRead, OutputFormat, Reads};
 
 /// The outcomes a query has beyond the shared 0-5 contract.
 pub(super) const EXIT_CODES: &str = "Exit codes particular to this command:
@@ -17,11 +17,11 @@ pub(super) const EXIT_CODES: &str = "Exit codes particular to this command:
 
 /// The global flags that every `dev ref` verb reads.
 pub(super) const GLOBALS_READ: GlobalsRead = GlobalsRead {
-    vfs_root: false,
-    format: true,
-    quiet: false,
-    verbose: false,
-    force_ansi: false,
+    vfs_root: Reads::No,
+    format: Reads::Yes,
+    quiet: Reads::No,
+    verbose: Reads::No,
+    force_ansi: Reads::No,
 };
 
 /// The directory of the archives, relative to the workspace root.

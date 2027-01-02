@@ -10,7 +10,7 @@ pub(crate) use entry::{die_usage, parse_or_exit};
 pub(crate) use entry::{parse_with_path, try_parse};
 #[cfg(test)]
 pub(crate) use globals::{global_refusal, GlobalRefusal};
-pub(crate) use globals::{GlobalsRead, ReadsGlobals};
+pub(crate) use globals::{GlobalsRead, Reads, ReadsGlobals};
 pub(crate) use tree::{Cli, Globals, OutputFormat};
 
 #[cfg(test)]

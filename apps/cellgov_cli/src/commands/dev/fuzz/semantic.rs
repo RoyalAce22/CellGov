@@ -9,7 +9,7 @@ use super::host::{reports_progress, write_stdout};
 use super::outcome::{render_semantic_summary, SemanticSummary};
 use crate::cli::exit::CommandExitCode;
 use crate::cli::exit_codes;
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 
 /// The outcomes `dev fuzz semantic` has beyond the shared 0-5 contract.
@@ -48,11 +48,11 @@ pub(crate) enum FuzzSemanticTarget {
 impl ReadsGlobals for FuzzSemanticArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: false,
-            format: false,
-            quiet: true,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::No,
+            format: Reads::No,
+            quiet: Reads::only_with(self.progress, "--progress"),
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

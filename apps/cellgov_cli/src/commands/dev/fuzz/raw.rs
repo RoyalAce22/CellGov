@@ -16,7 +16,7 @@ use super::options::FuzzReduction;
 use super::outcome::{render_raw_progress, render_raw_summary, RawSummary};
 use super::word_scope::WordScopeArgs;
 use crate::cli::exit::CommandExitCode;
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 
 /// The outcomes `dev fuzz raw` has beyond the shared 0-5 contract.
@@ -87,11 +87,11 @@ pub(crate) enum FuzzRawDecoder {
 impl ReadsGlobals for FuzzRawArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: false,
-            format: false,
-            quiet: true,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::No,
+            format: Reads::No,
+            quiet: Reads::only_with(self.progress, "--progress"),
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

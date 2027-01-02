@@ -4,7 +4,7 @@ use cellgov_compare::CompareMode;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
-use crate::cli::parse::{Globals, GlobalsRead, OutputFormat, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::scenarios::{scenario_factory, SCENARIOS};
 
@@ -81,11 +81,11 @@ pub(crate) struct CompareArgs {
 impl ReadsGlobals for CompareArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: false,
-            format: true,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::No,
+            format: Reads::unless(self.save_baseline.is_some(), &["--save-baseline"]),
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }
@@ -96,14 +96,6 @@ pub(crate) fn run(args: &CompareArgs, globals: &Globals) -> Result<CommandExitCo
     let mode: CompareMode = args.mode.into();
     let save_path = args.save_baseline.clone();
     let against_path = args.against_baseline.clone();
-
-    // Clap checks conflicts before it copies `--format` from before the subcommand.
-    if save_path.is_some() && format != OutputFormat::Human {
-        return Err(CommandError::status(
-            exit_codes::USAGE,
-            "--format applies to a run that produces a comparison report only",
-        ));
-    }
 
     if target.ends_with(".toml") {
         run_manifest_compare(

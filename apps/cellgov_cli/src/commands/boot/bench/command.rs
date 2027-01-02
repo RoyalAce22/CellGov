@@ -13,7 +13,7 @@ use crate::cli::args::CliArgError;
 use crate::cli::boot_cmd::{firmware_module_dir, resolve_boot_inputs, BootInputs};
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
-use crate::cli::parse::{value, Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{value, Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::title::resolve_ps3_vfs_root;
 use crate::commands::boot::args::TITLE_SELECTOR_GROUP;
@@ -86,11 +86,11 @@ pub(crate) struct BenchGateArgs {
 impl ReadsGlobals for BenchGateArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: false,
-            quiet: true,
-            verbose: false,
-            force_ansi: true,
+            vfs_root: Reads::Yes,
+            format: Reads::No,
+            quiet: Reads::Yes,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

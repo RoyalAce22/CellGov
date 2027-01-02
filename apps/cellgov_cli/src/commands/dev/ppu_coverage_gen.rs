@@ -14,7 +14,7 @@ use cellgov_fuzz::ppu_reference::PpuReferenceCampaignError;
 use cellgov_testkit::console_cases::{parse_table, CaseTableError};
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 
 /// The PPU reference files, from the repository root.
@@ -50,11 +50,11 @@ pub(crate) struct PpuCoverageGenArgs {
 impl ReadsGlobals for PpuCoverageGenArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: false,
-            format: false,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::No,
+            format: Reads::No,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::{carries_footer, command_tree, render_pages, Examples, Page};
 
 const DEFAULT_OUTPUT: &str = "docs/cli";
@@ -25,11 +25,11 @@ pub(crate) struct CliGenArgs {
 impl ReadsGlobals for CliGenArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: false,
-            format: false,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::No,
+            format: Reads::No,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

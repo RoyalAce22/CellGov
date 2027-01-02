@@ -9,7 +9,7 @@ use cellgov_fuzz::ppu_census::{PpuCensus, PpuCensusRecord, PpuCensusTitle};
 use cellgov_install::store::StoreInventory;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, OutputFormat, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, OutputFormat, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::self_load::SCE_INPUT_USAGE_NOTE;
 use crate::commands::dev::title_census_scope::TitleCensusScope;
@@ -52,11 +52,11 @@ pub(crate) struct PpuCensusArgs {
 impl ReadsGlobals for PpuCensusArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: true,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::Yes,
+            format: Reads::Yes,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

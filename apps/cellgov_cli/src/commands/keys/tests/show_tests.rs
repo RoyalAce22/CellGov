@@ -4,6 +4,27 @@ fn hex_of(byte: u8, len: usize) -> String {
     format!("{byte:02x}").repeat(len)
 }
 
+/// The error of `keys show` with an empty `--vfs-root`, which does not resolve.
+fn error_under_an_empty_root(path: Option<&str>) -> String {
+    let args = ShowArgs {
+        path: path.map(PathBuf::from),
+        output: VfsOutput { output: None },
+    };
+    let globals = Globals {
+        vfs_root: Some(PathBuf::new()),
+        ..Globals::default()
+    };
+    run(&args, &globals).unwrap_err().to_string()
+}
+
+#[test]
+fn a_named_vault_needs_no_vfs_root() {
+    let error = error_under_an_empty_root(Some("no-such-vault.toml"));
+    assert!(error.contains("no-such-vault.toml"), "{error}");
+    let error = error_under_an_empty_root(None);
+    assert!(error.contains("--vfs-root is empty"), "{error}");
+}
+
 #[test]
 fn the_key_inventory_names_every_slot_and_what_the_decrypt_paths_still_lack() {
     let vault = KeyVault::parse(

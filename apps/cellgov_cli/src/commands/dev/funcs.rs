@@ -4,7 +4,7 @@
 use cellgov_ppu::funcmap::{self, FunctionMap, FunctionName};
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::self_load::{decrypt_ppu_self, load_file, SCE_INPUT_USAGE_NOTE};
 use crate::cli::title::resolve_ps3_vfs_root;
@@ -32,11 +32,11 @@ pub(crate) struct FuncsArgs {
 impl ReadsGlobals for FuncsArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: false,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::Yes,
+            format: Reads::No,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

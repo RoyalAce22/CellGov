@@ -551,14 +551,7 @@ fn a_global_the_command_never_reads_is_refused_naming_it() {
 #[test]
 fn a_global_the_command_reads_passes_the_check() {
     for argv in [
-        vec!["--vfs-root", "v", "boot", "bench", "--title", "synthetic"],
         vec!["--format", "json", "diff", "compare", "fairness"],
-        vec!["--quiet", "firmware", "install", "fw.pup"],
-        vec!["--verbose", "firmware", "install", "fw.pup"],
-        vec!["--quiet", "boot", "bench", "--title", "synthetic"],
-        vec!["--quiet", "boot", "run", "--title", "synthetic"],
-        vec!["--quiet", "boot", "bench-once", "--title", "synthetic"],
-        vec!["--quiet", "dev", "record-anchors", "--all"],
         vec![
             "--no-color",
             "--no-progress",
@@ -566,6 +559,24 @@ fn a_global_the_command_reads_passes_the_check() {
             "--yes",
             "scenario",
             "list",
+        ],
+        vec!["--quiet", "boot", "bench", "--title", "synthetic"],
+        vec!["--quiet", "boot", "bench-once", "--title", "synthetic"],
+        vec!["--quiet", "boot", "run", "--title", "synthetic"],
+        vec!["--quiet", "dev", "record-anchors", "--all"],
+        vec!["--quiet", "firmware", "install", "fw.pup"],
+        vec!["--verbose", "firmware", "install", "fw.pup"],
+        vec!["--vfs-root", "v", "boot", "bench", "--title", "synthetic"],
+        // `--installs` with `--title-id` still reads the root.
+        vec![
+            "dev",
+            "gen-manifest",
+            "--vfs-root",
+            "v",
+            "--title-id",
+            "NPAA00001",
+            "--installs",
+            "d",
         ],
     ] {
         assert_eq!(refusal(&argv), None, "{argv:?}");
@@ -733,8 +744,8 @@ fn the_render_decision_is_never_in_machine_mode() {
     assert!(!json.globals.render().json);
     let install = parse(&["firmware", "install", "fw.pup"]).unwrap();
     let reads = install.command.globals_read();
-    assert!(!reads.format);
-    assert!(reads.force_ansi);
+    assert_eq!(reads.format, Reads::No);
+    assert_eq!(reads.force_ansi, Reads::Yes);
 }
 
 #[test]
@@ -759,20 +770,23 @@ fn a_global_that_promises_output_is_refused_where_there_is_none() {
         refusal(&["firmware", "install", "fw.pup", "--verbose"]),
         None
     );
-    // `--force-ansi` needs a bar, and `status` renders none.
-    assert!(refusal(&["diff", "diverge", "a", "b", "--force-ansi"]).is_some());
-    assert!(refusal(&["status", "--force-ansi"]).is_some());
-    assert_eq!(
-        refusal(&["boot", "run", "--title", "synthetic", "--force-ansi"]),
-        None
-    );
-    // The generated fuzz campaigns render a bar; the other fuzz commands
-    // print lines.
-    assert_eq!(
-        refusal(&["dev", "fuzz", "spu-sequence", "--force-ansi"]),
-        None
-    );
-    assert!(refusal(&["dev", "fuzz", "semantic", "--force-ansi"]).is_some());
+    // `--force-ansi` needs a bar that can animate. `status` has no bar, and a
+    // command that streams lines keeps its bar at plain lines.
+    for argv in [
+        &["boot", "bench", "--title", "synthetic"][..],
+        &["boot", "bench-once", "--title", "synthetic"],
+        &["boot", "run", "--title", "synthetic"],
+        &["dev", "fuzz", "semantic"],
+        &["dev", "record-anchors", "--all"],
+        &["diff", "diverge", "a", "b"],
+        &["status"],
+    ] {
+        assert_eq!(
+            refusal(&[argv, &["--force-ansi"]].concat()),
+            Some(GlobalRefusal::Unread("--force-ansi")),
+            "{argv:?}"
+        );
+    }
     for (verb, args, reads_quiet) in [
         ("census", &["--count", "16"][..], true),
         ("census-merge", &["shard0.json"], false),
@@ -811,8 +825,17 @@ fn a_global_that_promises_output_is_refused_where_there_is_none() {
         ("spu-sequence", &[], true),
     ] {
         let argv = [&["dev", "fuzz", verb][..], args, &["--quiet"]].concat();
-        let expected = (!reads_quiet).then_some(GlobalRefusal::Unread("--quiet"));
-        assert_eq!(refusal(&argv), expected, "{argv:?}");
+        let expected = if reads_quiet {
+            let reporting = [&argv[..], &["--progress"]].concat();
+            assert_eq!(refusal(&reporting), None, "{reporting:?}");
+            GlobalRefusal::UnreadWithout {
+                flag: "--quiet",
+                argument: "--progress",
+            }
+        } else {
+            GlobalRefusal::Unread("--quiet")
+        };
+        assert_eq!(refusal(&argv), Some(expected), "{argv:?}");
     }
 }
 
@@ -885,7 +908,7 @@ fn a_disasm_count_takes_the_ceiling_and_refuses_the_step_past_it() {
 fn a_vfs_root_is_refused_where_nothing_reads_one() {
     for argv in [&["diff", "diverge", "a", "b"][..], &["scenario", "list"]] {
         let cli = parse(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
-        assert!(!cli.command.globals_read().vfs_root, "{argv:?}");
+        assert_eq!(cli.command.globals_read().vfs_root, Reads::No, "{argv:?}");
     }
 }
 
@@ -901,7 +924,7 @@ fn a_vfs_root_reaches_every_command_that_reads_the_store_or_a_guest_image() {
         vec!["self", "decrypt", "EBOOT.BIN"],
     ] {
         let cli = parse(&argv).unwrap();
-        assert!(cli.command.globals_read().vfs_root, "{argv:?}");
+        assert_eq!(cli.command.globals_read().vfs_root, Reads::Yes, "{argv:?}");
     }
 }
 
@@ -928,6 +951,115 @@ fn a_refusal_names_the_command_that_was_typed() {
 }
 
 #[test]
+fn a_global_that_one_form_of_a_command_ignores_is_refused_for_that_form() {
+    let install = ["firmware", "install", "fw.pup"];
+    let kernel_boot = [
+        "dev",
+        "repository-census",
+        "kernel.elf",
+        "--fw",
+        "4.93",
+        "--pup-sha256",
+        "0",
+    ];
+    let manifest = ["dev", "gen-manifest", "--firmware", "4.93"];
+    for (command, form, flag, text) in [
+        (
+            &manifest[..],
+            &["--installs", "d"][..],
+            &["--vfs-root", "v"][..],
+            "`dev gen-manifest` with `--firmware` and `--installs` does not read `--vfs-root`",
+        ),
+        (
+            &kernel_boot,
+            &["--no-guest-output"],
+            &["--quiet"],
+            "`dev repository-census` with `--no-guest-output` does not read `--quiet`",
+        ),
+        (
+            &["diff", "compare", "fairness"],
+            &["--save-baseline", "b.json"],
+            &["--format", "json"],
+            "`diff compare` with `--save-baseline` does not read `--format`",
+        ),
+        (
+            &install,
+            &["--kernel-only"],
+            &["--force-ansi"],
+            "`firmware install` with `--kernel-only` does not read `--force-ansi`",
+        ),
+        (
+            &install,
+            &["--kernel-only"],
+            &["--quiet"],
+            "`firmware install` with `--kernel-only` does not read `--quiet`",
+        ),
+        (
+            &install,
+            &["--kernel-only"],
+            &["--verbose"],
+            "`firmware install` with `--kernel-only` does not read `--verbose`",
+        ),
+        (
+            &["keys", "show"],
+            &["keys.toml"],
+            &["--vfs-root", "v"],
+            "`keys show` with `<PATH>` does not read `--vfs-root`",
+        ),
+        (
+            &["log", "share", "--output", "boot.txt"],
+            &["--log-dir", "d"],
+            &["--vfs-root", "v"],
+            "`log share` with `--log-dir` does not read `--vfs-root`",
+        ),
+        (
+            &["status"],
+            &["--format", "json"],
+            &["--quiet"],
+            "`status` with `--format json` does not read `--quiet`",
+        ),
+    ] {
+        // The flag goes first: clap itself refuses some of these pairs when it goes last.
+        assert_eq!(
+            refusal(&[flag, command].concat()),
+            None,
+            "{command:?} {flag:?}"
+        );
+        assert_eq!(
+            refusal(&[command, form].concat()),
+            None,
+            "{command:?} {form:?}"
+        );
+        let argv = [&["cellgov"][..], flag, command, form].concat();
+        let argv: Vec<String> = argv.iter().map(ToString::to_string).collect();
+        let (cli, path) = parse_with_path(&argv).unwrap();
+        let refusal = global_refusal(&cli).unwrap_or_else(|| panic!("{argv:?} was accepted"));
+        assert_eq!(refusal.text(&path), text);
+    }
+}
+
+#[test]
+fn a_fuzz_campaign_reads_force_ansi_only_with_its_progress_bar() {
+    let argv = ["cellgov", "dev", "fuzz", "spu-sequence", "--force-ansi"];
+    assert_eq!(refusal(&[&argv[1..], &["--progress"]].concat()), None);
+    let (cli, path) = parse_with_path(&argv.map(str::to_string)).unwrap();
+    assert_eq!(
+        global_refusal(&cli).map(|refusal| refusal.text(&path)),
+        Some(
+            "`dev fuzz spu-sequence` without `--progress` does not read `--force-ansi`".to_string()
+        )
+    );
+}
+
+#[test]
+fn keys_show_takes_a_path_or_a_store_and_not_both() {
+    assert_eq!(
+        err_kind(&["keys", "show", "keys.toml", "--output", "store"]),
+        clap::error::ErrorKind::ArgumentConflict
+    );
+}
+
+#[test]
 fn a_format_is_read_only_where_a_report_is_rendered() {
     let rendered = [
         vec!["diff", "compare", "fairness"],
@@ -936,7 +1068,7 @@ fn a_format_is_read_only_where_a_report_is_rendered() {
     ];
     for argv in rendered {
         let cli = parse(&argv).unwrap();
-        assert!(cli.command.globals_read().format, "{argv:?}");
+        assert_eq!(cli.command.globals_read().format, Reads::Yes, "{argv:?}");
     }
     for argv in [
         vec!["boot", "bench", "--title", "synthetic"],
@@ -944,7 +1076,7 @@ fn a_format_is_read_only_where_a_report_is_rendered() {
         vec!["dev", "titles-gen"],
     ] {
         let cli = parse(&argv).unwrap();
-        assert!(!cli.command.globals_read().format, "{argv:?}");
+        assert_eq!(cli.command.globals_read().format, Reads::No, "{argv:?}");
     }
 }
 

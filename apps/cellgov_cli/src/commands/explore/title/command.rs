@@ -21,7 +21,7 @@ use crate::boot_log::show_recent_calls;
 use crate::cli::boot_cmd::{anchor_plan, firmware_module_dir, plan_max_steps, resolve_boot_inputs};
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
-use crate::cli::parse::{value, Globals, GlobalsRead, OutputFormat, ReadsGlobals};
+use crate::cli::parse::{value, Globals, GlobalsRead, OutputFormat, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::run_warnings::{report_first_invariant_break, report_first_mfc_exception};
 use crate::cli::title::resolve_ps3_vfs_root;
@@ -95,11 +95,11 @@ pub(crate) struct TitleArgs {
 impl ReadsGlobals for TitleArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: true,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::Yes,
+            format: Reads::Yes,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

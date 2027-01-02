@@ -22,7 +22,7 @@ use super::host::{requested_workers, write_stdout};
 use super::options::{FuzzReduction, FuzzReductionPolicy, FuzzStrategy};
 use super::outcome::{render_campaign_summary, CampaignExit, CampaignOutcome};
 use crate::cli::exit::CommandExitCode;
-use crate::cli::parse::{GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{GlobalsRead, Reads, ReadsGlobals};
 use crate::progress::FUZZ_CAMPAIGN_TASK;
 
 /// The outcomes a generated campaign has beyond the shared 0-5 contract.
@@ -122,12 +122,13 @@ pub(crate) struct FuzzCampaignArgs {
 
 impl ReadsGlobals for FuzzCampaignArgs {
     fn globals_read(&self) -> GlobalsRead {
+        let bar = Reads::only_with(self.progress, "--progress");
         GlobalsRead {
-            vfs_root: false,
-            format: false,
-            quiet: true,
-            verbose: false,
-            force_ansi: true,
+            vfs_root: Reads::No,
+            format: Reads::No,
+            quiet: bar,
+            verbose: Reads::No,
+            force_ansi: bar,
         }
     }
 }

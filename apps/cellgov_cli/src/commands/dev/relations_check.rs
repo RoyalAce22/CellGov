@@ -8,7 +8,7 @@ use cellgov_fuzz::spu::{check_fused_results, FusedResult, FusedResultVerdict};
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 
 /// What `dev relations-check` reads and reports.
@@ -37,11 +37,11 @@ pub(crate) struct RelationsCheckArgs {
 impl ReadsGlobals for RelationsCheckArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: false,
-            format: false,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::No,
+            format: Reads::No,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

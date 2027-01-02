@@ -21,7 +21,7 @@ use cellgov_ps3_abi::format::dev_flash::DEV_FLASH3_MOUNT;
 use crate::boot_log::Level;
 use crate::cli::exit::{CommandError, CommandExitCode, Diagnostic};
 use crate::cli::keys::ProcessKeyVault;
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::self_load::{decrypt_ppu_self, load_file};
 use crate::commands::boot::{BootLogArgs, GuestOutputArgs};
@@ -89,11 +89,11 @@ pub(crate) struct RepositoryCensusArgs {
 impl ReadsGlobals for RepositoryCensusArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: false,
-            quiet: true,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::Yes,
+            format: Reads::No,
+            quiet: Reads::unless(self.guest_output.no_guest_output, &["--no-guest-output"]),
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

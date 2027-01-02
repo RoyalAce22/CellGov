@@ -2,7 +2,7 @@
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
-use crate::cli::parse::{Globals, GlobalsRead, OutputFormat, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, OutputFormat, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::self_load::load_file;
 
@@ -33,11 +33,11 @@ pub(crate) struct ObservationsArgs {
 impl ReadsGlobals for ObservationsArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: false,
-            format: true,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::No,
+            format: Reads::Yes,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

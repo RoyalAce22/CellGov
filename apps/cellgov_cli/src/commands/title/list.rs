@@ -1,7 +1,7 @@
 //! `cellgov title list`.
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::store::read::model::{BaseDoc, TitleListDoc};
 use crate::cli::store::read::{emit, store_root, view};
@@ -20,11 +20,11 @@ pub(crate) struct ListArgs {}
 impl ReadsGlobals for ListArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: true,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::Yes,
+            format: Reads::Yes,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

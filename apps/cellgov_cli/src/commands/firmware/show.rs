@@ -1,7 +1,7 @@
 //! `cellgov firmware show`.
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::store::read::model::{
     CoreOsDoc, FirmwareDoc, FirmwareListDoc, KERNEL_NOT_RECORDED, NO_RECORD,
@@ -24,11 +24,11 @@ pub(crate) struct ShowArgs {
 impl ReadsGlobals for ShowArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: true,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::Yes,
+            format: Reads::Yes,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

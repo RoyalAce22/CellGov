@@ -6,7 +6,7 @@ use cellgov_install::keys::{KeyVault, SelfClass, Slot};
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::commands::store_args::VfsOutput;
 
@@ -28,7 +28,7 @@ pub(super) const EXAMPLES: Examples = Examples {
 #[command(after_help = EXIT_CODES)]
 pub(crate) struct ShowArgs {
     /// Read this vault instead of the configured one.
-    #[arg(value_name = "PATH")]
+    #[arg(value_name = "PATH", conflicts_with = "output")]
     pub path: Option<PathBuf>,
     #[command(flatten)]
     pub output: VfsOutput,
@@ -37,21 +37,23 @@ pub(crate) struct ShowArgs {
 impl ReadsGlobals for ShowArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: false,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::unless(self.path.is_some(), &["<PATH>"]),
+            format: Reads::No,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }
 
 pub(super) fn run(args: &ShowArgs, globals: &Globals) -> Result<CommandExitCode, CommandError> {
-    let store = args.output.store_root(globals.vfs_root.as_deref())?;
     let location = match &args.path {
         Some(p) => p.clone(),
-        None => KeyVault::locate_from(std::env::var_os(crate::env_vars::KEYS), &store)
-            .map_err(|error| CommandError::failed(error.to_string()))?,
+        None => {
+            let store = args.output.store_root(globals.vfs_root.as_deref())?;
+            KeyVault::locate_from(std::env::var_os(crate::env_vars::KEYS), &store)
+                .map_err(|error| CommandError::failed(error.to_string()))?
+        }
     };
     let vault = KeyVault::load_from_path(&location)
         .map_err(|error| CommandError::failed(error.to_string()))?;

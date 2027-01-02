@@ -12,7 +12,7 @@ use cellgov_ps3_abi::format::dev_flash::{FLASH_MOUNT, VSH_MODULE_DIR, VSH_SELF};
 use cellgov_ps3_abi::format::param_sfo::PS3_SYSTEM_VER_KEY;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::title::DEFAULT_TITLE_REGISTRY_DIR;
 use cellgov_boot::manifest::{TitleManifest, REFERENCE_FIRMWARE};
@@ -76,11 +76,14 @@ pub(crate) struct GenManifestArgs {
 impl ReadsGlobals for GenManifestArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: false,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::unless(
+                self.firmware.is_some() && self.installs.is_some(),
+                &["--firmware", "--installs"],
+            ),
+            format: Reads::No,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

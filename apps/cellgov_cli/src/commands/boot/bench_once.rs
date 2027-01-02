@@ -5,7 +5,7 @@ use cellgov_terminal::progress::ProgressBar;
 
 use crate::cli::boot_cmd::{firmware_module_dir, resolve_boot_inputs};
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::title::resolve_ps3_vfs_root;
 use crate::game;
@@ -28,11 +28,11 @@ pub(crate) struct BenchOnceArgs {
 impl ReadsGlobals for BenchOnceArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: false,
-            quiet: true,
-            verbose: false,
-            force_ansi: true,
+            vfs_root: Reads::Yes,
+            format: Reads::No,
+            quiet: Reads::Yes,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

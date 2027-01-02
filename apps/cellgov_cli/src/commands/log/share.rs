@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::boot_log;
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::title::resolve_ps3_vfs_root;
 use crate::commands::boot::BootLogArgs;
@@ -38,11 +38,11 @@ pub(crate) struct ShareArgs {
 impl ReadsGlobals for ShareArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: false,
-            quiet: false,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::unless(self.log_dir.is_some(), &["--log-dir"]),
+            format: Reads::No,
+            quiet: Reads::No,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }
@@ -56,16 +56,17 @@ impl ReadsGlobals for ShareArgs {
 /// - [`boot_log::share()`] gives no bundle.
 /// - The output file, or a gzip file with its name, exists.
 /// - The host refuses to write the output file.
-/// - The PS3 VFS root does not resolve.
+/// - `--log-dir` is absent and the PS3 VFS root does not resolve.
 pub(super) fn run(args: &ShareArgs, globals: &Globals) -> Result<CommandExitCode, CommandError> {
-    let vfs_root = resolve_ps3_vfs_root(globals.vfs_root.as_deref())?;
     let failed = |error: String| CommandError::failed(format!("log share: {error}"));
-    let log = BootLogArgs {
-        log_dir: args.log_dir.clone(),
-        ..BootLogArgs::default()
+    let logs = match &args.log_dir {
+        Some(dir) => dir.clone(),
+        None => {
+            BootLogArgs::default().directory(&resolve_ps3_vfs_root(globals.vfs_root.as_deref())?)
+        }
     };
-    let bundle = boot_log::share(&log.directory(&vfs_root), args.run.as_deref())
-        .map_err(|error| failed(error.to_string()))?;
+    let bundle =
+        boot_log::share(&logs, args.run.as_deref()).map_err(|error| failed(error.to_string()))?;
     write_new(&args.output, &bundle.bytes).map_err(failed)?;
     println!("run       {}", bundle.run);
     println!("bundle    {}", args.output.display());
@@ -103,3 +104,7 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
         format!("write {}: {error}", path.display())
     })
 }
+
+#[cfg(test)]
+#[path = "tests/share_tests.rs"]
+mod tests;

@@ -23,7 +23,7 @@ use crate::cli::declared_cells::{
     split_pending, DeclaredCell,
 };
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::title::DEFAULT_TITLE_REGISTRY_DIR;
 use cellgov_boot::manifest::{CellDisagreement, CellKey};
@@ -70,11 +70,11 @@ pub(crate) struct RecordAnchorsArgs {
 impl ReadsGlobals for RecordAnchorsArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: false,
-            format: false,
-            quiet: true,
-            verbose: false,
-            force_ansi: true,
+            vfs_root: Reads::No,
+            format: Reads::No,
+            quiet: Reads::Yes,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

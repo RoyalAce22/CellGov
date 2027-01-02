@@ -4,7 +4,7 @@
 use std::io::IsTerminal;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::cli::store::read::model::{AnchorDoc, StatusDoc, TitleDoc};
 use crate::cli::store::read::{emit, human_bytes, store_root, tree_bytes, view};
@@ -21,11 +21,11 @@ pub(crate) struct StatusArgs {}
 impl ReadsGlobals for StatusArgs {
     fn globals_read(&self) -> GlobalsRead {
         GlobalsRead {
-            vfs_root: true,
-            format: true,
-            quiet: true,
-            verbose: false,
-            force_ansi: false,
+            vfs_root: Reads::Yes,
+            format: Reads::Yes,
+            quiet: Reads::HumanOnly,
+            verbose: Reads::No,
+            force_ansi: Reads::No,
         }
     }
 }

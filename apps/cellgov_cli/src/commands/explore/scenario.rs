@@ -3,7 +3,7 @@
 use cellgov_explore::ExplorationConfig;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead};
+use crate::cli::parse::{Globals, GlobalsRead, Reads};
 use crate::cli::reference::Examples;
 use crate::cli::scenarios::{scenario_factory, SCENARIOS};
 
@@ -19,11 +19,11 @@ pub(super) const EXAMPLES: Examples = Examples {
 
 /// The global flags that the form without a verb reads.
 pub(super) const GLOBALS_READ: GlobalsRead = GlobalsRead {
-    vfs_root: false,
-    format: true,
-    quiet: false,
-    verbose: false,
-    force_ansi: false,
+    vfs_root: Reads::No,
+    format: Reads::Yes,
+    quiet: Reads::No,
+    verbose: Reads::No,
+    force_ansi: Reads::No,
 };
 
 pub(super) fn run(

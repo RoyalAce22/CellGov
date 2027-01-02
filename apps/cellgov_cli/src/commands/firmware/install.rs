@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::parse::{Globals, GlobalsRead, ReadsGlobals};
+use crate::cli::parse::{Globals, GlobalsRead, Reads, ReadsGlobals};
 use crate::cli::reference::Examples;
 use crate::commands::store_args::VfsOutput;
 
@@ -62,12 +62,13 @@ pub(crate) struct InstallArgs {
 
 impl ReadsGlobals for InstallArgs {
     fn globals_read(&self) -> GlobalsRead {
+        let bar_and_summary = Reads::unless(self.kernel_only, &["--kernel-only"]);
         GlobalsRead {
-            vfs_root: true,
-            format: false,
-            quiet: true,
-            verbose: true,
-            force_ansi: true,
+            vfs_root: Reads::Yes,
+            format: Reads::No,
+            quiet: bar_and_summary,
+            verbose: bar_and_summary,
+            force_ansi: bar_and_summary,
         }
     }
 }
