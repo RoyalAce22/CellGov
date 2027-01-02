@@ -38,113 +38,113 @@ pub use port::*;
 pub use service::*;
 
 #[cfg(test)]
-#[path = "../tests/uart_av_display_tests.rs"]
+#[path = "../tests/uart/uart_av_display_tests.rs"]
 mod av_display_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_av_manager_tests.rs"]
+#[path = "../tests/uart/uart_av_manager_tests.rs"]
 mod av_manager_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_av_param_tests.rs"]
+#[path = "../tests/uart/uart_av_param_tests.rs"]
 mod av_param_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_tests.rs"]
+#[path = "../tests/uart/uart_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_console_tests.rs"]
+#[path = "../tests/uart/uart_console_tests.rs"]
 mod console_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_device_id_reply_console_tests.rs"]
+#[path = "../tests/uart/uart_device_id_reply_console_tests.rs"]
 mod device_id_reply_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_eeprom_reply_console_tests.rs"]
+#[path = "../tests/uart/uart_eeprom_reply_console_tests.rs"]
 mod eeprom_reply_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_param_tests.rs"]
+#[path = "../tests/uart/uart_param_tests.rs"]
 mod param_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_param_console_tests.rs"]
+#[path = "../tests/uart/uart_param_console_tests.rs"]
 mod param_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_set_param_tests.rs"]
+#[path = "../tests/uart/uart_set_param_tests.rs"]
 mod set_param_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_set_param_console_tests.rs"]
+#[path = "../tests/uart/uart_set_param_console_tests.rs"]
 mod set_param_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_status_tests.rs"]
+#[path = "../tests/uart/uart_status_tests.rs"]
 mod status_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_read_tests.rs"]
+#[path = "../tests/uart/uart_read_tests.rs"]
 mod read_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_service_port_tests.rs"]
+#[path = "../tests/uart/uart_service_port_tests.rs"]
 mod service_port_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_write_tests.rs"]
+#[path = "../tests/uart/uart_write_tests.rs"]
 mod write_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_reply_tests.rs"]
+#[path = "../tests/uart/uart_reply_tests.rs"]
 mod reply_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_reply_console_tests.rs"]
+#[path = "../tests/uart/uart_reply_console_tests.rs"]
 mod reply_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_access_tests.rs"]
+#[path = "../tests/uart/uart_access_tests.rs"]
 mod access_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_partition_id_console_tests.rs"]
+#[path = "../tests/uart/uart_partition_id_console_tests.rs"]
 mod partition_id_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_random_request_tests.rs"]
+#[path = "../tests/uart/uart_random_request_tests.rs"]
 mod random_request_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_identity_request_tests.rs"]
+#[path = "../tests/uart/uart_identity_request_tests.rs"]
 mod identity_request_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_shadow_tests.rs"]
+#[path = "../tests/uart/uart_shadow_tests.rs"]
 mod shadow_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_system_manager_tests.rs"]
+#[path = "../tests/uart/uart_system_manager_tests.rs"]
 mod system_manager_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_system_manager_reply_tests.rs"]
+#[path = "../tests/uart/uart_system_manager_reply_tests.rs"]
 mod system_manager_reply_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_system_manager_reply_console_tests.rs"]
+#[path = "../tests/uart/uart_system_manager_reply_console_tests.rs"]
 mod system_manager_reply_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_system_manager_silent_tests.rs"]
+#[path = "../tests/uart/uart_system_manager_silent_tests.rs"]
 mod system_manager_silent_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_system_manager_stored_reply_tests.rs"]
+#[path = "../tests/uart/uart_system_manager_stored_reply_tests.rs"]
 mod system_manager_stored_reply_tests;
 
 #[cfg(test)]
-#[path = "../tests/uart_system_manager_stored_reply_console_tests.rs"]
+#[path = "../tests/uart/uart_system_manager_stored_reply_console_tests.rs"]
 mod system_manager_stored_reply_console_tests;

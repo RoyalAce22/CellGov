@@ -60,9 +60,9 @@ pub const ASYNC_STATUS_KIND: u8 = 0;
 pub const ASYNC_STATUS_SLOT_WORD_FLAG: u64 = 1 << 63;
 
 #[cfg(test)]
-#[path = "tests/storage_status_tests.rs"]
+#[path = "tests/storage/storage_status_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/storage_status_console_tests.rs"]
+#[path = "tests/storage/storage_status_console_tests.rs"]
 mod console_tests;

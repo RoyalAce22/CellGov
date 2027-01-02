@@ -230,5 +230,5 @@ pub fn eeprom_byte(offset: u32) -> Option<&'static EepromByte> {
 }
 
 #[cfg(test)]
-#[path = "../tests/uart_eeprom_tests.rs"]
+#[path = "../tests/uart/uart_eeprom_tests.rs"]
 mod tests;

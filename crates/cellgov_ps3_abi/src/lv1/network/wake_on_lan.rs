@@ -122,5 +122,5 @@ pub const WAKE_ADDRESS_ABSENT_R3: u64 = zero_extended(LV1_NO_ENTRY);
 pub const WAKE_PACKET_NONE_R3: u64 = zero_extended(LV1_EMPTY);
 
 #[cfg(test)]
-#[path = "../tests/network_control_wake_on_lan_tests.rs"]
+#[path = "../tests/network/network_control_wake_on_lan_tests.rs"]
 mod tests;

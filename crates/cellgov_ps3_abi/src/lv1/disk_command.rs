@@ -128,5 +128,5 @@ pub fn declared_identification(sectors: u64) -> [u8; IDENTIFICATION_BYTES] {
 }
 
 #[cfg(test)]
-#[path = "tests/disk_command_tests.rs"]
+#[path = "tests/storage/disk_command_tests.rs"]
 mod tests;

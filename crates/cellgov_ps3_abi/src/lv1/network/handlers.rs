@@ -689,45 +689,45 @@ pub const fn interrupt_mask_device_r3(bus: u64, device: u64) -> Option<u64> {
 }
 
 #[cfg(test)]
-#[path = "../tests/network_status_indicator_tests.rs"]
+#[path = "../tests/network/network_status_indicator_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/network_interrupt_mask_tests.rs"]
+#[path = "../tests/network/network_interrupt_mask_tests.rs"]
 mod interrupt_mask_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_interrupt_port_tests.rs"]
+#[path = "../tests/network/network_interrupt_port_tests.rs"]
 mod interrupt_port_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_storage_device_port_tests.rs"]
+#[path = "../tests/network/network_storage_device_port_tests.rs"]
 mod storage_device_port_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_disconnect_port_tests.rs"]
+#[path = "../tests/network/network_disconnect_port_tests.rs"]
 mod disconnect_port_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_control_tests.rs"]
+#[path = "../tests/network/network_control_tests.rs"]
 mod control_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_control_console_tests.rs"]
+#[path = "../tests/network/network_control_console_tests.rs"]
 mod control_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_control_vlan_tests.rs"]
+#[path = "../tests/network/network_control_vlan_tests.rs"]
 mod control_vlan_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_control_vlan_console_tests.rs"]
+#[path = "../tests/network/network_control_vlan_console_tests.rs"]
 mod control_vlan_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_control_vlan_fields_tests.rs"]
+#[path = "../tests/network/network_control_vlan_fields_tests.rs"]
 mod control_vlan_fields_tests;
 
 #[cfg(test)]
-#[path = "../tests/network_control_vlan_fields_console_tests.rs"]
+#[path = "../tests/network/network_control_vlan_fields_console_tests.rs"]
 mod control_vlan_fields_console_tests;

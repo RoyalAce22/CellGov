@@ -26,5 +26,5 @@ pub const DEV_FLASH3_REGION: u64 = 4;
 pub const DEV_FLASH3_REGION_SECTORS: u64 = 0x400;
 
 #[cfg(test)]
-#[path = "tests/flash_region_tests.rs"]
+#[path = "tests/storage/flash_region_tests.rs"]
 mod tests;

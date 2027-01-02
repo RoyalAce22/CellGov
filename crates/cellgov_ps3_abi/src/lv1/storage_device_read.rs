@@ -199,5 +199,5 @@ pub fn device_read_check(
 }
 
 #[cfg(test)]
-#[path = "tests/storage_device_read_tests.rs"]
+#[path = "tests/storage/storage_device_read_tests.rs"]
 mod tests;

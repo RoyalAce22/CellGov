@@ -128,5 +128,5 @@ pub const WRITE_HTAB_IDLE_SPE_AREA_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION)
 pub const WRITE_HTAB_SPE_AREA_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFB;
 
 #[cfg(test)]
-#[path = "../tests/spe_area_tests.rs"]
+#[path = "../tests/spe/spe_area_tests.rs"]
 mod tests;

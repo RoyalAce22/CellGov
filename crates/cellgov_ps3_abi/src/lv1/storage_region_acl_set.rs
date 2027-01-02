@@ -109,5 +109,5 @@ pub fn set_region_acl(device: &DeviceAccess, region: u64, laid: u64, rights: u64
 }
 
 #[cfg(test)]
-#[path = "tests/storage_region_acl_set_tests.rs"]
+#[path = "tests/storage/storage_region_acl_set_tests.rs"]
 mod tests;

@@ -327,9 +327,9 @@ pub fn create_check(
 }
 
 #[cfg(test)]
-#[path = "tests/storage_region_tests.rs"]
+#[path = "tests/storage/storage_region_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/storage_region_console_tests.rs"]
+#[path = "tests/storage/storage_region_console_tests.rs"]
 pub(crate) mod console_tests;

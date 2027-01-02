@@ -275,9 +275,9 @@ pub const fn transceiver_has_port_object(identifier: u32) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../tests/network_control_requests_tests.rs"]
+#[path = "../tests/network/network_control_requests_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/network_control_privilege_console_tests.rs"]
+#[path = "../tests/network/network_control_privilege_console_tests.rs"]
 mod privilege_console_tests;

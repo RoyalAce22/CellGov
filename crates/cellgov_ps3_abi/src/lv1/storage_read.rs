@@ -103,5 +103,5 @@ pub const NOTIFY_READ_ENTRY_OFFSET: u64 = 8;
 pub const NOTIFY_READ_COMPLETION_STATUS: u64 = 0;
 
 #[cfg(test)]
-#[path = "tests/storage_read_tests.rs"]
+#[path = "tests/storage/storage_read_tests.rs"]
 mod tests;

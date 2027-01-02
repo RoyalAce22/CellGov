@@ -322,9 +322,9 @@ pub fn region_acl(device: &DeviceAccess, region: u64, index: u64) -> RegionAcl {
 }
 
 #[cfg(test)]
-#[path = "tests/storage_region_acl_tests.rs"]
+#[path = "tests/storage/storage_region_acl_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/storage_region_acl_console_tests.rs"]
+#[path = "tests/storage/storage_region_acl_console_tests.rs"]
 mod console_tests;

@@ -29,5 +29,5 @@ pub const DEV_HDD1_REGION: u64 = 2;
 pub const DEV_HDD1_REGION_SECTORS: u64 = 0x003F_FFF8;
 
 #[cfg(test)]
-#[path = "tests/disk_region_tests.rs"]
+#[path = "tests/storage/disk_region_tests.rs"]
 mod tests;

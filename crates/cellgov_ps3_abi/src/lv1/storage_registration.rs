@@ -578,13 +578,13 @@ pub fn placeholder_nodes() -> Vec<WrittenNode> {
 }
 
 #[cfg(test)]
-#[path = "tests/storage_registration_tests.rs"]
+#[path = "tests/storage/storage_registration_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/storage_registration_console_tests.rs"]
+#[path = "tests/storage/storage_registration_console_tests.rs"]
 mod console_tests;
 
 #[cfg(test)]
-#[path = "tests/storage_placeholder_console_tests.rs"]
+#[path = "tests/storage/storage_placeholder_console_tests.rs"]
 mod placeholder_console_tests;

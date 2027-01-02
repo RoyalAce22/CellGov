@@ -82,5 +82,5 @@ pub fn device_write_check(
 }
 
 #[cfg(test)]
-#[path = "tests/storage_device_write_tests.rs"]
+#[path = "tests/storage/storage_device_write_tests.rs"]
 mod tests;

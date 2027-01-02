@@ -120,5 +120,5 @@ pub const INVALID_PACKET_FIELD_COMPLETION: u64 = sense_status(5, 0x24, 0);
 pub const DECLARED_QUERY_REPLY: [u32; 3] = [0, 0, 0];
 
 #[cfg(test)]
-#[path = "tests/storage_packet_tests.rs"]
+#[path = "tests/storage/storage_packet_tests.rs"]
 mod tests;

@@ -965,41 +965,41 @@ fn calls_of<'a, 'f>(
 }
 
 #[cfg(test)]
-#[path = "../tests/spe_tests.rs"]
+#[path = "../tests/spe/spe_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_irq_outlet_tests.rs"]
+#[path = "../tests/spe/spe_irq_outlet_tests.rs"]
 mod irq_outlet_tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_transition_notifier_tests.rs"]
+#[path = "../tests/spe/spe_transition_notifier_tests.rs"]
 mod transition_notifier_tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_interrupt_mask_tests.rs"]
+#[path = "../tests/spe/spe_interrupt_mask_tests.rs"]
 mod interrupt_mask_tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_enable_tests.rs"]
+#[path = "../tests/spe/spe_enable_tests.rs"]
 mod enable_tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_destruct_tests.rs"]
+#[path = "../tests/spe/spe_destruct_tests.rs"]
 mod destruct_tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_clear_status_tests.rs"]
+#[path = "../tests/spe/spe_clear_status_tests.rs"]
 mod clear_status_tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_interrupt_mask_console_tests.rs"]
+#[path = "../tests/spe/spe_interrupt_mask_console_tests.rs"]
 mod interrupt_mask_console_tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_construct_worker_tests.rs"]
+#[path = "../tests/spe/spe_construct_worker_tests.rs"]
 mod construct_worker_tests;
 
 #[cfg(test)]
-#[path = "../tests/spe_type_0_console_tests.rs"]
+#[path = "../tests/spe/spe_type_0_console_tests.rs"]
 mod type_0_console_tests;

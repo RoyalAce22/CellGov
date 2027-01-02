@@ -148,9 +148,9 @@ pub fn delete_region(device: &DeviceAccess, protection: u64, region: u64) -> Del
 }
 
 #[cfg(test)]
-#[path = "tests/storage_region_delete_tests.rs"]
+#[path = "tests/storage/storage_region_delete_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/storage_region_delete_console_tests.rs"]
+#[path = "tests/storage/storage_region_delete_console_tests.rs"]
 mod console_tests;

@@ -236,37 +236,37 @@ pub fn game_os_port_ids(firmware: &str, thread: u8, sc: u64) -> impl Iterator<It
 }
 
 #[cfg(test)]
-#[path = "tests/event_port_tests.rs"]
+#[path = "tests/event_port/event_port_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/event_port_console_tests.rs"]
+#[path = "tests/event_port/event_port_console_tests.rs"]
 mod console_tests;
 
 #[cfg(test)]
-#[path = "tests/event_port_ids_console_tests.rs"]
+#[path = "tests/event_port/event_port_ids_console_tests.rs"]
 mod ids_console_tests;
 
 #[cfg(test)]
-#[path = "tests/event_port_spe_console_tests.rs"]
+#[path = "tests/event_port/event_port_spe_console_tests.rs"]
 mod spe_console_tests;
 
 #[cfg(test)]
-#[path = "tests/event_port_record_console_tests.rs"]
+#[path = "tests/event_port/event_port_record_console_tests.rs"]
 mod record_console_tests;
 
 #[cfg(test)]
-#[path = "tests/event_port_network_console_tests.rs"]
+#[path = "tests/event_port/event_port_network_console_tests.rs"]
 mod network_console_tests;
 
 #[cfg(test)]
-#[path = "tests/event_port_storage_console_tests.rs"]
+#[path = "tests/event_port/event_port_storage_console_tests.rs"]
 mod storage_console_tests;
 
 #[cfg(test)]
-#[path = "tests/event_port_storage_device_console_tests.rs"]
+#[path = "tests/event_port/event_port_storage_device_console_tests.rs"]
 mod storage_device_console_tests;
 
 #[cfg(test)]
-#[path = "tests/event_port_destruct_tests.rs"]
+#[path = "tests/event_port/event_port_destruct_tests.rs"]
 mod destruct_tests;

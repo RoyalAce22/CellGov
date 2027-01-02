@@ -1138,65 +1138,65 @@ pub fn lookup_absent(key: &RepositoryKey, firmware: &str) -> Option<&'static Abs
 }
 
 #[cfg(test)]
-#[path = "tests/repository_tests.rs"]
+#[path = "tests/repository/repository_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/repository_path_tests.rs"]
+#[path = "tests/repository/repository_path_tests.rs"]
 mod path_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_console_tests.rs"]
+#[path = "tests/repository/repository_console_tests.rs"]
 mod console_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_second_value_tests.rs"]
+#[path = "tests/repository/repository_second_value_tests.rs"]
 mod second_value_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_read_site_tests.rs"]
+#[path = "tests/repository/repository_read_site_tests.rs"]
 mod read_site_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_spu_count_tests.rs"]
+#[path = "tests/repository/repository_spu_count_tests.rs"]
 mod spu_count_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_debug_support_tests.rs"]
+#[path = "tests/repository/repository_debug_support_tests.rs"]
 mod debug_support_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_flash_ext_tests.rs"]
+#[path = "tests/repository/repository_flash_ext_tests.rs"]
 mod flash_ext_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_hw_config_tests.rs"]
+#[path = "tests/repository/repository_hw_config_tests.rs"]
 mod hw_config_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_update_status_tests.rs"]
+#[path = "tests/repository/repository_update_status_tests.rs"]
 mod update_status_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_bus_tests.rs"]
+#[path = "tests/repository/repository_bus_tests.rs"]
 mod bus_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_storage_bus_tests.rs"]
+#[path = "tests/repository/repository_storage_bus_tests.rs"]
 mod storage_bus_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_storage_bus_4_tests.rs"]
+#[path = "tests/repository/repository_storage_bus_4_tests.rs"]
 mod storage_bus_4_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_bus_device_tests.rs"]
+#[path = "tests/repository/repository_bus_device_tests.rs"]
 mod bus_device_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_device_1_tests.rs"]
+#[path = "tests/repository/repository_device_1_tests.rs"]
 mod device_1_tests;
 
 #[cfg(test)]
-#[path = "tests/repository_walk_tests.rs"]
+#[path = "tests/repository/repository_walk_tests.rs"]
 mod walk_tests;

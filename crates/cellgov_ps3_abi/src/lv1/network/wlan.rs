@@ -84,5 +84,5 @@ pub const fn wlan_guard_r3(r5: u64, privileged: bool, flags: PortFlags) -> Optio
 }
 
 #[cfg(test)]
-#[path = "../tests/network_wlan_tests.rs"]
+#[path = "../tests/network/network_wlan_tests.rs"]
 mod tests;

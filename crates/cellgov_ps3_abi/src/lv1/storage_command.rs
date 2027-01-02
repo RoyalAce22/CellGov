@@ -131,9 +131,9 @@ pub const CONTROLLER_QUERY_BAD_DATA_COMPLETION: u64 = 0x0205_0000;
 pub const CONTROLLER_BUSY_COMPLETION: u64 = 0x0200_0000;
 
 #[cfg(test)]
-#[path = "tests/storage_command_tests.rs"]
+#[path = "tests/storage/storage_command_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/storage_command_console_tests.rs"]
+#[path = "tests/storage/storage_command_console_tests.rs"]
 mod console_tests;

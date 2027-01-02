@@ -225,13 +225,13 @@ pub const NOTIFY_REQUEST_WORD: u64 = 0;
 pub const OTHER_PARTITION_NOTIFY_TAGS: u16 = 0b1;
 
 #[cfg(test)]
-#[path = "tests/storage_tests.rs"]
+#[path = "tests/storage/storage_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/storage_notify_tests.rs"]
+#[path = "tests/storage/storage_notify_tests.rs"]
 mod notify_tests;
 
 #[cfg(test)]
-#[path = "tests/storage_notify_console_tests.rs"]
+#[path = "tests/storage/storage_notify_console_tests.rs"]
 pub(crate) mod notify_console_tests;
