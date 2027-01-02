@@ -90,7 +90,7 @@ mod time_base_tests;
 mod sibling_lead_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_sibling_line_tests.rs"]
+#[path = "tests/fused/fused_sibling_line_tests.rs"]
 mod fused_sibling_line_tests;
 
 #[cfg(test)]
@@ -110,15 +110,15 @@ mod window_gap_tests;
 mod window_fused_pair_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_entry_tests.rs"]
+#[path = "tests/fused/fused_entry_tests.rs"]
 mod fused_entry_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_resume_invalidation_tests.rs"]
+#[path = "tests/fused/fused_resume_invalidation_tests.rs"]
 mod fused_resume_invalidation_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_trace_hash_tests.rs"]
+#[path = "tests/fused/fused_trace_hash_tests.rs"]
 mod fused_trace_hash_tests;
 
 #[cfg(test)]
@@ -138,7 +138,7 @@ mod sc_retirement_tests;
 mod smc_branch_patch_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_entry_console_tests.rs"]
+#[path = "tests/fused/fused_entry_console_tests.rs"]
 mod fused_entry_console_tests;
 
 #[cfg(test)]
@@ -150,163 +150,163 @@ mod fault_prefix_tests;
 mod witness_fault_prefix_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_refusal_tests.rs"]
+#[path = "tests/fused/fused_refusal_tests.rs"]
 mod fused_refusal_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_std_pair_region_end_tests.rs"]
+#[path = "tests/fused/fused_std_pair_region_end_tests.rs"]
 mod fused_std_pair_region_end_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_lis_entry_tests.rs"]
+#[path = "tests/fused/fused_lis_entry_tests.rs"]
 mod fused_lis_entry_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_ld_pair_tests.rs"]
+#[path = "tests/fused/fused_ld_pair_tests.rs"]
 mod fused_ld_pair_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_ld_provisional_tests.rs"]
+#[path = "tests/fused/fused_ld_provisional_tests.rs"]
 mod fused_ld_provisional_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_lbzu_cmpwi_tests.rs"]
+#[path = "tests/fused/fused_lbzu_cmpwi_tests.rs"]
 mod fused_lbzu_cmpwi_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_extsw_blr_tests.rs"]
+#[path = "tests/fused/fused_extsw_blr_tests.rs"]
 mod fused_extsw_blr_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_ldu_pair_tests.rs"]
+#[path = "tests/fused/fused_ldu_pair_tests.rs"]
 mod fused_ldu_pair_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_cmpd_nor_tests.rs"]
+#[path = "tests/fused/fused_cmpd_nor_tests.rs"]
 mod fused_cmpd_nor_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_addi_bc_tests.rs"]
+#[path = "tests/fused/fused_addi_bc_tests.rs"]
 mod fused_addi_bc_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_cmp_bc_self_tests.rs"]
+#[path = "tests/fused/fused_cmp_bc_self_tests.rs"]
 mod fused_cmp_bc_self_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_ld_rlwinm_tests.rs"]
+#[path = "tests/fused/fused_ld_rlwinm_tests.rs"]
 mod fused_ld_rlwinm_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_lwz_pair_tests.rs"]
+#[path = "tests/fused/fused_lwz_pair_tests.rs"]
 mod fused_lwz_pair_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_or_rlwinm_tests.rs"]
+#[path = "tests/fused/fused_or_rlwinm_tests.rs"]
 mod fused_or_rlwinm_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_std_lwz_tests.rs"]
+#[path = "tests/fused/fused_std_lwz_tests.rs"]
 mod fused_std_lwz_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_ld_any_tests.rs"]
+#[path = "tests/fused/fused_ld_any_tests.rs"]
 mod fused_ld_any_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_or_b_tests.rs"]
+#[path = "tests/fused/fused_or_b_tests.rs"]
 mod fused_or_b_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_lbz_pair_tests.rs"]
+#[path = "tests/fused/fused_lbz_pair_tests.rs"]
 mod fused_lbz_pair_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_mtlr_addi_tests.rs"]
+#[path = "tests/fused/fused_mtlr_addi_tests.rs"]
 mod fused_mtlr_addi_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_rldicl_pair_tests.rs"]
+#[path = "tests/fused/fused_rldicl_pair_tests.rs"]
 mod fused_rldicl_pair_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_ori_and_tests.rs"]
+#[path = "tests/fused/fused_ori_and_tests.rs"]
 mod fused_ori_and_tests;
 
 #[cfg(test)]
-#[path = "tests/fused_multi_form_tests.rs"]
+#[path = "tests/fused/fused_multi_form_tests.rs"]
 mod fused_multi_form_tests;
 
 #[cfg(test)]
-#[path = "tests/lbz_lbz_console_tests.rs"]
+#[path = "tests/fused/lbz_lbz_console_tests.rs"]
 mod lbz_lbz_console_tests;
 
 #[cfg(test)]
-#[path = "tests/mtlr_addi_console_tests.rs"]
+#[path = "tests/fused/mtlr_addi_console_tests.rs"]
 mod mtlr_addi_console_tests;
 
 #[cfg(test)]
-#[path = "tests/rldicl_rldicl_console_tests.rs"]
+#[path = "tests/fused/rldicl_rldicl_console_tests.rs"]
 mod rldicl_rldicl_console_tests;
 
 #[cfg(test)]
-#[path = "tests/ori_and_console_tests.rs"]
+#[path = "tests/fused/ori_and_console_tests.rs"]
 mod ori_and_console_tests;
 
 #[cfg(test)]
-#[path = "tests/std_lwz_console_tests.rs"]
+#[path = "tests/fused/std_lwz_console_tests.rs"]
 mod std_lwz_console_tests;
 
 #[cfg(test)]
-#[path = "tests/ld_ld_console_tests.rs"]
+#[path = "tests/fused/ld_ld_console_tests.rs"]
 mod ld_ld_console_tests;
 
 #[cfg(test)]
-#[path = "tests/ld_any_console_tests.rs"]
+#[path = "tests/fused/ld_any_console_tests.rs"]
 mod ld_any_console_tests;
 
 #[cfg(test)]
-#[path = "tests/lwz_lwz_console_tests.rs"]
+#[path = "tests/fused/lwz_lwz_console_tests.rs"]
 mod lwz_lwz_console_tests;
 
 #[cfg(test)]
-#[path = "tests/ld_rlwinm_console_tests.rs"]
+#[path = "tests/fused/ld_rlwinm_console_tests.rs"]
 mod ld_rlwinm_console_tests;
 
 #[cfg(test)]
-#[path = "tests/ldu_ldu_console_tests.rs"]
+#[path = "tests/fused/ldu_ldu_console_tests.rs"]
 mod ldu_ldu_console_tests;
 
 #[cfg(test)]
-#[path = "tests/lbzu_cmpwi_console_tests.rs"]
+#[path = "tests/fused/lbzu_cmpwi_console_tests.rs"]
 mod lbzu_cmpwi_console_tests;
 
 #[cfg(test)]
-#[path = "tests/lis_ori_console_tests.rs"]
+#[path = "tests/fused/lis_ori_console_tests.rs"]
 mod lis_ori_console_tests;
 
 #[cfg(test)]
-#[path = "tests/or_add_console_tests.rs"]
+#[path = "tests/fused/or_add_console_tests.rs"]
 mod or_add_console_tests;
 
 #[cfg(test)]
-#[path = "tests/or_rlwinm_console_tests.rs"]
+#[path = "tests/fused/or_rlwinm_console_tests.rs"]
 mod or_rlwinm_console_tests;
 
 #[cfg(test)]
-#[path = "tests/cmpd_nor_console_tests.rs"]
+#[path = "tests/fused/cmpd_nor_console_tests.rs"]
 mod cmpd_nor_console_tests;
 
 #[cfg(test)]
-#[path = "tests/addi_bc_console_tests.rs"]
+#[path = "tests/fused/addi_bc_console_tests.rs"]
 mod addi_bc_console_tests;
 
 #[cfg(test)]
-#[path = "tests/multi_form_reg_console_tests.rs"]
+#[path = "tests/fused/multi_form_reg_console_tests.rs"]
 mod multi_form_reg_console_tests;
 
 #[cfg(test)]
-#[path = "tests/multi_form_load_console_tests.rs"]
+#[path = "tests/fused/multi_form_load_console_tests.rs"]
 mod multi_form_load_console_tests;
 
 #[cfg(test)]
@@ -322,7 +322,7 @@ mod operand_profile_tests;
 mod load_probe_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_record_tests.rs"]
+#[path = "tests/interrupt/interrupt_record_tests.rs"]
 mod interrupt_record_tests;
 
 #[cfg(test)]

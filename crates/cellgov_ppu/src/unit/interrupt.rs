@@ -531,47 +531,47 @@ impl PpuExecutionUnit {
 }
 
 #[cfg(test)]
-#[path = "tests/interrupt_entry_tests.rs"]
+#[path = "tests/interrupt/interrupt_entry_tests.rs"]
 mod interrupt_entry_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_support.rs"]
+#[path = "tests/interrupt/interrupt_support.rs"]
 mod interrupt_support;
 
 #[cfg(test)]
-#[path = "tests/interrupt_class_tests.rs"]
+#[path = "tests/interrupt/interrupt_class_tests.rs"]
 mod interrupt_class_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_bp_vr_tests.rs"]
+#[path = "tests/interrupt/interrupt_bp_vr_tests.rs"]
 mod interrupt_bp_vr_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_hypervisor_spr_tests.rs"]
+#[path = "tests/interrupt/interrupt_hypervisor_spr_tests.rs"]
 mod interrupt_hypervisor_spr_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_batch_tests.rs"]
+#[path = "tests/interrupt/interrupt_batch_tests.rs"]
 mod interrupt_batch_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_kept_loads_tests.rs"]
+#[path = "tests/interrupt/interrupt_kept_loads_tests.rs"]
 mod interrupt_kept_loads_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_boundary_tests.rs"]
+#[path = "tests/interrupt/interrupt_boundary_tests.rs"]
 mod interrupt_boundary_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_mediated_tests.rs"]
+#[path = "tests/interrupt/interrupt_mediated_tests.rs"]
 mod interrupt_mediated_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_mediated_resume_tests.rs"]
+#[path = "tests/interrupt/interrupt_mediated_resume_tests.rs"]
 mod interrupt_mediated_resume_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_system_call_tests.rs"]
+#[path = "tests/interrupt/interrupt_system_call_tests.rs"]
 mod interrupt_system_call_tests;
 
 #[cfg(test)]
@@ -579,7 +579,7 @@ mod interrupt_system_call_tests;
 mod problem_state_entry_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_code_event_tests.rs"]
+#[path = "tests/interrupt/interrupt_code_event_tests.rs"]
 mod interrupt_code_event_tests;
 
 #[cfg(test)]
@@ -611,13 +611,13 @@ mod decrementer_write_tests;
 mod boundary_time_base_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_facility_tests.rs"]
+#[path = "tests/interrupt/interrupt_facility_tests.rs"]
 mod interrupt_facility_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_trace_tests.rs"]
+#[path = "tests/interrupt/interrupt_trace_tests.rs"]
 mod interrupt_trace_tests;
 
 #[cfg(test)]
-#[path = "tests/interrupt_endian_tests.rs"]
+#[path = "tests/interrupt/interrupt_endian_tests.rs"]
 mod interrupt_endian_tests;
