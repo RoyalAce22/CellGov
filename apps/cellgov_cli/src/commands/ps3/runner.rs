@@ -1,6 +1,6 @@
-//! The PS3 runner's library, as every verb of `cellgov ps3` drives it.
+//! How each verb of `cellgov ps3` drives the PS3 runner's library.
 //!
-//! This module runs the runner's command, prints the report the library
+//! This module runs the runner's command, prints the report that the library
 //! returns, and maps the runner's failure classes onto `cellgov`'s exit
 //! contract. Every verb's behaviour lives in `runner_ps3::verbs`.
 
@@ -53,7 +53,7 @@ const EXIT_CLEANUP: i32 = exit_codes::command_specific(54);
 
 /// The arguments of a verb that the runner has too.
 pub(super) trait RunnerVerb {
-    /// Writes the verb and its flags into `out`, other than `--json`.
+    /// Writes the verb and each of its flags except `--json` into `out`.
     fn set(&self, out: &mut RunnerCommand);
 }
 
@@ -66,7 +66,8 @@ fn runner_command(args: &impl RunnerVerb, json: bool) -> RunnerCommand {
     out
 }
 
-/// Runs the console command and prints its report in the selected format.
+/// Runs the runner's command and prints its report in the selected format.
+///
 /// To clear an occupied game directory with `--reclaim`, approve the confirmation.
 /// If the run cannot prompt, pass `--yes` to approve it.
 ///
@@ -109,7 +110,7 @@ pub(super) fn execute(
 
 /// The lines of `report` as the command prints them.
 ///
-/// In JSON, `out` is no absolute path of the host:
+/// In JSON, `out` does not hold an absolute path of the host:
 ///
 /// - A path at or below `checkout` becomes relative to `checkout`.
 /// - [`cellgov_log::Mask::host_path`] masks each other path.

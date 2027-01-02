@@ -11,9 +11,15 @@ const FIRMWARE_TSV: &str = include_str!(concat!(
 #[test]
 fn a_written_table_reads_back_and_a_damaged_one_is_refused_by_its_path() {
     let dir = scratch_labeled("table_files_round_trip");
-    write_table(&dir, &FIRMWARE, FIRMWARE_TSV).expect("write");
+    let rendered = render(&FIRMWARE, Ok(FIRMWARE_TSV.to_string())).expect("rendered");
+    write_table(&dir, &FIRMWARE, &rendered).expect("write");
     assert_eq!(read_text(&dir, &FIRMWARE).expect("read"), FIRMWARE_TSV);
-    assert!(!read_table(&dir, &FIRMWARE).expect("parse").rows.is_empty());
+    let rows = read_table(&dir, &FIRMWARE).expect("parse").rows;
+    assert!(!rows.is_empty());
+    assert_eq!(
+        read_rows(&dir, &FIRMWARE, |table| Ok(table.rows.clone())).expect("rows"),
+        rows
+    );
 
     write_table(&dir, &FIRMWARE, "no header\n").expect("write");
     let damaged = read_table(&dir, &FIRMWARE);

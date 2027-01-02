@@ -52,8 +52,9 @@ pub(crate) fn resolve_composition(
 ///
 /// # Errors
 ///
-/// - Returns a composition error if composition fails.
-/// - Returns an input error if the command input is invalid.
+/// - Returns [`CompositionResolutionError::Compose`] if composition fails.
+/// - Returns [`CompositionResolutionError::Command`] if [`DISABLE_DEFAULT_ENV`]
+///   holds no boolean.
 pub(crate) fn try_resolve_composition(
     selection: &BootSelection,
     vfs_root: &Path,

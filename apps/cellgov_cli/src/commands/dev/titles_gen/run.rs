@@ -127,9 +127,12 @@ pub(crate) fn run(
 ///
 /// # Errors
 ///
-/// [`SummaryLoadError`] if a title's committed artifacts cannot be
-/// read, disagree with the cell they sit in, or name a cell the
-/// manifest does not declare.
+/// [`SummaryLoadError`] in these cases:
+///
+/// - A committed artifact of a title cannot be read.
+/// - An artifact disagrees with the cell that it sits in.
+/// - An artifact names a cell that the manifest does not declare.
+/// - A value is unsafe for a page name or for a table.
 pub(crate) fn render_docs<'a>(
     titles: impl IntoIterator<Item = &'a TitleManifest>,
     fixtures: &Path,

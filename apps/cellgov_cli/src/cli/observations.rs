@@ -8,7 +8,7 @@ use crate::cli::exit::CommandError;
 ///
 /// # Errors
 ///
-/// Returns an error if the command cannot load an observation.
+/// Returns an error if the directory or one of its observations does not load.
 pub(crate) fn load_observations_from_dir(dir: &str) -> Result<Vec<Observation>, CommandError> {
     Ok(load_observations_with_paths(dir)?
         .into_iter()

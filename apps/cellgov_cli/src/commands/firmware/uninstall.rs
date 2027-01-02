@@ -189,7 +189,7 @@ fn verify_before_removal(
 ///
 /// Returns [`ManifestError`] when the registry does not load, or when the
 /// registry or the fixture directory is absent. An empty list is a different
-/// answer: no cell names the version.
+/// answer: no committed anchor names the version.
 fn cells_anchored_on(version: &str) -> Result<Vec<String>, ManifestError> {
     cells_anchored_under(&crate::paths::workspace_root(), &registry_dir(), version)
 }

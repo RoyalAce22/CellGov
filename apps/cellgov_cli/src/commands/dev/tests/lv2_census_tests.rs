@@ -92,9 +92,7 @@ fn emitter_refuses_a_firmware_that_disagrees_with_pup_provenance() {
 #[test]
 fn changed_census_requires_an_explicit_version_replacement() {
     let output = scratch_labeled("lv2_census_replace");
-    std::fs::create_dir_all(output.join("census")).expect("create census directory");
     let path = output.join("census/fw-3.55.tsv");
-    std::fs::write(&path, "old\n").expect("write existing census");
     let mut args = Lv2CensusArgs {
         path: "kernel.elf".into(),
         fw: "3.55".to_string(),
@@ -102,6 +100,8 @@ fn changed_census_requires_an_explicit_version_replacement() {
         output_dir: output.as_ref().to_path_buf(),
         replace_version: false,
     };
+    // An absent census is no conflict.
+    write_all(&args, "old\n", "kernel\n", "stub\n", "subentry\n", "gate\n").expect("no census");
     assert!(matches!(
         write_all(&args, "new\n", "kernel\n", "stub\n", "subentry\n", "gate\n"),
         Err(Lv2CensusError::CensusConflict { fw, path: named }) if fw == "3.55" && named == path

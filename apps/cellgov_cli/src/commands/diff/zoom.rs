@@ -8,12 +8,12 @@ use crate::cli::self_load::load_file;
 
 use super::exit_status::EXIT_CORRUPT_TRACE;
 
-/// Exit code: `diff zoom` found the requested step in neither window.
+/// Exit code: one or both windows lack the step `diff zoom` was asked for.
 const EXIT_MISSING_STEP: i32 = exit_codes::command_specific(30);
 
 /// The outcomes `diff zoom` has beyond the shared 0-5 contract.
 const EXIT_CODES: &str = "Exit codes particular to this command:
-  30  neither window covers the requested step
+  30  one or both windows lack the requested step
   31  a zoom trace failed to decode";
 
 pub(super) const EXAMPLES: Examples = Examples {
@@ -64,7 +64,7 @@ impl ReadsGlobals for ZoomArgs {
 ///
 /// # Errors
 ///
-/// Returns an error if a trace file cannot be read.
+/// Returns an error if the command cannot read a trace file.
 pub(super) fn run(args: &ZoomArgs, _globals: &Globals) -> Result<CommandExitCode, CommandError> {
     use cellgov_compare::{zoom_lookup, ZoomLookup};
     let step = args.step;

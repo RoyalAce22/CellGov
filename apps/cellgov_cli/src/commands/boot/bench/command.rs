@@ -1,4 +1,4 @@
-//! `boot bench` of one title: its run set and the verdict rendering.
+//! `boot bench`: its flags, the run set of one title, and the report of a failed gate.
 
 use std::path::{Path, PathBuf};
 

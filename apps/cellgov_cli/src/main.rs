@@ -19,8 +19,6 @@
 //! - Add it to the lists in the `mod.rs` of its noun.
 //! - Regenerate `docs/cli/` with `cellgov dev cli-gen`.
 //!
-//! Code that is not a command stays outside `commands`.
-//!
 //! If any other function needs none of these, put it in the library crate that owns its
 //! domain:
 //!

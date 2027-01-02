@@ -463,7 +463,7 @@ fn append_history(
 ///
 /// # Errors
 ///
-/// If the registry differs from the default, returns an error.
+/// Returns an error if the registry differs from the default.
 /// `boot bench-once --title` uses the registry of the workspace root.
 fn reject_unforwardable_registry(registry: &Path, default: &Path) -> Result<(), CommandError> {
     let same = match (registry.canonicalize(), default.canonicalize()) {

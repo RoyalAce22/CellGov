@@ -52,9 +52,8 @@ pub(crate) fn resolve_title_manifest(
 
 /// Resolve the PS3 VFS root using, in priority order: the `--vfs-root`
 /// value, `CELLGOV_PS3_VFS_ROOT`, then `vfs/dev_hdd0` (the CellGov-owned
-/// VFS the installers populate). An empty value from either override is
-/// refused rather than resolved against the current directory. Existence
-/// is not verified here.
+/// VFS the installers populate). The function does not check that the root
+/// exists.
 ///
 /// Also fixes the root the operator's key vault is read under
 /// ([`super::keys::fix_vault_root`]), so a subcommand that names a
@@ -64,7 +63,10 @@ pub(crate) fn resolve_title_manifest(
 ///
 /// # Errors
 ///
-/// Returns an error for an empty root override.
+/// Returns an error in either case:
+///
+/// - A root override is empty.
+/// - An earlier call fixed the key vault under a different install root.
 pub(crate) fn resolve_ps3_vfs_root(flag: Option<&Path>) -> Result<PathBuf, CommandError> {
     let root = resolve_ps3_vfs_root_inner(flag, std::env::var_os(crate::env_vars::PS3_VFS_ROOT))
         .map_err(CommandError::failed)?;
@@ -73,12 +75,12 @@ pub(crate) fn resolve_ps3_vfs_root(flag: Option<&Path>) -> Result<PathBuf, Comma
     Ok(root)
 }
 
+/// Picks the VFS root from `flag`, else `env`, else the default.
+///
 /// # Errors
 ///
-/// An empty root from either override: it names no directory, so
-/// every mount joined onto it would resolve against the process's
-/// current directory. The manifest loader refuses an empty
-/// `[source] path` for the same reason.
+/// Returns an error if the chosen override is empty. An empty root names no
+/// directory, so its mounts would resolve against the current directory.
 fn resolve_ps3_vfs_root_inner(
     flag: Option<&Path>,
     env: Option<std::ffi::OsString>,

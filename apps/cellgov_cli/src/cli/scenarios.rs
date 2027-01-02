@@ -120,7 +120,7 @@ pub(crate) fn build_lv2_fixture_under(
 ///
 /// # Errors
 ///
-/// Returns an error when the suite does not read or holds no such test.
+/// Returns an error when the suite cannot be read or holds no such test.
 pub(crate) fn microtest_build_dir(
     root: &std::path::Path,
     name: &str,

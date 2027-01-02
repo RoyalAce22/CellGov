@@ -503,19 +503,23 @@ fn refusal(argv: &[&str]) -> Option<GlobalRefusal> {
 
 #[test]
 fn a_store_root_named_twice_is_refused_from_either_side_of_the_command() {
-    assert_eq!(
-        refusal(&[
-            "--vfs-root",
-            "store/dev_hdd0",
-            "title",
-            "install",
-            "g.pkg",
-            "--output",
-            "store",
-        ]),
-        Some(GlobalRefusal::TwoRoots),
-        "clap alone does not catch the leading spelling"
-    );
+    for command in [
+        &["firmware", "install", "fw.pup"][..],
+        &["keys", "import", "keys.txt"],
+        &["keys", "remove"],
+        &["keys", "show"],
+        &["title", "install", "g.pkg"],
+        &["title", "install-update", "patch.pkg"],
+        &["title", "uninstall", "NPAA00001"],
+    ] {
+        let leading = ["--vfs-root", "store/dev_hdd0"];
+        let argv = [&leading[..], command, &["--output", "store"]].concat();
+        assert_eq!(
+            refusal(&argv),
+            Some(GlobalRefusal::TwoRoots),
+            "clap alone does not catch the leading spelling: {argv:?}"
+        );
+    }
     let said = GlobalRefusal::TwoRoots.text("title install");
     assert!(
         said.contains("--output") && said.contains("--vfs-root"),
@@ -551,7 +555,19 @@ fn a_global_the_command_never_reads_is_refused_naming_it() {
 #[test]
 fn a_global_the_command_reads_passes_the_check() {
     for argv in [
+        vec!["--force-ansi", "firmware", "install", "fw.pup"],
+        vec!["--force-ansi", "title", "install", "game.pkg"],
+        vec!["--force-ansi", "title", "install-update", "patch.pkg"],
         vec!["--format", "json", "diff", "compare", "fairness"],
+        vec![
+            "--format",
+            "json",
+            "diff",
+            "compare",
+            "fairness",
+            "--against-baseline",
+            "b.json",
+        ],
         vec![
             "--no-color",
             "--no-progress",
@@ -565,6 +581,8 @@ fn a_global_the_command_reads_passes_the_check() {
         vec!["--quiet", "boot", "run", "--title", "synthetic"],
         vec!["--quiet", "dev", "record-anchors", "--all"],
         vec!["--quiet", "firmware", "install", "fw.pup"],
+        vec!["--quiet", "title", "install", "game.pkg"],
+        vec!["--quiet", "title", "install-update", "patch.pkg"],
         vec!["--verbose", "firmware", "install", "fw.pup"],
         vec!["--vfs-root", "v", "boot", "bench", "--title", "synthetic"],
         // `--installs` with `--title-id` still reads the root.
@@ -907,24 +925,66 @@ fn a_disasm_count_takes_the_ceiling_and_refuses_the_step_past_it() {
 #[test]
 fn a_vfs_root_is_refused_where_nothing_reads_one() {
     for argv in [&["diff", "diverge", "a", "b"][..], &["scenario", "list"]] {
-        let cli = parse(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
-        assert_eq!(cli.command.globals_read().vfs_root, Reads::No, "{argv:?}");
+        assert_eq!(
+            refusal(&[argv, &["--vfs-root", "v"]].concat()),
+            Some(GlobalRefusal::Unread("--vfs-root")),
+            "{argv:?}"
+        );
     }
 }
 
 #[test]
 fn a_vfs_root_reaches_every_command_that_reads_the_store_or_a_guest_image() {
-    for argv in [
-        vec!["boot", "run", "--title", "synthetic"],
-        vec!["dev", "disasm", "e.elf", "--vaddr", "0x1000"],
-        vec!["dev", "funcs", "e.elf"],
-        vec!["dev", "oracle-gap"],
-        vec!["dev", "prx-imports", "m.sprx"],
-        vec!["log", "share", "--output", "boot.txt"],
-        vec!["self", "decrypt", "EBOOT.BIN"],
-    ] {
-        let cli = parse(&argv).unwrap();
-        assert_eq!(cli.command.globals_read().vfs_root, Reads::Yes, "{argv:?}");
+    let lines = [
+        "boot bench --title synthetic",
+        "boot bench-once --title synthetic",
+        "boot run --title synthetic",
+        "dev disasm e.elf --vaddr 0x1000",
+        "dev fixture-gen --manifest m.toml --cellgov a.json --rpcs3 b.json",
+        "dev funcs e.elf",
+        "dev gen-manifest --title-id NPAA00001",
+        "dev hypercall-census e.elf --fw 4.93 --pup-sha256 0",
+        "dev lv2-census e.elf --fw 4.93 --pup-sha256 0",
+        "dev lv2-discover e.elf",
+        "dev oracle-gap",
+        "dev ppu-census --all",
+        "dev prx-imports m.sprx",
+        "dev repository-census e.elf --fw 4.93 --pup-sha256 0",
+        "dev spu-census --all",
+        "dev spu-disasm e.elf",
+        "explore title --title synthetic",
+        "firmware install fw.pup",
+        "firmware kernels",
+        "firmware list",
+        "firmware show 4.91",
+        "firmware uninstall 4.91",
+        "firmware verify 4.91",
+        "firmware verify-pups pups",
+        "keys import keys.txt",
+        "keys remove",
+        "keys show",
+        "log share --output boot.txt",
+        "self decrypt EBOOT.BIN",
+        "status",
+        "title install game.pkg",
+        "title install-update patch.pkg",
+        "title list",
+        "title show NPAA00001",
+        "title uninstall NPAA00001",
+        "title verify NPAA00001",
+    ];
+    let decrypt_only: &[&str] = if cfg!(feature = "decrypt") {
+        &[
+            "dev caller-census --all",
+            "dev lv2-extract --output-dir out",
+        ]
+    } else {
+        &[]
+    };
+    for line in lines.iter().chain(decrypt_only) {
+        let argv: Vec<&str> = line.split_whitespace().collect();
+        let cli = parse(&argv).unwrap_or_else(|e| panic!("{line}: {e}"));
+        assert_eq!(cli.command.globals_read().vfs_root, Reads::Yes, "{line}");
     }
 }
 
@@ -1215,8 +1275,9 @@ mod store_read_globals_tests {
     #[test]
     fn a_removal_renders_no_report_so_it_refuses_a_format() {
         for argv in [
-            vec!["--format", "json", "title", "uninstall", "NPAA00001"],
             vec!["--format", "json", "firmware", "uninstall", "4.91"],
+            vec!["--format", "json", "keys", "remove"],
+            vec!["--format", "json", "title", "uninstall", "NPAA00001"],
         ] {
             assert_eq!(
                 refusal(&argv),

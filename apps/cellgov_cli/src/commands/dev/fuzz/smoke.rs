@@ -1,7 +1,5 @@
-//! `cellgov dev fuzz smoke`, the bounded smoke set: every campaign the
-//! library declares, run once, every finding minimized and stored, and
-//! each held to a promoted regression. With a reference directory, the
-//! set also replays the SPU reference tier.
+//! `cellgov dev fuzz smoke`: the bounded set of the campaigns that `cellgov_fuzz`
+//! declares.
 
 use std::path::PathBuf;
 

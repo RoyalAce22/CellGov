@@ -1,7 +1,7 @@
 use super::*;
 use cellgov_testkit::scratch::{scratch_labeled, ScratchDir};
 
-fn refused() -> RenameRefused {
+pub(super) fn refused() -> RenameRefused {
     RenameRefused {
         attempts: 1,
         source: std::io::Error::other("refused"),
@@ -9,7 +9,7 @@ fn refused() -> RenameRefused {
 }
 
 /// Three files that hold `old` and a change of each to `new`.
-fn three_files() -> (ScratchDir, Vec<PathBuf>) {
+pub(super) fn three_files() -> (ScratchDir, Vec<PathBuf>) {
     let dir = scratch_labeled("replace_files");
     let paths: Vec<PathBuf> = ["a.tsv", "b.tsv", "c.tsv"]
         .iter()
@@ -21,7 +21,7 @@ fn three_files() -> (ScratchDir, Vec<PathBuf>) {
     (dir, paths)
 }
 
-fn changes(paths: &[PathBuf]) -> Vec<FileChange<'static>> {
+pub(super) fn changes(paths: &[PathBuf]) -> Vec<FileChange<'static>> {
     paths
         .iter()
         .map(|path| FileChange {
@@ -32,7 +32,7 @@ fn changes(paths: &[PathBuf]) -> Vec<FileChange<'static>> {
         .collect()
 }
 
-fn texts(paths: &[PathBuf]) -> Vec<String> {
+pub(super) fn texts(paths: &[PathBuf]) -> Vec<String> {
     paths
         .iter()
         .map(|path| fs::read_to_string(path).unwrap())
@@ -40,7 +40,7 @@ fn texts(paths: &[PathBuf]) -> Vec<String> {
 }
 
 /// Replaces the files with a rename that refuses the calls whose 1-based numbers are in `refusals`.
-fn replace_with(paths: &[PathBuf], refusals: &[usize]) -> Result<(), ReplaceFilesError> {
+pub(super) fn replace_with(paths: &[PathBuf], refusals: &[usize]) -> Result<(), ReplaceFilesError> {
     let mut call = 0;
     replace_files_with(
         &changes(paths),
@@ -73,17 +73,25 @@ fn a_refused_rename_restores_every_file_or_names_the_changed_ones() {
                 .map(|index: usize| paths[index].clone())
                 .collect::<Vec<_>>()
         });
-        match (outcome, kept) {
+        match (&outcome, kept) {
             (Ok(()), None) => {}
             (Err(ReplaceFilesError::Refused { .. }), Some(kept)) if kept.is_empty() => {}
             (Err(ReplaceFilesError::Torn { changed, .. }), Some(kept)) => {
-                assert_eq!(changed, kept, "{refusals:?}");
+                assert_eq!(*changed, kept, "{refusals:?}");
             }
             (outcome, kept) => panic!("{refusals:?}: {outcome:?}, expected {kept:?}"),
         }
+        let kept = match &outcome {
+            Err(ReplaceFilesError::Torn { changed, .. }) => changed.clone(),
+            _ => Vec::new(),
+        };
+        for path in &kept {
+            let old = fs::read_to_string(old_text_path(path)).unwrap();
+            assert_eq!(old, "old\n", "{refusals:?}");
+        }
         assert_eq!(
             fs::read_dir(&*dir).unwrap().count(),
-            3,
+            3 + kept.len(),
             "{refusals:?}: a staged file stays"
         );
     }
@@ -118,7 +126,6 @@ fn a_renamed_file_gets_the_time_after_its_rename() {
     }
 }
 
-/// The names of `paths` without their directory.
 fn file_names(paths: &[PathBuf]) -> Vec<&str> {
     paths
         .iter()
@@ -129,16 +136,14 @@ fn file_names(paths: &[PathBuf]) -> Vec<&str> {
 #[test]
 fn a_file_that_gets_no_new_time_is_named() {
     // Dates 1 to 3 follow the renames of a, b and c. After a refusal of rename 3, dates 3 and
-    // 4 follow the restores of a and b, and after one of rename 4 too, date 3 follows b.
-    // `blocked` stops the staging of the old text of a.
-    for (refusals, undatable, blocked, changed, undated) in [
-        (&[][..], &[2, 3][..], false, None, &["b.tsv"][..]),
-        (&[3], &[1], false, Some(&[][..]), &[]),
-        (&[3], &[1], true, Some(&["a.tsv"]), &["a.tsv"]),
-        (&[3], &[1, 2, 3, 4], false, Some(&[]), &["a.tsv", "b.tsv"]),
-        (&[3], &[3], false, Some(&[]), &["a.tsv"]),
-        (&[3, 4], &[1], false, Some(&["a.tsv"]), &["a.tsv"]),
-        (&[3, 4], &[3], false, Some(&["a.tsv"]), &["b.tsv"]),
+    // 4 follow the restores of a and b. If rename 4 is refused too, date 3 follows b.
+    for (refusals, undatable, changed, undated) in [
+        (&[][..], &[2, 3][..], None, &["b.tsv"][..]),
+        (&[3], &[1], Some(&[][..]), &[]),
+        (&[3], &[1, 2, 3, 4], Some(&[]), &["a.tsv", "b.tsv"]),
+        (&[3], &[3], Some(&[]), &["a.tsv"]),
+        (&[3, 4], &[1], Some(&["a.tsv"]), &["a.tsv"]),
+        (&[3, 4], &[3], Some(&["a.tsv"]), &["b.tsv"]),
     ] {
         let (_dir, paths) = three_files();
         let (mut renames, mut dates) = (0, 0);
@@ -147,9 +152,6 @@ fn a_file_that_gets_no_new_time_is_named() {
             |from, to| {
                 renames += 1;
                 if refusals.contains(&renames) {
-                    if blocked {
-                        fs::create_dir(staged_path(&paths[0])).unwrap();
-                    }
                     return Err(refused());
                 }
                 rename_with_retry(from, to).map(|_| ())
@@ -162,7 +164,7 @@ fn a_file_that_gets_no_new_time_is_named() {
                 date(file)
             },
         );
-        let case = format!("{refusals:?} {undatable:?} {blocked}");
+        let case = format!("{refusals:?} {undatable:?}");
         let error = outcome.expect_err(&case);
         let text = error.to_string();
         let found = match &error {
@@ -173,7 +175,9 @@ fn a_file_that_gets_no_new_time_is_named() {
             ReplaceFilesError::Torn {
                 changed, undated, ..
             } => (Some(file_names(changed)), file_names(undated)),
-            ReplaceFilesError::Stage { .. } => panic!("{case}: {error:?}"),
+            ReplaceFilesError::OldTextKept { .. }
+            | ReplaceFilesError::OldTextStays { .. }
+            | ReplaceFilesError::Stage { .. } => panic!("{case}: {error:?}"),
         };
         assert_eq!(
             found,

@@ -17,7 +17,7 @@ pub(crate) const VERIFY_EXIT_CODES: &str = "Exit codes:
   0   every recorded artefact matched
   4   the tree diverged from what its record holds";
 
-/// The way out of a prompt that an uninstall cannot ask, other than `--yes`.
+/// The choice other than `--yes` that an uninstall names when it cannot prompt.
 pub(crate) const DRY_RUN: &str = "--dry-run to see the plan";
 
 impl VfsOutput {

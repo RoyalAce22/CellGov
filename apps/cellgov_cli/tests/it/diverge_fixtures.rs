@@ -8,7 +8,7 @@
 
 use cellgov_compare::{diverge, DivergeField, DivergeReport, StateStream};
 
-/// `diff zoom` was asked for a step neither window covers.
+/// `diff zoom` was asked for a step that one or both windows lack.
 const EXIT_MISSING_STEP: i32 = 30;
 /// A state or zoom trace failed to decode.
 const EXIT_CORRUPT_TRACE: i32 = 31;

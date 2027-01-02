@@ -1,8 +1,4 @@
 //! `cellgov dev fuzz`: the interpreter campaigns and the decoder sweeps.
-//!
-//! Every verb hands its typed arguments to one engine call. Every result
-//! reaches the terminal and the exit status through the typed records in
-//! [`outcome`].
 
 mod artifact;
 mod campaign;

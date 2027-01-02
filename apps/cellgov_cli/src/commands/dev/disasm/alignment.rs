@@ -10,6 +10,8 @@ pub(super) enum ArgError {
     UnalignedVaddr(u64),
 }
 
+/// Checks the start address of a disassembly.
+///
 /// # Errors
 ///
 /// [`ArgError::UnalignedVaddr`] for an address that is not a multiple

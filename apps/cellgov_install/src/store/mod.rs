@@ -33,6 +33,8 @@ pub use record::{
     TitleRecord, DISC_DISTRIBUTION, INSTALL_RECORD_FORMAT_VERSION, PSN_HDD_DISTRIBUTION,
 };
 pub use rename::{rename_with_retry, RenameRefused};
-pub use replace::{replace_files, FileChange, ReplaceFilesError};
+pub use replace::{
+    old_text_path, refuse_kept_old_texts, replace_files, FileChange, ReplaceFilesError,
+};
 pub use select::render_installed;
 pub use verify::{verify_record_tree, Divergence, DivergenceKind, VerifyReadError, VerifyReport};

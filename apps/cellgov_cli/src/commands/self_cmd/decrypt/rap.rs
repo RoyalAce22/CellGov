@@ -15,9 +15,8 @@ use crate::cli::store::StoreCliError;
 /// not 16 bytes, and [`StoreCliError::ExplicitRapMissing`] when `--rap`
 /// named a file that is not there.
 ///
-/// Only the exdata probe may miss quietly. An explicit flag that
-/// resolved to nothing would look the same as not passing it. License-3
-/// titles decrypt on the free-key fallback either way.
+/// An absent file under `exdata` is not an error: the function returns
+/// `Ok(None)`.
 pub(super) fn resolve(
     explicit: Option<&Path>,
     exdata: &Path,

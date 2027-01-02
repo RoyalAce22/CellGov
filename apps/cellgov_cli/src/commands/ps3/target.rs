@@ -49,7 +49,7 @@ impl IdentityArgs {
     }
 }
 
-/// The flags every verb with a package takes.
+/// The flags that every verb with a package takes.
 #[derive(Debug, Clone, clap::Args)]
 #[group(id = "test", required = true, multiple = false, args = ["manifest", "case"])]
 pub(crate) struct TargetArgs {

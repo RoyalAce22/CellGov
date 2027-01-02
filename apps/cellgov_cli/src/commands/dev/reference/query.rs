@@ -1,4 +1,4 @@
-//! The database query and the row output that every `cellgov dev ref` verb shares.
+//! The row output of the `cellgov dev ref` verbs, and the database query of the verbs that read.
 
 use std::io::{self, Write};
 use std::path::Path;

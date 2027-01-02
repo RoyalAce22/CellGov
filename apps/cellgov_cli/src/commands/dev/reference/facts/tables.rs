@@ -8,7 +8,9 @@ use cellgov_facts_archive::{
     change_tables, check_tables, ArchiveNames, Change, ChangeError, FactsError, TableChange,
     TableTexts, FACT, FACT_CITATION, FACT_TAG, TAG,
 };
-use cellgov_install::store::{replace_files, FileChange, ReplaceFilesError};
+use cellgov_install::store::{
+    old_text_path, refuse_kept_old_texts, replace_files, FileChange, ReplaceFilesError,
+};
 use cellgov_lv1_archive::HYPERCALL;
 use cellgov_lv2_archive::PRESENCE;
 use cellgov_ref_db::{Cell, QueryResult};
@@ -49,6 +51,18 @@ pub(crate) enum FactTablesError {
 /// What the tables hold after `error`, and what the operator does next.
 fn replace_text(error: &ReplaceFilesError) -> String {
     match error {
+        // An earlier change can stop before, between or after its renames, so neither side is
+        // right in every case. An old text keeps its time, as in `Torn`.
+        ReplaceFilesError::OldTextKept { paths } => format!(
+            "an earlier change left {old}; no table changed. Compare each with its table. Keep \
+             the old text in every table or the new text in every table, and delete {old}{}",
+            stale_database(paths),
+            old = old_texts(paths)
+        ),
+        ReplaceFilesError::OldTextStays { paths, source } => format!(
+            "{source}; every table has its new text. Before the next command, delete {}",
+            old_texts(paths)
+        ),
         ReplaceFilesError::Stage { path, source } => {
             format!("{}: {source}; no table changed", path.display())
         }
@@ -70,21 +84,30 @@ fn replace_text(error: &ReplaceFilesError) -> String {
             path,
             source,
             changed,
-            undated,
+            ..
         } => {
-            let changed: Vec<String> = changed
+            let moves: Vec<String> = changed
                 .iter()
-                .map(|path| path.display().to_string())
+                .map(|path| format!("{} to {}", old_text_path(path).display(), path.display()))
                 .collect();
+            // A moved file keeps its time, so each changed table can look older than ref.db.
             format!(
-                "{}: {source}; the tables disagree, because these keep their new text: {}. \
-                 Restore them with git before the next command{}",
+                "{}: {source}; the tables disagree, because some keep their new text. Before the \
+                 next command, move the old text back: {}{}",
                 path.display(),
-                changed.join(", "),
-                stale_database(undated)
+                moves.join(", "),
+                stale_database(changed)
             )
         }
     }
+}
+
+fn old_texts(paths: &[PathBuf]) -> String {
+    let old: Vec<String> = paths
+        .iter()
+        .map(|path| old_text_path(path).display().to_string())
+        .collect();
+    old.join(", ")
 }
 
 /// What the operator does about `undated`, the tables that have an old time.
@@ -197,8 +220,14 @@ struct Texts {
 }
 
 impl Texts {
+    /// Reads the tables, unless an earlier change left the old text of one.
+    ///
+    /// The tables can disagree then, and the row rules do not always show it.
     fn read(reference: &Path) -> Result<Self, FactTablesError> {
         let (facts, lv2) = (reference.join("facts"), reference.join("lv2"));
+        let tables =
+            [&TAG, &FACT, &FACT_CITATION, &FACT_TAG].map(|table| table_path(&facts, table));
+        refuse_kept_old_texts(tables.iter().map(PathBuf::as_path))?;
         Ok(Self {
             firmware: read_text(&lv2, &FIRMWARE)?,
             tag: read_text(&facts, &TAG)?,
@@ -222,3 +251,7 @@ impl Texts {
 #[cfg(test)]
 #[path = "tests/tables_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/old_text_tests.rs"]
+mod old_text_tests;

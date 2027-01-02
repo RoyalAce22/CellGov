@@ -24,7 +24,7 @@ pub(super) fn classification_exit(classification: Classification) -> i32 {
 ///
 /// # Errors
 ///
-/// - Returns status 1 if both runs refuse the same region.
+/// - Returns status 1 if both runs fail to observe in the same way.
 /// - Returns status 3 if the observations differ.
 pub(super) fn require_determinism(
     factory: &dyn Fn() -> ScenarioFixture,

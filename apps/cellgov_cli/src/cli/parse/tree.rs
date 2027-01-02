@@ -39,7 +39,7 @@ const VFS_ROOT_HELP: &str = if cfg!(feature = "decrypt") {
     "PS3 VFS root (default: CELLGOV_PS3_VFS_ROOT, then vfs/dev_hdd0)"
 };
 
-/// Flags every command accepts, in any position.
+/// The global flags. Each parses in any position, and a command can refuse one that it does not read.
 #[derive(Debug, Clone, Default, clap::Args)]
 #[command(next_help_heading = "Global options")]
 pub(crate) struct Globals {
