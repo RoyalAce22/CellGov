@@ -12,8 +12,9 @@
 //! file itself, because a `#[test]` function at file scope sits in no
 //! module.
 //!
-//! The third mark stops at the external test bodies. A file in a
-//! `tests` directory is already where the rule asked the tests to go.
+//! The third mark stops at the external test bodies. A file under a
+//! `tests` directory of its crate's `src`, directly or in a subject
+//! subdirectory, is already where the rule asked the tests to go.
 
 mod common;
 
@@ -126,10 +127,17 @@ fn check_source(
 }
 
 /// Whether the file is one of the external test bodies, which the
-/// workspace keeps in a `tests` directory beside the source it covers.
+/// workspace keeps under a `tests` directory beside the source they
+/// cover.
+///
+/// The search stops at `src`, so a checkout that itself sits under a
+/// directory named `tests` exempts nothing.
 fn is_external_test_body(file: &Path) -> bool {
-    file.parent()
-        .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "tests"))
+    file.ancestors()
+        .skip(1)
+        .map_while(Path::file_name)
+        .take_while(|&name| name != "src")
+        .any(|name| name == "tests")
 }
 
 /// Floor on the population the rule polices. Nearly every crate in the
@@ -309,6 +317,16 @@ fn the_file_scope_mark_and_the_test_body_exemption_separate_their_cases() {
     assert!(is_external_test_body(Path::new(
         "crates/cellgov_lv2/src/host/tests/host_tests.rs"
     )));
+    assert!(
+        is_external_test_body(Path::new(
+            "crates/cellgov_lv2/src/host/tests/mutex/lock_tests.rs"
+        )),
+        "a subject subdirectory of a tests directory holds test bodies too"
+    );
+    assert!(
+        !is_external_test_body(Path::new("tests/checkout/crates/cellgov_lv2/src/host.rs")),
+        "a tests directory above the crate's src exempts nothing"
+    );
     assert!(
         !is_external_test_body(Path::new("crates/cellgov_lv2/src/host/diagnostics.rs")),
         "a source file beside the tests directory is not one of the bodies"
