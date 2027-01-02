@@ -52,19 +52,25 @@ fn replace_text(error: &ReplaceFilesError) -> String {
         ReplaceFilesError::Stage { path, source } => {
             format!("{}: {source}; no table changed", path.display())
         }
-        ReplaceFilesError::Refused { path, source } => {
-            format!("{}: {source}; every table has its old text", path.display())
-        }
-        // The next query cannot tell that the table is newer than ref.db.
+        ReplaceFilesError::Refused {
+            path,
+            source,
+            undated,
+        } => format!(
+            "{}: {source}; every table has its old text{}",
+            path.display(),
+            stale_database(undated)
+        ),
         ReplaceFilesError::Undated { path, source } => format!(
-            "{}: {source}; every table has its new text, but ref.db can keep the old text. \
-             Delete docs/reference/ref.db before the next query",
-            path.display()
+            "{}: {source}; every table has its new text{}",
+            path.display(),
+            stale_database(std::slice::from_ref(path))
         ),
         ReplaceFilesError::Torn {
             path,
             source,
             changed,
+            undated,
         } => {
             let changed: Vec<String> = changed
                 .iter()
@@ -72,11 +78,23 @@ fn replace_text(error: &ReplaceFilesError) -> String {
                 .collect();
             format!(
                 "{}: {source}; the tables disagree, because these keep their new text: {}. \
-                 Restore them with git before the next command",
+                 Restore them with git before the next command{}",
                 path.display(),
-                changed.join(", ")
+                changed.join(", "),
+                stale_database(undated)
             )
         }
+    }
+}
+
+/// What the operator does about `undated`, the tables that have an old time.
+///
+/// The next query cannot tell that such a table is newer than ref.db.
+fn stale_database(undated: &[PathBuf]) -> &'static str {
+    if undated.is_empty() {
+        ""
+    } else {
+        ". ref.db can keep other text. Delete docs/reference/ref.db before the next query"
     }
 }
 

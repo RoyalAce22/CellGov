@@ -42,13 +42,17 @@ fn texts(paths: &[PathBuf]) -> Vec<String> {
 /// Replaces the files with a rename that refuses the calls whose 1-based numbers are in `refusals`.
 fn replace_with(paths: &[PathBuf], refusals: &[usize]) -> Result<(), ReplaceFilesError> {
     let mut call = 0;
-    replace_files_with(&changes(paths), |from, to| {
-        call += 1;
-        if refusals.contains(&call) {
-            return Err(refused());
-        }
-        rename_with_retry(from, to).map(|_| ())
-    })
+    replace_files_with(
+        &changes(paths),
+        |from, to| {
+            call += 1;
+            if refusals.contains(&call) {
+                return Err(refused());
+            }
+            rename_with_retry(from, to).map(|_| ())
+        },
+        date,
+    )
 }
 
 #[test]
@@ -91,22 +95,100 @@ fn a_renamed_file_gets_the_time_after_its_rename() {
     for refusal in [None, Some(3)] {
         let (_dir, paths) = three_files();
         let mut call = 0;
-        let outcome = replace_files_with(&changes(&paths), |from, to| {
-            call += 1;
-            if refusal == Some(call) {
-                return Err(refused());
-            }
-            // An old time stands for a rename that waits long after the staging.
-            let staged = File::options().write(true).open(from).unwrap();
-            staged.set_modified(SystemTime::UNIX_EPOCH).unwrap();
-            drop(staged);
-            rename_with_retry(from, to).map(|_| ())
-        });
+        let outcome = replace_files_with(
+            &changes(&paths),
+            |from, to| {
+                call += 1;
+                if refusal == Some(call) {
+                    return Err(refused());
+                }
+                // An old time stands for a rename that waits long after the staging.
+                let staged = File::options().write(true).open(from).unwrap();
+                staged.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+                drop(staged);
+                rename_with_retry(from, to).map(|_| ())
+            },
+            date,
+        );
         assert_eq!(outcome.is_ok(), refusal.is_none(), "{outcome:?}");
         for path in &paths {
             let time = fs::metadata(path).unwrap().modified().unwrap();
             assert!(time > SystemTime::UNIX_EPOCH, "{refusal:?}: {path:?}");
         }
+    }
+}
+
+/// The names of `paths` without their directory.
+fn file_names(paths: &[PathBuf]) -> Vec<&str> {
+    paths
+        .iter()
+        .map(|path| path.file_name().unwrap().to_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_file_that_gets_no_new_time_is_named() {
+    // Dates 1 to 3 follow the renames of a, b and c. After a refusal of rename 3, dates 3 and
+    // 4 follow the restores of a and b, and after one of rename 4 too, date 3 follows b.
+    // `blocked` stops the staging of the old text of a.
+    for (refusals, undatable, blocked, changed, undated) in [
+        (&[][..], &[2, 3][..], false, None, &["b.tsv"][..]),
+        (&[3], &[1], false, Some(&[][..]), &[]),
+        (&[3], &[1], true, Some(&["a.tsv"]), &["a.tsv"]),
+        (&[3], &[1, 2, 3, 4], false, Some(&[]), &["a.tsv", "b.tsv"]),
+        (&[3], &[3], false, Some(&[]), &["a.tsv"]),
+        (&[3, 4], &[1], false, Some(&["a.tsv"]), &["a.tsv"]),
+        (&[3, 4], &[3], false, Some(&["a.tsv"]), &["b.tsv"]),
+    ] {
+        let (_dir, paths) = three_files();
+        let (mut renames, mut dates) = (0, 0);
+        let outcome = replace_files_with(
+            &changes(&paths),
+            |from, to| {
+                renames += 1;
+                if refusals.contains(&renames) {
+                    if blocked {
+                        fs::create_dir(staged_path(&paths[0])).unwrap();
+                    }
+                    return Err(refused());
+                }
+                rename_with_retry(from, to).map(|_| ())
+            },
+            |file| {
+                dates += 1;
+                if undatable.contains(&dates) {
+                    return Err(io::Error::other("no time"));
+                }
+                date(file)
+            },
+        );
+        let case = format!("{refusals:?} {undatable:?} {blocked}");
+        let error = outcome.expect_err(&case);
+        let text = error.to_string();
+        let found = match &error {
+            ReplaceFilesError::Undated { path, .. } => {
+                (None, file_names(std::slice::from_ref(path)))
+            }
+            ReplaceFilesError::Refused { undated, .. } => (Some(vec![]), file_names(undated)),
+            ReplaceFilesError::Torn {
+                changed, undated, ..
+            } => (Some(file_names(changed)), file_names(undated)),
+            ReplaceFilesError::Stage { .. } => panic!("{case}: {error:?}"),
+        };
+        assert_eq!(
+            found,
+            (changed.map(<[_]>::to_vec), undated.to_vec()),
+            "{case}"
+        );
+        assert_eq!(
+            text.contains("old time"),
+            !undated.is_empty(),
+            "{case}: {text}"
+        );
+        assert!(
+            undated.iter().all(|name| text.contains(*name)),
+            "{case}: {text}"
+        );
     }
 }
 

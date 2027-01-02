@@ -22,15 +22,25 @@ fn a_failed_replace_tells_which_text_the_tables_hold_and_what_to_do() {
             ReplaceFilesError::Refused {
                 path: path(),
                 source: refused(),
+                undated: vec![],
             },
             "fact.tsv: denied; every table has its old text",
+        ),
+        (
+            ReplaceFilesError::Refused {
+                path: path(),
+                source: refused(),
+                undated: vec!["tag.tsv".into()],
+            },
+            "fact.tsv: denied; every table has its old text. ref.db can keep other text. \
+             Delete docs/reference/ref.db before the next query",
         ),
         (
             ReplaceFilesError::Undated {
                 path: path(),
                 source: denied(),
             },
-            "fact.tsv: denied; every table has its new text, but ref.db can keep the old text. \
+            "fact.tsv: denied; every table has its new text. ref.db can keep other text. \
              Delete docs/reference/ref.db before the next query",
         ),
         (
@@ -38,9 +48,21 @@ fn a_failed_replace_tells_which_text_the_tables_hold_and_what_to_do() {
                 path: path(),
                 source: refused(),
                 changed: vec!["tag.tsv".into(), "fact_tag.tsv".into()],
+                undated: vec![],
             },
             "fact.tsv: denied; the tables disagree, because these keep their new text: tag.tsv, \
              fact_tag.tsv. Restore them with git before the next command",
+        ),
+        (
+            ReplaceFilesError::Torn {
+                path: path(),
+                source: refused(),
+                changed: vec!["tag.tsv".into()],
+                undated: vec!["fact_tag.tsv".into()],
+            },
+            "fact.tsv: denied; the tables disagree, because these keep their new text: tag.tsv. \
+             Restore them with git before the next command. ref.db can keep other text. \
+             Delete docs/reference/ref.db before the next query",
         ),
     ] {
         let error = FactTablesError::from(error);
