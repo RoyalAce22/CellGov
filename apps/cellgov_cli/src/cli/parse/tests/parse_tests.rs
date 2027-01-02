@@ -846,13 +846,14 @@ fn a_vfs_root_is_refused_where_nothing_reads_one() {
 }
 
 #[test]
-fn a_vfs_root_reaches_every_command_that_opens_a_guest_image() {
+fn a_vfs_root_reaches_every_command_that_reads_the_store_or_a_guest_image() {
     for argv in [
         vec!["boot", "run", "--title", "synthetic"],
-        vec!["log", "share", "--output", "boot.txt"],
         vec!["dev", "disasm", "e.elf", "--vaddr", "0x1000"],
-        vec!["dev", "prx-imports", "m.sprx"],
         vec!["dev", "funcs", "e.elf"],
+        vec!["dev", "oracle-gap"],
+        vec!["dev", "prx-imports", "m.sprx"],
+        vec!["log", "share", "--output", "boot.txt"],
         vec!["self", "decrypt", "EBOOT.BIN"],
     ] {
         let cli = parse(&argv).unwrap();

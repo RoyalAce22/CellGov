@@ -76,11 +76,13 @@ fn names_its_own_store_root(command: &Command) -> bool {
 const VFS_ROOT_READERS: &str = if cfg!(feature = "decrypt") {
     "the commands that read or write the store, or open a guest image: status, firmware, title, \
      keys, self, boot, log, explore title, and dev disasm / prx-imports / funcs / lv2-discover / lv2-census / \
-     hypercall-census / repository-census / lv2-extract / caller-census / fixture-gen / gen-manifest"
+     hypercall-census / repository-census / lv2-extract / caller-census / fixture-gen / gen-manifest / \
+     oracle-gap"
 } else {
     "the commands that read or write the store, or open a guest image: status, firmware, title, \
      keys, self, boot, log, explore title, and dev disasm / prx-imports / funcs / lv2-discover / lv2-census / \
-     hypercall-census / repository-census / fixture-gen / gen-manifest"
+     hypercall-census / repository-census / fixture-gen / gen-manifest / \
+     oracle-gap"
 };
 
 /// The commands [`reads_format`] answers for, as help text.
@@ -174,7 +176,8 @@ pub(super) fn reads_vfs_root(command: &Command) -> bool {
             | DevCommand::HypercallCensus(_)
             | DevCommand::RepositoryCensus(_)
             | DevCommand::FixtureGen(_)
-            | DevCommand::GenManifest(_) => true,
+            | DevCommand::GenManifest(_)
+            | DevCommand::OracleGap => true,
             #[cfg(feature = "decrypt")]
             DevCommand::Lv2Extract(_) | DevCommand::CallerCensus(_) => true,
             _ => false,
