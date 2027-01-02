@@ -10,7 +10,7 @@
 //!
 //! # Property tests
 //!
-//! - Put property tests in `src/tests/<subject>_proptests.rs` and declare the module with `#[cfg(test)]` and `#[path]`.
+//! - Put property tests in `<subject>_proptests.rs` under `src/tests/` or a subdirectory of it, and declare the module with `#[cfg(test)]` and `#[path]`.
 //! - Use `proptest.workspace = true` under dev-dependencies.
 //! - The per-commit gate uses the default 256 cases. Set `PROPTEST_CASES` for longer runs.
 //! - Commit the counterexample in `proptest-regressions/` so later runs replay it first.
