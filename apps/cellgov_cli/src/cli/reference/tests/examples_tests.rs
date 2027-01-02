@@ -179,11 +179,15 @@ fn every_example_parses_against_the_command_tree() {
     let mut checked = 0usize;
     for e in EXAMPLES {
         for line in e.lines {
-            let parsed = crate::cli::parse::try_parse(&argv(line));
-            let cli = match parsed {
-                Ok(cli) => cli,
+            let parsed = crate::cli::parse::parse_with_path(&argv(line));
+            let (cli, path) = match parsed {
+                Ok(parsed) => parsed,
                 Err(e) => panic!("{line:?} does not parse: {e}"),
             };
+            // The root leads its help with commands of its nouns.
+            if !e.path.is_empty() {
+                assert_eq!(path, e.path, "{line:?} runs another command");
+            }
             // Parsing is half the answer. `parse_or_exit` then holds
             // the globals against the command and exits 2 on a
             // mismatch, so an example can parse and still fail.

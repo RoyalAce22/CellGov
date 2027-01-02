@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use super::boot::{BootSelection, TitleSelector};
+use super::globals::{GlobalsRead, ReadsGlobals};
 use super::value;
 
 /// Human tables or one JSON document.
@@ -110,6 +111,28 @@ pub(crate) enum DiffCommand {
     },
 }
 
+impl ReadsGlobals for DiffCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Compare(args) => args.globals_read(),
+            Self::Observations { .. } => GlobalsRead {
+                vfs_root: false,
+                format: true,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+            Self::Diverge { .. } | Self::Zoom { .. } => GlobalsRead {
+                vfs_root: false,
+                format: false,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+        }
+    }
+}
+
 /// `cellgov diff compare`
 #[derive(Debug, clap::Args)]
 pub(crate) struct CompareArgs {
@@ -131,6 +154,18 @@ pub(crate) struct CompareArgs {
     pub observations_dir: Option<String>,
 }
 
+impl ReadsGlobals for CompareArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov explore`
 #[derive(Debug, clap::Args)]
 #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
@@ -140,6 +175,21 @@ pub(crate) struct ExploreArgs {
     pub scenario: Option<String>,
     #[command(subcommand)]
     pub command: Option<ExploreCommand>,
+}
+
+impl ReadsGlobals for ExploreArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        match &self.command {
+            Some(command) => command.globals_read(),
+            None => GlobalsRead {
+                vfs_root: false,
+                format: true,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+        }
+    }
 }
 
 /// `cellgov explore ...`
@@ -157,6 +207,21 @@ pub(crate) enum ExploreCommand {
     /// Explore a window of a composed title boot.
     #[command(after_help = EXPLORE_TITLE_EXIT_CODES)]
     Title(Box<ExploreTitleArgs>),
+}
+
+impl ReadsGlobals for ExploreCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Micro { .. } => GlobalsRead {
+                vfs_root: false,
+                format: true,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+            Self::Title(args) => args.globals_read(),
+        }
+    }
 }
 
 /// The two window-start flags are mutually exclusive.
@@ -209,6 +274,18 @@ pub(crate) struct ExploreTitleArgs {
     pub start_pc: Option<u64>,
 }
 
+impl ReadsGlobals for ExploreTitleArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov scenario ...`
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum ScenarioCommand {
@@ -226,4 +303,18 @@ pub(crate) enum ScenarioCommand {
         #[arg(value_name = "NAME")]
         name: String,
     },
+}
+
+impl ReadsGlobals for ScenarioCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::List | Self::Run { .. } | Self::Dump { .. } => GlobalsRead {
+                vfs_root: false,
+                format: false,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+        }
+    }
 }

@@ -231,17 +231,6 @@ fn every_declared_command_is_dispatched() {
 }
 
 #[test]
-fn format_refusal_names_verify_data_as_a_supported_reader() {
-    let argv: Vec<String> = ["cellgov", "--format", "json", "scenario", "list"]
-        .into_iter()
-        .map(str::to_string)
-        .collect();
-    let cli = parse::try_parse(&argv).expect("the invocation parses before global validation");
-    let refusal = parse::global_refusal(&cli).expect("scenario list does not render a report");
-    assert!(refusal.contains("verify-pups"), "{refusal}");
-}
-
-#[test]
 fn verify_data_help_limits_installed_checks_to_archive_backed_entries() {
     let mut command = Cli::command();
     command.build();

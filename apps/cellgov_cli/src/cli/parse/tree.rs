@@ -5,6 +5,7 @@ use clap::{Parser, Subcommand};
 use super::boot::{BenchArgs, BenchGateArgs, BootRunArgs};
 use super::dev::DevCommand;
 use super::diff::{DiffCommand, ExploreArgs, OutputFormat, ScenarioCommand};
+use super::globals::{GlobalsRead, ReadsGlobals};
 use super::log::LogCommand;
 use super::ps3::Ps3Command;
 use super::store::{FirmwareCommand, KeysCommand, SelfCommand, TitleCommand};
@@ -121,6 +122,31 @@ pub(crate) enum Command {
     Dev(DevCommand),
 }
 
+impl ReadsGlobals for Command {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Status => GlobalsRead {
+                vfs_root: true,
+                format: true,
+                quiet: true,
+                verbose: false,
+                force_ansi: false,
+            },
+            Self::Firmware(command) => command.globals_read(),
+            Self::Title(command) => command.globals_read(),
+            Self::Keys(command) => command.globals_read(),
+            Self::SelfCmd(command) => command.globals_read(),
+            Self::Boot(command) => command.globals_read(),
+            Self::Log(command) => command.globals_read(),
+            Self::Diff(command) => command.globals_read(),
+            Self::Explore(args) => args.globals_read(),
+            Self::Scenario(command) => command.globals_read(),
+            Self::Ps3(command) => command.globals_read(),
+            Self::Dev(command) => command.globals_read(),
+        }
+    }
+}
+
 /// How every boot-family command picks its firmware.
 const FIRMWARE_SELECTION: &str = "Firmware selection:
   --fw names an installed version and outranks the record. Without it,
@@ -145,4 +171,14 @@ pub(crate) enum BootCommand {
     /// One bench measurement, with no run set around it and no anchor
     /// gate.
     BenchOnce(Box<BenchArgs>),
+}
+
+impl ReadsGlobals for BootCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Run(args) => args.globals_read(),
+            Self::Bench(args) => args.globals_read(),
+            Self::BenchOnce(args) => args.globals_read(),
+        }
+    }
 }

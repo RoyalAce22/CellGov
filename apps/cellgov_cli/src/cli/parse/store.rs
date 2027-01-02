@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use super::globals::{GlobalsRead, ReadsGlobals};
 use crate::cli::self_load::SCE_INPUT_USAGE_NOTE;
 
 /// `--output`, the store root the installers write under.
@@ -56,6 +57,26 @@ pub(crate) enum FirmwareCommand {
     Uninstall(FirmwareUninstallArgs),
 }
 
+impl ReadsGlobals for FirmwareCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Install(args) => args.globals_read(),
+            Self::List
+            | Self::Show { .. }
+            | Self::Verify { .. }
+            | Self::VerifyPups { .. }
+            | Self::Kernels => GlobalsRead {
+                vfs_root: true,
+                format: true,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+            Self::Uninstall(args) => args.globals_read(),
+        }
+    }
+}
+
 /// The status `firmware kernels` gives beyond the shared 0-5 contract.
 /// A missing key is the normal state of a version and earns no status.
 const KERNELS_EXIT_CODES: &str = "Exit codes particular to this command:
@@ -86,6 +107,18 @@ pub(crate) struct FirmwareInstallArgs {
     pub output: VfsOutput,
 }
 
+impl ReadsGlobals for FirmwareInstallArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: true,
+            verbose: true,
+            force_ansi: true,
+        }
+    }
+}
+
 /// `cellgov firmware uninstall`
 #[derive(Debug, clap::Args)]
 pub(crate) struct FirmwareUninstallArgs {
@@ -103,6 +136,18 @@ pub(crate) struct FirmwareUninstallArgs {
     /// Print the removal plan and stop.
     #[arg(long)]
     pub dry_run: bool,
+}
+
+impl ReadsGlobals for FirmwareUninstallArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// `cellgov title ...`
@@ -134,6 +179,23 @@ pub(crate) enum TitleCommand {
     Uninstall(UninstallArgs),
 }
 
+impl ReadsGlobals for TitleCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Install(args) => args.globals_read(),
+            Self::InstallUpdate(args) => args.globals_read(),
+            Self::List | Self::Show { .. } | Self::Verify { .. } => GlobalsRead {
+                vfs_root: true,
+                format: true,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+            Self::Uninstall(args) => args.globals_read(),
+        }
+    }
+}
+
 /// A container path plus the flags every installer shares.
 #[derive(Debug, clap::Args)]
 pub(crate) struct InstallContainerArgs {
@@ -145,6 +207,18 @@ pub(crate) struct InstallContainerArgs {
     pub force: bool,
     #[command(flatten)]
     pub output: VfsOutput,
+}
+
+impl ReadsGlobals for InstallContainerArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: true,
+        }
+    }
 }
 
 /// `cellgov title install`
@@ -167,6 +241,18 @@ pub(crate) struct TitleInstallArgs {
     pub no_firmware: bool,
     #[command(flatten)]
     pub output: VfsOutput,
+}
+
+impl ReadsGlobals for TitleInstallArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: true,
+        }
+    }
 }
 
 /// `cellgov title uninstall`
@@ -201,6 +287,18 @@ pub(crate) struct UninstallArgs {
     pub dry_run: bool,
     #[command(flatten)]
     pub output: VfsOutput,
+}
+
+impl ReadsGlobals for UninstallArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 impl UninstallArgs {
@@ -249,6 +347,21 @@ pub(crate) enum KeysCommand {
     },
 }
 
+impl ReadsGlobals for KeysCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Show { .. } | Self::Remove { .. } => GlobalsRead {
+                vfs_root: true,
+                format: false,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+            Self::Import(args) => args.globals_read(),
+        }
+    }
+}
+
 /// `cellgov keys import`
 #[derive(Debug, clap::Args)]
 pub(crate) struct KeysPathArgs {
@@ -262,11 +375,31 @@ pub(crate) struct KeysPathArgs {
     pub output: VfsOutput,
 }
 
+impl ReadsGlobals for KeysPathArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov self ...`
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum SelfCommand {
     /// Write a SELF's plaintext ELF to a file.
     Decrypt(SelfDecryptArgs),
+}
+
+impl ReadsGlobals for SelfCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Decrypt(args) => args.globals_read(),
+        }
+    }
 }
 
 /// `cellgov self decrypt`
@@ -282,4 +415,16 @@ pub(crate) struct SelfDecryptArgs {
     /// Use this RAP instead of the one under the VFS root.
     #[arg(long, value_name = "PATH")]
     pub rap: Option<PathBuf>,
+}
+
+impl ReadsGlobals for SelfDecryptArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }

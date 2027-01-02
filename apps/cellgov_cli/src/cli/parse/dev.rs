@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use super::boot::{BootLogArgs, BootSelection, GuestOutputArgs};
 use super::fuzz::FuzzArgs;
+use super::globals::{GlobalsRead, ReadsGlobals};
 use super::value;
 use crate::cli::args::CliArgError;
 use crate::cli::self_load::SCE_INPUT_USAGE_NOTE;
@@ -81,6 +82,48 @@ pub(crate) enum DevCommand {
     Fuzz(FuzzArgs),
 }
 
+impl ReadsGlobals for DevCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Ref(args) => args.globals_read(),
+            Self::Disasm(args) => args.globals_read(),
+            Self::SpuDisasm(args) => args.globals_read(),
+            Self::SpuCensus(args) => args.globals_read(),
+            Self::PpuCensus(args) => args.globals_read(),
+            Self::PpuCoverageGen(args) => args.globals_read(),
+            Self::PrxImports(args) => args.globals_read(),
+            Self::Funcs(args) => args.globals_read(),
+            Self::Lv2Discover(args) => args.globals_read(),
+            Self::Lv2Census(args) => args.globals_read(),
+            Self::HypercallCensus(args) => args.globals_read(),
+            Self::RepositoryCensus(args) => args.globals_read(),
+            #[cfg(feature = "decrypt")]
+            Self::Lv2Extract(args) => args.globals_read(),
+            #[cfg(feature = "decrypt")]
+            Self::CallerCensus(args) => args.globals_read(),
+            Self::Rpcs3Attribute(args) => args.globals_read(),
+            Self::FixtureGen(args) => args.globals_read(),
+            Self::TitlesGen(args) => args.globals_read(),
+            Self::CliGen(args) => args.globals_read(),
+            Self::WorkspaceGen(args) => args.globals_read(),
+            Self::RelationsGen(args) => args.globals_read(),
+            Self::RelationsCheck(args) => args.globals_read(),
+            Self::Completions(args) => args.globals_read(),
+            Self::GenManifest(args) => args.globals_read(),
+            Self::RecordAnchors(args) => args.globals_read(),
+            Self::OracleGap => GlobalsRead {
+                vfs_root: true,
+                format: false,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+            Self::PpuTraceReplay(args) => args.globals_read(),
+            Self::Fuzz(args) => args.globals_read(),
+        }
+    }
+}
+
 #[derive(Debug, clap::Args)]
 pub(crate) struct Lv2CensusArgs {
     /// Decrypted kernel ELF, or a SELF the configured vault can open.
@@ -100,6 +143,18 @@ pub(crate) struct Lv2CensusArgs {
     pub replace_version: bool,
 }
 
+impl ReadsGlobals for Lv2CensusArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov dev hypercall-census`
 #[derive(Debug, clap::Args)]
 pub(crate) struct HypercallCensusArgs {
@@ -115,6 +170,18 @@ pub(crate) struct HypercallCensusArgs {
     /// Write the two hypercall site tables to this directory.
     #[arg(long, value_name = "DIR", default_value = "docs/reference/lv1")]
     pub output_dir: PathBuf,
+}
+
+impl ReadsGlobals for HypercallCensusArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// `cellgov dev repository-census`
@@ -158,6 +225,18 @@ pub(crate) struct RepositoryCensusArgs {
     pub log: BootLogArgs,
 }
 
+impl ReadsGlobals for RepositoryCensusArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 #[cfg(feature = "decrypt")]
 #[derive(Debug, clap::Args)]
 #[command(group = clap::ArgGroup::new("caller-census-scope")
@@ -175,6 +254,19 @@ pub(crate) struct CallerCensusArgs {
     pub output_dir: PathBuf,
 }
 
+#[cfg(feature = "decrypt")]
+impl ReadsGlobals for CallerCensusArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov dev lv2-extract`
 #[cfg(feature = "decrypt")]
 #[derive(Debug, clap::Args)]
@@ -188,6 +280,19 @@ pub(crate) struct Lv2ExtractArgs {
     /// Directory that receives the plaintext kernel ELF.
     #[arg(long, value_name = "DIR", required = true)]
     pub output_dir: PathBuf,
+}
+
+#[cfg(feature = "decrypt")]
+impl ReadsGlobals for Lv2ExtractArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// `cellgov dev disasm`
@@ -208,6 +313,18 @@ pub(crate) struct DisasmArgs {
     /// Build the OPD function map and annotate branch targets.
     #[arg(long)]
     pub symbolize: bool,
+}
+
+impl ReadsGlobals for DisasmArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// The outcomes `dev spu-disasm` has beyond the shared 0-5 contract.
@@ -256,6 +373,18 @@ pub(crate) struct SpuDisasmArgs {
     pub count: usize,
 }
 
+impl ReadsGlobals for SpuDisasmArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// Which titles `cellgov dev spu-census` and `cellgov dev ppu-census`
 /// read.
 #[derive(Debug, clap::Args)]
@@ -287,6 +416,18 @@ pub(crate) struct SpuCensusArgs {
     pub scope: TitleCensusScope,
 }
 
+impl ReadsGlobals for SpuCensusArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// What `dev ppu-census` reads and counts.
 const PPU_CENSUS_NOTE: &str = "Scope:
   Every installed version of each title: the base tree and each update
@@ -313,6 +454,18 @@ pub(crate) struct PpuCensusArgs {
     pub scope: TitleCensusScope,
 }
 
+impl ReadsGlobals for PpuCensusArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov dev ppu-coverage-gen`
 #[derive(Debug, clap::Args)]
 pub(crate) struct PpuCoverageGenArgs {
@@ -330,6 +483,18 @@ pub(crate) struct PpuCoverageGenArgs {
         default_value = "docs/reference/ppu/coverage.md"
     )]
     pub output: PathBuf,
+}
+
+impl ReadsGlobals for PpuCoverageGenArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 fn disasm_count(s: &str) -> Result<usize, CliArgError> {
@@ -355,6 +520,18 @@ pub(crate) struct PrxImportsArgs {
     pub save_elf: Option<PathBuf>,
 }
 
+impl ReadsGlobals for PrxImportsArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 impl PrxImportsArgs {
     /// The caller reports a file-wide tally only for an unfiltered run.
     pub fn is_unfiltered(&self) -> bool {
@@ -374,12 +551,36 @@ pub(crate) struct FuncsArgs {
     pub json: bool,
 }
 
+impl ReadsGlobals for FuncsArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 #[derive(Debug, clap::Args)]
 #[command(after_help = SCE_INPUT_USAGE_NOTE)]
 pub(crate) struct Lv2DiscoverArgs {
     /// Decrypted LV2 kernel ELF, or an SCE wrapper in a decrypt build.
     #[arg(value_name = "ELF")]
     pub path: String,
+}
+
+impl ReadsGlobals for Lv2DiscoverArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// The outcomes `dev ppu-trace-replay` has beyond the shared 0-5 contract.
@@ -417,6 +618,18 @@ pub(crate) struct PpuTraceReplayArgs {
     pub max_failures: usize,
 }
 
+impl ReadsGlobals for PpuTraceReplayArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov dev rpcs3-attribute`
 #[derive(Debug, clap::Args)]
 #[command(group = clap::ArgGroup::new("attribute-query").required(true).multiple(true))]
@@ -441,6 +654,18 @@ pub(crate) struct Rpcs3AttributeArgs {
     pub name: Option<String>,
 }
 
+impl ReadsGlobals for Rpcs3AttributeArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov dev fixture-gen`
 #[derive(Debug, clap::Args)]
 pub(crate) struct FixtureGenArgs {
@@ -463,6 +688,18 @@ pub(crate) struct FixtureGenArgs {
     pub selection: BootSelection,
 }
 
+impl ReadsGlobals for FixtureGenArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov dev titles-gen`
 #[derive(Debug, clap::Args)]
 pub(crate) struct TitlesGenArgs {
@@ -477,12 +714,36 @@ pub(crate) struct TitlesGenArgs {
     pub output_dir: Option<String>,
 }
 
+impl ReadsGlobals for TitlesGenArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov dev cli-gen`
 #[derive(Debug, clap::Args)]
 pub(crate) struct CliGenArgs {
     /// Directory to write the reference pages into.
     #[arg(long, value_name = "DIR")]
     pub output: Option<PathBuf>,
+}
+
+impl ReadsGlobals for CliGenArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// `cellgov dev workspace-gen`
@@ -493,12 +754,36 @@ pub(crate) struct WorkspaceGenArgs {
     pub output: Option<PathBuf>,
 }
 
+impl ReadsGlobals for WorkspaceGenArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov dev relations-gen`
 #[derive(Debug, clap::Args)]
 pub(crate) struct RelationsGenArgs {
     /// Directory that receives the catalog's Markdown and JSON files.
     #[arg(long, value_name = "DIR")]
     pub output_dir: Option<PathBuf>,
+}
+
+impl ReadsGlobals for RelationsGenArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// What `dev relations-check` reads and reports.
@@ -517,6 +802,18 @@ pub(crate) struct RelationsCheckArgs {
     /// The result-state file.
     #[arg(value_name = "FILE")]
     pub path: PathBuf,
+}
+
+impl ReadsGlobals for RelationsCheckArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// Where each shell reads a completion script from, and the outcome
@@ -538,6 +835,18 @@ pub(crate) struct CompletionsArgs {
     /// Shell the script is written for.
     #[arg(value_name = "SHELL", value_enum)]
     pub shell: CompletionShell,
+}
+
+impl ReadsGlobals for CompletionsArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// The shells `dev completions` writes a script for.
@@ -588,6 +897,18 @@ pub(crate) struct GenManifestArgs {
     pub force: bool,
 }
 
+impl ReadsGlobals for GenManifestArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// Which titles `cellgov dev record-anchors` re-measures.
 #[derive(Debug, clap::Args)]
 #[group(required = true, multiple = false)]
@@ -614,4 +935,16 @@ pub(crate) struct RecordAnchorsArgs {
     /// Registry directory; must be the one the measurement reads.
     #[arg(long, value_name = "DIR")]
     pub registry: Option<PathBuf>,
+}
+
+impl ReadsGlobals for RecordAnchorsArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: true,
+        }
+    }
 }

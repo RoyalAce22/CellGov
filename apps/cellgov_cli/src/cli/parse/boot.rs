@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use super::globals::{GlobalsRead, ReadsGlobals};
 use super::value;
 use crate::boot_log::{GuestLog, Level, Subject};
 use crate::cli::args::CliArgError;
@@ -330,6 +331,18 @@ pub(crate) struct BootRunArgs {
     pub overrides: BootOverrideArgs,
 }
 
+impl ReadsGlobals for BootRunArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: true,
+        }
+    }
+}
+
 impl BootRunArgs {
     /// The interpreter and commit paths the run takes.
     pub(crate) fn engine(&self) -> EngineOptions {
@@ -447,6 +460,18 @@ pub(crate) struct BenchArgs {
     pub overrides: BootOverrideArgs,
 }
 
+impl ReadsGlobals for BenchArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: true,
+        }
+    }
+}
+
 /// `cellgov boot bench` -- the run set, which alone gates on the
 /// anchor.
 #[derive(Debug, Clone, clap::Args)]
@@ -476,6 +501,18 @@ pub(crate) struct BenchGateArgs {
     // The required selector group and these conflicts limit the tally to `--all`.
     #[arg(long, value_name = "PATH", conflicts_with_all = ["title", "content_id", "title_manifest"], help_heading = None::<&'static str>)]
     pub save_tally: Option<PathBuf>,
+}
+
+impl ReadsGlobals for BenchGateArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: true,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: true,
+        }
+    }
 }
 
 #[cfg(test)]

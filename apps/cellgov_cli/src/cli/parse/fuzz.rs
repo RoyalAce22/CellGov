@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand, ValueEnum};
 
+use super::globals::{GlobalsRead, ReadsGlobals};
 use super::value;
 
 /// Fuzz command family.
@@ -11,6 +12,12 @@ use super::value;
 pub(crate) struct FuzzArgs {
     #[command(subcommand)]
     pub command: FuzzCommand,
+}
+
+impl ReadsGlobals for FuzzArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        self.command.globals_read()
+    }
 }
 
 /// Interpreter campaign or decoder sweep selected by the operator.
@@ -50,6 +57,29 @@ pub(crate) enum FuzzCommand {
     SpuDocumented(FuzzSpuDocumentedArgs),
 }
 
+impl ReadsGlobals for FuzzCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::PpuInstruction(args) => args.globals_read(),
+            Self::PpuSequence(args) => args.globals_read(),
+            Self::SpuInstruction(args) => args.globals_read(),
+            Self::SpuSequence(args) => args.globals_read(),
+            Self::Semantic(args) => args.globals_read(),
+            Self::Raw(args) => args.globals_read(),
+            Self::Census(args) => args.globals_read(),
+            Self::CensusMerge(args) => args.globals_read(),
+            Self::Replay(args) => args.globals_read(),
+            Self::Evaluate(args) => args.globals_read(),
+            Self::Compare(args) => args.globals_read(),
+            Self::Smoke(args) => args.globals_read(),
+            Self::Promote(args) => args.globals_read(),
+            Self::SpuReference(args) => args.globals_read(),
+            Self::PpuReference(args) => args.globals_read(),
+            Self::SpuDocumented(args) => args.globals_read(),
+        }
+    }
+}
+
 /// The outcomes `dev fuzz spu-documented` has beyond the shared 0-5 contract.
 pub(crate) const SPU_DOCUMENTED_EXIT_CODES: &str = "Exit codes particular to this command:
   1   CellGov differs from a component the documents fix, or a vector's
@@ -64,6 +94,18 @@ pub(crate) struct FuzzSpuDocumentedArgs {
     /// Write the list here as JSON lines, one vector per line.
     #[arg(long, value_name = "PATH")]
     pub output: Option<PathBuf>,
+}
+
+impl ReadsGlobals for FuzzSpuDocumentedArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// The outcomes `dev fuzz spu-reference` has beyond the shared 0-5 contract.
@@ -83,6 +125,18 @@ pub(crate) struct FuzzSpuReferenceArgs {
     pub dir: PathBuf,
 }
 
+impl ReadsGlobals for FuzzSpuReferenceArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// The outcomes `dev fuzz ppu-reference` has beyond the shared 0-5 contract.
 pub(crate) const PPU_REFERENCE_EXIT_CODES: &str = "Exit codes particular to this command:
   1   a file did not parse or replay, a vector differed from its expected
@@ -98,6 +152,18 @@ pub(crate) struct FuzzPpuReferenceArgs {
     /// Directory of reference files and their pending list.
     #[arg(value_name = "DIR")]
     pub dir: PathBuf,
+}
+
+impl ReadsGlobals for FuzzPpuReferenceArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// Input construction strategy supported by instruction and sequence engines.
@@ -300,6 +366,18 @@ pub(crate) struct FuzzCampaignArgs {
     pub artifacts_dir: PathBuf,
 }
 
+impl ReadsGlobals for FuzzCampaignArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: true,
+        }
+    }
+}
+
 /// Interpreter set for descriptor-derived enumeration.
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub(crate) enum FuzzSemanticTarget {
@@ -321,6 +399,18 @@ pub(crate) struct FuzzSemanticArgs {
     /// Report a line after each selected interpreter.
     #[arg(long)]
     pub progress: bool,
+}
+
+impl ReadsGlobals for FuzzSemanticArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// Decoder selected for a raw-word scan.
@@ -388,6 +478,18 @@ pub(crate) struct FuzzRawArgs {
     pub reduction: FuzzReduction,
 }
 
+impl ReadsGlobals for FuzzRawArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// Settings for a bounded or sharded PPU decoder census.
 ///
 /// Use `--workers` and `--shards` to split the full 32-bit scan.
@@ -411,6 +513,18 @@ pub(crate) struct FuzzCensusArgs {
     pub output: Option<PathBuf>,
 }
 
+impl ReadsGlobals for FuzzCensusArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// Settings for merging census shards.
 #[derive(Debug, Args)]
 #[command(after_help = CENSUS_MERGE_EXIT_CODES)]
@@ -426,6 +540,18 @@ pub(crate) struct FuzzCensusMergeArgs {
     pub output: Option<PathBuf>,
 }
 
+impl ReadsGlobals for FuzzCensusMergeArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// Exact replay of one stored finding artifact.
 #[derive(Debug, Args)]
 #[command(after_help = REPLAY_EXIT_CODES)]
@@ -436,6 +562,18 @@ pub(crate) struct FuzzReplayArgs {
     /// Replay the recorded reduced case instead of the original.
     #[arg(long)]
     pub reduced: bool,
+}
+
+impl ReadsGlobals for FuzzReplayArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// Engine under repeated-trial evaluation.
@@ -510,6 +648,18 @@ pub(crate) struct FuzzEvaluateArgs {
     pub baseline: Option<PathBuf>,
 }
 
+impl ReadsGlobals for FuzzEvaluateArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// The outcomes `dev fuzz smoke` has beyond the shared 0-5 contract.
 pub(crate) const SMOKE_EXIT_CODES: &str = "Exit codes particular to this command:
   1   a campaign retained a finding no promoted regression covers; its
@@ -543,6 +693,18 @@ pub(crate) struct FuzzSmokeArgs {
     /// Report a line after each campaign.
     #[arg(long)]
     pub progress: bool,
+}
+
+impl ReadsGlobals for FuzzSmokeArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: true,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// The outcomes `dev fuzz promote` has beyond the shared 0-5 contract.
@@ -584,6 +746,18 @@ pub(crate) struct FuzzPromoteArgs {
     pub profile: FuzzRegressionProfile,
 }
 
+impl ReadsGlobals for FuzzPromoteArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// Two stored evaluations to rank.
 #[derive(Debug, Args)]
 #[command(after_help = COMPARE_EXIT_CODES)]
@@ -594,4 +768,16 @@ pub(crate) struct FuzzCompareArgs {
     /// Stored evaluation under review.
     #[arg(long, value_name = "PATH")]
     pub candidate: PathBuf,
+}
+
+impl ReadsGlobals for FuzzCompareArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }

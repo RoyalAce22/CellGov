@@ -1,6 +1,7 @@
 //! Defines arguments for the retail PS3 runner. The front-end parity test checks each verb
 //! against `runner_ps3::cli::Verb::flags`.
 
+use super::globals::{GlobalsRead, ReadsGlobals};
 use std::path::PathBuf;
 
 /// The statuses the runner's failures map to beyond the shared 0-5
@@ -50,6 +51,22 @@ pub(crate) enum Ps3Command {
     Peek(Ps3PeekArgs),
 }
 
+impl ReadsGlobals for Ps3Command {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Status(args) => args.globals_read(),
+            Self::Deploy(args) => args.globals_read(),
+            Self::Run(args) => args.globals_read(),
+            Self::Fetch(args) => args.globals_read(),
+            Self::Cleanup(args) => args.globals_read(),
+            Self::Capture(args) => args.globals_read(),
+            Self::Convert(args) => args.globals_read(),
+            Self::Unlock(args) => args.globals_read(),
+            Self::Peek(args) => args.globals_read(),
+        }
+    }
+}
+
 /// `cellgov ps3 peek`
 #[derive(Debug, Clone, clap::Args)]
 pub(crate) struct Ps3PeekArgs {
@@ -71,6 +88,18 @@ pub(crate) struct Ps3PeekArgs {
     /// Where to write the TSV (default: stdout).
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
+}
+
+impl ReadsGlobals for Ps3PeekArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// Addresses from a single `--address` value.
@@ -110,6 +139,18 @@ pub(crate) struct Ps3Identity {
     pub debugger: Option<Ps3Debugger>,
 }
 
+impl ReadsGlobals for Ps3Identity {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov ps3 cleanup`, and the part every verb with a package shares.
 #[derive(Debug, Clone, clap::Args)]
 #[group(id = "test", required = true, multiple = false, args = ["manifest", "case"])]
@@ -122,6 +163,18 @@ pub(crate) struct Ps3ManifestArgs {
     /// The ID of a microtest or a family case in the workspace suite.
     #[arg(long, value_name = "ID")]
     pub case: Option<String>,
+}
+
+impl ReadsGlobals for Ps3ManifestArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// `cellgov ps3 deploy`
@@ -139,6 +192,18 @@ pub(crate) struct Ps3DeployArgs {
     pub wait_cool: bool,
 }
 
+impl ReadsGlobals for Ps3DeployArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov ps3 run`
 #[derive(Debug, Clone, clap::Args)]
 pub(crate) struct Ps3RunArgs {
@@ -154,6 +219,18 @@ pub(crate) struct Ps3RunArgs {
     pub wait_cool: bool,
 }
 
+impl ReadsGlobals for Ps3RunArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov ps3 fetch`
 #[derive(Debug, Clone, clap::Args)]
 pub(crate) struct Ps3FetchArgs {
@@ -166,6 +243,18 @@ pub(crate) struct Ps3FetchArgs {
     /// instead of refusing.
     #[arg(long)]
     pub wait_cool: bool,
+}
+
+impl ReadsGlobals for Ps3FetchArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }
 
 /// `cellgov ps3 capture`
@@ -203,6 +292,18 @@ pub(crate) struct Ps3CaptureArgs {
     pub wait_cool: bool,
 }
 
+impl ReadsGlobals for Ps3CaptureArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov ps3 convert`
 #[derive(Debug, Clone, clap::Args)]
 pub(crate) struct Ps3ConvertArgs {
@@ -225,10 +326,34 @@ pub(crate) struct Ps3ConvertArgs {
     pub out: Option<PathBuf>,
 }
 
+impl ReadsGlobals for Ps3ConvertArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: false,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
+}
+
 /// `cellgov ps3 unlock`
 #[derive(Debug, Clone, clap::Args)]
 pub(crate) struct Ps3UnlockArgs {
     /// The console (default: CELLGOV_PS3_HOST).
     #[arg(long, value_name = "HOST")]
     pub host: Option<String>,
+}
+
+impl ReadsGlobals for Ps3UnlockArgs {
+    fn globals_read(&self) -> GlobalsRead {
+        GlobalsRead {
+            vfs_root: false,
+            format: true,
+            quiet: false,
+            verbose: false,
+            force_ansi: false,
+        }
+    }
 }

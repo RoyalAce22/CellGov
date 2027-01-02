@@ -32,9 +32,9 @@ pub(crate) use diff::{
     CompareArgs, DiffCommand, ExploreArgs, ExploreCommand, ExploreTitleArgs, OutputFormat,
     ScenarioCommand,
 };
-#[cfg(test)]
-pub(crate) use entry::try_parse;
 pub(crate) use entry::{die_usage, parse_or_exit};
+#[cfg(test)]
+pub(crate) use entry::{parse_with_path, try_parse};
 pub(crate) use fuzz::{
     FuzzArgs, FuzzCampaignArgs, FuzzCensusArgs, FuzzCensusMergeArgs, FuzzCheck, FuzzCommand,
     FuzzCompareArgs, FuzzEvaluateArgs, FuzzPpuReferenceArgs, FuzzPromoteArgs, FuzzRawArgs,
@@ -49,7 +49,7 @@ pub(crate) use fuzz::{
     RAW_EXIT_CODES, REPLAY_EXIT_CODES, SEMANTIC_EXIT_CODES, SMOKE_EXIT_CODES,
 };
 #[cfg(test)]
-pub(crate) use globals::global_refusal;
+pub(crate) use globals::{global_refusal, GlobalRefusal};
 pub(crate) use log::{LogCommand, LogShareArgs};
 #[cfg(test)]
 pub(crate) use ps3::PS3_EXIT_CODES;

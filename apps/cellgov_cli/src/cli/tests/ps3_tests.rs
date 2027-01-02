@@ -603,8 +603,11 @@ fn format_json_is_the_runners_json_flag_on_every_verb_but_convert() {
         "m",
     ])
     .expect("clap parses it");
-    let refusal = crate::cli::parse::global_refusal(&convert).expect("convert prints JSON already");
-    assert!(refusal.contains("ps3 status"), "{refusal}");
+    assert_eq!(
+        crate::cli::parse::global_refusal(&convert),
+        Some(crate::cli::parse::GlobalRefusal::Unread("--format")),
+        "convert prints JSON already"
+    );
 }
 
 #[test]

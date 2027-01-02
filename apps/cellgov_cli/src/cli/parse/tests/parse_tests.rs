@@ -2,7 +2,7 @@
 
 use clap::{CommandFactory, Parser};
 
-use super::globals::{reads_format, reads_vfs_root, renders_progress};
+use super::globals::ReadsGlobals as _;
 use super::*;
 
 fn parse(argv: &[&str]) -> Result<Cli, clap::Error> {
@@ -494,22 +494,26 @@ fn a_store_root_is_named_once() {
     );
 }
 
-fn refusal(argv: &[&str]) -> Option<String> {
+fn refusal(argv: &[&str]) -> Option<GlobalRefusal> {
     global_refusal(&parse(argv).expect("clap accepts this invocation"))
 }
 
 #[test]
 fn a_store_root_named_twice_is_refused_from_either_side_of_the_command() {
-    let said = refusal(&[
-        "--vfs-root",
-        "store/dev_hdd0",
-        "title",
-        "install",
-        "g.pkg",
-        "--output",
-        "store",
-    ])
-    .expect("clap alone does not catch the leading spelling");
+    assert_eq!(
+        refusal(&[
+            "--vfs-root",
+            "store/dev_hdd0",
+            "title",
+            "install",
+            "g.pkg",
+            "--output",
+            "store",
+        ]),
+        Some(GlobalRefusal::TwoRoots),
+        "clap alone does not catch the leading spelling"
+    );
+    let said = GlobalRefusal::TwoRoots.text("title install");
     assert!(
         said.contains("--output") && said.contains("--vfs-root"),
         "{said}"
@@ -533,8 +537,11 @@ fn a_global_the_command_never_reads_is_refused_naming_it() {
             "--verbose",
         ),
     ] {
-        let said = refusal(&argv).unwrap_or_else(|| panic!("{flag} was accepted on {argv:?}"));
-        assert!(said.starts_with(flag), "{said}");
+        assert_eq!(
+            refusal(&argv),
+            Some(GlobalRefusal::Unread(flag)),
+            "{argv:?}"
+        );
     }
 }
 
@@ -721,12 +728,10 @@ fn a_global_the_tree_declares_reaches_the_invocation_that_parses_them_all() {
 fn the_render_decision_is_never_in_machine_mode() {
     let json = parse(&["diff", "compare", "fairness", "--format", "json"]).unwrap();
     assert!(!json.globals.render().json);
-    assert!(!reads_format(
-        &parse(&["firmware", "install", "fw.pup"]).unwrap().command
-    ));
-    assert!(renders_progress(
-        &parse(&["firmware", "install", "fw.pup"]).unwrap().command
-    ));
+    let install = parse(&["firmware", "install", "fw.pup"]).unwrap();
+    let reads = install.command.globals_read();
+    assert!(!reads.format);
+    assert!(reads.force_ansi);
 }
 
 #[test]
@@ -765,6 +770,47 @@ fn a_global_that_promises_output_is_refused_where_there_is_none() {
         None
     );
     assert!(refusal(&["dev", "fuzz", "semantic", "--force-ansi"]).is_some());
+    for (verb, args, reads_quiet) in [
+        ("census", &["--count", "16"][..], true),
+        ("census-merge", &["shard0.json"], false),
+        (
+            "compare",
+            &["--baseline", "a.json", "--candidate", "b.json"],
+            false,
+        ),
+        ("evaluate", &["ppu-instruction", "--output", "e.json"], true),
+        ("ppu-instruction", &[], true),
+        ("ppu-reference", &["fixtures"], false),
+        ("ppu-sequence", &[], true),
+        (
+            "promote",
+            &[
+                "--artifact",
+                "f.json",
+                "--regressions",
+                "r",
+                "--name",
+                "n",
+                "--summary",
+                "s",
+                "--profile",
+                "debug",
+            ],
+            false,
+        ),
+        ("raw", &["ppu", "--count", "16"], true),
+        ("replay", &["--artifact", "f.json"], false),
+        ("semantic", &[], true),
+        ("smoke", &[], true),
+        ("spu-documented", &[], false),
+        ("spu-instruction", &[], true),
+        ("spu-reference", &["fixtures"], false),
+        ("spu-sequence", &[], true),
+    ] {
+        let argv = [&["dev", "fuzz", verb][..], args, &["--quiet"]].concat();
+        let expected = (!reads_quiet).then_some(GlobalRefusal::Unread("--quiet"));
+        assert_eq!(refusal(&argv), expected, "{argv:?}");
+    }
 }
 
 #[test]
@@ -841,7 +887,7 @@ fn a_vfs_root_is_refused_where_nothing_reads_one() {
         }),
         Command::Scenario(ScenarioCommand::List),
     ] {
-        assert!(!reads_vfs_root(&command));
+        assert!(!command.globals_read().vfs_root);
     }
 }
 
@@ -857,16 +903,30 @@ fn a_vfs_root_reaches_every_command_that_reads_the_store_or_a_guest_image() {
         vec!["self", "decrypt", "EBOOT.BIN"],
     ] {
         let cli = parse(&argv).unwrap();
-        assert!(reads_vfs_root(&cli.command), "{argv:?}");
+        assert!(cli.command.globals_read().vfs_root, "{argv:?}");
     }
 }
 
 #[test]
-fn the_vfs_root_refusal_names_status_among_the_readers() {
-    assert_eq!(refusal(&["--vfs-root", "vfs/dev_hdd0", "status"]), None);
-    let said = refusal(&["--vfs-root", "vfs/dev_hdd0", "diff", "diverge", "a", "b"])
-        .expect("diff diverge reads no vfs root");
-    assert!(said.contains("status"), "{said}");
+fn a_refusal_names_the_command_that_was_typed() {
+    for (argv, text) in [
+        (
+            ["cellgov", "--vfs-root", "v", "dev", "cli-gen"],
+            "`dev cli-gen` does not read `--vfs-root`",
+        ),
+        (
+            ["cellgov", "explore", "fairness", "--vfs-root", "v"],
+            "`explore` does not read `--vfs-root`",
+        ),
+        (
+            ["cellgov", "scenario", "list", "--format", "json"],
+            "`scenario list` does not read `--format`",
+        ),
+    ] {
+        let (cli, path) = parse_with_path(&argv.map(str::to_string)).unwrap();
+        let refusal = global_refusal(&cli).unwrap_or_else(|| panic!("{argv:?} was accepted"));
+        assert_eq!(refusal.text(&path), text);
+    }
 }
 
 #[test]
@@ -878,7 +938,7 @@ fn a_format_is_read_only_where_a_report_is_rendered() {
     ];
     for argv in rendered {
         let cli = parse(&argv).unwrap();
-        assert!(reads_format(&cli.command), "{argv:?}");
+        assert!(cli.command.globals_read().format, "{argv:?}");
     }
     for argv in [
         vec!["boot", "bench", "--title", "synthetic"],
@@ -886,7 +946,7 @@ fn a_format_is_read_only_where_a_report_is_rendered() {
         vec!["dev", "titles-gen"],
     ] {
         let cli = parse(&argv).unwrap();
-        assert!(!reads_format(&cli.command), "{argv:?}");
+        assert!(!cli.command.globals_read().format, "{argv:?}");
     }
 }
 
@@ -996,7 +1056,7 @@ mod uninstall_scope_tests {
 mod store_read_globals_tests {
     use super::*;
 
-    fn refusal(argv: &[&str]) -> Option<String> {
+    fn refusal(argv: &[&str]) -> Option<GlobalRefusal> {
         let mut full = vec!["cellgov"];
         full.extend_from_slice(argv);
         global_refusal(&Cli::try_parse_from(full).expect("the invocation parses"))
@@ -1028,8 +1088,11 @@ mod store_read_globals_tests {
             vec!["--format", "json", "title", "uninstall", "NPAA00001"],
             vec!["--format", "json", "firmware", "uninstall", "4.91"],
         ] {
-            let said = refusal(&argv).unwrap_or_else(|| panic!("{argv:?} accepted --format"));
-            assert!(said.starts_with("--format"), "{said}");
+            assert_eq!(
+                refusal(&argv),
+                Some(GlobalRefusal::Unread("--format")),
+                "{argv:?}"
+            );
         }
     }
 }

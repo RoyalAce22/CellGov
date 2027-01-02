@@ -1,5 +1,6 @@
 //! Arguments for the shared reference database.
 
+use super::globals::{GlobalsRead, ReadsGlobals};
 use super::ref_facts::FactTableCommand;
 use super::value;
 use crate::cli::args::CliArgError;
@@ -25,6 +26,20 @@ pub(crate) enum RefCommand {
         #[arg(required = true, num_args = 1..)]
         query: Vec<String>,
     },
+}
+
+impl ReadsGlobals for RefCommand {
+    fn globals_read(&self) -> GlobalsRead {
+        match self {
+            Self::Lv1(_) | Self::Lv2(_) | Self::Facts(_) | Self::Sql { .. } => GlobalsRead {
+                vfs_root: false,
+                format: true,
+                quiet: false,
+                verbose: false,
+                force_ansi: false,
+            },
+        }
+    }
 }
 
 #[derive(Debug, clap::Subcommand)]
